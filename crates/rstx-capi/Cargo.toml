@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: 2026 The rstx contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+[package]
+name = "rstx-capi"
+description = "Stable C ABI of rstx (librstx, rstx.h)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[features]
+# cargo-c builds the cdylib/staticlib through this feature.
+capi = []
+
+[dependencies]
+rstx.workspace = true
+
+# Build and install with: cargo cinstall -p rstx-capi --profile release-capi
+[package.metadata.capi]
+min_version = "0.10.0"
+
+[package.metadata.capi.library]
+name = "rstx"
+
+[package.metadata.capi.header]
+name = "rstx"
+subdirectory = false
+generation = true
+
+[package.metadata.capi.pkg_config]
+name = "rstx"
+filename = "rstx"
+
+# Only this crate may contain `unsafe` (FFI boundary), so it has its own lints.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "warn"
