@@ -8,6 +8,7 @@ use crate::block::explicit::After;
 use crate::block::{Machine, Parser};
 use crate::diagnostics::Level;
 use crate::inline::{CustomRole, Role, RoleOptions};
+use crate::pending::{Detail, Pending, Transform};
 use crate::tree::{AttrValue, NodeId, NodeKind};
 
 pub(super) const REPLACE: Spec = Spec {
@@ -232,6 +233,64 @@ impl Parser<'_, '_> {
         Ok(Run::Done(
             self.doc.new_text(text, call.span).into_iter().collect(),
         ))
+    }
+}
+
+pub(super) const CLASS: Spec = Spec {
+    required: 1,
+    optional: 0,
+    final_whitespace: true,
+    options: &[],
+    content: true,
+};
+
+impl Parser<'_, '_> {
+    /// The `class` directive: adds classes to the elements of its content,
+    /// or, without content, leaves a pending node for the next element.
+    pub(super) fn class_directive(&mut self, call: &Call) -> Result<Run, DirectiveError> {
+        let argument = call.arguments.first().map_or("", String::as_str);
+        let Ok(OptValue::List(classes)) = Conv::Class.convert(Some(argument)) else {
+            return Err(DirectiveError::error(format!(
+                "Invalid class attribute value for \"{}\" directive: \"{argument}\".",
+                call.name
+            )));
+        };
+        if call.content.is_empty() {
+            let pending = Pending::new(
+                Transform::ClassAttribute,
+                vec![
+                    ("class".into(), Detail::List(classes)),
+                    ("directive".into(), Detail::Str(call.name.clone())),
+                ],
+            );
+            let node = self.doc.new_pending(pending, call.span);
+            return Ok(Run::Done(node.into_iter().collect()));
+        }
+        let Some(element) = self.doc.new_node(NodeKind::Generic, call.span) else {
+            return Ok(Run::Done(Vec::new()));
+        };
+        Ok(Run::Deferred {
+            node: element,
+            content: call.content,
+            offset: call.content_offset,
+            after: After::Class { element, classes },
+        })
+    }
+
+    /// The rest of `Class.run` after the nested parse into `element`: the
+    /// classes are added to each top-level node.
+    pub(in crate::block) fn finish_class(
+        &mut self,
+        element: NodeId,
+        classes: &[String],
+    ) -> Vec<NodeId> {
+        let nodes = self.doc.take_children(element);
+        for &node in &nodes {
+            self.doc
+                .list_attr_mut(node, "classes")
+                .extend_from_slice(classes);
+        }
+        nodes
     }
 }
 

@@ -20,8 +20,8 @@
 //! problems are reported as [`Diagnostic`]s.
 
 pub use rstx_core::{
-    Attr, AttrValue, Children, Diagnostic, Dialect, Document, InputError, Level, Limits, Node,
-    NodeId, NodeKind, ParseOptions, Span, parse, parse_bytes,
+    Attr, AttrValue, Children, Detail, Diagnostic, Dialect, Document, InputError, Level, Limits,
+    Node, NodeId, NodeKind, ParseOptions, Pending, Span, Transform, parse, parse_bytes,
 };
 
 pub use rstx_render::pseudoxml;

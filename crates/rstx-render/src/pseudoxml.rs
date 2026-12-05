@@ -9,7 +9,8 @@
 //! * each element is a start tag on its own line, indented four spaces per level;
 //! * attributes are sorted by name; empty lists are left out;
 //! * list values are joined with spaces, escaping `\` and space with `\`;
-//! * text is not escaped; each of its lines is indented.
+//! * text is not escaped; each of its lines is indented;
+//! * a `pending` node lists its transform and details after its children.
 
 use std::fmt::{self, Write};
 
@@ -24,11 +25,42 @@ const INDENT: &str = "    ";
 /// Only errors returned by `out` itself.
 pub fn write(doc: &Document, out: &mut impl Write) -> fmt::Result {
     // Explicit stack instead of recursion: depth is bounded only by the tree.
-    let mut stack = vec![(doc.root(), 0usize)];
-    while let Some((id, level)) = stack.pop() {
+    // `true` marks the end of a node, after its children.
+    let mut stack = vec![(doc.root(), 0usize, false)];
+    while let Some((id, level, end)) = stack.pop() {
+        if end {
+            write_pending(doc, id, level, out)?;
+            continue;
+        }
         write_node(doc, id, level, out)?;
+        if doc.pending(id).is_some() {
+            stack.push((id, level, true));
+        }
         let children: Vec<NodeId> = doc.children(id).collect();
-        stack.extend(children.into_iter().rev().map(|c| (c, level + 1)));
+        stack.extend(children.into_iter().rev().map(|c| (c, level + 1, false)));
+    }
+    Ok(())
+}
+
+/// The internal attributes of a `pending` node (docutils'
+/// `pending.pformat`).
+fn write_pending(doc: &Document, id: NodeId, level: usize, out: &mut impl Write) -> fmt::Result {
+    let Some(pending) = doc.pending(id) else {
+        return Ok(());
+    };
+    let mut line = |text: &str| {
+        write_indent(level + 1, out)?;
+        out.write_str(text)?;
+        out.write_char('\n')
+    };
+    line(".. internal attributes:")?;
+    line(&format!(
+        "     .transform: {}",
+        pending.transform.docutils_name()
+    ))?;
+    line("     .details:")?;
+    for (name, value) in &pending.details {
+        line(&format!("       {name}: {value}"))?;
     }
     Ok(())
 }

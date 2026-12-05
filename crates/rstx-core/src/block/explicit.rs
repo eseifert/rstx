@@ -41,6 +41,12 @@ pub(super) enum After {
     },
     /// The `table` or `list-table` directive.
     Table(Box<super::directives::PendingTable>),
+    /// The `class` directive with content: the classes for the nodes
+    /// parsed into `element`.
+    Class {
+        element: NodeId,
+        classes: Vec<String>,
+    },
 }
 
 /// Where an explicit construct is parsed.
@@ -126,6 +132,9 @@ impl<'s> Parser<'s, '_> {
                 lineno,
             } => (self.finish_replace(m, element, &name, lineno), blank_finish),
             After::Table(pending) => (self.finish_table(m, *pending), blank_finish),
+            After::Class { element, classes } => {
+                (self.finish_class(element, &classes), blank_finish)
+            }
         };
         for id in nodes {
             self.doc.append_child(m.node, id);

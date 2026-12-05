@@ -17,6 +17,7 @@
 
 pub mod diagnostics;
 pub mod options;
+pub mod pending;
 pub mod tree;
 
 mod block;
@@ -32,6 +33,7 @@ mod unicode_tables;
 
 pub use diagnostics::{Diagnostic, Level};
 pub use options::{Dialect, Limits, ParseOptions};
+pub use pending::{Detail, Pending, Transform};
 pub use tree::{Attr, AttrValue, Children, Document, Node, NodeId, NodeKind, Span};
 
 use std::fmt;

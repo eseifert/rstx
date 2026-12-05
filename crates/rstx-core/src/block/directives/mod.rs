@@ -154,6 +154,7 @@ pub(super) enum Kind {
     GenericAdmonition,
     /// `epigraph`, `highlights` or `pull-quote`: the class.
     BlockQuote(&'static str),
+    Class,
     Code,
     Compound,
     DefaultRole,
@@ -192,6 +193,7 @@ impl Kind {
             "epigraph" => Some(Kind::BlockQuote("epigraph")),
             "highlights" => Some(Kind::BlockQuote("highlights")),
             "pull-quote" => Some(Kind::BlockQuote("pull-quote")),
+            "class" => Some(Kind::Class),
             "code" => Some(Kind::Code),
             "default-role" => Some(Kind::DefaultRole),
             "role" => Some(Kind::Role),
@@ -218,6 +220,7 @@ impl Kind {
             Kind::Admonition(_) => &admonitions::ADMONITION,
             Kind::GenericAdmonition => &admonitions::GENERIC_ADMONITION,
             Kind::BlockQuote(_) => &body::BLOCK_QUOTE,
+            Kind::Class => &misc::CLASS,
             Kind::Code => &body::CODE,
             Kind::Compound | Kind::LineBlock | Kind::Math | Kind::ParsedLiteral => {
                 &body::CONTENT_CLASS_NAME
@@ -486,6 +489,7 @@ impl<'s> Parser<'s, '_> {
             Kind::Admonition(node) => self.admonition(m, call, node),
             Kind::GenericAdmonition => self.admonition(m, call, NodeKind::Admonition),
             Kind::BlockQuote(class) => Self::block_quote_directive(call, class),
+            Kind::Class => self.class_directive(call),
             Kind::Code => self.code(m, call),
             Kind::Compound => self.compound_or_container(m, call, NodeKind::Compound),
             Kind::Container => self.compound_or_container(m, call, NodeKind::Container),

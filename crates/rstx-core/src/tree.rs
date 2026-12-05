@@ -7,8 +7,11 @@
 //! compared with docutils' output directly (see the pseudo-XML writer in
 //! `rstx-render`).
 
+use std::collections::BTreeMap;
+
 use crate::diagnostics::{Diagnostic, Level};
 use crate::names::Registry;
+use crate::pending::Pending;
 
 /// Index of a node inside its [`Document`].
 ///
@@ -343,6 +346,8 @@ pub struct Document {
     names: Registry,
     /// Target of `list_attr_mut` for invalid ids.
     scratch: Vec<String>,
+    /// The operations of the `pending` nodes (docutils' `note_pending`).
+    pending: BTreeMap<NodeId, Pending>,
 }
 
 impl Document {
@@ -380,6 +385,7 @@ impl Document {
             source_name: source_name.into(),
             names: Registry::default(),
             scratch: Vec::new(),
+            pending: BTreeMap::new(),
         }
     }
 
@@ -431,6 +437,11 @@ impl Document {
         out
     }
 
+    /// The operation of a [`NodeKind::Pending`] node.
+    pub fn pending(&self, id: NodeId) -> Option<&Pending> {
+        self.pending.get(&id)
+    }
+
     /// The diagnostics collected while parsing, in source order.
     pub fn diagnostics(&self) -> &[Diagnostic] {
         &self.diagnostics
@@ -448,6 +459,14 @@ impl Document {
     }
 
     // ---- building (crate-internal) ----
+
+    /// Creates a detached `pending` node for `pending` (docutils'
+    /// `nodes.pending` and `document.note_pending`).
+    pub(crate) fn new_pending(&mut self, pending: Pending, span: Span) -> Option<NodeId> {
+        let id = self.new_node(NodeKind::Pending, span)?;
+        self.pending.insert(id, pending);
+        Some(id)
+    }
 
     /// Creates a node that is not attached to the tree yet (see
     /// [`Document::append_child`]).
