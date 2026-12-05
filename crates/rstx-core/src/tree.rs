@@ -331,6 +331,10 @@ impl Node {
     pub fn attr(&self, name: &str) -> Option<&AttrValue> {
         self.attrs.iter().find(|a| a.name == name).map(|a| &a.value)
     }
+    /// docutils' internal `line` attribute, where rstx sets it.
+    pub(crate) fn line(&self) -> Option<usize> {
+        self.line
+    }
 }
 
 /// A parsed document: the source, the node arena and the diagnostics.

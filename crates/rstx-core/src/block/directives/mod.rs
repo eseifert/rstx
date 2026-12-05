@@ -24,6 +24,7 @@ use crate::diagnostics::Level;
 use crate::lines::{Line, py_strip};
 use crate::names::{fully_normalize_name, simplename};
 use crate::tree::{NodeId, NodeKind, Span};
+pub(super) use images::PendingFigure;
 pub(super) use options::{Conv, OptValue};
 pub(super) use tables::PendingTable;
 
@@ -164,6 +165,7 @@ pub(super) enum Kind {
     Date,
     /// `header` or `footer`: the node kind.
     Decoration(NodeKind),
+    Figure,
     Image,
     Include,
     LineBlock,
@@ -213,6 +215,7 @@ impl Kind {
             "date" => Some(Kind::Date),
             "header" => Some(Kind::Decoration(NodeKind::Header)),
             "footer" => Some(Kind::Decoration(NodeKind::Footer)),
+            "figure" => Some(Kind::Figure),
             "image" => Some(Kind::Image),
             "include" => Some(Kind::Include),
             "line-block" => Some(Kind::LineBlock),
@@ -250,6 +253,7 @@ impl Kind {
             Kind::Decoration(_) => &parts::DECORATION,
             Kind::DefaultRole => &misc::DEFAULT_ROLE,
             Kind::Role => &misc::ROLE,
+            Kind::Figure => &images::FIGURE,
             Kind::Image => &images::IMAGE,
             Kind::Include => &misc::INCLUDE,
             Kind::ListTable => &tables::LIST_TABLE,
@@ -525,6 +529,7 @@ impl<'s> Parser<'s, '_> {
             Kind::Decoration(kind) => self.decoration(call, kind),
             Kind::DefaultRole => Ok(self.default_role_directive(m, call)),
             Kind::Role => self.role_directive(m, call),
+            Kind::Figure => self.figure(m, call),
             Kind::Image => self.image(m, call),
             Kind::Include => self.include(call),
             Kind::LineBlock => self.line_block_directive(m, call),

@@ -41,6 +41,8 @@ pub(super) enum After {
     },
     /// The `table` or `list-table` directive.
     Table(Box<super::directives::PendingTable>),
+    /// The `figure` directive with content.
+    Figure(Box<super::directives::PendingFigure>),
     /// The `class` directive with content: the classes for the nodes
     /// parsed into `element`.
     Class {
@@ -132,6 +134,7 @@ impl<'s> Parser<'s, '_> {
                 lineno,
             } => (self.finish_replace(m, element, &name, lineno), blank_finish),
             After::Table(pending) => (self.finish_table(m, *pending), blank_finish),
+            After::Figure(pending) => (self.finish_figure(m, &pending), blank_finish),
             After::Class { element, classes } => {
                 (self.finish_class(element, &classes), blank_finish)
             }

@@ -32,6 +32,9 @@ pub(in crate::block) enum Conv {
     LengthOrUnitless,
     /// `directives.length_or_percentage_or_unitless`.
     LengthOrPercentageOrUnitless,
+    /// The `figwidth` option of `figure`: `image`, or a length or
+    /// percentage; unitless numbers get the unit `px`.
+    FigWidth,
     /// `directives.percentage`: a non-negative integer, optionally with `%`.
     Percentage,
     /// `directives.choice`: one of the values (any case).
@@ -112,6 +115,20 @@ impl Conv {
                 let value = value.ok_or_else(not_a_string)?;
                 get_measure(value, &[CSS3_LENGTH_UNITS, &["%"]].concat())
                     .or_else(|error| get_measure(value, &[""]).map_err(|_| error))
+                    .map(OptValue::Str)
+            }
+            Conv::FigWidth => {
+                let value =
+                    value.ok_or_else(|| "'NoneType' object has no attribute 'lower'".to_owned())?;
+                if value.to_lowercase() == "image" {
+                    return Ok(OptValue::Str("image".into()));
+                }
+                get_measure(value, &[CSS3_LENGTH_UNITS, &["%"]].concat())
+                    .or_else(|error| {
+                        get_measure(value, &[""])
+                            .map(|number| number + "px")
+                            .map_err(|_| error)
+                    })
                     .map(OptValue::Str)
             }
             Conv::Percentage => {
