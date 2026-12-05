@@ -25,6 +25,7 @@ use crate::lines::{Line, py_strip};
 use crate::names::{fully_normalize_name, simplename};
 use crate::tree::{NodeId, NodeKind, Span};
 pub(super) use images::PendingFigure;
+pub(super) use misc::PendingMeta;
 pub(super) use options::{Conv, OptValue};
 pub(super) use tables::PendingTable;
 
@@ -171,6 +172,7 @@ pub(super) enum Kind {
     LineBlock,
     ListTable,
     Math,
+    Meta,
     ParsedLiteral,
     Raw,
     Replace,
@@ -222,6 +224,7 @@ impl Kind {
             "list-table" => Some(Kind::ListTable),
             "table" => Some(Kind::Table),
             "math" => Some(Kind::Math),
+            "meta" => Some(Kind::Meta),
             "parsed-literal" => Some(Kind::ParsedLiteral),
             "raw" => Some(Kind::Raw),
             "replace" => Some(Kind::Replace),
@@ -258,6 +261,7 @@ impl Kind {
             Kind::Include => &misc::INCLUDE,
             Kind::ListTable => &tables::LIST_TABLE,
             Kind::Table => &tables::TABLE,
+            Kind::Meta => &misc::META,
             Kind::Raw => &misc::RAW,
             Kind::Replace => &misc::REPLACE,
             Kind::Rubric => &body::RUBRIC,
@@ -495,7 +499,7 @@ impl<'s> Parser<'s, '_> {
                 offset,
                 after,
             }) => {
-                let child = Machine::nested(content, offset, node, State::Body);
+                let child = Machine::nested(content, offset, node, after.initial_state());
                 Construct::Deferred(child, after, blank_finish)
             }
             Err(error) => {
@@ -537,6 +541,7 @@ impl<'s> Parser<'s, '_> {
             Kind::Table => Ok(self.table_directive(m, call, false)),
             Kind::Math => self.math_block(m, call),
             Kind::ParsedLiteral => self.parsed_literal(m, call),
+            Kind::Meta => self.meta(call),
             Kind::Raw => self.raw_directive(m, call),
             Kind::Replace => self.replace(call),
             Kind::Rubric => Ok(self.rubric(m, call)),

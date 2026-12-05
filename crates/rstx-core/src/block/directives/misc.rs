@@ -5,11 +5,13 @@
 
 use super::{Call, Conv, DirectiveError, OptValue, Run, Spec};
 use crate::block::explicit::After;
-use crate::block::{Machine, Parser};
+use crate::block::{Machine, Outcome, Parser};
 use crate::diagnostics::Level;
+use crate::escape::{escape2null, unescape};
 use crate::inline::{CustomRole, Role, RoleOptions};
+use crate::lines::Line;
 use crate::pending::{Detail, Pending, Transform};
-use crate::tree::{AttrValue, NodeId, NodeKind};
+use crate::tree::{AttrValue, NodeId, NodeKind, Span};
 
 pub(super) const REPLACE: Spec = Spec {
     required: 0,
@@ -234,6 +236,225 @@ impl Parser<'_, '_> {
             self.doc.new_text(text, call.span).into_iter().collect(),
         ))
     }
+}
+
+pub(super) const META: Spec = Spec {
+    required: 0,
+    optional: 0,
+    final_whitespace: false,
+    options: &[],
+    content: true,
+};
+
+/// A `meta` directive waiting for the nested parse of its fields.
+pub(in crate::block) struct PendingMeta {
+    element: NodeId,
+    content_offset: isize,
+    content_len: usize,
+    block_text: String,
+    span: Span,
+    lineno: isize,
+}
+
+impl<'s> Parser<'s, '_> {
+    /// The `meta` directive: its fields become `meta` elements at the start
+    /// of the document.
+    pub(super) fn meta(&mut self, call: &Call) -> Result<Run, DirectiveError> {
+        call.assert_has_content()?;
+        let Some(element) = self.doc.new_node(NodeKind::Generic, call.span) else {
+            return Ok(Run::Done(Vec::new()));
+        };
+        let pending = PendingMeta {
+            element,
+            content_offset: call.content_offset,
+            content_len: call.content.len(),
+            block_text: call.block_text.clone(),
+            span: call.span,
+            lineno: call.lineno,
+        };
+        Ok(Run::Deferred {
+            node: element,
+            content: call.content,
+            offset: call.content_offset,
+            after: After::Meta(Box::new(pending)),
+        })
+    }
+
+    /// The rest of `Meta.run` after the nested parse (which ended at
+    /// absolute line offset `end`): an error if the content is not all
+    /// fields, then everything moves to the start of the document, after
+    /// titles and earlier `meta` elements.
+    pub(in crate::block) fn finish_meta(
+        &mut self,
+        m: &Machine<'s>,
+        st: &PendingMeta,
+        end: isize,
+    ) -> Vec<NodeId> {
+        if end - st.content_offset != st.content_len.cast_signed() {
+            let msg = "Invalid meta directive.";
+            if let Some(error) = self.report(m, Level::Error, msg, Some(st.lineno)) {
+                if let Some(literal) =
+                    self.text_element(NodeKind::LiteralBlock, &st.block_text, st.span)
+                {
+                    self.doc.append_child(error, literal);
+                }
+                self.doc.append_child(st.element, error);
+            }
+        }
+        // `first_child_not_matching_class((Titular, meta)) or 0`
+        let root = self.doc.root();
+        let mut children = self.doc.children(root);
+        let first = children.clone().next();
+        let next = children
+            .find(|&c| {
+                !matches!(
+                    self.doc.get(c).map(crate::tree::Node::kind),
+                    Some(NodeKind::Title | NodeKind::Subtitle | NodeKind::Rubric | NodeKind::Meta)
+                )
+            })
+            .or(first);
+        for child in self.doc.take_children(st.element) {
+            match next {
+                Some(next) => self.doc.insert_before(root, next, child),
+                None => self.doc.append_child(root, child),
+            }
+        }
+        Vec::new()
+    }
+
+    /// `MetaBody.field_marker`: one field of the `meta` directive, a `meta`
+    /// element (or a message).
+    pub(in crate::block) fn meta_field(
+        &mut self,
+        m: &mut Machine<'s>,
+        line: &Line<'s>,
+    ) -> Outcome<'s> {
+        let Some(fm) = crate::block::patterns::field_marker(&line.text) else {
+            return Outcome::Next(m.state);
+        };
+        let name = unescape(&escape2null(fm.name));
+        let (block, _, _, _) = self.get_indented(m, false, None, Some(fm.end));
+        let lines = self.lines(block);
+        let content: Vec<&str> = lines.iter().map(|l| l.text.as_ref()).collect();
+        let content = unescape(&escape2null(&content.join(" ")));
+        let span = Span::new(
+            line.start,
+            crate::block::lines_span(lines).end.max(line.end),
+        );
+        let current = self.current_text(m);
+        let node = if block.is_empty() {
+            let msg = format!("No content for meta tag \"{name}\".");
+            self.message_with_line(m, Level::Info, &msg, &current, span)
+        } else {
+            self.meta_element(m, &name, content, &current, span)
+        };
+        if let Some(node) = node {
+            self.doc.append_child(m.node, node);
+        }
+        Outcome::Next(m.state)
+    }
+
+    /// The `meta` element of field `name` with `content`, or an error about
+    /// its attributes.
+    fn meta_element(
+        &mut self,
+        m: &Machine<'s>,
+        name: &str,
+        content: String,
+        current: &str,
+        span: Span,
+    ) -> Option<NodeId> {
+        let node = self.doc.new_node(NodeKind::Meta, span)?;
+        self.doc.set_attr(node, "content", AttrValue::Str(content));
+        let mut tokens = crate::py::split(name);
+        if let Some(first) = tokens.next() {
+            match extract_name_value(first) {
+                Ok((attname, value)) => self.doc.set_attr(node, &attname, AttrValue::Str(value)),
+                Err(_) => self
+                    .doc
+                    .set_attr(node, "name", AttrValue::Str(first.into())),
+            }
+        }
+        for token in tokens {
+            match extract_name_value(token) {
+                Ok((attname, value)) => self.doc.set_attr(node, &attname, AttrValue::Str(value)),
+                Err(detail) => {
+                    let msg = format!("Error parsing meta tag attribute \"{token}\": {detail}.");
+                    return self.message_with_line(m, Level::Error, &msg, current, span);
+                }
+            }
+        }
+        Some(node)
+    }
+
+    /// The text of machine `m`'s current line (docutils'
+    /// `state_machine.line`).
+    fn current_text(&self, m: &Machine<'s>) -> String {
+        let i = usize::try_from(m.line_offset).unwrap_or(usize::MAX);
+        self.lines(m.input)
+            .get(i)
+            .map(|l| l.text.to_string())
+            .unwrap_or_default()
+    }
+
+    /// A message of `level`, reported at the current line, with a literal
+    /// block of `text`.
+    fn message_with_line(
+        &mut self,
+        m: &Machine<'s>,
+        level: Level,
+        msg: &str,
+        text: &str,
+        span: Span,
+    ) -> Option<NodeId> {
+        let id = self.report(m, level, msg, None)?;
+        if let Some(literal) = self.text_element(NodeKind::LiteralBlock, text, span) {
+            self.doc.append_child(id, literal);
+        }
+        Some(id)
+    }
+}
+
+/// docutils' `utils.extract_name_value` for a single `name=value` pair:
+/// the lower-cased name and the value (which may be quoted). `Err` is the
+/// detail of the `NameValueError`.
+fn extract_name_value(token: &str) -> Result<(String, String), String> {
+    use crate::lines::{py_isspace, py_strip};
+    let Some(equals) = token.find('=') else {
+        return Err("missing \"=\"".into());
+    };
+    let attname = py_strip(token.get(..equals).unwrap_or_default());
+    if attname.is_empty() {
+        return Err("missing attribute name before \"=\"".into());
+    }
+    let rest = token
+        .get(equals + 1..)
+        .unwrap_or_default()
+        .trim_start_matches(py_isspace);
+    let Some(quote) = rest.chars().next() else {
+        return Err(format!("missing value after \"{attname}=\""));
+    };
+    let value = if quote == '\'' || quote == '"' {
+        let inner = rest.get(1..).unwrap_or_default();
+        let Some(end) = inner.find(quote) else {
+            return Err(format!(
+                "attribute \"{attname}\" missing end quote ({quote})"
+            ));
+        };
+        if inner
+            .get(end + 1..)
+            .and_then(|s| s.chars().next())
+            .is_some_and(|c| !py_isspace(c))
+        {
+            return Err(format!(
+                "attribute \"{attname}\" end quote ({quote}) not followed by whitespace"
+            ));
+        }
+        inner.get(..end).unwrap_or_default()
+    } else {
+        rest.split(' ').next().unwrap_or_default()
+    };
+    Ok((attname.to_lowercase(), value.to_owned()))
 }
 
 pub(super) const TEST_DIRECTIVE: Spec = Spec {
@@ -710,6 +931,36 @@ mod tests {
         assert_eq!(
             doc.astext(crate::tree::NodeId::ROOT),
             "2026-12-0505.12.2026\n13:04"
+        );
+    }
+
+    #[test]
+    fn name_values() {
+        assert_eq!(
+            extract_name_value("Lang=en"),
+            Ok(("lang".into(), "en".into()))
+        );
+        assert_eq!(
+            extract_name_value("a=\"b=c\""),
+            Ok(("a".into(), "b=c".into()))
+        );
+        assert_eq!(extract_name_value("a='b'"), Ok(("a".into(), "b".into())));
+        assert_eq!(extract_name_value("name"), Err("missing \"=\"".into()));
+        assert_eq!(
+            extract_name_value("=x"),
+            Err("missing attribute name before \"=\"".into())
+        );
+        assert_eq!(
+            extract_name_value("a="),
+            Err("missing value after \"a=\"".into())
+        );
+        assert_eq!(
+            extract_name_value("a='b"),
+            Err("attribute \"a\" missing end quote (')".into())
+        );
+        assert_eq!(
+            extract_name_value("a='b'c"),
+            Err("attribute \"a\" end quote (') not followed by whitespace".into())
         );
     }
 

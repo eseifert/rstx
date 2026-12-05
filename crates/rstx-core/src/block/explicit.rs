@@ -41,6 +41,8 @@ pub(super) enum After {
     },
     /// The `table` or `list-table` directive.
     Table(Box<super::directives::PendingTable>),
+    /// The `meta` directive.
+    Meta(Box<super::directives::PendingMeta>),
     /// The `figure` directive with content.
     Figure(Box<super::directives::PendingFigure>),
     /// The `class` directive with content: the classes for the nodes
@@ -49,6 +51,16 @@ pub(super) enum After {
         element: NodeId,
         classes: Vec<String>,
     },
+}
+
+impl After {
+    /// The state the nested parse starts in.
+    pub(super) fn initial_state(&self) -> super::State {
+        match self {
+            After::Meta(_) => super::State::MetaBody,
+            _ => super::State::Body,
+        }
+    }
 }
 
 /// Where an explicit construct is parsed.
@@ -120,13 +132,13 @@ impl<'s> Parser<'s, '_> {
         m: &mut Machine<'s>,
         after: After,
         blank_finish: bool,
-        child_blank_finish: bool,
+        child: &super::ChildResult,
         ctx: Ctx,
     ) -> Outcome<'s> {
         let (nodes, blank_finish) = match after {
             After::SubstitutionDef(pending) => (
                 self.finish_substitution_def(m, &pending),
-                child_blank_finish,
+                child.blank_finish,
             ),
             After::Replace {
                 element,
@@ -134,6 +146,10 @@ impl<'s> Parser<'s, '_> {
                 lineno,
             } => (self.finish_replace(m, element, &name, lineno), blank_finish),
             After::Table(pending) => (self.finish_table(m, *pending), blank_finish),
+            After::Meta(pending) => (
+                self.finish_meta(m, &pending, child.abs_line_offset),
+                blank_finish,
+            ),
             After::Figure(pending) => (self.finish_figure(m, &pending), blank_finish),
             After::Class { element, classes } => {
                 (self.finish_class(element, &classes), blank_finish)

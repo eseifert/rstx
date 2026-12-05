@@ -97,6 +97,8 @@ enum State {
     /// The contents of a substitution definition: an embedded directive or
     /// text.
     SubstitutionDef,
+    /// The content of the `meta` directive: a field list.
+    MetaBody,
 }
 
 impl State {
@@ -115,7 +117,8 @@ impl State {
             | State::FieldList
             | State::OptionList
             | State::LineBlock
-            | State::Explicit => &[
+            | State::Explicit
+            | State::MetaBody => &[
                 Blank,
                 Indent,
                 Bullet,
@@ -517,6 +520,7 @@ impl<'s> Parser<'s, '_> {
             (S::BulletList, Trans::Bullet) => self.bullet_list_item(m, line),
             (S::EnumeratedList, Trans::Enumerator) => self.enum_list_item(m, line),
             (S::FieldList, Trans::FieldMarker) => self.field_list_item(m, line),
+            (S::MetaBody, Trans::FieldMarker) => self.meta_field(m, line),
             (S::OptionList, Trans::OptionMarker) => self.option_list_next(m, line),
             (S::LineBlock, Trans::LineBlock) => self.line_block_next(m, line),
             (S::Body, Trans::GridTableTop) => self.table_top(m, true),
@@ -545,7 +549,8 @@ impl<'s> Parser<'s, '_> {
                 | S::DefinitionList
                 | S::EnumeratedList
                 | S::FieldList
-                | S::OptionList,
+                | S::OptionList
+                | S::MetaBody,
                 Trans::Blank,
             ) => Outcome::Next(m.state),
             (
@@ -555,7 +560,8 @@ impl<'s> Parser<'s, '_> {
                 | S::FieldList
                 | S::OptionList
                 | S::LineBlock
-                | S::Explicit,
+                | S::Explicit
+                | S::MetaBody,
                 _,
             ) => m.invalid_input_body(),
             (S::Text, Trans::Blank) => self.text_blank(m),
@@ -588,7 +594,8 @@ impl<'s> Parser<'s, '_> {
             | State::OptionList
             | State::LineBlock
             | State::Explicit
-            | State::SubstitutionDef => Outcome::Next(m.state),
+            | State::SubstitutionDef
+            | State::MetaBody => Outcome::Next(m.state),
         }
     }
 
@@ -639,7 +646,7 @@ impl<'s> Parser<'s, '_> {
             }
             Resume::Explicit { blank_finish, ctx } => Self::construct_done(m, blank_finish, ctx),
             Resume::Deferred(after, blank_finish, ctx) => {
-                self.explicit_deferred(m, *after, blank_finish, child.blank_finish, ctx)
+                self.explicit_deferred(m, *after, blank_finish, &child, ctx)
             }
             Resume::TableCells(pending) => self.next_cell(m, pending),
         }
