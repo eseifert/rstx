@@ -1,0 +1,283 @@
+# rstx design
+
+The architecture, scope, security model, API stability rules and roadmap of rstx. This document is the reference for design decisions; propose changes to it in a pull request.
+
+## Motivation
+
+reStructuredText tooling today means docutils and Sphinx, which are Python, slow (well under 1 MB/s), and not embeddable in C/C++ apps such as Kate. The goal is a permissively licensed FOSS project on GitHub that:
+- parses reST quickly and safely, even when the input is hostile;
+- fully covers docutils (all standard directives, roles and transforms), builds a docutils-compatible document tree, and supports a reasonable single-document subset of Sphinx;
+- converts to HTML, Markdown and other formats;
+- has a stable C ABI, a C++ wrapper, Python bindings, and a route to other languages through C;
+- works in Kate through an **LSP server** and a **preview KPart**; the KPart is a separate project, [rstx-kpart](https://github.com/eseifert/rstx-kpart).
+
+Key decisions:
+- **Name**: **`rstx`**. It is free on crates.io and PyPI, and it avoids confusion with REST, the web-API style.
+- **Core and license**: a **Rust** core under **MIT OR Apache-2.0**.
+- **Coverage**: **full docutils plus a Sphinx subset**. The library never reads conf.py and has no model of a multi-document project.
+- **Python**: a **ctypes binding over the C ABI**, so no PyO3, maturin or cffi.
+- **Kate**: integration through an **LSP server** (in this repository) and a **preview KPart** in its own repository, `rstx-kpart`, which uses rstx through the C ABI like any other application.
+
+
+### Naming scheme (used everywhere below)
+| Artifact | Name |
+|---|---|
+| Facade crate (what Rust users depend on) | `rstx` (re-exports core, render and sphinx behind features) |
+| Internal crates | `rstx-core`, `rstx-render`, `rstx-sphinx`, `rstx-capi`, `rstx-cli`, `rstx-lsp` |
+| Binaries | `rstx` (CLI), `rstx-lsp` (language server) |
+| C library | `librstx.so.<soversion>` / `librstx.a` / `rstx.dll`, header `rstx.h`, pkg-config `rstx.pc`, CMake package `rstx` |
+| C symbol/macro prefix | `rstx_` / `RSTX_` |
+| C++ | `rstx.hpp`, namespace `rstx::` |
+| Python | distribution and import package `rstx`, env var `RSTX_LIBRARY` |
+| KPart (separate repository `rstx-kpart`) | `rstxpart` |
+
+Register `rstx` and the `rstx-*` crate names on crates.io, and `rstx` on PyPI, with placeholder 0.0.0 releases early, so nobody can take them first.
+
+---
+
+## 1. Architecture
+
+One Cargo workspace. The preview KPart for Kate is not part of it: it is a separate CMake project in its own repository, [rstx-kpart](https://github.com/eseifert/rstx-kpart), and builds against the installed C library.
+
+```
+rstx/
+  crates/
+    rstx/           # facade crate: pub use of core/render/sphinx, feature-gated
+    rstx-core/      # lexer, block + inline parser, doctree arena, transforms. #![forbid(unsafe_code)], no I/O
+    rstx-render/    # writers: html5, markdown (CommonMark/GFM/MyST), json, pseudoxml, text, rst (formatter)
+    rstx-sphinx/    # optional Sphinx-subset directives/roles plugged into the core registry (single document, no conf.py)
+    rstx-capi/      # extern "C" ABI -> librstx.so / .a / rstx.h  (the only crate allowed `unsafe`)
+    rstx-cli/       # `rstx` binary: convert, check, tree dump
+    rstx-lsp/       # `rstx-lsp` language server (uses the Rust crates directly, not the C ABI)
+  bindings/
+    cpp/            # header-only rstx.hpp (C++17) over the C ABI
+    python/         # pure-Python ctypes package `rstx` over librstx; hatchling build hook bundles the lib; docutils-compat shim
+  fuzz/             # cargo-fuzz targets
+  tests/corpus/     # docutils functional tests, Sphinx-subset cases, real-world corpora
+```
+
+### Processing pipeline (mirrors docutils so behaviour can be compared directly)
+1. **Input**: `&[u8]` → checked as UTF-8 (lossy mode optional), lines split and normalised exactly like docutils' `string2lines` (tabs to 8 columns, vertical tab/form feed to spaces, trailing whitespace stripped). A leading BOM is kept as text, like docutils 0.23 (default encoding `utf-8`); `strip_bom` removes it.
+2. **Block parser**: a line-based state machine with an **explicit stack, no recursion**, so deep nesting cannot overflow the stack; a depth limit applies. It handles indentation and all body elements: sections, lists, field/option lists, literal/line/doctest blocks, block quotes, grid/simple tables, explicit markup (directives, footnotes, citations, targets, substitution defs, comments).
+3. **Inline parser**: a single pass per text block with docutils' inline-markup recognition rules (start-string/end-string context rules, escapes, roles, references, interpreted text).
+4. **Doctree**: an arena (`Vec<Node>` indexed by `NodeId(u32)`). Node kinds match docutils node classes one-to-one (~90 kinds) plus a `Generic`/`Pending` kind for unknown extensions. Every node keeps a **source span** (byte range plus line/column), which the LSP and diagnostics need. Text is held as zero-copy slices of the source where possible and owned only after a transform changes it.
+5. **Transforms** (ordered, like docutils): section title levels, docinfo, substitutions, footnote auto-numbering/symbols, hyperlink target resolution, anonymous refs, `contents`/`sectnum`, then (in the Sphinx-subset dialect) the in-document xref and glossary transforms.
+6. **Writers** read the finished tree through a visitor trait. Writers never mutate the tree.
+
+### Key design choices (with the alternative considered)
+| Topic | Choice | Alternative and why it lost |
+|---|---|---|
+| Tree | AST arena plus spans | Lossless CST (rowan): roughly twice the complexity. The spans together with the `rst` writer cover formatting needs. |
+| Errors | Never panic. Problems become `system_message` nodes with docutils levels 0–4 and are also returned as a diagnostics list | `Result`-only: loses partial trees, which editors need |
+| Extensibility | `Directive`/`Role` traits in a registry. Registration is also possible over C (callbacks) and Python (callables) | Hard-coded set: can't support third-party directives |
+| Incremental | v1 reparses the whole file (a 1 MB file should take ~10 ms). Later, top-level blocks are reused | Incremental from the start: premature |
+| Concurrency | A document is immutable after transforms, so it is `Send + Sync`. Hosts may parse many files in parallel; the library keeps no global state | — |
+
+---
+
+## 2. Security model (a primary requirement)
+- `rstx-core` declares `#![forbid(unsafe_code)]`. `unsafe` lives only in `rstx-capi`; there every `extern "C"` function is wrapped in `catch_unwind`, and the release profile uses `panic = "abort"` as a backstop.
+- **Resource limits** in `ParseOptions`, with safe defaults: maximum input size, nesting depth, node count, substitution expansion depth and total size (stops "billion laughs" through nested substitutions), include depth, and table cell count.
+- **No ambient I/O.** `include`, `literalinclude`, `csv-table :file:`, `raw :file:` and `image` sizing go through a host-supplied `FileResolver` trait/callback that is sandboxed to a root directory. The default is "file insertion disabled", like docutils' `file_insertion_enabled=False`. **There is never network access** (`:url:` options are refused).
+- `raw` is disabled by default (`raw_enabled`). The HTML writer escapes everything, checks URL schemes against an allowlist (no `javascript:`), and has a "safe" profile for previews.
+- Algorithms run in linear time. No backtracking regex is used (the Rust `regex` crate is linear, and hand-written scanners are preferred anyway).
+- Assurance: cargo-fuzz targets (parse, parse+render for each writer, the C API through a harness), with an application to **OSS-Fuzz** once the project is public; Miri on `rstx-capi` tests; ASan/UBSan on the C/C++ tests; `cargo-deny` (advisories and licenses); a SECURITY.md disclosure policy.
+
+---
+
+## 3. Performance plan
+- Target at least 50–100× docutils throughput on real corpora; the targets will be checked against benchmarks once M1 exists.
+- Techniques: `memchr` scanning for line splits and markup characters, an arena with no per-node `Box`, small-string or span text, interned names (labels, ids), no intermediate string building during block parsing, and writers that stream into a `fmt::Write`/`io::Write` sink.
+- Benchmarks: `criterion` plus a corpus of CPython `Doc/`, Linux `Documentation/`, and the docutils and Sphinx docs. CI publishes the numbers for each release.
+
+---
+
+## 4. Coverage: full docutils, plus a single-document Sphinx subset
+
+### 4a. docutils: complete (the conformance target)
+Everything in the reST spec and docutils' standard directives, roles and transforms:
+- **Directives**:
+  - admonitions (attention, caution, danger, error, hint, important, note, tip, warning, admonition);
+  - images: image, figure;
+  - body elements: topic, sidebar, line-block, parsed-literal, code, math, rubric, epigraph, highlights, pull-quote, compound, container;
+  - tables: table, csv-table, list-table;
+  - document parts: contents, sectnum, header, footer, target-notes, meta, title;
+  - substitution directives: replace, unicode, date;
+  - others: include, raw, class, role, default-role, restructuredtext-test-directive.
+- **Roles**: emphasis, strong, literal, code, math, subscript, superscript, title-reference, pep-reference, rfc-reference, raw, plus custom roles created through the `role` directive.
+- **Transforms**: everything in docutils' standard reader and parser chain.
+- **Settings**: the relevant docutils settings, exposed as `ParseOptions` (e.g. `file_insertion_enabled`, `raw_enabled`, `syntax_highlight`, `language_code`, `doctitle_xform`, `sectsubtitle_xform`).
+
+**Exit bar**: docutils' parser and functional test suites pass, after porting. Documented deviations are allowed only for security defaults.
+
+### 4b. Sphinx: a reasonable subset, strictly per document
+Constraints:
+- the library **never reads `conf.py`** or any other project/config file;
+- it has **no multi-document environment**;
+- everything is configured through explicit `ParseOptions` set by the host (API, CLI flags, or LSP settings).
+
+`rstx-sphinx` is an optional plugin crate that registers these with the core registry. It is enabled by a `dialect = Docutils | SphinxSubset` option, which defaults to `SphinxSubset` for the CLI, LSP and KPart, since most real-world .rst is Sphinx-flavoured.
+- **Directives, fully handled**:
+  - code-block/sourcecode, highlight;
+  - versionadded/versionchanged/deprecated/versionremoved, seealso;
+  - centered, hlist, glossary, productionlist;
+  - `only`: tags are passed in through options; by default unknown expressions keep the content and emit an info diagnostic;
+  - tabularcolumns: parsed and ignored for HTML;
+  - literalinclude: through the same sandboxed `FileResolver` as `include`, and off by default.
+- **Directives parsed into nodes but not resolved across documents**:
+  - `toctree`: rendered as a list of entries/links, with no global tree;
+  - `index`: index entries kept on the node and not rendered;
+  - domain object directives (`py:function`, `c:function`, `cpp:class`, …): the signature is kept as raw text in `desc`/`desc_signature` nodes and the content is rendered normally. There is **no** full signature parser per language.
+- **Text roles**: abbr, kbd, guilabel, menuselection, file, samp, command, dfn, mimetype, envvar, option, program, makevar, regexp, plus the docutils roles.
+- **Cross-reference roles** (`:ref:`, `:doc:`, `:numref:`, `:term:`, `:any:`, `:download:`, domain roles such as `:py:func:`) become `pending_xref` nodes that keep the target and explicit title. A per-document transform resolves what it can **within the same document** (labels, glossary terms). Everything else goes to an optional **host-supplied `XrefResolver` callback** (Rust trait, C callback, Python callable). With no resolver, the reference renders as a styled literal or unresolved link with a low-level diagnostic. This keeps project-wide knowledge out of the library: the LSP or an app can build an index and answer through the callback.
+- **Explicitly out of scope**:
+  - conf.py and any project configuration file;
+  - multi-document builds, the global toctree, intersphinx, and the search index;
+  - autodoc/autosummary and anything that imports Python;
+  - Jinja themes and other Sphinx builders.
+- **Unknown directives and roles** (third-party extensions) become `Generic` nodes that keep their name, arguments, options and raw content. Writers render the content block (or a placeholder), with an info diagnostic. This is never a hard error.
+
+---
+
+## 5. Output formats
+| Writer | Notes |
+|---|---|
+| **HTML5** | Class names and structure follow docutils' `html5_polyglot`, so existing CSS works. Has a fragment mode (body only) and a "Qt rich-text" profile for the KPart. |
+| **Markdown** | CommonMark, GFM (tables, footnotes), and **MyST** (directives kept as ```` ```{directive} ```` fences, so the conversion is lossless for Sphinx users). Anything lost in conversion is reported as a warning. |
+| **JSON** | A versioned schema of the doctree. This is the universal interchange for languages without bindings. |
+| **pseudo-XML** | Byte-for-byte docutils `pseudoxml` format, used by the conformance tests. |
+| **reST** | A normalising writer. It powers formatting in the LSP. |
+| Plain text | For search indexing and LSP hover. |
+| Later | LaTeX, man, Typst, DocBook, ODT (by demand). |
+
+---
+
+## 6. Public APIs and stability
+
+### Rust
+`rstx::parse(src, &ParseOptions) -> Document`, `Document::root()`, node navigation and visitor, `rstx::html::render(&doc, &HtmlOptions, &mut impl Write)`. The facade crate `rstx` is the semver-stable surface, and the `rstx-*` crates are implementation details. The project runs `cargo-semver-checks` in CI.
+
+### C ABI (`rstx.h`, prefix `rstx_`)
+- **Opaque handles only**: `rstx_options`, `rstx_document`, `rstx_buffer`. Options are set through setters (`rstx_options_set_int(opts, RSTX_OPT_MAX_DEPTH, 64)`), so new options never break the ABI. There are no public structs (see the FFI rules below).
+- Nodes are addressed by `(doc, uint32_t id)`. Navigation: `rstx_node_kind(doc, id)`, `rstx_node_first_child`, `next_sibling`, `parent`, `rstx_node_attr`, `rstx_node_text(doc, id, const char** ptr, size_t* len)`, `rstx_node_span(doc, id, &start, &end, &line, &col)`. Borrowed strings stay valid while the document lives.
+- Bulk export `rstx_document_serialize(...)` hands the whole tree over in one call (used by Python and by other high-overhead FFIs).
+- Every call returns an `rstx_status`, and `rstx_last_error()` is thread-local. Diagnostics come through an iterator.
+- `rstx_render(doc, RSTX_FORMAT_HTML, opts, rstx_buffer** out)`. There are allocator hooks (`rstx_set_allocator`) and callbacks for directives, roles, file resolution and xref resolution.
+- **Stability rules**: enum values are only ever appended, and callers must handle unknown node kinds. The SONAME follows semver as cargo-c sets it: `librstx.so.0.<minor>` before 1.0 (each 0.x release may break the ABI), `librstx.so.<major>` from 1.0 on. Symbols are versioned. `rstx_version()`, `rstx_abi_version()` and the `RSTX_MAJOR`/`RSTX_MINOR`/`RSTX_PATCH` and `RSTX_ABI_VERSION` macros are provided. CI runs **libabigail `abidiff`** against the last release. The header is generated by cbindgen but **committed and reviewed** as the contract.
+- Building and installing uses **cargo-c**, which produces `.so`/`.a`, `rstx.pc` (pkg-config), headers and a CMake config. Distros, Gentoo included, can package it like any C library.
+
+### C ABI rules that keep it friendly to ctypes and other FFIs
+- **No structs passed or returned by value.** All data goes through out-pointers and plain scalars (`int32_t`, `uint32_t`, `size_t`, pointers), because by-value structs are fragile in ctypes, older cgo, JNA and others. Nodes are addressed as `(const rstx_document*, uint32_t node_id)` argument pairs.
+- Fixed-width integer types only. No `bool` (use `int`), no C enums in signatures (use `int32_t` with `#define`/`enum` constants), and no varargs.
+- Every string is returned as `(const char* ptr, size_t len)`, UTF-8, and not necessarily NUL-terminated. Inputs take an explicit length.
+- Every callback type takes a `void* user_data` as its first argument.
+
+### C++ (`rstx.hpp`, header-only, C++17)
+RAII wrappers (`rstx::Document`, `rstx::Options`), `std::string_view` text, range-for over children, exceptions by default with an `RSTX_NO_EXCEPTIONS` mode that returns a result type, and lambda-based callbacks for directives and roles. It wraps the C ABI only, so the C++ side has no ABI of its own to maintain.
+
+### Python: pure-Python package `rstx` over the C ABI using `ctypes` (no PyO3, maturin or cffi)
+- The package (`bindings/python/src/rstx/`) contains only Python code.
+  - `_ffi.py` declares `argtypes`/`restype` for every `rstx_*` function, mirroring `rstx.h`. A CI script checks it against the header so the two cannot drift.
+  - Above it sits a Pythonic layer: `Document`, `Node`, `Options`, `parse()`, `render()`, and `Diagnostic` as a dataclass.
+- **Library loading**, in this order:
+  1. the `RSTX_LIBRARY` environment variable;
+  2. the copy bundled inside the wheel (`rstx/_lib/librstx.so.*` / `.dylib` / `rstx.dll`);
+  3. the system library through `ctypes.util.find_library("rstx")`.
+
+  The third option lets distros (Gentoo included) package the Python module against the system `librstx`. At load time the module checks `rstx_abi_version()` and refuses a library that is too old.
+- **Memory and lifetime**:
+  - Handles are owned by Python objects and released with `weakref.finalize`. `Document` is also a context manager.
+  - `Node` objects hold a strong reference to their `Document`, so a borrowed string can never outlive its document.
+  - Strings are copied out with `ctypes.string_at(ptr, len).decode()`.
+- **Performance caveat and mitigation**: each ctypes call costs about 0.5–1 µs, so walking a large tree node by node from Python would be slow. The C ABI therefore gets **bulk entry points** that Python prefers:
+  - `rstx_render(...)`: the whole conversion happens in one call.
+  - `rstx_document_serialize(doc, RSTX_SERIAL_BINARY | RSTX_SERIAL_JSON, &buf)`: one call exports the whole tree, which Python decodes once. The binary format is a compact flat array of `(kind, parent, first_child, next_sibling, span, attr_offset)` read with `struct`/`memoryview`, so it builds the full tree with no per-node FFI calls.
+  - Per-node navigation calls remain available for lazy or small use.
+- **Callbacks** (custom directives, roles, file and xref resolvers) use `ctypes.CFUNCTYPE`. The wrapper keeps callback objects alive for as long as the registry exists and catches every Python exception inside the trampoline, turning it into an `rstx_status` error instead of unwinding across C. The GIL is held during the callback; ctypes does this automatically.
+- **Packaging without maturin or cffi**:
+  - `pyproject.toml` uses `hatchling` with a small custom build hook. The hook runs `cargo cbuild --release` (cargo-c), copies the shared library into `rstx/_lib/`, and tags the wheel **`py3-none-<platform>`**.
+  - Because ctypes needs no compiled extension module, **one wheel per platform serves every CPython version and PyPy** (no abi3 matrix).
+  - `cibuildwheel` builds manylinux, musllinux, macOS (universal2) and Windows wheels, and `auditwheel`/`delocate` repair them.
+  - There is also an sdist, which builds from source when `cargo` is present or links a system lib when `RSTX_LIBRARY`/`find_library` finds one.
+- **Typing**: inline type hints plus `py.typed`. `mypy --strict` runs in CI.
+- **Bonus**: the Python test suite exercises the real C ABI end to end, so it doubles as a C ABI conformance suite.
+- Extras:
+  - `rstx.docutils_compat.publish_parts(...)`, a drop-in that speeds up existing tools;
+  - `rstx.docutils_compat.to_docutils(doc)`, which builds a real `docutils.nodes` tree from the bulk serialization so that docutils pipelines can use the fast parser.
+
+### Other languages
+Through the C ABI and documented examples: Go (cgo), Node (N-API wrapper), Ruby (FFI), Java (FFM/Panama), .NET (P/Invoke), Lua, Zig. **WASM** (`wasm32-unknown-unknown` + wasm-bindgen) is also offered as a web-preview and playground target.
+
+---
+
+## 7. Kate / KDE integration
+
+### LSP server (`rstx-lsp`)
+- Built with `lsp-server` (rust-analyzer's synchronous crate) and worker threads; `tower-lsp-server` was the alternative and is not needed.
+- Features, in order:
+  1. diagnostics (system messages);
+  2. document symbols (section outline);
+  3. folding ranges;
+  4. go-to-definition, references and hover for targets, labels, substitutions, footnotes, citations and in-document `:ref:`/`:term:`;
+  5. completion of directives and their options, roles, and labels;
+  6. semantic tokens;
+  7. document links;
+  8. rename for labels;
+  9. formatting through the reST writer;
+  10. optional, later: a lightweight **workspace label index** built by the LSP itself. It scans the `.rst` files in the editor workspace using the same single-document parser and answers `:ref:`/`:doc:` through the `XrefResolver` hook. The LSP never reads conf.py, and the library stays single-document.
+- LSP settings (from the client) supply `dialect`, `only` tags, and the file-insertion root.
+- Kate: document the `lspclient` user-settings snippet (`"rst": {"command": ["rstx-lsp"], ...}`), then upstream a default `"rst"` entry to Kate's `lspclient/settings.json`. The server also works in VS Code, Neovim, Helix and Emacs at no extra cost.
+
+### Preview KPart (separate repository)
+The KDE preview part `rstxpart` (a Qt6/KF6 KParts `ReadOnlyPart` for `text/x-rst`, used by Kate's Preview plugin) is developed in its own repository, [rstx-kpart](https://github.com/eseifert/rstx-kpart), under LGPL-2.1-or-later, the usual license for KDE plugins. It is a regular consumer of rstx: it finds the installed library with `find_package(rstx)` or pkg-config and uses only the C ABI. Keeping it separate keeps Qt and KDE build dependencies out of this repository and lets the KPart follow KDE's review process and release cycle. What rstx provides for it:
+- the HTML writer's Qt rich-text profile, which renders in a `QTextBrowser` without WebEngine;
+- safe defaults for previews: `raw` disabled, and file insertion only through a host-supplied resolver (the KPart sandboxes it to the document's directory);
+- the stable, append-only C ABI and the CMake package configuration it builds against.
+
+---
+
+## 8. License and governance
+- **MIT OR Apache-2.0**: `LICENSE-MIT`, `LICENSE-APACHE`, and SPDX `MIT OR Apache-2.0` in every file. The repo is REUSE-compliant (`reuse lint` in CI).
+  - The MIT option makes it GPL-2.0-compatible for KDE. Apache-2.0 adds a patent grant.
+  - The preview KPart (`rstx-kpart`) is licensed separately under LGPL-2.1-or-later and uses rstx under the MIT option.
+- Third-party material:
+  - docutils is mostly public domain with some BSD-2 parts, and Sphinx is BSD-2-Clause. Both allow porting behaviour and test fixtures.
+  - Keep a `LICENSES/` attribution for any copied fixtures or data (docutils' footnote symbols, language/label tables, and similar data).
+  - Check each fixture's file header before importing it.
+- Contributions: **DCO** (`Signed-off-by`), not a CLA. Also CONTRIBUTING.md, CODE_OF_CONDUCT.md, SECURITY.md, issue/PR templates, and Dependabot/Renovate.
+- Supply chain: `cargo-deny` (with an allowed-licenses list), signed tags, GitHub Releases with build provenance and an SBOM (`cargo-cyclonedx`), and the OpenSSF Scorecard.
+- MSRV: latest stable minus about 6 months, declared in `rust-version`.
+
+---
+
+## 9. Roadmap / milestones
+| M | Scope | Exit criteria |
+|---|---|---|
+| **M0** | Repo, workspace skeleton, CI (fmt, clippy, test, deny, reuse, MSRV), licenses, governance files, fuzz scaffolding; reserve the crates.io and PyPI names | Green CI on Linux, macOS and Windows |
+| **M1** | Core parser, doctree, all docutils directives/roles/transforms, pseudo-XML writer, `rstx tree` CLI command | 100% of the ported docutils parser/functional tests pass, apart from documented security-default deviations; fuzzers run 24 h without findings |
+| **M2** | HTML5, Markdown/GFM/MyST, JSON, text writers; `rstx convert`; benchmarks | HTML matches docutils on the corpus (normalised diff); benchmarks published |
+| **M3** | C ABI + `rstx.h` (with bulk serialization), `rstx.hpp`, ctypes Python package + platform wheels, cargo-c install; **0.1 release** | C/C++ example programs and Python tests pass under ASan; abidiff baseline set |
+| **M4** | `rstx-lsp`, single-file features; Kate config docs | Usable in Kate: diagnostics, outline, folding, go-to |
+| **M5** | `rstx-sphinx` subset (section 4b), `XrefResolver` hook across Rust, C and Python; optional LSP workspace label index | Every file in the CPython `Doc/` and Linux `Documentation/` trees parses without crashing or errors (warnings for unknown extension directives are fine); subset directives render the same as Sphinx single-page HTML on golden samples |
+| **M6** | Upstream Kate LSP default; preview KPart released from `rstx-kpart` against a released rstx | Kate's Preview shows live .rst |
+| **1.0** | ABI/API freeze, docs site (built with itself), OSS-Fuzz onboarding | — |
+
+---
+
+## 10. Open items to settle (not blocking M0)
+- The binary serialization format for the bulk export needs a versioned spec. A first version goes in M3, documented in `docs/serialization.md`.
+- The math rendering strategy for the HTML output (including the Qt rich-text profile the KPart uses): MathML from LaTeX in Rust (e.g. `latex2mathml`-style) or leaving it to MathJax.
+
+---
+
+## Testing strategy
+- `cargo test --workspace`: unit tests, the docutils conformance suite (pseudo-XML golden files), writer golden tests, and an `insta` snapshot review.
+- **Differential testing**:
+  - docutils (from pip, in CI) runs over the corpus, and its pseudo-XML and normalised HTML are diffed against `rstx`. This is the primary bar.
+  - For the Sphinx subset, there is a small golden set of single-file samples, each rendered once with Sphinx and checked in. Sphinx does not run in the regular CI.
+- `cargo fuzz run parse` (and the other targets) for a fixed time in CI, plus longer local runs; Miri on `rstx-capi`.
+- C/C++: compile `examples/c/*.c` and `examples/cpp/*.cpp` against the installed `rstx.pc` with `-fsanitize=address,undefined` and run them; `abidiff` against the previous release.
+- Python: `cargo cbuild` → `RSTX_LIBRARY=target/.../librstx.so pytest bindings/python/tests`, with `mypy --strict`; a header/`_ffi.py` signature-drift check; one wheel built through `cibuildwheel`, installed into a clean venv on CPython 3.9 and 3.13 and on PyPy, then smoke-tested.
+- LSP: integration tests that drive `rstx-lsp` over stdio with scripted JSON-RPC sessions, plus a manual check in Kate: open an `.rst`, confirm diagnostics, outline and go-to-definition.
+- The KPart is built and tested in its own repository against an installed rstx; here, the C examples and Python tests cover the C ABI it relies on.
+- Benchmarks: `cargo bench` against docutils timing on the same corpus.
