@@ -8,6 +8,7 @@
 //! `rstx-render`).
 
 use crate::diagnostics::{Diagnostic, Level};
+use crate::names::Registry;
 
 /// Index of a node inside its [`Document`].
 ///
@@ -68,6 +69,42 @@ macro_rules! node_kinds {
         }
 
         impl NodeKind {
+            /// Whether docutils' content model of this element includes body
+            /// elements (where docutils may append a system message).
+            pub(crate) fn accepts_body(self) -> bool {
+                matches!(
+                    self,
+                    NodeKind::Admonition
+                        | NodeKind::Attention
+                        | NodeKind::BlockQuote
+                        | NodeKind::Caution
+                        | NodeKind::Citation
+                        | NodeKind::Compound
+                        | NodeKind::Container
+                        | NodeKind::Danger
+                        | NodeKind::Definition
+                        | NodeKind::Description
+                        | NodeKind::Document
+                        | NodeKind::Entry
+                        | NodeKind::Error
+                        | NodeKind::FieldBody
+                        | NodeKind::Footer
+                        | NodeKind::Footnote
+                        | NodeKind::Header
+                        | NodeKind::Hint
+                        | NodeKind::Important
+                        | NodeKind::Legend
+                        | NodeKind::ListItem
+                        | NodeKind::Note
+                        | NodeKind::Section
+                        | NodeKind::Sidebar
+                        | NodeKind::SystemMessage
+                        | NodeKind::Tip
+                        | NodeKind::Topic
+                        | NodeKind::Warning
+                )
+            }
+
             /// Every kind, in ABI order.
             pub const ALL: &'static [NodeKind] = &[$(NodeKind::$variant,)*];
 
@@ -222,6 +259,8 @@ pub struct Node {
     last_child: Option<NodeId>,
     next_sibling: Option<NodeId>,
     span: Span,
+    /// docutils' internal `line` attribute (1-based), where it matters.
+    line: Option<usize>,
     text: Option<String>,
     attrs: Vec<Attr>,
 }
@@ -275,6 +314,9 @@ pub struct Document {
     max_nodes: u32,
     node_limit_hit: bool,
     source_name: String,
+    names: Registry,
+    /// Target of `list_attr_mut` for invalid ids.
+    scratch: Vec<String>,
 }
 
 impl Document {
@@ -295,6 +337,7 @@ impl Document {
             last_child: None,
             next_sibling: None,
             span: Span::new(0, source.len()),
+            line: None,
             text: None,
             attrs: vec![Attr {
                 name: "source".into(),
@@ -309,6 +352,8 @@ impl Document {
             max_nodes: max_nodes.max(1),
             node_limit_hit: false,
             source_name: source_name.into(),
+            names: Registry::default(),
+            scratch: Vec::new(),
         }
     }
 
@@ -392,6 +437,7 @@ impl Document {
             last_child: None,
             next_sibling: None,
             span,
+            line: None,
             text: None,
             attrs: Vec::new(),
         });
@@ -511,6 +557,97 @@ impl Document {
             line,
         });
         Some(msg)
+    }
+
+    /// The value of list attribute `name` (empty if unset).
+    pub(crate) fn list_attr(&self, id: NodeId, name: &str) -> &[String] {
+        match self.get(id).and_then(|n| n.attr(name)) {
+            Some(AttrValue::List(v)) => v,
+            _ => &[],
+        }
+    }
+
+    /// List attribute `name`, created empty if unset (or not a list).
+    pub(crate) fn list_attr_mut(&mut self, id: NodeId, name: &str) -> &mut Vec<String> {
+        if !matches!(
+            self.get(id).and_then(|n| n.attr(name)),
+            Some(AttrValue::List(_))
+        ) {
+            self.set_attr(id, name, AttrValue::List(Vec::new()));
+        }
+        let attr = self
+            .nodes
+            .get_mut(id.index())
+            .and_then(|n| n.attrs.iter_mut().find(|a| a.name == name));
+        if let Some(Attr {
+            value: AttrValue::List(v),
+            ..
+        }) = attr
+        {
+            return v;
+        }
+        // Only reachable for an invalid id: hand out a scratch list.
+        self.scratch.clear();
+        &mut self.scratch
+    }
+
+    /// The value of string attribute `name`.
+    pub(crate) fn str_attr(&self, id: NodeId, name: &str) -> Option<&str> {
+        match self.get(id)?.attr(name)? {
+            AttrValue::Str(s) => Some(s),
+            _ => None,
+        }
+    }
+
+    /// Sets docutils' internal `line` of `id`.
+    pub(crate) fn set_line(&mut self, id: NodeId, line: Option<usize>) {
+        if let Some(n) = self.nodes.get_mut(id.index()) {
+            n.line = line;
+        }
+    }
+
+    /// docutils' `get_source_line`: the line of `id` or its closest ancestor
+    /// that has one.
+    pub(crate) fn source_line_of(&self, id: NodeId) -> Option<usize> {
+        let mut cur = Some(id);
+        while let Some(node) = cur.and_then(|c| self.get(c)) {
+            if node.line.is_some() {
+                return node.line;
+            }
+            cur = node.parent;
+        }
+        None
+    }
+
+    /// The text content of `id`: its text nodes concatenated in document
+    /// order (docutils' `astext()` of a text element).
+    pub(crate) fn astext(&self, id: NodeId) -> String {
+        let mut out = String::new();
+        let mut stack: Vec<NodeId> = vec![id];
+        while let Some(cur) = stack.pop() {
+            let Some(node) = self.get(cur) else {
+                continue;
+            };
+            if let Some(text) = node.text() {
+                out.push_str(text);
+            }
+            let children: Vec<NodeId> = self.children(cur).collect();
+            stack.extend(children.into_iter().rev());
+        }
+        out
+    }
+
+    /// The span of `id` (empty for an invalid id).
+    pub(crate) fn span_of(&self, id: NodeId) -> Span {
+        self.get(id).map(Node::span).unwrap_or_default()
+    }
+
+    pub(crate) fn names(&self) -> &Registry {
+        &self.names
+    }
+
+    pub(crate) fn names_mut(&mut self) -> &mut Registry {
+        &mut self.names
     }
 
     /// `true` once [`Limits::max_nodes`](crate::Limits::max_nodes) was hit.

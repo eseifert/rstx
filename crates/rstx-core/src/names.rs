@@ -1,0 +1,368 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! Reference names and element ids, as docutils' `nodes.document` manages
+//! them: name normalisation, `make_id`, and the registry behind
+//! `note_implicit_target`, `note_explicit_target` and `set_id`.
+
+use std::collections::{HashMap, HashSet};
+use std::fmt::Write as _;
+
+use crate::diagnostics::Level;
+use crate::lines::py_isspace;
+use crate::tree::{AttrValue, Document, NodeId, NodeKind};
+use crate::unicode::{FoldedChar, ascii_fold};
+
+/// docutils' `fully_normalize_name`: lower case, whitespace collapsed.
+pub(crate) fn fully_normalize_name(name: &str) -> String {
+    whitespace_normalize_name(&name.to_lowercase())
+}
+
+/// docutils' `whitespace_normalize_name`: whitespace runs become one space.
+pub(crate) fn whitespace_normalize_name(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    for word in name.split(py_isspace).filter(|w| !w.is_empty()) {
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(word);
+    }
+    out
+}
+
+/// docutils' `make_id`: an identifier matching `[a-z](-?[a-z0-9]+)*`.
+pub(crate) fn make_id(name: &str) -> String {
+    let mut ascii = String::with_capacity(name.len());
+    for c in name.to_lowercase().chars() {
+        // _non_id_translate_digraphs, then _non_id_translate.
+        let mapped: Option<&str> = match c {
+            '\u{df}' => Some("sz"),
+            '\u{e6}' => Some("ae"),
+            '\u{153}' => Some("oe"),
+            '\u{238}' => Some("db"),
+            '\u{239}' => Some("qp"),
+            '\u{f8}' => Some("o"),
+            '\u{111}' | '\u{18c}' => Some("d"),
+            '\u{127}' => Some("h"),
+            '\u{131}' => Some("i"),
+            '\u{142}' | '\u{19a}' | '\u{234}' => Some("l"),
+            '\u{167}' | '\u{1ab}' | '\u{1ad}' | '\u{236}' => Some("t"),
+            '\u{180}' | '\u{183}' => Some("b"),
+            '\u{188}' | '\u{23c}' => Some("c"),
+            '\u{192}' => Some("f"),
+            '\u{199}' => Some("k"),
+            '\u{19e}' | '\u{235}' => Some("n"),
+            '\u{1a5}' => Some("p"),
+            '\u{1b4}' | '\u{24f}' => Some("y"),
+            '\u{1b6}' | '\u{225}' | '\u{240}' => Some("z"),
+            '\u{1e5}' => Some("g"),
+            '\u{237}' | '\u{249}' => Some("j"),
+            '\u{23f}' => Some("s"),
+            '\u{247}' => Some("e"),
+            '\u{24b}' => Some("q"),
+            '\u{24d}' => Some("r"),
+            _ => None,
+        };
+        match mapped {
+            Some(s) => ascii.push_str(s),
+            None => match ascii_fold(c) {
+                Some(FoldedChar::Ascii(a)) => ascii.push(a),
+                Some(FoldedChar::Str(s)) => ascii.push_str(s),
+                None => {}
+            },
+        }
+    }
+    // ' '.join(id.split()), then runs of [^a-z0-9] become '-'.
+    let collapsed = whitespace_normalize_name(&ascii);
+    let mut id = String::with_capacity(collapsed.len());
+    let mut in_run = false;
+    for c in collapsed.chars() {
+        if c.is_ascii_lowercase() || c.is_ascii_digit() {
+            id.push(c);
+            in_run = false;
+        } else if !in_run {
+            id.push('-');
+            in_run = true;
+        }
+    }
+    // Leading [-0-9]+ and trailing -+ are removed.
+    let id = id.trim_start_matches(|c: char| c == '-' || c.is_ascii_digit());
+    id.trim_end_matches('-').to_owned()
+}
+
+/// The document-wide name and id registry (docutils' `document.ids`,
+/// `names`, `nametypes`, `nameids` and `id_counter`).
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Registry {
+    ids: HashMap<String, NodeId>,
+    /// `None`: the name is a "dupname" (used by several elements).
+    names: HashMap<String, Option<NodeId>>,
+    /// `true`: explicit target name.
+    nametypes: HashMap<String, bool>,
+    nameids: HashMap<String, Option<String>>,
+    id_counter: HashMap<String, u32>,
+    /// Elements docutils marks as `referenced`.
+    referenced: HashSet<NodeId>,
+}
+
+impl Document {
+    /// docutils' `note_implicit_target`. `msgnode` receives messages about
+    /// duplicate names; `fallback_line` is the line reported when neither the
+    /// node nor its ancestors know their line.
+    pub(crate) fn note_implicit_target(
+        &mut self,
+        node: NodeId,
+        msgnode: Option<NodeId>,
+        fallback_line: Option<usize>,
+    ) {
+        self.note_names(node, msgnode, false, fallback_line);
+        self.set_id(node, msgnode, fallback_line);
+    }
+
+    /// docutils' `note_explicit_target`.
+    #[allow(dead_code)] // Used once explicit targets are parsed.
+    pub(crate) fn note_explicit_target(
+        &mut self,
+        node: NodeId,
+        msgnode: Option<NodeId>,
+        fallback_line: Option<usize>,
+    ) {
+        self.note_names(node, msgnode, true, fallback_line);
+        self.set_id(node, msgnode, fallback_line);
+    }
+
+    /// docutils' `set_id`: gives `node` an id unless it has one, registers its
+    /// ids and names, and returns its last id.
+    pub(crate) fn set_id(
+        &mut self,
+        node: NodeId,
+        msgnode: Option<NodeId>,
+        fallback_line: Option<usize>,
+    ) -> String {
+        if self.list_attr(node, "ids").is_empty() {
+            let id = self.create_id(node);
+            self.list_attr_mut(node, "ids").push(id);
+        }
+        let ids = self.list_attr(node, "ids").to_vec();
+        for id in &ids {
+            let owner = *self.names_mut().ids.entry(id.clone()).or_insert(node);
+            if owner != node {
+                let msg = format!(
+                    "Duplicate ID: \"{id}\" used by {} and {}",
+                    self.starttag(owner),
+                    self.starttag(node)
+                );
+                let line = self.source_line_of(node).or(fallback_line);
+                if let Some(msg) = self.system_message(Level::Error, &msg, line, self.span_of(node))
+                    && let Some(parent) = msgnode
+                {
+                    self.append_child(parent, msg);
+                }
+            }
+        }
+        let last = ids.last().cloned().unwrap_or_default();
+        for name in self.list_attr(node, "names").to_vec() {
+            self.names_mut().nameids.insert(name, Some(last.clone()));
+        }
+        last
+    }
+
+    /// docutils' `create_id` with the default settings (`id_prefix` empty,
+    /// `auto_id_prefix` "%").
+    fn create_id(&mut self, node: NodeId) -> String {
+        let mut base_id = String::new();
+        for name in self.list_attr(node, "names") {
+            base_id = make_id(name);
+            if !base_id.is_empty() && !self.names().ids.contains_key(&base_id) {
+                return base_id;
+            }
+        }
+        let dupname_id = self.list_attr(node, "dupnames").first().map(|n| make_id(n));
+        let prefix = if !base_id.is_empty() {
+            format!("{base_id}-")
+        } else if let Some(id) = dupname_id.filter(|id| !id.is_empty()) {
+            format!("{id}-")
+        } else {
+            let tag = self.get(node).map_or("", |n| n.kind().name());
+            format!("{}-", make_id(tag))
+        };
+        loop {
+            let counter = self
+                .names_mut()
+                .id_counter
+                .entry(prefix.clone())
+                .or_insert(0);
+            *counter += 1;
+            let id = format!("{prefix}{counter}");
+            if !self.names().ids.contains_key(&id) {
+                return id;
+            }
+        }
+    }
+
+    /// docutils' `note_names`.
+    fn note_names(
+        &mut self,
+        node: NodeId,
+        msgnode: Option<NodeId>,
+        explicit: bool,
+        fallback_line: Option<usize>,
+    ) {
+        for name in self.list_attr(node, "names").to_vec() {
+            match self.names().names.get(&name) {
+                Some(&old) if old != Some(node) => {
+                    self.set_duplicate_name(node, &name, msgnode, explicit, fallback_line);
+                }
+                _ => {
+                    let reg = self.names_mut();
+                    reg.names.insert(name.clone(), Some(node));
+                    reg.nametypes.entry(name).or_insert(explicit);
+                }
+            }
+        }
+    }
+
+    /// docutils' `set_duplicate_name`: resolves a name conflict as the reST
+    /// specification describes and reports it.
+    fn set_duplicate_name(
+        &mut self,
+        node: NodeId,
+        name: &str,
+        msgnode: Option<NodeId>,
+        explicit: bool,
+        fallback_line: Option<usize>,
+    ) {
+        let old = self.names().names.get(name).copied().flatten();
+        let old_explicit = self.names().nametypes.get(name).copied().unwrap_or(false);
+        self.names_mut()
+            .nametypes
+            .insert(name.to_owned(), old_explicit || explicit);
+        let same_ref = |attr: &str, doc: &Document| {
+            old.is_some_and(|o| {
+                doc.str_attr(node, attr)
+                    .is_some_and(|v| doc.str_attr(o, attr) == Some(v))
+            })
+        };
+        let (level, message) = if same_ref("refname", self) || same_ref("refuri", self) {
+            let target = self
+                .str_attr(node, "refuri")
+                .filter(|s| !s.is_empty())
+                .or_else(|| self.str_attr(node, "refname"))
+                .unwrap_or_default();
+            let message = format!("Duplicate name \"{name}\" for external target \"{target}\".");
+            self.dupname(node, name);
+            (Level::Info, message)
+        } else if explicit && old_explicit {
+            self.dupname(node, name);
+            if let Some(old) = old {
+                self.dupname(old, name);
+                let reg = self.names_mut();
+                reg.names.insert(name.to_owned(), None);
+                reg.nameids.insert(name.to_owned(), None);
+            }
+            (
+                Level::Warning,
+                format!("Duplicate explicit target name: \"{name}\"."),
+            )
+        } else if explicit {
+            // New explicit name overrides an implicit one.
+            self.names_mut().names.insert(name.to_owned(), Some(node));
+            let Some(old) = old else {
+                return;
+            };
+            self.dupname(old, name);
+            (
+                Level::Info,
+                format!("Target name overrides implicit target name \"{name}\"."),
+            )
+        } else {
+            self.dupname(node, name);
+            if let Some(old) = old.filter(|_| !old_explicit) {
+                self.dupname(old, name);
+                let reg = self.names_mut();
+                reg.names.insert(name.to_owned(), None);
+                reg.nameids.insert(name.to_owned(), None);
+                // Set the id now to get the running numbers right.
+                self.set_id(old, None, fallback_line);
+            }
+            (
+                Level::Info,
+                format!("Duplicate implicit target name: \"{name}\"."),
+            )
+        };
+        // No backref for empty targets (they are not shown in the output).
+        let empty_target = self
+            .get(node)
+            .is_some_and(|n| n.kind() == NodeKind::Target && n.first_child().is_none());
+        let backrefs = if empty_target {
+            Vec::new()
+        } else {
+            vec![self.set_id(node, None, fallback_line)]
+        };
+        let line = self.source_line_of(node).or(fallback_line);
+        let Some(msg) = self.system_message(level, &message, line, self.span_of(node)) else {
+            return;
+        };
+        self.set_attr(msg, "backrefs", AttrValue::List(backrefs));
+        // Try appending near to the problem.
+        if let Some(parent) =
+            msgnode.filter(|&p| self.get(p).is_some_and(|n| n.kind().accepts_body()))
+        {
+            self.append_child(parent, msg);
+        }
+    }
+
+    /// docutils' `dupname`: moves `name` from `names` to `dupnames`.
+    fn dupname(&mut self, node: NodeId, name: &str) {
+        self.list_attr_mut(node, "dupnames").push(name.to_owned());
+        let names = self.list_attr_mut(node, "names");
+        if let Some(i) = names.iter().position(|n| n == name) {
+            names.remove(i);
+        }
+        self.names_mut().referenced.insert(node);
+    }
+
+    /// docutils' `Element.starttag()` (simplified: attributes in pseudo-XML
+    /// order, list values joined with spaces).
+    fn starttag(&self, id: NodeId) -> String {
+        let Some(node) = self.get(id) else {
+            return String::new();
+        };
+        let mut tag = format!("<{}", node.kind().name());
+        let mut attrs: Vec<_> = node.attrs().iter().collect();
+        attrs.sort_by(|a, b| a.name.cmp(&b.name));
+        for attr in attrs {
+            let value = match &attr.value {
+                AttrValue::List(v) if v.is_empty() => continue,
+                AttrValue::List(v) => v.join(" "),
+                AttrValue::Str(s) => s.clone(),
+                AttrValue::Int(i) => i.to_string(),
+                AttrValue::Bool(b) => u8::from(*b).to_string(),
+            };
+            let _ = write!(tag, " {}=\"{value}\"", attr.name);
+        }
+        tag.push('>');
+        tag
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ids_like_docutils() {
+        assert_eq!(make_id("Hello, World!"), "hello-world");
+        assert_eq!(make_id("1. Ä ß é"), "a-sz-e");
+        assert_eq!(make_id("  --12 x  "), "x");
+        assert_eq!(make_id("ǅ ﬁ Ø"), "dz-fi-o");
+        assert_eq!(make_id("中文"), "");
+        assert_eq!(make_id("a_b.c:d"), "a-b-c-d");
+    }
+
+    #[test]
+    fn name_normalisation() {
+        assert_eq!(fully_normalize_name("  A\u{a0}B \n c "), "a b c");
+        assert_eq!(whitespace_normalize_name(" A  B "), "A B");
+    }
+}

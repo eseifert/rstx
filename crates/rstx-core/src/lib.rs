@@ -22,7 +22,10 @@ pub mod tree;
 mod block;
 mod inline;
 mod lines;
+mod names;
 mod transforms;
+mod unicode;
+mod unicode_tables;
 
 pub use diagnostics::{Diagnostic, Level};
 pub use options::{Dialect, Limits, ParseOptions};

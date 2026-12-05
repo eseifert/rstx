@@ -1,0 +1,84 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! The parts of Python's `unicodedata` that docutils relies on, backed by
+//! tables generated from Python itself (`scripts/gen_unicode_tables.py`).
+
+use crate::unicode_tables::{ASCII_FOLD, COMBINING, WIDE};
+
+/// The ASCII characters of `c`'s NFKD decomposition (Python:
+/// `normalize('NFKD', c).encode('ascii', 'ignore')`). ASCII characters map
+/// to themselves; `None` means nothing is left.
+pub(crate) fn ascii_fold(c: char) -> Option<FoldedChar> {
+    if c.is_ascii() {
+        return Some(FoldedChar::Ascii(c));
+    }
+    ASCII_FOLD
+        .binary_search_by_key(&c, |&(k, _)| k)
+        .ok()
+        .and_then(|i| ASCII_FOLD.get(i))
+        .map(|&(_, s)| FoldedChar::Str(s))
+}
+
+/// Result of [`ascii_fold`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FoldedChar {
+    /// The character itself (it is ASCII).
+    Ascii(char),
+    /// The ASCII part of a non-ASCII character's decomposition.
+    Str(&'static str),
+}
+
+fn in_ranges(c: char, ranges: &[(u32, u32)]) -> bool {
+    let c = u32::from(c);
+    let i = ranges.partition_point(|&(_, hi)| hi < c);
+    ranges.get(i).is_some_and(|&(lo, _)| lo <= c)
+}
+
+/// East Asian width W (wide) or F (fullwidth).
+pub(crate) fn is_wide(c: char) -> bool {
+    !c.is_ascii() && in_ranges(c, WIDE)
+}
+
+/// A non-zero canonical combining class (Python `unicodedata.combining`).
+pub(crate) fn is_combining(c: char) -> bool {
+    !c.is_ascii() && in_ranges(c, COMBINING)
+}
+
+/// docutils' `utils.column_width`: wide characters count two columns,
+/// combining characters none.
+pub(crate) fn column_width(s: &str) -> usize {
+    if s.is_ascii() {
+        return s.len();
+    }
+    let (mut width, mut combining) = (0usize, 0usize);
+    for c in s.chars() {
+        width += if is_wide(c) { 2 } else { 1 };
+        combining += usize::from(is_combining(c));
+    }
+    width.saturating_sub(combining)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn folding() {
+        assert_eq!(ascii_fold('a'), Some(FoldedChar::Ascii('a')));
+        assert_eq!(ascii_fold('ä'), Some(FoldedChar::Str("a")));
+        assert_eq!(ascii_fold('ﬁ'), Some(FoldedChar::Str("fi")));
+        assert_eq!(ascii_fold('ß'), None);
+        assert_eq!(ascii_fold('中'), None);
+    }
+
+    #[test]
+    fn widths() {
+        assert_eq!(column_width("abc"), 3);
+        assert_eq!(column_width("中文"), 4);
+        assert_eq!(column_width("à"), 1); // a + combining grave
+        assert_eq!(column_width("ｘ"), 2); // fullwidth
+        assert!(is_combining('\u{301}'));
+        assert!(!is_wide('a'));
+    }
+}

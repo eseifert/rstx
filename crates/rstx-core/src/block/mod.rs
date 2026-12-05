@@ -17,6 +17,7 @@
 //! start of the document.
 
 mod body;
+mod section;
 mod text;
 
 use crate::diagnostics::Level;
@@ -34,9 +35,10 @@ pub(crate) fn parse_document(doc: &mut Document, lines: Vec<Line<'_>>, opts: &Pa
         stack: Vec::new(),
         max_depth: opts.limits.max_nesting_depth as usize,
         // Generous: docutils looks at each line a few times per nesting level.
+        title_styles: Vec::new(),
         step_budget: (len + 16).saturating_mul(64 + 16 * opts.limits.max_nesting_depth as usize),
     };
-    let root = Machine::new(
+    let mut root = Machine::new(
         Block {
             buf: 0,
             lo: 0,
@@ -46,6 +48,7 @@ pub(crate) fn parse_document(doc: &mut Document, lines: Vec<Line<'_>>, opts: &Pa
         State::Body,
         NodeId::ROOT,
     );
+    root.match_titles = true;
     parser.run(root);
 }
 
@@ -62,15 +65,17 @@ enum State {
     Definition,
     /// Quoted (unindented) literal block.
     QuotedLiteralBlock,
+    /// Second line of an over- and underlined section title or transition.
+    Line,
 }
 
 impl State {
     /// The transitions tried, in order, for a line in this state.
     fn transitions(self, quote_seen: bool) -> &'static [Trans] {
-        use Trans::{Blank, Indent, InitialQuoted, Quoted, Text, Underline};
+        use Trans::{Blank, Indent, InitialQuoted, Line, Quoted, Text, Underline};
         match self {
-            State::Body | State::DefinitionList => &[Blank, Indent, Text],
-            State::Text | State::Definition => &[Blank, Indent, Underline, Text],
+            State::Body | State::DefinitionList => &[Blank, Indent, Line, Text],
+            State::Text | State::Definition | State::Line => &[Blank, Indent, Underline, Text],
             State::QuotedLiteralBlock if quote_seen => &[Quoted, Blank, Indent, Text],
             State::QuotedLiteralBlock => &[Blank, Indent, InitialQuoted, Text],
         }
@@ -82,6 +87,9 @@ impl State {
 enum Trans {
     Blank,
     Indent,
+    /// Section title overline or transition marker (Body states).
+    Line,
+    /// Section title underline (Text states); the same pattern as `Line`.
     Underline,
     Text,
     InitialQuoted,
@@ -95,6 +103,12 @@ enum Outcome<'s> {
     /// End this machine (docutils raises `EOFError`); the state's end-of-file
     /// handler runs first.
     Eof,
+    /// Back up one line and retry it with only the given transition.
+    TransitionCorrection(Trans),
+    /// Back up one line and retry it in another state, optionally with only
+    /// the given transition. An end-of-file handler may return this too, and
+    /// the machine then keeps running (as in docutils).
+    StateCorrection(State, Option<Trans>),
     /// Run a nested machine, then `Resume` on this one.
     Push(Box<Machine<'s>>, Resume<'s>),
 }
@@ -161,6 +175,8 @@ struct Machine<'s> {
     state: State,
     /// The node new elements are appended to (docutils' `state_machine.node`).
     node: NodeId,
+    /// Whether section titles are allowed (else they are errors).
+    match_titles: bool,
     /// Lines carried from one transition to the next.
     context: Vec<Line<'s>>,
     /// Restricts the next line to one transition (after a correction).
@@ -187,6 +203,7 @@ impl Machine<'_> {
             line_offset: -1,
             state,
             node,
+            match_titles: false,
             context: Vec::new(),
             only: None,
             blank_finish: true,
@@ -253,6 +270,8 @@ struct Parser<'s, 'd> {
     /// Suspended parent machines (the running one is popped off).
     stack: Vec<Machine<'s>>,
     max_depth: usize,
+    /// Section title styles in order of first use (docutils' `memo.title_styles`).
+    title_styles: Vec<section::TitleStyle>,
     /// Upper bound on steps, as a safety net against non-termination.
     step_budget: usize,
 }
@@ -346,6 +365,19 @@ impl<'s> Parser<'s, '_> {
                     m.ending = true;
                     outcome = self.eof(m);
                 }
+                Outcome::TransitionCorrection(t) => {
+                    m.ending = false;
+                    m.previous_line(1);
+                    m.only = Some(t);
+                    return Flow::Continue;
+                }
+                Outcome::StateCorrection(state, t) => {
+                    m.ending = false;
+                    m.previous_line(1);
+                    m.state = state;
+                    m.only = t;
+                    return Flow::Continue;
+                }
                 _ if m.ending => return Flow::Done,
                 Outcome::Next(state) => {
                     m.state = state;
@@ -359,6 +391,7 @@ impl<'s> Parser<'s, '_> {
     fn dispatch(&mut self, m: &mut Machine<'s>, t: Trans, line: &Line<'s>) -> Outcome<'s> {
         match (m.state, t) {
             (State::Body | State::DefinitionList, Trans::Blank) => Outcome::Next(m.state),
+            (State::Body, Trans::Line) => self.body_line(m, line),
             (State::Body, Trans::Indent) => self.body_indent(m),
             (State::Body, Trans::Text) => {
                 m.context = vec![line.clone()];
@@ -371,10 +404,12 @@ impl<'s> Parser<'s, '_> {
             (State::DefinitionList, _) => m.invalid_input_body(),
             (State::Text, Trans::Blank) => self.text_blank(m),
             (State::Text, Trans::Indent) => self.text_indent(m),
+            (State::Text, Trans::Underline) => self.text_underline(m, line),
             (State::Text, _) => self.text_text(m),
             (State::Definition, Trans::Indent) => self.definition_indent(m),
             (State::Definition, _) => Outcome::Eof,
             (State::QuotedLiteralBlock, _) => self.quoted_literal_transition(m, t, line),
+            (State::Line, _) => self.line_transition(m, t, line),
             (State::Body, _) => Outcome::Next(m.state),
         }
     }
@@ -389,6 +424,7 @@ impl<'s> Parser<'s, '_> {
                 Outcome::Next(m.state)
             }
             State::QuotedLiteralBlock => self.quoted_literal_eof(m),
+            State::Line => self.line_eof(m),
             State::Body | State::DefinitionList => Outcome::Next(m.state),
         }
     }
@@ -491,24 +527,26 @@ impl<'s> Parser<'s, '_> {
     // ---- reporting ----
 
     /// docutils' `get_source_and_line()` of the document's root machine,
-    /// which its reporter uses to fill in the `line` of a system message.
+    /// which its reporter uses to fill in the `line` of a system message:
+    /// for absolute line number `lineno`, or the root machine's current line.
     fn source_line(&self, current: &Machine<'s>, lineno: Option<isize>) -> Option<usize> {
-        let root_offset = self.stack.first().unwrap_or(current).line_offset;
-        let offset = lineno.map_or(root_offset, |l| l - 1);
+        let root = self.stack.first().unwrap_or(current);
+        let offset = lineno.map_or(root.line_offset, |l| l - 1);
         let lines = self.bufs.first().map(Vec::as_slice).unwrap_or_default();
-        let n = lines.len().cast_signed();
-        // Python indexing: negative offsets count from the end.
-        let index = if offset < 0 { offset + n } else { offset };
-        if (0..n).contains(&index) {
-            let line = lines.get(usize::try_from(index).ok()?)?;
-            return Some(line.offset + 1);
-        }
-        if offset == n && n > 0 {
-            // "Just past the end": docutils looks up the line before.
-            let line = lines.last()?;
-            return Some(line.offset + 2);
-        }
-        None
+        info_line(lines, offset)
+    }
+
+    /// `get_source_and_line()` of machine `m` for its current line.
+    fn machine_line(&self, m: &Machine<'s>) -> Option<usize> {
+        info_line(self.lines(m.input), m.line_offset)
+    }
+
+    /// docutils' `document.current_line` after machine `m` moved: the source
+    /// line of its current line, `None` past the end.
+    fn current_line(&self, m: &Machine<'s>) -> Option<usize> {
+        let lines = self.lines(m.input);
+        let i = py_index(m.line_offset, lines.len())?;
+        lines.get(i).map(|l| l.offset + 1)
     }
 
     /// Span of the source line with 1-based number `line`.
@@ -579,6 +617,15 @@ impl<'s> Parser<'s, '_> {
         Some(id)
     }
 
+    /// Appends a literal block with `text` to `parent` (used for the source
+    /// excerpts in system messages).
+    fn append_literal(&mut self, parent: NodeId, text: &str) {
+        let span = self.doc.span_of(parent);
+        if let Some(id) = self.text_element(NodeKind::LiteralBlock, text, span) {
+            self.doc.append_child(parent, id);
+        }
+    }
+
     /// Parses inline markup of `text` into `parent`; returns system messages
     /// the caller has to place. `line` is where problems are reported.
     fn inline_text(
@@ -592,12 +639,35 @@ impl<'s> Parser<'s, '_> {
     }
 }
 
+/// Python's index into a list of length `len` (negative counts from the end).
+fn py_index(offset: isize, len: usize) -> Option<usize> {
+    let i = if offset < 0 {
+        offset + len.cast_signed()
+    } else {
+        offset
+    };
+    usize::try_from(i).ok().filter(|&i| i < len)
+}
+
+/// `ViewList.info()` plus `get_source_and_line()`'s handling of the
+/// position just past the end: the 1-based source line of `lines[offset]`.
+fn info_line(lines: &[Line<'_>], offset: isize) -> Option<usize> {
+    if let Some(line) = py_index(offset, lines.len()).and_then(|i| lines.get(i)) {
+        return Some(line.offset + 1);
+    }
+    if offset == lines.len().cast_signed() {
+        // docutils looks up the line before and adds one.
+        return lines.last().map(|l| l.offset + 2);
+    }
+    None
+}
+
 /// Whether transition `t` matches `line` (docutils' transition patterns).
 fn matches(t: Trans, line: &str, quote: Option<char>) -> bool {
     match t {
         Trans::Blank => line.bytes().all(|b| b == b' '),
         Trans::Indent => line.starts_with(' '),
-        Trans::Underline => is_line_marker(line),
+        Trans::Line | Trans::Underline => is_line_marker(line),
         Trans::Text => true,
         Trans::InitialQuoted => line.chars().next().is_some_and(is_nonalphanum7bit),
         Trans::Quoted => quote.is_some_and(|q| line.starts_with(q)),
