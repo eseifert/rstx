@@ -1194,7 +1194,7 @@ mod tests {
         );
         opts.date = Some(1_796_475_849);
         let doc = crate::parse(src, &opts).unwrap();
-        assert!(doc.diagnostics().is_empty());
+        assert_eq!(doc.diagnostics(), []);
         assert_eq!(
             doc.astext(crate::tree::NodeId::ROOT),
             "2026-12-0505.12.2026\n13:04"
