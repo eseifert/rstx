@@ -4,7 +4,9 @@
 //! The parts of Python's `unicodedata` that docutils relies on, backed by
 //! tables generated from Python itself (`scripts/gen_unicode_tables.py`).
 
-use crate::unicode_tables::{ALNUM, ASCII_FOLD, COMBINING, DECIMAL_ZEROS, UNPRINTABLE, WIDE};
+use crate::unicode_tables::{
+    ALNUM, ASCII_FOLD, COMBINING, DECIMAL_ZEROS, NON_DECIMAL_DIGITS, UNPRINTABLE, WIDE,
+};
 
 /// The ASCII characters of `c`'s NFKD decomposition (Python:
 /// `normalize('NFKD', c).encode('ascii', 'ignore')`). ASCII characters map
@@ -76,6 +78,12 @@ pub(crate) fn decimal(c: char) -> Option<u32> {
     (value <= 9).then_some(value)
 }
 
+/// Python's `str.isdigit()` for one character: decimal digits and other
+/// digits such as superscripts.
+pub(crate) fn is_digit(c: char) -> bool {
+    decimal(c).is_some() || (!c.is_ascii() && in_ranges(c, NON_DECIMAL_DIGITS))
+}
+
 /// docutils' `utils.column_width`: wide characters count two columns,
 /// combining characters none.
 pub(crate) fn column_width(s: &str) -> usize {
@@ -121,6 +129,10 @@ mod tests {
         assert_eq!(decimal('\u{ff19}'), Some(9)); // fullwidth nine
         assert_eq!(decimal('\u{bd}'), None); // one half: numeric, not decimal
         assert_eq!(decimal('a'), None);
+        assert!(is_digit('\u{663}'));
+        assert!(is_digit('\u{b2}')); // superscript two
+        assert!(!is_digit('\u{bd}'));
+        assert!(!is_digit('x'));
     }
 
     #[test]

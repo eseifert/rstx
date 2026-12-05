@@ -11,7 +11,8 @@ dropping non-ASCII characters) and for the width of section titles
 expressions use Python's notion of word characters (``\\w``: ``str.isalnum``
 plus the underscore). Its messages quote values with ``repr``, which escapes
 the characters for which ``str.isprintable`` is false, and it converts text
-to numbers with ``int``, which accepts every Unicode decimal digit. Generating the
+to numbers with ``int``, which accepts every Unicode decimal digit (but not
+every character for which ``str.isdigit`` is true). Generating the
 tables from the same module makes rstx agree with docutils exactly for the
 Unicode version of the Python that runs this script.
 """
@@ -48,6 +49,7 @@ def main() -> None:
     unprintable = ranges(lambda c: not c.isascii() and not c.isprintable())
     zeros = [cp for cp in range(0x80, 0x110000)
              if not 0xD800 <= cp <= 0xDFFF and unicodedata.decimal(chr(cp), None) == 0]
+    digits = ranges(lambda c: c.isdigit() and unicodedata.decimal(c, None) is None)
     # int() relies on digits 0 to 9 being consecutive after each zero.
     assert all(unicodedata.decimal(chr(z + d), None) == d for z in zeros for d in range(10))
     assert all(any(0 <= cp - z <= 9 for z in zeros) for cp in range(0x80, 0x110000)
@@ -110,9 +112,17 @@ def main() -> None:
         "pub(crate) const DECIMAL_ZEROS: &[u32] = &[",
     ]
     lines += [f"    0x{z:x}," for z in zeros]
+    lines += [
+        "];",
+        "",
+        "/// Characters for which Python's `str.isdigit()` is true but that are not",
+        "/// decimal digits (superscripts, circled digits, ...), as inclusive ranges.",
+        "pub(crate) const NON_DECIMAL_DIGITS: &[(u32, u32)] = &[",
+    ]
+    lines += [f"    (0x{a:x}, 0x{b:x})," for a, b in digits]
     lines += ["];", ""]
     OUT.write_text("\n".join(lines), encoding="utf-8")
-    print(f"wrote {OUT}: {len(fold)} folds, {len(wide)} wide, {len(combining)} combining, {len(alnum)} alnum, {len(unprintable)} unprintable ranges, {len(zeros)} decimal zeros")
+    print(f"wrote {OUT}: {len(fold)} folds, {len(wide)} wide, {len(combining)} combining, {len(alnum)} alnum, {len(unprintable)} unprintable ranges, {len(zeros)} decimal zeros, {len(digits)} non-decimal digit ranges")
 
 
 if __name__ == "__main__":

@@ -169,6 +169,7 @@ pub(super) enum Kind {
     Sidebar,
     Table,
     Topic,
+    Unicode,
 }
 
 impl Kind {
@@ -205,6 +206,7 @@ impl Kind {
             "rubric" => Some(Kind::Rubric),
             "sidebar" => Some(Kind::Sidebar),
             "topic" => Some(Kind::Topic),
+            "unicode" => Some(Kind::Unicode),
             _ => None,
         }
     }
@@ -228,6 +230,7 @@ impl Kind {
             Kind::Rubric => &body::RUBRIC,
             Kind::Sidebar => &body::SIDEBAR,
             Kind::Topic => &body::TOPIC,
+            Kind::Unicode => &misc::UNICODE,
         }
     }
 }
@@ -495,6 +498,7 @@ impl<'s> Parser<'s, '_> {
             Kind::Rubric => Ok(self.rubric(m, call)),
             Kind::Sidebar => self.pseudo_section(m, call, NodeKind::Sidebar),
             Kind::Topic => self.pseudo_section(m, call, NodeKind::Topic),
+            Kind::Unicode => self.unicode_directive(m, call),
         }
     }
 

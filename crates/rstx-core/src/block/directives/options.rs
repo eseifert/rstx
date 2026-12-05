@@ -14,6 +14,8 @@ pub(in crate::block) enum Conv {
     Unchanged,
     /// `directives.unchanged_required`: the text, which must be given.
     UnchangedRequired,
+    /// `directives.flag`: no value.
+    Flag,
     /// `directives.class_option`: a list of ids made from the words.
     Class,
     /// `directives.length_or_unitless`: a CSS length or a number.
@@ -64,6 +66,12 @@ impl Conv {
             Conv::UnchangedRequired => value
                 .map(|v| OptValue::Str(v.to_owned()))
                 .ok_or_else(|| REQUIRED.to_owned()),
+            Conv::Flag => match value {
+                Some(v) if !crate::lines::py_strip(v).is_empty() => {
+                    Err(format!("no argument is allowed; \"{v}\" supplied"))
+                }
+                _ => Ok(OptValue::None),
+            },
             Conv::LengthOrUnitless => {
                 let value = value.ok_or_else(not_a_string)?;
                 get_measure(value, &[CSS3_LENGTH_UNITS, &[""]].concat()).map(OptValue::Str)
