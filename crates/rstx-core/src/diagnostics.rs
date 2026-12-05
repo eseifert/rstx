@@ -35,7 +35,11 @@ impl Level {
 }
 
 /// One problem found while parsing or transforming a document.
+///
+/// Most diagnostics also appear in the document tree as `system_message`
+/// nodes, as in docutils.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Diagnostic {
     /// Severity.
     pub level: Level,
@@ -43,4 +47,8 @@ pub struct Diagnostic {
     pub message: String,
     /// Where in the source the problem is.
     pub span: Span,
+    /// The 1-based line number docutils reports for the problem, if any.
+    /// Lines are counted like docutils does (see `str.splitlines()`), so this
+    /// can differ from a line computed from [`Diagnostic::span`].
+    pub line: Option<usize>,
 }

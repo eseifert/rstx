@@ -1,0 +1,640 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! Block-level parser: a port of docutils' `RSTStateMachine` and its states.
+//!
+//! docutils parses nested blocks (block quote contents, list items, ...) by
+//! running a nested state machine from inside a transition method, which is
+//! recursion. Here every state machine is a [`Machine`] on an explicit stack
+//! instead, so deeply nested input cannot overflow the call stack. A
+//! transition that needs a nested parse returns [`Outcome::Push`] with the
+//! child machine and a [`Resume`] continuation; when the child finishes, the
+//! continuation runs on the parent with the child's [`ChildResult`]. This
+//! keeps docutils' order of side effects, which matters for generated ids.
+//!
+//! Line offsets follow docutils: `line_offset` is relative to the machine's
+//! input and `-1` before the first line; "absolute" offsets count from the
+//! start of the document.
+
+mod body;
+mod text;
+
+use crate::diagnostics::Level;
+use crate::inline;
+use crate::lines::Line;
+use crate::options::ParseOptions;
+use crate::tree::{AttrValue, Document, NodeId, NodeKind, Span};
+
+/// Parses `lines` (the whole document) into `doc`.
+pub(crate) fn parse_document(doc: &mut Document, lines: Vec<Line<'_>>, opts: &ParseOptions) {
+    let len = lines.len();
+    let mut parser = Parser {
+        doc,
+        bufs: vec![lines],
+        stack: Vec::new(),
+        max_depth: opts.limits.max_nesting_depth as usize,
+        // Generous: docutils looks at each line a few times per nesting level.
+        step_budget: (len + 16).saturating_mul(64 + 16 * opts.limits.max_nesting_depth as usize),
+    };
+    let root = Machine::new(
+        Block {
+            buf: 0,
+            lo: 0,
+            hi: len,
+        },
+        0,
+        State::Body,
+        NodeId::ROOT,
+    );
+    parser.run(root);
+}
+
+/// The states of docutils' reStructuredText state machine.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum State {
+    /// Generic classifier of the first line of a block.
+    Body,
+    /// Second and subsequent definition list items.
+    DefinitionList,
+    /// Classifier of the second line of a text block.
+    Text,
+    /// Second line of a potential definition list item.
+    Definition,
+    /// Quoted (unindented) literal block.
+    QuotedLiteralBlock,
+}
+
+impl State {
+    /// The transitions tried, in order, for a line in this state.
+    fn transitions(self, quote_seen: bool) -> &'static [Trans] {
+        use Trans::{Blank, Indent, InitialQuoted, Quoted, Text, Underline};
+        match self {
+            State::Body | State::DefinitionList => &[Blank, Indent, Text],
+            State::Text | State::Definition => &[Blank, Indent, Underline, Text],
+            State::QuotedLiteralBlock if quote_seen => &[Quoted, Blank, Indent, Text],
+            State::QuotedLiteralBlock => &[Blank, Indent, InitialQuoted, Text],
+        }
+    }
+}
+
+/// Transition names, as in docutils.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Trans {
+    Blank,
+    Indent,
+    Underline,
+    Text,
+    InitialQuoted,
+    Quoted,
+}
+
+/// What a transition (or end-of-file handler) asks the driver to do next.
+enum Outcome<'s> {
+    /// Continue with the next line in the given state.
+    Next(State),
+    /// End this machine (docutils raises `EOFError`); the state's end-of-file
+    /// handler runs first.
+    Eof,
+    /// Run a nested machine, then `Resume` on this one.
+    Push(Box<Machine<'s>>, Resume<'s>),
+}
+
+/// Continuations: what a machine does after a nested machine finished.
+enum Resume<'s> {
+    /// `Body.block_quote`'s loop, after parsing one block quote's content.
+    BlockQuote(body::BlockQuoteLoop<'s>),
+    /// `Text.literal_block`, after a quoted literal block; then go to `next`.
+    QuotedLiteral { next: State },
+    /// `Text.indent`, after the first definition list item's definition.
+    DefinitionListFirst { list: NodeId, blank_finish: bool },
+    /// `Text.indent`, after the rest of the definition list.
+    DefinitionListRest,
+    /// `Definition.indent`, after a further item's definition.
+    DefinitionListItem { blank_finish: bool },
+}
+
+/// What a finished machine reports to its parent.
+#[derive(Debug, Clone, Copy)]
+struct ChildResult {
+    /// The child's final absolute line offset.
+    abs_line_offset: isize,
+    /// The child's `blank_finish` state.
+    blank_finish: bool,
+}
+
+/// A view of lines `lo..hi` of buffer `buf` (docutils' `StringList` slices).
+#[derive(Debug, Clone, Copy)]
+struct Block {
+    buf: usize,
+    lo: usize,
+    hi: usize,
+}
+
+impl Block {
+    fn len(self) -> usize {
+        self.hi.saturating_sub(self.lo)
+    }
+
+    fn is_empty(self) -> bool {
+        self.len() == 0
+    }
+
+    /// Lines `from..to` of this view (clamped).
+    fn slice(self, from: usize, to: usize) -> Block {
+        let lo = (self.lo + from).min(self.hi);
+        Block {
+            buf: self.buf,
+            lo,
+            hi: (self.lo + to).clamp(lo, self.hi),
+        }
+    }
+}
+
+/// One running state machine.
+struct Machine<'s> {
+    /// The machine's input lines.
+    input: Block,
+    /// Absolute line offset of the first input line.
+    input_offset: isize,
+    /// Current line, relative to the input; `-1` before the first.
+    line_offset: isize,
+    state: State,
+    /// The node new elements are appended to (docutils' `state_machine.node`).
+    node: NodeId,
+    /// Lines carried from one transition to the next.
+    context: Vec<Line<'s>>,
+    /// Restricts the next line to one transition (after a correction).
+    only: Option<Trans>,
+    /// docutils' per-state `blank_finish` of list-like states.
+    blank_finish: bool,
+    /// Set once the end-of-file handler ran: the machine ends afterwards.
+    ending: bool,
+    /// Continuation waiting for a child machine.
+    resume: Option<Resume<'s>>,
+    /// `QuotedLiteralBlock`: the quote character of the first line.
+    quote: Option<char>,
+    /// `QuotedLiteralBlock`: messages appended after the block.
+    messages: Vec<NodeId>,
+    /// `QuotedLiteralBlock`: absolute line number of the first quoted line.
+    initial_lineno: Option<isize>,
+}
+
+impl Machine<'_> {
+    fn new(input: Block, input_offset: isize, state: State, node: NodeId) -> Self {
+        Machine {
+            input,
+            input_offset,
+            line_offset: -1,
+            state,
+            node,
+            context: Vec::new(),
+            only: None,
+            blank_finish: true,
+            ending: false,
+            resume: None,
+            quote: None,
+            messages: Vec::new(),
+            initial_lineno: None,
+        }
+    }
+
+    /// Creates a nested machine (docutils' `nested_parse`) over `block`.
+    fn nested(block: Block, input_offset: isize, node: NodeId, state: State) -> Box<Self> {
+        Box::new(Machine::new(block, input_offset, state, node))
+    }
+
+    /// A nested machine over the rest of the input after the current line
+    /// (docutils' `nested_list_parse`).
+    fn nested_list(&self, node: NodeId, state: State, blank_finish: bool) -> Box<Self> {
+        let from = usize::try_from(self.line_offset + 1).unwrap_or(0);
+        let rest = self.input.slice(from, self.input.len());
+        let mut child = Machine::new(rest, self.abs_line_offset() + 1, state, node);
+        child.blank_finish = blank_finish;
+        Box::new(child)
+    }
+
+    /// `SpecializedBody.invalid_input`: not a member of the list-like
+    /// construct; back up so the parent machine can reassess the line.
+    fn invalid_input_body<'s>(&mut self) -> Outcome<'s> {
+        self.previous_line(1);
+        Outcome::Eof
+    }
+
+    fn previous_line(&mut self, n: isize) {
+        self.line_offset -= n;
+    }
+
+    /// Jumps to absolute line offset `abs` (ignoring jumps past the end, like
+    /// docutils' `RSTState.goto_line`).
+    fn goto_line(&mut self, abs: isize) {
+        self.line_offset = abs - self.input_offset;
+    }
+
+    fn abs_line_offset(&self) -> isize {
+        self.line_offset + self.input_offset
+    }
+
+    fn abs_line_number(&self) -> isize {
+        self.abs_line_offset() + 1
+    }
+}
+
+/// What the driver does with a machine after one step.
+enum Flow<'s> {
+    Continue,
+    Push(Box<Machine<'s>>),
+    Done,
+}
+
+struct Parser<'s, 'd> {
+    doc: &'d mut Document,
+    /// Line buffers: 0 is the document; nested blocks get their own.
+    bufs: Vec<Vec<Line<'s>>>,
+    /// Suspended parent machines (the running one is popped off).
+    stack: Vec<Machine<'s>>,
+    max_depth: usize,
+    /// Upper bound on steps, as a safety net against non-termination.
+    step_budget: usize,
+}
+
+impl<'s> Parser<'s, '_> {
+    /// Runs `root` and every machine it spawns to completion.
+    fn run(&mut self, root: Machine<'s>) {
+        self.stack.push(root);
+        let mut finished: Option<ChildResult> = None;
+        while let Some(mut m) = self.stack.pop() {
+            if self.doc.node_limit_hit() {
+                return;
+            }
+            if self.step_budget == 0 {
+                self.report_detached(
+                    Level::Severe,
+                    "Parser step limit reached; rest of the document ignored.",
+                    None,
+                );
+                return;
+            }
+            self.step_budget -= 1;
+            let outcome = match (finished.take(), m.resume.take()) {
+                (Some(result), Some(resume)) => self.resume(&mut m, resume, result),
+                _ => self.step(&mut m),
+            };
+            match self.apply(&mut m, outcome) {
+                Flow::Continue => self.stack.push(m),
+                Flow::Push(child) => {
+                    self.stack.push(m);
+                    self.stack.push(*child);
+                }
+                Flow::Done => {
+                    finished = Some(ChildResult {
+                        abs_line_offset: m.abs_line_offset(),
+                        blank_finish: m.blank_finish,
+                    });
+                }
+            }
+        }
+    }
+
+    /// Reads the next line and runs the matching transition.
+    fn step(&mut self, m: &mut Machine<'s>) -> Outcome<'s> {
+        if !self.next_line(m, 1) {
+            return Outcome::Eof;
+        }
+        let Some(line) = self.line(m) else {
+            return Outcome::Eof;
+        };
+        let only = m.only.take();
+        for &t in m.state.transitions(m.quote.is_some()) {
+            if only.is_some_and(|o| o != t) {
+                continue;
+            }
+            if matches(t, &line.text, m.quote) {
+                return self.dispatch(m, t, &line);
+            }
+        }
+        // docutils reports an internal error here; every state ends with an
+        // always-matching transition, so this is unreachable in practice.
+        Outcome::Eof
+    }
+
+    /// Applies an outcome to `m`; runs the end-of-file handler if it ends.
+    fn apply(&mut self, m: &mut Machine<'s>, mut outcome: Outcome<'s>) -> Flow<'s> {
+        loop {
+            match outcome {
+                Outcome::Push(child, resume) => {
+                    if self.stack.len() + 1 >= self.max_depth {
+                        let msg = format!(
+                            "Nesting depth limit ({}) exceeded; nested content ignored.",
+                            self.max_depth
+                        );
+                        if let Some(id) =
+                            self.report(m, Level::Severe, &msg, Some(m.abs_line_number()))
+                        {
+                            self.doc.append_child(child.node, id);
+                        }
+                        let result = ChildResult {
+                            abs_line_offset: child.input_offset - 1,
+                            blank_finish: child.blank_finish,
+                        };
+                        outcome = self.resume(m, resume, result);
+                        continue;
+                    }
+                    m.resume = Some(resume);
+                    return Flow::Push(child);
+                }
+                Outcome::Eof if !m.ending => {
+                    m.ending = true;
+                    outcome = self.eof(m);
+                }
+                _ if m.ending => return Flow::Done,
+                Outcome::Next(state) => {
+                    m.state = state;
+                    return Flow::Continue;
+                }
+                Outcome::Eof => return Flow::Done,
+            }
+        }
+    }
+
+    fn dispatch(&mut self, m: &mut Machine<'s>, t: Trans, line: &Line<'s>) -> Outcome<'s> {
+        match (m.state, t) {
+            (State::Body | State::DefinitionList, Trans::Blank) => Outcome::Next(m.state),
+            (State::Body, Trans::Indent) => self.body_indent(m),
+            (State::Body, Trans::Text) => {
+                m.context = vec![line.clone()];
+                Outcome::Next(State::Text)
+            }
+            (State::DefinitionList, Trans::Text) => {
+                m.context = vec![line.clone()];
+                Outcome::Next(State::Definition)
+            }
+            (State::DefinitionList, _) => m.invalid_input_body(),
+            (State::Text, Trans::Blank) => self.text_blank(m),
+            (State::Text, Trans::Indent) => self.text_indent(m),
+            (State::Text, _) => self.text_text(m),
+            (State::Definition, Trans::Indent) => self.definition_indent(m),
+            (State::Definition, _) => Outcome::Eof,
+            (State::QuotedLiteralBlock, _) => self.quoted_literal_transition(m, t, line),
+            (State::Body, _) => Outcome::Next(m.state),
+        }
+    }
+
+    /// The state's end-of-file handler.
+    fn eof(&mut self, m: &mut Machine<'s>) -> Outcome<'s> {
+        match m.state {
+            State::Text => self.text_eof(m),
+            State::Definition => {
+                // Not a definition: back up so the parent can reassess.
+                m.previous_line(2);
+                Outcome::Next(m.state)
+            }
+            State::QuotedLiteralBlock => self.quoted_literal_eof(m),
+            State::Body | State::DefinitionList => Outcome::Next(m.state),
+        }
+    }
+
+    fn resume(
+        &mut self,
+        m: &mut Machine<'s>,
+        resume: Resume<'s>,
+        child: ChildResult,
+    ) -> Outcome<'s> {
+        match resume {
+            Resume::BlockQuote(state) => self.block_quote_resume(m, state),
+            Resume::QuotedLiteral { next } => {
+                m.goto_line(child.abs_line_offset);
+                Outcome::Next(next)
+            }
+            Resume::DefinitionListFirst { list, blank_finish } => {
+                // `Text.indent`, continued: the rest of the definition list.
+                let child = m.nested_list(list, State::DefinitionList, blank_finish);
+                Outcome::Push(child, Resume::DefinitionListRest)
+            }
+            Resume::DefinitionListRest => {
+                m.goto_line(child.abs_line_offset);
+                if !child.blank_finish {
+                    self.unindent_warning(m, "Definition list");
+                }
+                Outcome::Next(State::Body)
+            }
+            Resume::DefinitionListItem { blank_finish } => {
+                m.blank_finish = blank_finish;
+                Outcome::Next(State::DefinitionList)
+            }
+        }
+    }
+
+    // ---- line access (docutils' StateMachine) ----
+
+    fn lines(&self, block: Block) -> &[Line<'s>] {
+        self.bufs
+            .get(block.buf)
+            .and_then(|b| b.get(block.lo..block.hi))
+            .unwrap_or_default()
+    }
+
+    /// The current line of `m`, if it is inside the input.
+    fn line(&self, m: &Machine<'s>) -> Option<Line<'s>> {
+        let i = usize::try_from(m.line_offset).ok()?;
+        self.lines(m.input).get(i).cloned()
+    }
+
+    /// Moves `n` lines forward; `false` at the end of the input.
+    fn next_line(&self, m: &mut Machine<'s>, n: isize) -> bool {
+        m.line_offset += n;
+        self.line(m).is_some()
+    }
+
+    /// Adds `lines` as a new buffer and returns a view of all of it.
+    fn add_buffer(&mut self, lines: Vec<Line<'s>>) -> Block {
+        let hi = lines.len();
+        self.bufs.push(lines);
+        Block {
+            buf: self.bufs.len() - 1,
+            lo: 0,
+            hi,
+        }
+    }
+
+    /// docutils' `StateMachineWS.get_indented()` (`first_indent` and
+    /// `block_indent` select `get_first_known_indented()` and
+    /// `get_known_indented()`). Returns the block, its indent, the absolute
+    /// offset of its first line and whether it ended with a blank line.
+    fn get_indented(
+        &mut self,
+        m: &mut Machine<'s>,
+        until_blank: bool,
+        block_indent: Option<usize>,
+        first_indent: Option<usize>,
+    ) -> (Block, usize, isize, bool) {
+        let mut offset = m.abs_line_offset();
+        let start = usize::try_from(m.line_offset).unwrap_or(0);
+        let ind = crate::lines::get_indented(
+            self.lines(m.input),
+            start,
+            until_blank,
+            true,
+            block_indent,
+            first_indent,
+        );
+        if !ind.lines.is_empty() || block_indent.is_some() || first_indent.is_some() {
+            // Advance to the last indented line.
+            self.next_line(m, ind.lines.len().cast_signed() - 1);
+        }
+        let mut lines = ind.lines;
+        let skip = lines.iter().take_while(|l| l.is_blank()).count();
+        lines.drain(..skip);
+        offset += skip.cast_signed();
+        (self.add_buffer(lines), ind.indent, offset, ind.blank_finish)
+    }
+
+    // ---- reporting ----
+
+    /// docutils' `get_source_and_line()` of the document's root machine,
+    /// which its reporter uses to fill in the `line` of a system message.
+    fn source_line(&self, current: &Machine<'s>, lineno: Option<isize>) -> Option<usize> {
+        let root_offset = self.stack.first().unwrap_or(current).line_offset;
+        let offset = lineno.map_or(root_offset, |l| l - 1);
+        let lines = self.bufs.first().map(Vec::as_slice).unwrap_or_default();
+        let n = lines.len().cast_signed();
+        // Python indexing: negative offsets count from the end.
+        let index = if offset < 0 { offset + n } else { offset };
+        if (0..n).contains(&index) {
+            let line = lines.get(usize::try_from(index).ok()?)?;
+            return Some(line.offset + 1);
+        }
+        if offset == n && n > 0 {
+            // "Just past the end": docutils looks up the line before.
+            let line = lines.last()?;
+            return Some(line.offset + 2);
+        }
+        None
+    }
+
+    /// Span of the source line with 1-based number `line`.
+    fn line_span(&self, line: Option<usize>) -> Span {
+        line.and_then(|l| self.bufs.first()?.get(l.checked_sub(1)?))
+            .map_or_else(Span::default, |l| Span::new(l.start, l.end))
+    }
+
+    /// A detached `system_message` for absolute line number `lineno` (or the
+    /// root machine's current line).
+    fn report(
+        &mut self,
+        m: &Machine<'s>,
+        level: Level,
+        message: &str,
+        lineno: Option<isize>,
+    ) -> Option<NodeId> {
+        let line = self.source_line(m, lineno);
+        self.doc
+            .system_message(level, message, line, self.line_span(line))
+    }
+
+    /// A `system_message` whose `line` is given directly (docutils: the
+    /// caller passes `source` and `line`, so no lookup happens).
+    fn report_at(&mut self, level: Level, message: &str, line: usize) -> Option<NodeId> {
+        self.doc
+            .system_message(level, message, Some(line), self.line_span(Some(line)))
+    }
+
+    /// A diagnostic that is not part of the tree.
+    fn report_detached(&mut self, level: Level, message: &str, line: Option<usize>) {
+        let _ = self
+            .doc
+            .system_message(level, message, line, self.line_span(line));
+    }
+
+    /// docutils' `unindent_warning`, appended to `m`'s node.
+    fn unindent_warning(&mut self, m: &Machine<'s>, what: &str) {
+        let msg = format!("{what} ends without a blank line; unexpected unindent.");
+        // The actual problem is one line below the current line.
+        if let Some(id) = self.report(m, Level::Warning, &msg, Some(m.abs_line_number() + 1)) {
+            self.doc.append_child(m.node, id);
+        }
+    }
+
+    // ---- node helpers ----
+
+    /// A detached element with optional text content (docutils'
+    /// `TextElement(rawsource, text)`: no text node for empty text).
+    fn text_element(&mut self, kind: NodeKind, text: &str, span: Span) -> Option<NodeId> {
+        let id = self.doc.new_node(kind, span)?;
+        // docutils' FixedTextElement subclasses preserve whitespace.
+        if matches!(
+            kind,
+            NodeKind::LiteralBlock
+                | NodeKind::DoctestBlock
+                | NodeKind::MathBlock
+                | NodeKind::Comment
+                | NodeKind::Address
+                | NodeKind::Raw
+        ) {
+            self.doc
+                .set_attr(id, "xml:space", AttrValue::Str("preserve".into()));
+        }
+        if !text.is_empty() {
+            self.doc.append_text(id, text.into(), span)?;
+        }
+        Some(id)
+    }
+
+    /// Parses inline markup of `text` into `parent`; returns system messages
+    /// the caller has to place. `line` is where problems are reported.
+    fn inline_text(
+        &mut self,
+        parent: NodeId,
+        text: &str,
+        span: Span,
+        line: Option<usize>,
+    ) -> Vec<NodeId> {
+        inline::parse(self.doc, parent, text, span, line)
+    }
+}
+
+/// Whether transition `t` matches `line` (docutils' transition patterns).
+fn matches(t: Trans, line: &str, quote: Option<char>) -> bool {
+    match t {
+        Trans::Blank => line.bytes().all(|b| b == b' '),
+        Trans::Indent => line.starts_with(' '),
+        Trans::Underline => is_line_marker(line),
+        Trans::Text => true,
+        Trans::InitialQuoted => line.chars().next().is_some_and(is_nonalphanum7bit),
+        Trans::Quoted => quote.is_some_and(|q| line.starts_with(q)),
+    }
+}
+
+/// docutils' `nonalphanum7bit`: printable 7-bit ASCII punctuation.
+fn is_nonalphanum7bit(c: char) -> bool {
+    c.is_ascii_punctuation()
+}
+
+/// docutils' `line` pattern: one punctuation character repeated, then
+/// optional spaces (a section adornment or transition marker).
+fn is_line_marker(line: &str) -> bool {
+    let trimmed = line.trim_end_matches(' ');
+    let mut chars = trimmed.chars();
+    chars
+        .next()
+        .is_some_and(|c| is_nonalphanum7bit(c) && chars.all(|d| d == c))
+}
+
+/// Joins line texts with `\n` (Python `'\n'.join(lines)`).
+fn join_lines(lines: &[Line<'_>]) -> String {
+    let mut text = String::new();
+    for (i, line) in lines.iter().enumerate() {
+        if i > 0 {
+            text.push('\n');
+        }
+        text.push_str(&line.text);
+    }
+    text
+}
+
+/// Span covering `lines`.
+fn lines_span(lines: &[Line<'_>]) -> Span {
+    match (lines.first(), lines.last()) {
+        (Some(first), Some(last)) => Span::new(first.start, last.end.max(first.start)),
+        _ => Span::default(),
+    }
+}

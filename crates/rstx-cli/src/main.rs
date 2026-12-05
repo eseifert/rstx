@@ -67,7 +67,7 @@ fn run(cmd: &str, path: &str) -> Result<ExitCode, Box<dyn std::error::Error>> {
     }
     let mut worst = None;
     for d in doc.diagnostics() {
-        let (line, _) = doc.line_col(d.span.start);
+        let line = d.line.unwrap_or_else(|| doc.line_col(d.span.start).0);
         eprintln!(
             "{}:{line}: ({}/{}) {}",
             opts.source_name,

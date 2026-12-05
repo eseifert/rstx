@@ -3,24 +3,28 @@
 
 //! Inline markup parser.
 //!
-//! **Placeholder.** It emits the block's text as one text node. The real
-//! parser will be a single pass implementing docutils' inline markup
-//! recognition rules: start-string and end-string context, backslash escapes,
-//! interpreted text and roles, references, and substitution references.
+//! **Placeholder.** It emits the text as one text node. The real parser will
+//! be a single pass implementing docutils' inline markup recognition rules:
+//! start-string and end-string context, backslash escapes, interpreted text
+//! and roles, references, and substitution references.
 
-use crate::lines::Line;
 use crate::tree::{Document, NodeId, Span};
 
-/// Parses the text of `lines` and appends the result to `parent`.
-pub(crate) fn parse_text(doc: &mut Document, parent: NodeId, lines: &[Line<'_>]) -> Option<()> {
-    let (first, last) = (lines.first()?, lines.last()?);
-    let mut text = String::with_capacity(last.end.saturating_sub(first.start));
-    for (i, line) in lines.iter().enumerate() {
-        if i > 0 {
-            text.push('\n');
-        }
-        text.push_str(&line.text);
+/// Parses the inline markup of `text` and appends the result to `parent`.
+///
+/// `line` is the line number to report problems at. Like docutils' inliner,
+/// this returns the system messages it creates instead of placing them; the
+/// caller attaches them where docutils does.
+pub(crate) fn parse(
+    doc: &mut Document,
+    parent: NodeId,
+    text: &str,
+    span: Span,
+    line: Option<usize>,
+) -> Vec<NodeId> {
+    let _ = line;
+    if !text.is_empty() {
+        let _ = doc.append_text(parent, text.into(), span);
     }
-    doc.append_text(parent, text, Span::new(first.start, last.end))?;
-    Some(())
+    Vec::new()
 }

@@ -19,17 +19,166 @@ use std::borrow::Cow;
 pub(crate) struct Line<'a> {
     /// The normalised text (tabs expanded, trailing whitespace removed).
     pub(crate) text: Cow<'a, str>,
-    /// Byte offset of the line's first character in the source.
+    /// Byte offset of the line's first character in the source. After
+    /// [`Line::skip_chars`] on a line whose whitespace was normalised, this
+    /// is the start of the original line (an approximation).
     pub(crate) start: usize,
     /// Byte offset just past the line's last non-whitespace character.
     pub(crate) end: usize,
+    /// 0-based index of the source line (docutils' line offset).
+    pub(crate) offset: usize,
 }
 
-impl Line<'_> {
-    /// `true` if the line is empty after normalisation.
+impl<'a> Line<'a> {
+    /// `true` if the line contains only whitespace (Python `not line.strip()`).
     pub(crate) fn is_blank(&self) -> bool {
-        self.text.is_empty()
+        self.text.chars().all(py_isspace)
     }
+
+    /// The line without its first `n` characters (Python `line[n:]`).
+    pub(crate) fn skip_chars(&self, n: usize) -> Line<'a> {
+        let cut = char_offset(&self.text, n);
+        let text = match &self.text {
+            Cow::Borrowed(s) => Cow::Borrowed(s.get(cut..).unwrap_or_default()),
+            Cow::Owned(s) => Cow::Owned(s.get(cut..).unwrap_or_default().to_owned()),
+        };
+        let start = match self.text {
+            Cow::Borrowed(_) => (self.start + cut).min(self.end),
+            Cow::Owned(_) => self.start,
+        };
+        Line {
+            text,
+            start,
+            end: self.end,
+            offset: self.offset,
+        }
+    }
+}
+
+/// Byte offset of character `n` of `s`, or `s.len()` if `s` is shorter.
+pub(crate) fn char_offset(s: &str, n: usize) -> usize {
+    if s.is_ascii() {
+        n.min(s.len())
+    } else {
+        s.char_indices().nth(n).map_or(s.len(), |(i, _)| i)
+    }
+}
+
+/// Number of characters in `s` (Python `len(s)`).
+pub(crate) fn char_len(s: &str) -> usize {
+    if s.is_ascii() {
+        s.len()
+    } else {
+        s.chars().count()
+    }
+}
+
+/// Python's `str.lstrip()`.
+pub(crate) fn py_lstrip(s: &str) -> &str {
+    s.trim_start_matches(py_isspace)
+}
+
+/// Python's `str.strip()`.
+pub(crate) fn py_strip(s: &str) -> &str {
+    s.trim_matches(py_isspace)
+}
+
+/// An indented block taken from a list of lines (see [`get_indented`]).
+#[derive(Debug)]
+pub(crate) struct Indented<'a> {
+    /// The lines, with the common indentation removed.
+    pub(crate) lines: Vec<Line<'a>>,
+    /// The indentation that was removed.
+    pub(crate) indent: usize,
+    /// Whether the block ended with a blank line or at the end of input.
+    pub(crate) blank_finish: bool,
+}
+
+/// docutils' `StringList.get_indented()`: collects the lines from `start` up
+/// to (not including) the first line that is not indented, or that is
+/// indented less than `block_indent`, and removes the common indentation.
+///
+/// `first_indent` is the indentation of the first line if it is known (for
+/// example after a list bullet); it is removed from the first line only.
+pub(crate) fn get_indented<'a>(
+    data: &[Line<'a>],
+    start: usize,
+    until_blank: bool,
+    strip_indent: bool,
+    block_indent: Option<usize>,
+    first_indent: Option<usize>,
+) -> Indented<'a> {
+    let mut indent = block_indent;
+    let first_indent = first_indent.or(block_indent);
+    let mut end = start + usize::from(first_indent.is_some());
+    let blank_finish = loop {
+        let Some(line) = data.get(end) else {
+            break true; // block ends at the end of the lines
+        };
+        let text = &*line.text;
+        let insufficient = block_indent.is_some_and(|n| {
+            !py_strip(text.get(..char_offset(text, n)).unwrap_or_default()).is_empty()
+        });
+        if !text.is_empty() && (!text.starts_with(' ') || insufficient) {
+            // Finished properly only if the last indented line is blank.
+            break end > start && data.get(end - 1).is_some_and(Line::is_blank);
+        }
+        let stripped = py_lstrip(text);
+        if stripped.is_empty() {
+            if until_blank {
+                break true;
+            }
+        } else if block_indent.is_none() {
+            let line_indent = char_len(text) - char_len(stripped);
+            indent = Some(indent.map_or(line_indent, |i| i.min(line_indent)));
+        }
+        end += 1;
+    };
+    let mut lines: Vec<Line<'a>> = data
+        .get(start.min(data.len())..end.min(data.len()))
+        .unwrap_or_default()
+        .to_vec();
+    if let (Some(n), Some(first)) = (first_indent, lines.first_mut()) {
+        *first = first.skip_chars(n);
+    }
+    let indent = indent.unwrap_or(0);
+    if indent > 0 && strip_indent {
+        trim_left(&mut lines, indent, usize::from(first_indent.is_some()));
+    }
+    Indented {
+        lines,
+        indent,
+        blank_finish,
+    }
+}
+
+/// docutils' `StringList.trim_left()`: removes `n` characters from the
+/// start of every line from index `from` on.
+pub(crate) fn trim_left(lines: &mut [Line<'_>], n: usize, from: usize) {
+    for line in lines.iter_mut().skip(from) {
+        *line = line.skip_chars(n);
+    }
+}
+
+/// docutils' `StringList.get_text_block()`: the number of lines from `start`
+/// up to the next blank line. With `flush_left`, an indented line ends the
+/// block early and is reported as `Err` with the length up to it.
+pub(crate) fn get_text_block(
+    data: &[Line<'_>],
+    start: usize,
+    flush_left: bool,
+) -> Result<usize, usize> {
+    let mut end = start;
+    while let Some(line) = data.get(end) {
+        if line.is_blank() {
+            break;
+        }
+        if flush_left && line.text.starts_with(' ') {
+            return Err(end - start);
+        }
+        end += 1;
+    }
+    Ok(end.saturating_sub(start))
 }
 
 /// Python's `str.isspace()` for a single character.
@@ -92,17 +241,17 @@ pub(crate) fn split_lines(src: &str, start: usize, tab_width: u32) -> Vec<Line<'
             i += 1;
             continue;
         }
-        lines.push(make_line(src, start, i, tab_width));
+        lines.push(make_line(src, start, i, tab_width, lines.len()));
         i += t;
         start = i;
     }
     if start < bytes.len() {
-        lines.push(make_line(src, start, bytes.len(), tab_width));
+        lines.push(make_line(src, start, bytes.len(), tab_width, lines.len()));
     }
     lines
 }
 
-fn make_line(src: &str, start: usize, end: usize, tab_width: u32) -> Line<'_> {
+fn make_line(src: &str, start: usize, end: usize, tab_width: u32, offset: usize) -> Line<'_> {
     // `start` and `end` are always on character boundaries: they are either the
     // ends of the string or next to an ASCII byte / a complete terminator.
     let raw = src.get(start..end).unwrap_or_default();
@@ -115,7 +264,12 @@ fn make_line(src: &str, start: usize, end: usize, tab_width: u32) -> Line<'_> {
     } else {
         Cow::Borrowed(trimmed)
     };
-    Line { text, start, end }
+    Line {
+        text,
+        start,
+        end,
+        offset,
+    }
 }
 
 /// Converts vertical tabs and form feeds to spaces and expands tabs, counting
@@ -178,6 +332,69 @@ mod tests {
         assert_eq!(texts("a\u{0c}b"), ["a b"]);
         assert_eq!(texts("trailing \t\u{a0}\u{3000}"), ["trailing"]);
         assert_eq!(texts("\u{feff}bom"), ["\u{feff}bom"]);
+    }
+
+    fn block(
+        src: &str,
+        start: usize,
+        block_indent: Option<usize>,
+        first: Option<usize>,
+    ) -> (Vec<String>, usize, bool) {
+        let lines = split_lines(src, 0, 8);
+        let ind = get_indented(&lines, start, false, true, block_indent, first);
+        let texts = ind.lines.iter().map(|l| l.text.to_string()).collect();
+        (texts, ind.indent, ind.blank_finish)
+    }
+
+    #[test]
+    fn indented_blocks() {
+        // Unknown indent: the minimum is removed; ends at an unindented line.
+        assert_eq!(
+            block("  a\n    b\n\n  c\nd\n", 0, None, None),
+            (
+                vec!["a".into(), "  b".into(), String::new(), "c".into()],
+                2,
+                false
+            )
+        );
+        // A trailing blank line before the unindented line is a blank finish.
+        assert_eq!(
+            block("  a\n\nd\n", 0, None, None),
+            (vec!["a".into(), String::new()], 2, true)
+        );
+        // Known first indent (after a list marker): the first line is cut.
+        assert_eq!(
+            block("- a\n  b\n", 0, None, Some(2)),
+            (vec!["a".into(), "b".into()], 2, true)
+        );
+        // Known block indent: a less indented line ends the block.
+        assert_eq!(
+            block("1. a\n   b\n  c\n", 0, Some(3), None),
+            (vec!["a".into(), "b".into()], 3, false)
+        );
+        // Non-ASCII indentation characters count as one column each.
+        assert_eq!(
+            block(" \u{a0}x\n", 0, None, None),
+            (vec!["x".into()], 2, true)
+        );
+    }
+
+    #[test]
+    fn text_blocks() {
+        let lines = split_lines("a\nb\n  c\n\nd", 0, 8);
+        assert_eq!(get_text_block(&lines, 0, false), Ok(3));
+        assert_eq!(get_text_block(&lines, 0, true), Err(2));
+        assert_eq!(get_text_block(&lines, 4, true), Ok(1));
+        assert_eq!(get_text_block(&lines, 9, true), Ok(0));
+    }
+
+    #[test]
+    fn skip_chars_keeps_spans() {
+        let lines = split_lines("  äb\n\tc", 0, 8);
+        let l = lines[0].skip_chars(3);
+        assert_eq!((&*l.text, l.start, l.end), ("b", 4, 5));
+        let l = lines[1].skip_chars(8);
+        assert_eq!((&*l.text, l.start, l.offset), ("c", 6, 1));
     }
 
     #[test]

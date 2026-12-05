@@ -274,6 +274,7 @@ pub struct Document {
     diagnostics: Vec<Diagnostic>,
     max_nodes: u32,
     node_limit_hit: bool,
+    source_name: String,
 }
 
 impl Document {
@@ -307,6 +308,7 @@ impl Document {
             diagnostics: Vec::new(),
             max_nodes: max_nodes.max(1),
             node_limit_hit: false,
+            source_name: source_name.into(),
         }
     }
 
@@ -361,11 +363,12 @@ impl Document {
 
     // ---- building (crate-internal) ----
 
-    /// Adds a node as the last child of `parent`.
+    /// Creates a node that is not attached to the tree yet (see
+    /// [`Document::append_child`]).
     ///
     /// Returns `None` once the node limit is reached; the first time that
     /// happens a severe diagnostic is recorded.
-    pub(crate) fn append(&mut self, parent: NodeId, kind: NodeKind, span: Span) -> Option<NodeId> {
+    pub(crate) fn new_node(&mut self, kind: NodeKind, span: Span) -> Option<NodeId> {
         if self.nodes.len() >= self.max_nodes as usize {
             if !self.node_limit_hit {
                 self.node_limit_hit = true;
@@ -376,15 +379,15 @@ impl Document {
                         self.max_nodes
                     ),
                     span,
+                    line: None,
                 });
             }
             return None;
         }
         let id = NodeId(u32::try_from(self.nodes.len()).ok()?);
-        let prev_last = self.nodes.get(parent.index())?.last_child;
         self.nodes.push(Node {
             kind,
-            parent: Some(parent),
+            parent: None,
             first_child: None,
             last_child: None,
             next_sibling: None,
@@ -392,16 +395,43 @@ impl Document {
             text: None,
             attrs: Vec::new(),
         });
+        Some(id)
+    }
+
+    /// Adds a node as the last child of `parent`.
+    ///
+    /// Returns `None` once the node limit is reached (see [`Document::new_node`]).
+    pub(crate) fn append(&mut self, parent: NodeId, kind: NodeKind, span: Span) -> Option<NodeId> {
+        let id = self.new_node(kind, span)?;
+        self.append_child(parent, id);
+        Some(id)
+    }
+
+    /// Attaches the detached node `child` as the last child of `parent`.
+    ///
+    /// Does nothing if `child` is the root, already has a parent, or either id
+    /// is invalid.
+    pub(crate) fn append_child(&mut self, parent: NodeId, child: NodeId) {
+        if child == NodeId::ROOT
+            || parent == child
+            || self.get(parent).is_none()
+            || self.get(child).is_none_or(|c| c.parent.is_some())
+        {
+            return;
+        }
+        let prev_last = self.nodes.get(parent.index()).and_then(|p| p.last_child);
         if let Some(prev) = prev_last.and_then(|p| self.nodes.get_mut(p.index())) {
-            prev.next_sibling = Some(id);
+            prev.next_sibling = Some(child);
         }
         if let Some(p) = self.nodes.get_mut(parent.index()) {
             if p.first_child.is_none() {
-                p.first_child = Some(id);
+                p.first_child = Some(child);
             }
-            p.last_child = Some(id);
+            p.last_child = Some(child);
         }
-        Some(id)
+        if let Some(c) = self.nodes.get_mut(child.index()) {
+            c.parent = Some(parent);
+        }
     }
 
     /// Adds a text node as the last child of `parent`.
@@ -418,14 +448,74 @@ impl Document {
         Some(id)
     }
 
-    /// Records a diagnostic.
-    #[allow(dead_code)] // Used once the block parser reports problems.
-    pub(crate) fn report(&mut self, level: Level, message: impl Into<String>, span: Span) {
+    /// Detaches all children of `id` and returns them in order.
+    pub(crate) fn take_children(&mut self, id: NodeId) -> Vec<NodeId> {
+        let children: Vec<NodeId> = self.children(id).collect();
+        for c in &children {
+            if let Some(n) = self.nodes.get_mut(c.index()) {
+                n.parent = None;
+                n.next_sibling = None;
+            }
+        }
+        if let Some(n) = self.nodes.get_mut(id.index()) {
+            n.first_child = None;
+            n.last_child = None;
+        }
+        children
+    }
+
+    /// Sets attribute `name` of `id`, replacing an existing value.
+    pub(crate) fn set_attr(&mut self, id: NodeId, name: &str, value: AttrValue) {
+        let Some(node) = self.nodes.get_mut(id.index()) else {
+            return;
+        };
+        if let Some(attr) = node.attrs.iter_mut().find(|a| a.name == name) {
+            attr.value = value;
+        } else {
+            node.attrs.push(Attr {
+                name: name.into(),
+                value,
+            });
+        }
+    }
+
+    /// Creates a detached `system_message` node like docutils'
+    /// `Reporter.system_message()`: attributes `level`, `type`, `source` and
+    /// (if known) `line`, and a paragraph child with `message`. Also records
+    /// the message as a [`Diagnostic`].
+    pub(crate) fn system_message(
+        &mut self,
+        level: Level,
+        message: &str,
+        line: Option<usize>,
+        span: Span,
+    ) -> Option<NodeId> {
+        let msg = self.new_node(NodeKind::SystemMessage, span)?;
+        self.set_attr(msg, "level", AttrValue::Int(level as i64));
+        self.set_attr(msg, "type", AttrValue::Str(level.as_str().into()));
+        let source = self.source_name.clone();
+        self.set_attr(msg, "source", AttrValue::Str(source));
+        if let Some(line) = line {
+            self.set_attr(
+                msg,
+                "line",
+                AttrValue::Int(i64::try_from(line).unwrap_or(i64::MAX)),
+            );
+        }
+        let para = self.append(msg, NodeKind::Paragraph, span)?;
+        self.append_text(para, message.into(), span)?;
         self.diagnostics.push(Diagnostic {
             level,
             message: message.into(),
             span,
+            line,
         });
+        Some(msg)
+    }
+
+    /// `true` once [`Limits::max_nodes`](crate::Limits::max_nodes) was hit.
+    pub(crate) fn node_limit_hit(&self) -> bool {
+        self.node_limit_hit
     }
 }
 
