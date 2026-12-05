@@ -364,6 +364,12 @@ impl<'s> Parser<'s, '_> {
             let nodes = self.text_element(NodeKind::Comment, "", span);
             return (nodes.into_iter().collect(), true);
         }
+        if next_blank && rest.starts_with("end of inclusion from \"") {
+            // The end of a file `include` inserted (or a comment that looks
+            // like it, as in docutils).
+            self.include_log.pop();
+            return (Vec::new(), true);
+        }
         let (block, _, _, blank_finish) = self.get_indented(m, false, None, Some(marker_end));
         let lines = self.lines(block);
         let len = lines.len() - lines.iter().rev().take_while(|l| l.is_blank()).count();

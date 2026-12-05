@@ -4,7 +4,7 @@
 //! Reading files for directives, through the host's file resolver.
 
 use super::{Call, OptValue};
-use crate::block::Parser;
+use crate::block::{Machine, Parser};
 use crate::host::{FileError, FileRequest, adapt_path};
 
 /// Why a directive could not read its file.
@@ -37,13 +37,19 @@ impl ReadError {
     }
 }
 
-impl Parser<'_, '_> {
+impl<'s> Parser<'s, '_> {
     /// Reads the file `path` (as the directive gives it) through the host's
     /// resolver and decodes it with the `encoding` option (UTF-8 by
-    /// default), as Python reads a text file. Returns the adapted path in
-    /// either case.
-    pub(super) fn read_file(&self, call: &Call, path: &str) -> (String, Result<String, ReadError>) {
-        let path = adapt_path(path, &self.opts.source_name);
+    /// default), as Python reads a text file. The path is relative to the
+    /// directory of the source of `m`'s current line. Returns the adapted
+    /// path in either case.
+    pub(super) fn read_file(
+        &self,
+        m: &Machine<'s>,
+        call: &Call,
+        path: &str,
+    ) -> (String, Result<String, ReadError>) {
+        let path = adapt_path(path, &self.current_source(m));
         let Some(resolver) = self.host.files else {
             let error = FileError::Other("no file resolver is available".into());
             return (path, Err(ReadError::File(error)));

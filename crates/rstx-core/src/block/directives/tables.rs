@@ -230,7 +230,7 @@ impl<'s> Parser<'s, '_> {
                 ),
             )
         } else if let Some(OptValue::Str(file)) = file {
-            let (path, text) = self.read_file(call, file);
+            let (path, text) = self.read_file(m, call, file);
             match text {
                 Ok(text) => {
                     let lines = crate::py::splitlines(&text);

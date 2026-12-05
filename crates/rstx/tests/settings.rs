@@ -183,6 +183,71 @@ const INCLUDES_EXPECTED: &str = r#"<document source="<string>">
                :file: missing.csv
 "#;
 
+/// Included reStructuredText, nested and circular.
+const INSERTIONS: &str = r"Para.
+
+   .. include:: part.rst
+
+   Quote *bad after.
+
+.. include:: bad.rst
+
+* .. include:: circ.rst
+
+Last *bad.
+";
+
+/// docutils' output for [`INSERTIONS`], with the files of
+/// [`file_insertion`].
+const INSERTIONS_EXPECTED: &str = r#"<document source="<string>">
+    <paragraph>
+        Para.
+    <block_quote>
+        <paragraph>
+            Included 
+            <emphasis>
+                para
+            .
+        <bullet_list bullet="-">
+            <list_item>
+                <paragraph>
+                    inc item
+        <paragraph>
+            Quote 
+            <problematic ids="problematic-1" refid="system-message-1">
+                *
+            bad after.
+        <system_message backrefs="problematic-1" ids="system-message-1" level="2" line="5" source="<string>" type="WARNING">
+            <paragraph>
+                Inline emphasis start-string without end-string.
+    <paragraph>
+        Bad 
+        <problematic ids="problematic-2" refid="system-message-2">
+            *
+        x
+    <system_message backrefs="problematic-2" ids="system-message-2" level="2" line="1" source="bad.rst" type="WARNING">
+        <paragraph>
+            Inline emphasis start-string without end-string.
+    <bullet_list bullet="*">
+        <list_item>
+            <system_message level="2" line="1" source="circ.rst" type="WARNING">
+                <paragraph>
+                    circular inclusion in "include" directive:
+                    circ.rst
+                    > circ.rst
+                    > <string>
+                <literal_block xml:space="preserve">
+                    .. include:: circ.rst
+    <paragraph>
+        Last 
+        <problematic ids="problematic-3" refid="system-message-3">
+            *
+        bad.
+    <system_message backrefs="problematic-3" ids="system-message-3" level="2" line="11" source="<string>" type="WARNING">
+        <paragraph>
+            Inline emphasis start-string without end-string.
+"#;
+
 /// A resolver serving files from memory.
 struct Files(&'static [(&'static str, &'static [u8])]);
 
@@ -207,9 +272,28 @@ fn file_insertion() {
         ("data.csv", b"a, \"b c\"\n1, 2\n"),
         ("raw.html", b"<b>raw</b>\n"),
         ("latin.txt", b"caf\xe9\n"),
+        ("part.rst", b"Included *para*.\n\n- inc item\n"),
+        ("bad.rst", b"Bad *x\n"),
+        ("circ.rst", b".. include:: circ.rst\n"),
     ]);
     let mut host = Host::default();
     host.files = Some(&files);
     let doc = parse_with(INCLUDES, &opts, &host).unwrap();
     assert_eq!(pseudoxml::to_string(&doc), INCLUDES_EXPECTED);
+    let doc = parse_with(INSERTIONS, &opts, &host).unwrap();
+    assert_eq!(pseudoxml::to_string(&doc), INSERTIONS_EXPECTED);
+    let sources: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| (d.source.as_deref(), d.line))
+        .collect();
+    assert_eq!(
+        sources,
+        [
+            (None, Some(5)),
+            (Some("bad.rst"), Some(1)),
+            (Some("circ.rst"), Some(1)),
+            (None, Some(11))
+        ]
+    );
 }

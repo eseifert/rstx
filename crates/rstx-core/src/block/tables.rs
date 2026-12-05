@@ -120,7 +120,8 @@ impl<'s> Parser<'s, '_> {
         mut pending: PendingCells,
     ) -> Outcome<'s> {
         if let Some((entry, block, offset)) = pending.cells.pop() {
-            let child = Machine::nested(block, offset, entry, State::Body);
+            let mut child = Machine::nested(block, offset, entry, State::Body);
+            child.connected = false;
             return Outcome::Push(child, Resume::TableCells(pending));
         }
         let (nodelist, blank_finish) = match pending.then {

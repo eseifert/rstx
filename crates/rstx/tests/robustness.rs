@@ -115,3 +115,40 @@ fn hostile_inline_markup_is_linear() {
         );
     }
 }
+
+/// Files that include the next one many times over: `f0.rst` includes
+/// `f1.rst` 50 times, and so on, which would be 50^8 inclusions.
+struct IncludeBomb;
+
+impl rstx::FileResolver for IncludeBomb {
+    fn read(&self, request: &rstx::FileRequest<'_>) -> Result<Vec<u8>, rstx::FileError> {
+        let n: u32 = request
+            .path
+            .trim_start_matches('f')
+            .trim_end_matches(".rst")
+            .parse()
+            .map_err(|_| rstx::FileError::NotFound)?;
+        Ok(format!(".. include:: f{}.rst\n\n", n + 1)
+            .repeat(50)
+            .into_bytes())
+    }
+}
+
+#[test]
+fn include_bombs_are_bounded() {
+    let mut opts = ParseOptions::default();
+    opts.file_insertion_enabled = true;
+    // The work allowed scales with the input size limit; a smaller one keeps
+    // the test fast.
+    opts.limits.max_input_bytes = 4 << 20;
+    let mut host = rstx::Host::default();
+    host.files = Some(&IncludeBomb);
+    let start = std::time::Instant::now();
+    let doc = rstx::parse_with(".. include:: f0.rst\n", &opts, &host).unwrap();
+    assert!(start.elapsed().as_secs() < 10, "took {:?}", start.elapsed());
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.message.contains("exceed the resource limits"))
+    );
+}

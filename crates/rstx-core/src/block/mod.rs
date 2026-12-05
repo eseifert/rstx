@@ -54,6 +54,11 @@ pub(crate) fn parse_document(
         // Generous: docutils looks at each line a few times per nesting level.
         title_styles: Vec::new(),
         line_indents: std::collections::HashMap::new(),
+        include_log: Vec::new(),
+        included_bytes: 0,
+        insert_budget: opts.limits.max_input_bytes / 16,
+        // Inserted lines get internal line offsets after the document's.
+        next_line_offset: len + LINE_OFFSET_GAP,
         step_budget: (len + 16).saturating_mul(64 + 16 * opts.limits.max_nesting_depth as usize),
         inline: inline::Context {
             raw_enabled: opts.raw_enabled,
@@ -301,6 +306,10 @@ struct Machine<'s> {
     initial_lineno: Option<isize>,
     /// `EnumeratedList`: the list's format and last ordinal.
     enum_state: Option<lists::EnumState>,
+    /// Whether lines inserted into the input are also inserted into the
+    /// parent's input (docutils: the input `StringList` has a parent; table
+    /// cells and substitution definitions are disconnected).
+    connected: bool,
 }
 
 impl Machine<'_> {
@@ -321,6 +330,7 @@ impl Machine<'_> {
             messages: Vec::new(),
             initial_lineno: None,
             enum_state: None,
+            connected: true,
         }
     }
 
@@ -397,7 +407,26 @@ struct Parser<'s, 'd> {
     step_budget: usize,
     /// The inline parser's document-wide state.
     inline: inline::Context,
+    /// docutils' `document.include_log`: the files being included, with
+    /// their clipping options, the document first.
+    include_log: Vec<(String, IncludeClip)>,
+    /// The internal line offset for the next inserted lines.
+    next_line_offset: usize,
+    /// The size of the text `include` inserted so far, which counts against
+    /// `Limits::max_input_bytes`.
+    included_bytes: usize,
+    /// How many more lines inserting input may copy: each insertion copies
+    /// the inputs of the machines that see the lines.
+    insert_budget: usize,
 }
+
+/// The clipping options of an `include` directive: `start-line`,
+/// `end-line`, `start-after` and `end-before`.
+type IncludeClip = (Option<i64>, Option<i64>, Option<String>, Option<String>);
+
+/// The gap between the internal line offsets of inserted runs of lines, so
+/// that line numbers computed relative to a line stay in its run.
+pub(super) const LINE_OFFSET_GAP: usize = 16;
 
 impl<'s> Parser<'s, '_> {
     /// Runs `root` and every machine it spawns to completion.
@@ -755,10 +784,71 @@ impl<'s> Parser<'s, '_> {
     /// which its reporter uses to fill in the `line` of a system message:
     /// for absolute line number `lineno`, or the root machine's current line.
     fn source_line(&self, current: &Machine<'s>, lineno: Option<isize>) -> Option<usize> {
+        // The root machine's input contains the lines `include` inserted.
         let root = self.stack.first().unwrap_or(current);
-        let offset = lineno.map_or(root.line_offset, |l| l - 1);
-        let lines = self.bufs.first().map(Vec::as_slice).unwrap_or_default();
-        info_line(lines, offset)
+        let offset = lineno.map_or(root.abs_line_offset(), |l| l - 1);
+        info_line(self.lines(root.input), offset)
+    }
+
+    /// docutils' `state_machine.insert_input`: inserts `lines` after the
+    /// current line of `m`. docutils inserts them into the parent's input
+    /// too, up to the root, unless an input is disconnected (table cells,
+    /// substitution definitions). A parent skips them when its child is done
+    /// (`nested_parse`) or jumps to where the child ended (`nested_list_parse`),
+    /// so each parent's current line moves past them.
+    ///
+    /// `false` if this would copy more lines than the budget allows.
+    fn insert_input(&mut self, m: &mut Machine<'s>, lines: &[Line<'s>]) -> bool {
+        let mut cost = m.input.len() + lines.len();
+        let mut connected = m.connected;
+        for parent in self.stack.iter().rev() {
+            if !connected {
+                break;
+            }
+            cost += parent.input.len() + lines.len();
+            connected = parent.connected;
+        }
+        let Some(rest) = self.insert_budget.checked_sub(cost) else {
+            return false;
+        };
+        self.insert_budget = rest;
+        let at = m.abs_line_offset() + 1;
+        m.input = self.with_inserted(m.input, at - m.input_offset, lines);
+        let count = lines.len().cast_signed();
+        let mut connected = m.connected;
+        for i in (0..self.stack.len()).rev() {
+            let Some(parent) = self.stack.get(i).filter(|_| connected) else {
+                break;
+            };
+            let (block, offset) = (parent.input, parent.input_offset);
+            let input = self.with_inserted(block, at - offset, lines);
+            if let Some(parent) = self.stack.get_mut(i) {
+                parent.input = input;
+                parent.line_offset += count;
+                connected = parent.connected;
+            }
+        }
+        // Keep the step budget proportional to the input.
+        self.step_budget = self.step_budget.saturating_add(lines.len() * 64);
+        true
+    }
+
+    /// A copy of `block` with `lines` inserted at index `at` (clamped).
+    fn with_inserted(&mut self, block: Block, at: isize, lines: &[Line<'s>]) -> Block {
+        let mut all = self.lines(block).to_vec();
+        let index = usize::try_from(at).unwrap_or(0).min(all.len());
+        all.splice(index..index, lines.iter().cloned());
+        self.add_buffer(all)
+    }
+
+    /// The name of the source of `m`'s current line (docutils'
+    /// `document.current_source`): the document's, or that of an included
+    /// file.
+    fn current_source(&self, m: &Machine<'s>) -> String {
+        let source = self
+            .machine_line(m)
+            .and_then(|line| self.doc.locate_line(line).0);
+        source.unwrap_or(&self.opts.source_name).to_owned()
     }
 
     /// `get_source_and_line()` of machine `m` for its current line.
@@ -776,6 +866,9 @@ impl<'s> Parser<'s, '_> {
 
     /// Span of the source line with 1-based number `line`.
     fn line_span(&self, line: Option<usize>) -> Span {
+        if let Some(span) = line.and_then(|l| self.doc.inserted_line_span(l)) {
+            return span;
+        }
         line.and_then(|l| self.bufs.first()?.get(l.checked_sub(1)?))
             .map_or_else(Span::default, |l| Span::new(l.start, l.end))
     }

@@ -91,6 +91,7 @@ impl<'s> Parser<'s, '_> {
             .push(whitespace_normalize_name(&name));
         let input = self.add_buffer(block);
         let mut child = Machine::nested(input, offset, node, State::SubstitutionDef);
+        child.connected = false;
         child.blank_finish = blank_finish;
         let pending = Pending {
             node,

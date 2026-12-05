@@ -9,6 +9,8 @@ use crate::block::{Machine, Outcome, Parser};
 use crate::diagnostics::Level;
 use crate::escape::{escape2null, unescape};
 use crate::inline::{CustomRole, Role, RoleOptions};
+use std::borrow::Cow;
+
 use crate::lines::Line;
 use crate::pending::{Detail, Pending, Transform};
 use crate::tree::{AttrValue, NodeId, NodeKind, Span};
@@ -490,7 +492,7 @@ impl<'s> Parser<'s, '_> {
                 call.name
             )));
         }
-        let (path, text) = self.read_file(call, &path);
+        let (path, text) = self.read_file(m, call, &path);
         let text = text.map_err(|e| DirectiveError::error(e.message(&call.name, &path, true)))?;
         let text = clip_include(&text, call)?;
         let tab_width = match call.option("tab-width") {
@@ -510,10 +512,121 @@ impl<'s> Parser<'s, '_> {
             // docutils passes the text as one line of content.
             return self.code_block(m, call, language, code, 1, Some(&path));
         }
-        Err(DirectiveError::error(format!(
-            "Problems with \"{}\" directive:\nincluding reStructuredText is not supported yet.",
-            call.name
-        )))
+        if call.option("parser").is_some() {
+            return Err(DirectiveError::error(format!(
+                "Problems with \"{}\" directive:\nthe \"parser\" option is not supported yet.",
+                call.name
+            )));
+        }
+        self.include_lines(call, &path, &text, tab_width)
+            .map(Run::Insert)
+    }
+
+    /// `Include.insert_into_input_lines`: the lines to insert into the input
+    /// (docutils' `string2lines`), followed by a comment that ends the
+    /// inclusion, and with blank lines around them. The file is noted in the
+    /// include log, which detects circular inclusion.
+    fn include_lines(
+        &mut self,
+        call: &Call,
+        path: &str,
+        text: &str,
+        tab_width: i64,
+    ) -> Result<Vec<Line<'static>>, DirectiveError> {
+        let tab_width = u32::try_from(tab_width).unwrap_or(0);
+        let mut text_lines: Vec<String> = crate::lines::split_lines(text, 0, tab_width)
+            .into_iter()
+            .map(|l| l.text.into_owned())
+            .collect();
+        let int = |name: &str| match call.option(name) {
+            Some(OptValue::Int(n)) => Some(*n),
+            _ => None,
+        };
+        for (i, line) in text_lines.iter().enumerate() {
+            if line.chars().count() > LINE_LENGTH_LIMIT {
+                let number =
+                    i64::try_from(i).unwrap_or(i64::MAX) + 1 + int("start-line").unwrap_or(0);
+                return Err(DirectiveError::warning(format!(
+                    "\"{path}\": line {number} exceeds the line-length-limit."
+                )));
+            }
+        }
+        let string = |name: &str| match call.option(name) {
+            Some(OptValue::Str(s)) => Some(s.clone()),
+            _ => None,
+        };
+        let clip = (
+            int("start-line"),
+            int("end-line"),
+            string("start-after"),
+            string("end-before"),
+        );
+        if self.include_log.is_empty() {
+            let source = self.opts.source_name.clone();
+            self.include_log.push((source, (None, None, None, None)));
+        }
+        if self
+            .include_log
+            .iter()
+            .any(|(p, c)| p == path && *c == clip)
+        {
+            let chain: Vec<&str> = std::iter::once(path)
+                .chain(self.include_log.iter().rev().map(|(p, _)| p.as_str()))
+                .collect();
+            return Err(DirectiveError::warning(format!(
+                "circular inclusion in \"{}\" directive:\n{}",
+                call.name,
+                chain.join("\n> ")
+            )));
+        }
+        let max = self.opts.limits.max_include_depth as usize;
+        if self.include_log.len() > max {
+            return Err(DirectiveError::warning(format!(
+                "\"{}\" directive: more than {max} nested inclusions.",
+                call.name
+            )));
+        }
+        // Guards against files that include others many times over.
+        let total = self.included_bytes.saturating_add(text.len());
+        if total > self.opts.limits.max_input_bytes {
+            return Err(DirectiveError::warning(format!(
+                "\"{}\" directive: the included text exceeds the input size limit.",
+                call.name
+            )));
+        }
+        self.included_bytes = total;
+        self.include_log.push((path.to_owned(), clip));
+        text_lines.push(String::new());
+        text_lines.push(format!(".. end of inclusion from \"{path}\""));
+        // Line numbers: the blank line before is line 0 of "internal padding
+        // before PATH", the text and the comment are lines 1 and following
+        // of PATH, and the blank line after is "internal padding after PATH".
+        let first = self.next_line_offset;
+        let count = text_lines.len();
+        self.next_line_offset = first + count + 2 + crate::block::LINE_OFFSET_GAP;
+        let span = call.span;
+        self.doc
+            .add_line_source(first, 0, format!("internal padding before {path}"), span);
+        self.doc
+            .add_line_source(first + 1, 1, path.to_owned(), span);
+        self.doc.add_line_source(
+            first + count + 1,
+            count + 1,
+            format!("internal padding after {path}"),
+            span,
+        );
+        let line = |text: String, offset: usize| Line {
+            text: Cow::Owned(text),
+            start: span.start,
+            end: span.end,
+            offset,
+        };
+        let mut lines = vec![line(String::new(), first)];
+        for (i, text) in text_lines.into_iter().enumerate() {
+            lines.push(line(text, first + 1 + i));
+        }
+        lines.push(line(String::new(), first + count + 1));
+        Ok(lines)
     }
 
     /// `Include.as_literal_block`: the text as a literal block.
@@ -555,6 +668,9 @@ impl<'s> Parser<'s, '_> {
         Run::Done(vec![node])
     }
 }
+
+/// docutils' default `line_length_limit`.
+const LINE_LENGTH_LIMIT: usize = 10_000;
 
 /// `Include.read_file`'s clipping: the lines `start-line` to `end-line`
 /// (Python slice semantics), then the text after `start-after` and before
@@ -693,7 +809,7 @@ impl<'s> Parser<'s, '_> {
             )));
         }
         let (text, source) = if let Some(OptValue::Str(file)) = file {
-            let (path, text) = self.read_file(call, file);
+            let (path, text) = self.read_file(m, call, file);
             let text =
                 text.map_err(|e| DirectiveError::error(e.message(&call.name, &path, true)))?;
             (text, Some(path))

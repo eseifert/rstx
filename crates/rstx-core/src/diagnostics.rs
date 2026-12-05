@@ -51,4 +51,8 @@ pub struct Diagnostic {
     /// Lines are counted like docutils does (see `str.splitlines()`), so this
     /// can differ from a line computed from [`Diagnostic::span`].
     pub line: Option<usize>,
+    /// The file the line is in, if it is not the document itself (a file
+    /// that the `include` directive inserted). [`Diagnostic::span`] then
+    /// points at the `include` directive.
+    pub source: Option<String>,
 }

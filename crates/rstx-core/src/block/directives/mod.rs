@@ -113,6 +113,8 @@ pub(super) enum Run {
         offset: isize,
         class: &'static str,
     },
+    /// Lines to insert into the input after the directive (`include`).
+    Insert(Vec<Line<'static>>),
     /// Nested parses of table cells (entries, contents and offsets), after
     /// which `after` makes the directive's nodes.
     Cells {
@@ -513,6 +515,23 @@ impl<'s> Parser<'s, '_> {
                 Construct::Deferred(child, after, blank_finish)
             }
             Ok(Run::Cells { cells, after }) => Construct::Cells(cells, after, blank_finish),
+            Ok(Run::Insert(lines)) => {
+                if self.insert_input(m, &lines) {
+                    // The next line is the blank line before the inserted ones.
+                    return Construct::Done(Vec::new(), true);
+                }
+                // The inclusion does not happen, so it does not end either.
+                self.include_log.pop();
+                let msg = format!(
+                    "\"{type_name}\" directive: including the file would exceed the resource \
+                     limits."
+                );
+                let msg = self.report(m, Level::Warning, &msg, Some(lineno));
+                if let Some(id) = msg {
+                    self.append_literal_text(id, &call.block_text, call.span);
+                }
+                Construct::Done(msg.into_iter().collect(), blank_finish)
+            }
             Err(error) => {
                 let line = Some(lineno);
                 let msg = self.report(m, error.level, &error.message, line);

@@ -337,6 +337,18 @@ impl Node {
     }
 }
 
+/// Where a run of inserted lines comes from.
+#[derive(Debug, Clone)]
+struct LineSource {
+    /// The 0-based internal line offset of the first line.
+    first: usize,
+    /// The first line's number in its source.
+    line: usize,
+    source: String,
+    /// The directive that inserted the lines.
+    span: Span,
+}
+
 /// A parsed document: the source, the node arena and the diagnostics.
 #[derive(Debug, Clone)]
 pub struct Document {
@@ -352,6 +364,10 @@ pub struct Document {
     scratch: Vec<String>,
     /// The operations of the `pending` nodes (docutils' `note_pending`).
     pending: BTreeMap<NodeId, Pending>,
+    /// Line numbers of inserted text (files the `include` directive
+    /// inserted), sorted by offset. Lines before the first entry are the
+    /// document's.
+    line_sources: Vec<LineSource>,
 }
 
 impl Document {
@@ -390,6 +406,7 @@ impl Document {
             names: Registry::default(),
             scratch: Vec::new(),
             pending: BTreeMap::new(),
+            line_sources: Vec::new(),
         }
     }
 
@@ -489,6 +506,7 @@ impl Document {
                     ),
                     span,
                     line: None,
+                    source: None,
                 });
             }
             return None;
@@ -649,8 +667,12 @@ impl Document {
         let msg = self.new_node(NodeKind::SystemMessage, span)?;
         self.set_attr(msg, "level", AttrValue::Int(level as i64));
         self.set_attr(msg, "type", AttrValue::Str(level.as_str().into()));
-        let source = self.source_name.clone();
-        self.set_attr(msg, "source", AttrValue::Str(source));
+        let (source, line) = match line.map(|l| self.locate_line(l)) {
+            Some((source, line)) => (source.map(str::to_owned), Some(line)),
+            None => (None, None),
+        };
+        let name = source.clone().unwrap_or_else(|| self.source_name.clone());
+        self.set_attr(msg, "source", AttrValue::Str(name));
         if let Some(line) = line {
             self.set_attr(
                 msg,
@@ -665,8 +687,54 @@ impl Document {
             message: message.into(),
             span,
             line,
+            source,
         });
         Some(msg)
+    }
+
+    /// Registers inserted text: internal line offsets from `first` on are
+    /// lines of `source`, starting with line number `line`; `span` is the
+    /// directive that inserted them. Offsets must increase from call to
+    /// call.
+    pub(crate) fn add_line_source(
+        &mut self,
+        first: usize,
+        line: usize,
+        source: String,
+        span: Span,
+    ) {
+        self.line_sources.push(LineSource {
+            first,
+            line,
+            source,
+            span,
+        });
+    }
+
+    /// The inserted run of lines that internal line number `line` (1-based)
+    /// belongs to.
+    fn line_source(&self, line: usize) -> Option<&LineSource> {
+        let offset = line.saturating_sub(1);
+        let i = self.line_sources.partition_point(|s| s.first <= offset);
+        self.line_sources.get(i.checked_sub(1)?)
+    }
+
+    /// The source and line number of internal line number `line` (1-based);
+    /// `None` for the document itself.
+    pub(crate) fn locate_line(&self, line: usize) -> (Option<&str>, usize) {
+        match self.line_source(line) {
+            Some(s) => (
+                Some(s.source.as_str()),
+                s.line + (line.saturating_sub(1) - s.first),
+            ),
+            None => (None, line),
+        }
+    }
+
+    /// The span of the directive that inserted internal line number `line`,
+    /// if it is an inserted line.
+    pub(crate) fn inserted_line_span(&self, line: usize) -> Option<Span> {
+        self.line_source(line).map(|s| s.span)
     }
 
     /// The value of list attribute `name` (empty if unset).
@@ -830,6 +898,17 @@ mod tests {
         assert_eq!(doc.children(NodeId::ROOT).collect::<Vec<_>>(), [a, c, b]);
         assert_eq!(doc.children(b).collect::<Vec<_>>(), [d]);
         assert_eq!(doc.get(NodeId::ROOT).unwrap().last_child(), Some(b));
+    }
+
+    #[test]
+    fn line_sources() {
+        let mut doc = Document::new("abc".into(), "<string>", 10);
+        doc.add_line_source(100, 0, "padding".into(), Span::new(1, 2));
+        doc.add_line_source(101, 1, "a.rst".into(), Span::new(1, 2));
+        assert_eq!(doc.locate_line(5), (None, 5));
+        assert_eq!(doc.locate_line(101), (Some("padding"), 0));
+        assert_eq!(doc.locate_line(102), (Some("a.rst"), 1));
+        assert_eq!(doc.locate_line(110), (Some("a.rst"), 9));
     }
 
     #[test]

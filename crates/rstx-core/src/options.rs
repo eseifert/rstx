@@ -24,7 +24,8 @@ pub enum Dialect {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Limits {
-    /// Maximum input size in bytes.
+    /// Maximum input size in bytes. Text that `include` inserts counts
+    /// against it too.
     pub max_input_bytes: usize,
     /// Maximum nesting depth of body elements (block quotes, lists, directives, ...).
     pub max_nesting_depth: u32,
