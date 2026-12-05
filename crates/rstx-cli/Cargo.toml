@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: 2026 The rstx contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+[package]
+name = "rstx-cli"
+description = "Command-line converter and checker for reStructuredText (rstx)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[[bin]]
+name = "rstx"
+path = "src/main.rs"
+# The facade library is also called rstx; avoid a rustdoc name clash.
+doc = false
+
+[dependencies]
+rstx.workspace = true
+
+[lints]
+workspace = true

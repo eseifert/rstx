@@ -1,0 +1,85 @@
+// SPDX-FileCopyrightText: 2026 The rstx contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! `rstx`: command-line front end.
+//!
+//! M0 commands: `tree` (pseudo-XML dump) and `check` (diagnostics only).
+//! `convert` (HTML, Markdown, JSON, ...) follows in M2.
+
+use std::io::{self, Read, Write};
+use std::process::ExitCode;
+
+const USAGE: &str = "\
+Usage: rstx <command> [FILE]
+
+Commands:
+  tree    Print the document tree in docutils' pseudo-XML format
+  check   Report diagnostics; exit status 1 if any is a warning or worse
+
+FILE defaults to standard input ('-').
+
+Options:
+  -h, --help       Show this help
+  -V, --version    Show the version
+";
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        None | Some("-h" | "--help") => {
+            print!("{USAGE}");
+            ExitCode::SUCCESS
+        }
+        Some("-V" | "--version") => {
+            println!("rstx {}", env!("CARGO_PKG_VERSION"));
+            ExitCode::SUCCESS
+        }
+        Some(cmd @ ("tree" | "check")) => {
+            let path = args.get(1).map_or("-", String::as_str);
+            match run(cmd, path) {
+                Ok(code) => code,
+                Err(e) => {
+                    eprintln!("rstx: {path}: {e}");
+                    ExitCode::from(2)
+                }
+            }
+        }
+        Some(other) => {
+            eprintln!("rstx: unknown command '{other}'\n\n{USAGE}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn run(cmd: &str, path: &str) -> Result<ExitCode, Box<dyn std::error::Error>> {
+    let mut input = Vec::new();
+    let mut opts = rstx::ParseOptions::default();
+    if path == "-" {
+        io::stdin().read_to_end(&mut input)?;
+    } else {
+        input = std::fs::read(path)?;
+        path.clone_into(&mut opts.source_name);
+    }
+    let doc = rstx::parse_bytes(&input, &opts)?;
+    if cmd == "tree" {
+        io::stdout().write_all(rstx::pseudoxml::to_string(&doc).as_bytes())?;
+        return Ok(ExitCode::SUCCESS);
+    }
+    let mut worst = None;
+    for d in doc.diagnostics() {
+        let (line, _) = doc.line_col(d.span.start);
+        eprintln!(
+            "{}:{line}: ({}/{}) {}",
+            opts.source_name,
+            d.level.as_str(),
+            d.level as u8,
+            d.message
+        );
+        worst = worst.max(Some(d.level));
+    }
+    Ok(if worst >= Some(rstx::Level::Warning) {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
+    })
+}
