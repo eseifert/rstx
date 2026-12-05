@@ -236,6 +236,50 @@ impl Parser<'_, '_> {
     }
 }
 
+pub(super) const TEST_DIRECTIVE: Spec = Spec {
+    required: 0,
+    optional: 1,
+    final_whitespace: true,
+    options: &[("option", Conv::UnchangedRequired)],
+    content: true,
+};
+
+impl<'s> Parser<'s, '_> {
+    /// `restructuredtext-test-directive`: an info message describing the
+    /// directive's parts, for testing.
+    pub(super) fn test_directive(&mut self, m: &Machine<'s>, call: &Call) -> Run {
+        let arguments: Vec<String> = call.arguments.iter().map(|a| crate::py::repr(a)).collect();
+        let options: Vec<String> = call
+            .options
+            .iter()
+            .map(|(name, value)| {
+                let value = match value {
+                    OptValue::Str(s) => crate::py::repr(s),
+                    _ => "None".into(),
+                };
+                format!("{}: {value}", crate::py::repr(name))
+            })
+            .collect();
+        let content = if call.content.is_empty() { " None" } else { "" };
+        let msg = format!(
+            "Directive processed. Type=\"{}\", arguments=[{}], options={{{}}}, content:{content}",
+            call.name,
+            arguments.join(", "),
+            options.join(", ")
+        );
+        let info = self.report(m, Level::Info, &msg, Some(call.lineno));
+        if let Some(info) = info
+            && !call.content.is_empty()
+        {
+            let text = super::join_lines(self.lines(call.content));
+            if let Some(literal) = self.text_element(NodeKind::LiteralBlock, &text, call.span) {
+                self.doc.append_child(info, literal);
+            }
+        }
+        Run::Done(info.into_iter().collect())
+    }
+}
+
 pub(super) const INCLUDE: Spec = Spec {
     required: 1,
     optional: 0,
