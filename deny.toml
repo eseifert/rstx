@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2026 The rstx contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+# cargo-deny: https://embarkstudios.github.io/cargo-deny/
+
+[graph]
+all-features = true
+
+[advisories]
+# Fail on any unmaintained or vulnerable crate; add reviewed exceptions here.
+ignore = []
+
+[licenses]
+# Permissive licenses compatible with "MIT OR Apache-2.0" and with KDE's policy.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+]
+confidence-threshold = 0.9
+# The list above is a policy, not an inventory.
+unused-allowed-license = "allow"
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
