@@ -3,9 +3,9 @@
 
 //! Stable C ABI of rstx (`librstx`, `rstx.h`).
 //!
-//! **M0 stub**: only version queries exist so far. The full API (opaque
+//! **Stub**: only version queries exist so far. The full API (opaque
 //! handles, node navigation by `(document, node id)`, bulk serialization,
-//! rendering, callbacks) arrives in M3. Rules every function follows:
+//! rendering, callbacks) is still to come. Rules every function follows:
 //!
 //! * no structs passed or returned by value; only fixed-width integers,
 //!   `size_t` and pointers;

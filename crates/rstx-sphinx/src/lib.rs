@@ -3,7 +3,7 @@
 
 //! Single-document Sphinx subset for [rstx](https://crates.io/crates/rstx).
 //!
-//! **Placeholder (M5).** This crate will register Sphinx directives and roles
+//! **Placeholder.** This crate will register Sphinx directives and roles
 //! with the core registry when [`rstx_core::Dialect::SphinxSubset`] is chosen:
 //! `code-block`, `highlight`, the version directives, `seealso`, `glossary`,
 //! `hlist`, `only`, `toctree` (rendered as a list), domain object directives

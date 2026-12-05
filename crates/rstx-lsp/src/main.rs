@@ -3,7 +3,7 @@
 
 //! `rstx-lsp`: reStructuredText language server.
 //!
-//! **Placeholder (M4).** The server will speak LSP over stdio and offer
+//! **Placeholder.** The server will speak LSP over stdio and offer
 //! diagnostics, document outline, folding, go-to-definition, references,
 //! hover, completion, semantic tokens, rename and formatting.
 
@@ -14,6 +14,6 @@ fn main() -> ExitCode {
         println!("rstx-lsp {}", env!("CARGO_PKG_VERSION"));
         return ExitCode::SUCCESS;
     }
-    eprintln!("rstx-lsp: not implemented yet (planned for milestone M4)");
+    eprintln!("rstx-lsp: not implemented yet");
     ExitCode::FAILURE
 }

@@ -419,7 +419,7 @@ impl Document {
     }
 
     /// Records a diagnostic.
-    #[allow(dead_code)] // Used once the block parser reports problems (M1).
+    #[allow(dead_code)] // Used once the block parser reports problems.
     pub(crate) fn report(&mut self, level: Level, message: impl Into<String>, span: Span) {
         self.diagnostics.push(Diagnostic {
             level,

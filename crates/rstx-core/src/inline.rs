@@ -3,8 +3,8 @@
 
 //! Inline markup parser.
 //!
-//! **M0 placeholder.** It emits the block's text as one text node. The real
-//! parser (M1) is a single pass implementing docutils' inline markup
+//! **Placeholder.** It emits the block's text as one text node. The real
+//! parser will be a single pass implementing docutils' inline markup
 //! recognition rules: start-string and end-string context, backslash escapes,
 //! interpreted text and roles, references, and substitution references.
 

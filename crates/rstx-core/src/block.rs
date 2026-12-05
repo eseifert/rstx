@@ -3,8 +3,8 @@
 
 //! Block-level parser.
 //!
-//! **M0 placeholder.** It only recognises paragraphs (runs of non-blank lines).
-//! The real parser (M1) is a line-based state machine with an explicit stack
+//! **Placeholder.** It only recognises paragraphs (runs of non-blank lines).
+//! The real parser will be a line-based state machine with an explicit stack
 //! instead of recursion, so deeply nested input cannot overflow the call stack.
 //! It will handle sections, lists, field and option lists, literal, line and
 //! doctest blocks, block quotes, grid and simple tables, and explicit markup.

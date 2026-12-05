@@ -4,7 +4,7 @@
 
 rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into a docutils-compatible document tree. It converts that tree to HTML, Markdown and other formats. It is built to be embedded: editors, viewers and tools in any language can use it through the C ABI, the C++ header or the Python package.
 
-> **Status: pre-alpha (milestone M0).** The repository skeleton, the C library build, CI and the docutils conformance harness are in place. The parser currently recognises only paragraphs. Nothing is usable for real documents yet.
+> **Status: pre-alpha.** The repository skeleton, the C library build, CI and the docutils conformance harness are in place. The parser currently recognises only paragraphs. Nothing is usable for real documents yet.
 
 ## Goals
 

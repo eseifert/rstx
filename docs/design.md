@@ -35,7 +35,7 @@ Register `rstx` and the `rstx-*` crate names on crates.io, and `rstx` on PyPI, w
 
 ---
 
-## 1. Architecture
+## Architecture
 
 One Cargo workspace. The preview KPart for Kate is not part of it: it is a separate CMake project in its own repository, [rstx-kpart](https://github.com/eseifert/rstx-kpart), and builds against the installed C library.
 
@@ -75,7 +75,7 @@ rstx/
 
 ---
 
-## 2. Security model (a primary requirement)
+## Security model (a primary requirement)
 - `rstx-core` declares `#![forbid(unsafe_code)]`. `unsafe` lives only in `rstx-capi`; there every `extern "C"` function is wrapped in `catch_unwind`, and the release profile uses `panic = "abort"` as a backstop.
 - **Resource limits** in `ParseOptions`, with safe defaults: maximum input size, nesting depth, node count, substitution expansion depth and total size (stops "billion laughs" through nested substitutions), include depth, and table cell count.
 - **No ambient I/O.** `include`, `literalinclude`, `csv-table :file:`, `raw :file:` and `image` sizing go through a host-supplied `FileResolver` trait/callback that is sandboxed to a root directory. The default is "file insertion disabled", like docutils' `file_insertion_enabled=False`. **There is never network access** (`:url:` options are refused).
@@ -85,16 +85,16 @@ rstx/
 
 ---
 
-## 3. Performance plan
-- Target at least 50–100× docutils throughput on real corpora; the targets will be checked against benchmarks once M1 exists.
+## Performance plan
+- Target at least 50–100× docutils throughput on real corpora; the targets will be checked against benchmarks once the full parser exists.
 - Techniques: `memchr` scanning for line splits and markup characters, an arena with no per-node `Box`, small-string or span text, interned names (labels, ids), no intermediate string building during block parsing, and writers that stream into a `fmt::Write`/`io::Write` sink.
 - Benchmarks: `criterion` plus a corpus of CPython `Doc/`, Linux `Documentation/`, and the docutils and Sphinx docs. CI publishes the numbers for each release.
 
 ---
 
-## 4. Coverage: full docutils, plus a single-document Sphinx subset
+## Coverage: full docutils, plus a single-document Sphinx subset
 
-### 4a. docutils: complete (the conformance target)
+### docutils: complete (the conformance target)
 Everything in the reST spec and docutils' standard directives, roles and transforms:
 - **Directives**:
   - admonitions (attention, caution, danger, error, hint, important, note, tip, warning, admonition);
@@ -110,7 +110,7 @@ Everything in the reST spec and docutils' standard directives, roles and transfo
 
 **Exit bar**: docutils' parser and functional test suites pass, after porting. Documented deviations are allowed only for security defaults.
 
-### 4b. Sphinx: a reasonable subset, strictly per document
+### Sphinx: a reasonable subset, strictly per document
 Constraints:
 - the library **never reads `conf.py`** or any other project/config file;
 - it has **no multi-document environment**;
@@ -139,7 +139,7 @@ Constraints:
 
 ---
 
-## 5. Output formats
+## Output formats
 | Writer | Notes |
 |---|---|
 | **HTML5** | Class names and structure follow docutils' `html5_polyglot`, so existing CSS works. Has a fragment mode (body only) and a "Qt rich-text" profile for the KPart. |
@@ -152,7 +152,7 @@ Constraints:
 
 ---
 
-## 6. Public APIs and stability
+## Public APIs and stability
 
 ### Rust
 `rstx::parse(src, &ParseOptions) -> Document`, `Document::root()`, node navigation and visitor, `rstx::html::render(&doc, &HtmlOptions, &mut impl Write)`. The facade crate `rstx` is the semver-stable surface, and the `rstx-*` crates are implementation details. The project runs `cargo-semver-checks` in CI.
@@ -210,7 +210,7 @@ Through the C ABI and documented examples: Go (cgo), Node (N-API wrapper), Ruby 
 
 ---
 
-## 7. Kate / KDE integration
+## Kate / KDE integration
 
 ### LSP server (`rstx-lsp`)
 - Built with `lsp-server` (rust-analyzer's synchronous crate) and worker threads; `tower-lsp-server` was the alternative and is not needed.
@@ -236,7 +236,7 @@ The KDE preview part `rstxpart` (a Qt6/KF6 KParts `ReadOnlyPart` for `text/x-rst
 
 ---
 
-## 8. License and governance
+## License and governance
 - **MIT OR Apache-2.0**: `LICENSE-MIT`, `LICENSE-APACHE`, and SPDX `MIT OR Apache-2.0` in every file. The repo is REUSE-compliant (`reuse lint` in CI).
   - The MIT option makes it GPL-2.0-compatible for KDE. Apache-2.0 adds a patent grant.
   - The preview KPart (`rstx-kpart`) is licensed separately under LGPL-2.1-or-later and uses rstx under the MIT option.
@@ -250,22 +250,25 @@ The KDE preview part `rstxpart` (a Qt6/KF6 KParts `ReadOnlyPart` for `text/x-rst
 
 ---
 
-## 9. Roadmap / milestones
-| M | Scope | Exit criteria |
-|---|---|---|
-| **M0** | Repo, workspace skeleton, CI (fmt, clippy, test, deny, reuse, MSRV), licenses, governance files, fuzz scaffolding; reserve the crates.io and PyPI names | Green CI on Linux, macOS and Windows |
-| **M1** | Core parser, doctree, all docutils directives/roles/transforms, pseudo-XML writer, `rstx tree` CLI command | 100% of the ported docutils parser/functional tests pass, apart from documented security-default deviations; fuzzers run 24 h without findings |
-| **M2** | HTML5, Markdown/GFM/MyST, JSON, text writers; `rstx convert`; benchmarks | HTML matches docutils on the corpus (normalised diff); benchmarks published |
-| **M3** | C ABI + `rstx.h` (with bulk serialization), `rstx.hpp`, ctypes Python package + platform wheels, cargo-c install; **0.1 release** | C/C++ example programs and Python tests pass under ASan; abidiff baseline set |
-| **M4** | `rstx-lsp`, single-file features; Kate config docs | Usable in Kate: diagnostics, outline, folding, go-to |
-| **M5** | `rstx-sphinx` subset (section 4b), `XrefResolver` hook across Rust, C and Python; optional LSP workspace label index | Every file in the CPython `Doc/` and Linux `Documentation/` trees parses without crashing or errors (warnings for unknown extension directives are fine); subset directives render the same as Sphinx single-page HTML on golden samples |
-| **M6** | Upstream Kate LSP default; preview KPart released from `rstx-kpart` against a released rstx | Kate's Preview shows live .rst |
-| **1.0** | ABI/API freeze, docs site (built with itself), OSS-Fuzz onboarding | — |
+## Roadmap
+
+The stages in order; each builds on the ones before it.
+
+| Scope | Done when |
+|---|---|
+| Repo, workspace skeleton, CI (fmt, clippy, test, deny, reuse, MSRV), licenses, governance files, fuzz scaffolding; reserve the crates.io and PyPI names | Green CI on Linux, macOS and Windows |
+| Core parser, doctree, all docutils directives/roles/transforms, pseudo-XML writer, `rstx tree` CLI command | 100% of the ported docutils parser/functional tests pass, apart from documented security-default deviations; fuzzers run 24 h without findings |
+| HTML5, Markdown/GFM/MyST, JSON, text writers; `rstx convert`; benchmarks | HTML matches docutils on the corpus (normalised diff); benchmarks published |
+| C ABI + `rstx.h` (with bulk serialization), `rstx.hpp`, ctypes Python package + platform wheels, cargo-c install; **0.1 release** | C/C++ example programs and Python tests pass under ASan; abidiff baseline set |
+| `rstx-lsp`, single-file features; Kate config docs | Usable in Kate: diagnostics, outline, folding, go-to |
+| `rstx-sphinx` subset (see "Sphinx: a reasonable subset" above), `XrefResolver` hook across Rust, C and Python; optional LSP workspace label index | Every file in the CPython `Doc/` and Linux `Documentation/` trees parses without crashing or errors (warnings for unknown extension directives are fine); subset directives render the same as Sphinx single-page HTML on golden samples |
+| Upstream Kate LSP default; preview KPart released from `rstx-kpart` against a released rstx | Kate's Preview shows live .rst |
+| **1.0 release**: ABI/API freeze, docs site (built with itself), OSS-Fuzz onboarding | — |
 
 ---
 
-## 10. Open items to settle (not blocking M0)
-- The binary serialization format for the bulk export needs a versioned spec. A first version goes in M3, documented in `docs/serialization.md`.
+## Open questions
+- The binary serialization format for the bulk export needs a versioned spec. A first version comes with the C API, documented in `docs/serialization.md`.
 - The math rendering strategy for the HTML output (including the Qt rich-text profile the KPart uses): MathML from LaTeX in Rust (e.g. `latex2mathml`-style) or leaving it to MathJax.
 
 ---

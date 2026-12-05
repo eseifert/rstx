@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 
 # Header generation for librstx (used by cargo-c). The generated rstx.h is the
-# ABI contract: it will be committed and reviewed (milestone M3).
+# ABI contract: it will be committed and reviewed once the API grows beyond
+# version queries.
 language = "C"
 header = """/* SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
  * SPDX-License-Identifier: MIT OR Apache-2.0

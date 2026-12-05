@@ -3,8 +3,8 @@
 
 //! `rstx`: command-line front end.
 //!
-//! M0 commands: `tree` (pseudo-XML dump) and `check` (diagnostics only).
-//! `convert` (HTML, Markdown, JSON, ...) follows in M2.
+//! Commands: `tree` (pseudo-XML dump) and `check` (diagnostics only).
+//! `convert` (HTML, Markdown, JSON, ...) is not implemented yet.
 
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
