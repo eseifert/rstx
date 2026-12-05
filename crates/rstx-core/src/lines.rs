@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 The rstx contributors
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! Splitting the source into lines, exactly like docutils' `string2lines`

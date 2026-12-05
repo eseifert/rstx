@@ -1,10 +1,10 @@
-# SPDX-FileCopyrightText: 2026 The rstx contributors
+# SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
 # SPDX-License-Identifier: MIT OR Apache-2.0
 
 # Header generation for librstx (used by cargo-c). The generated rstx.h is the
 # ABI contract: it will be committed and reviewed (milestone M3).
 language = "C"
-header = """/* SPDX-FileCopyrightText: 2026 The rstx contributors
+header = """/* SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
  * SPDX-License-Identifier: MIT OR Apache-2.0
  *
  * rstx.h: C API of rstx, a fast and safe reStructuredText parser.

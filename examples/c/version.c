@@ -1,4 +1,4 @@
-/* SPDX-FileCopyrightText: 2026 The rstx contributors
+/* SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
  * SPDX-License-Identifier: MIT OR Apache-2.0
  *
  * Prints the library version and checks that the header and the library

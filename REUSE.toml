@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 The rstx contributors
+# SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
 # SPDX-License-Identifier: MIT OR Apache-2.0
 
 # Licensing of files that cannot carry their own SPDX header.
@@ -14,5 +14,5 @@ path = [
     "tests/corpus/**",
 ]
 precedence = "aggregate"
-SPDX-FileCopyrightText = "2026 The rstx contributors"
+SPDX-FileCopyrightText = "2026 Erich Seifert <dev@erichseifert.de>"
 SPDX-License-Identifier = "MIT OR Apache-2.0"
