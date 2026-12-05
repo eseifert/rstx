@@ -67,6 +67,79 @@ pub(crate) fn int(s: &str) -> Option<i128> {
     Some(if negative { -value } else { value })
 }
 
+/// Python's `repr()` (and `str()`) of a float.
+pub(crate) fn float_repr(value: f64) -> String {
+    if value.is_nan() {
+        return "nan".into();
+    }
+    if value.is_infinite() {
+        return if value < 0.0 { "-inf" } else { "inf" }.into();
+    }
+    // Rust's `{:e}` gives the shortest digits that round-trip, as Python.
+    let sci = format!("{value:e}");
+    let (mantissa, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
+    let exp: i32 = exp.parse().unwrap_or(0);
+    let negative = mantissa.starts_with('-');
+    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
+    let sign = if negative { "-" } else { "" };
+    if (-4..16).contains(&exp) {
+        // Fixed notation with at least one digit after the point.
+        let point = exp + 1;
+        let (int, frac) = if point <= 0 {
+            let zeros = "0".repeat(usize::try_from(-point).unwrap_or(0));
+            ("0".to_owned(), format!("{zeros}{digits}"))
+        } else {
+            let point = usize::try_from(point).unwrap_or(0);
+            let padded = format!("{digits:0<point$}");
+            let (int, frac) = padded.split_at(point.min(padded.len()));
+            (int.to_owned(), frac.to_owned())
+        };
+        let frac = if frac.is_empty() { "0".into() } else { frac };
+        format!("{sign}{int}.{frac}")
+    } else {
+        let (first, rest) = digits.split_at(1.min(digits.len()));
+        let rest = if rest.is_empty() {
+            String::new()
+        } else {
+            format!(".{rest}")
+        };
+        let esign = if exp < 0 { '-' } else { '+' };
+        format!("{sign}{first}{rest}e{esign}{:02}", exp.abs())
+    }
+}
+
+/// Python's `str.splitlines()`.
+pub(crate) fn splitlines(s: &str) -> Vec<&str> {
+    let mut lines = Vec::new();
+    let mut rest = s;
+    while !rest.is_empty() {
+        let Some((i, c)) = rest.char_indices().find(|&(_, c)| {
+            matches!(
+                c,
+                '\n' | '\r'
+                    | '\u{b}'
+                    | '\u{c}'
+                    | '\u{1c}'
+                    | '\u{1d}'
+                    | '\u{1e}'
+                    | '\u{85}'
+                    | '\u{2028}'
+                    | '\u{2029}'
+            )
+        }) else {
+            lines.push(rest);
+            break;
+        };
+        lines.push(rest.get(..i).unwrap_or_default());
+        let mut next = i + c.len_utf8();
+        if c == '\r' && rest.get(next..).is_some_and(|r| r.starts_with('\n')) {
+            next += 1;
+        }
+        rest = rest.get(next..).unwrap_or_default();
+    }
+    lines
+}
+
 /// Python's `str.split()`: the words between runs of whitespace.
 pub(crate) fn split(s: &str) -> impl Iterator<Item = &str> {
     s.split(py_isspace).filter(|w| !w.is_empty())
@@ -117,6 +190,35 @@ mod tests {
         for bad in ["", "1__0", "_1", "1_", "1.5", "0x10", "- 1", "\u{bd}"] {
             assert_eq!(int(bad), None, "{bad:?}");
         }
+    }
+
+    #[test]
+    fn floats() {
+        let cases = [
+            (1.0, "1.0"),
+            (2.5, "2.5"),
+            (0.5, "0.5"),
+            (1e16, "1e+16"),
+            (1.5e16, "1.5e+16"),
+            (1e-5, "1e-05"),
+            (0.0001, "0.0001"),
+            (123_456_789_012_345.6, "123456789012345.6"),
+            (-0.0, "-0.0"),
+            (1e15, "1000000000000000.0"),
+            (12_345_678_901_234_567.0, "1.2345678901234568e+16"),
+        ];
+        for (value, repr) in cases {
+            assert_eq!(float_repr(value), repr);
+        }
+    }
+
+    #[test]
+    fn lines() {
+        assert_eq!(
+            splitlines("a\nb\r\nc\rd\u{2028}e\n"),
+            ["a", "b", "c", "d", "e"]
+        );
+        assert_eq!(splitlines(""), Vec::<&str>::new());
     }
 
     #[test]

@@ -46,6 +46,7 @@ impl<'s> Parser<'s, '_> {
             let value = match value {
                 OptValue::Str(s) => AttrValue::Str(s.clone()),
                 OptValue::List(l) => AttrValue::List(l.clone()),
+                OptValue::Int(i) => AttrValue::Int(*i),
             };
             self.doc.set_attr(node, name, value);
         }

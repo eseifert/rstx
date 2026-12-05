@@ -573,6 +573,13 @@ impl Document {
         }
     }
 
+    /// Removes attribute `name` of `id`, if it has one.
+    pub(crate) fn remove_attr(&mut self, id: NodeId, name: &str) {
+        if let Some(node) = self.nodes.get_mut(id.index()) {
+            node.attrs.retain(|a| a.name != name);
+        }
+    }
+
     /// Creates a detached `system_message` node like docutils'
     /// `Reporter.system_message()`: attributes `level`, `type`, `source` and
     /// (if known) `line`, and a paragraph child with `message`. Also records

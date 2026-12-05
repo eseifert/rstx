@@ -12,6 +12,7 @@
 
 mod admonitions;
 mod body;
+mod images;
 mod misc;
 mod options;
 
@@ -129,6 +130,7 @@ pub(super) enum Kind {
     Admonition(NodeKind),
     /// The generic `admonition`.
     GenericAdmonition,
+    Image,
     Replace,
     Rubric,
 }
@@ -149,6 +151,7 @@ impl Kind {
             "tip" => admonition(NodeKind::Tip),
             "warning" => admonition(NodeKind::Warning),
             "admonition" => Some(Kind::GenericAdmonition),
+            "image" => Some(Kind::Image),
             "replace" => Some(Kind::Replace),
             "rubric" => Some(Kind::Rubric),
             _ => None,
@@ -159,6 +162,7 @@ impl Kind {
         match self {
             Kind::Admonition(_) => &admonitions::ADMONITION,
             Kind::GenericAdmonition => &admonitions::GENERIC_ADMONITION,
+            Kind::Image => &images::IMAGE,
             Kind::Replace => &misc::REPLACE,
             Kind::Rubric => &body::RUBRIC,
         }
@@ -407,6 +411,7 @@ impl<'s> Parser<'s, '_> {
         match kind {
             Kind::Admonition(node) => self.admonition(m, call, node),
             Kind::GenericAdmonition => self.admonition(m, call, NodeKind::Admonition),
+            Kind::Image => self.image(m, call),
             Kind::Replace => self.replace(call),
             Kind::Rubric => Ok(self.rubric(m, call)),
         }

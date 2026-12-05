@@ -11,7 +11,7 @@ use crate::names::{fully_normalize_name, simplename, whitespace_normalize_name};
 use crate::tree::{AttrValue, NodeId, NodeKind, Span};
 
 /// What a target points to (docutils' `parse_target`).
-enum TargetKind {
+pub(super) enum TargetKind {
     /// An indirect target: the reference name it points to.
     Refname(String),
     /// An external target (or an internal one, if empty).
@@ -211,7 +211,7 @@ fn is_space_or_null(c: char) -> bool {
 /// docutils' `Body.parse_target`: an indirect target if the block is a
 /// reference (`name_` or `` `phrase`_ ``), else the URI with whitespace
 /// removed.
-fn parse_target(block: &[String]) -> TargetKind {
+pub(super) fn parse_target(block: &[String]) -> TargetKind {
     if block.last().is_some_and(|l| py_strip(l).ends_with('_')) {
         let reference: Vec<&str> = block.iter().map(|l| py_strip(l)).collect();
         if let Some(refname) = is_reference(&reference.join(" ")) {

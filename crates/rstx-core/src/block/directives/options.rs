@@ -4,6 +4,7 @@
 //! Directive options: docutils' option conversion functions
 //! (`directives.class_option`, `unchanged`, ...).
 
+use crate::escape::{escape2null, split_escaped_whitespace, unescape};
 use crate::names::make_id;
 
 /// A docutils option conversion function.
@@ -11,8 +12,18 @@ use crate::names::make_id;
 pub(in crate::block) enum Conv {
     /// `directives.unchanged`: the text, or empty.
     Unchanged,
+    /// `directives.unchanged_required`: the text, which must be given.
+    UnchangedRequired,
     /// `directives.class_option`: a list of ids made from the words.
     Class,
+    /// `directives.length_or_unitless`: a CSS length or a number.
+    LengthOrUnitless,
+    /// `directives.length_or_percentage_or_unitless`.
+    LengthOrPercentageOrUnitless,
+    /// `directives.percentage`: a non-negative integer, optionally with `%`.
+    Percentage,
+    /// `directives.choice`: one of the values (any case).
+    Choice(&'static [&'static str]),
 }
 
 /// A converted option value.
@@ -22,7 +33,14 @@ pub(in crate::block) enum OptValue {
     Str(String),
     /// A list of strings.
     List(Vec<String>),
+    /// An integer.
+    Int(i64),
 }
+
+/// docutils' `CSS3_LENGTH_UNITS`.
+const CSS3_LENGTH_UNITS: &[&str] = &[
+    "em", "ex", "ch", "rem", "vw", "vh", "vmin", "vmax", "cm", "mm", "Q", "in", "pt", "pc", "px",
+];
 
 /// The message of docutils' `ValueError` for a missing value.
 const REQUIRED: &str = "argument required but none supplied";
@@ -33,6 +51,56 @@ impl Conv {
     pub(in crate::block) fn convert(self, value: Option<&str>) -> Result<OptValue, String> {
         match self {
             Conv::Unchanged => Ok(OptValue::Str(value.unwrap_or_default().to_owned())),
+            Conv::UnchangedRequired => value
+                .map(|v| OptValue::Str(v.to_owned()))
+                .ok_or_else(|| REQUIRED.to_owned()),
+            Conv::LengthOrUnitless => {
+                let value = value.ok_or_else(not_a_string)?;
+                get_measure(value, &[CSS3_LENGTH_UNITS, &[""]].concat()).map(OptValue::Str)
+            }
+            Conv::LengthOrPercentageOrUnitless => {
+                let value = value.ok_or_else(not_a_string)?;
+                get_measure(value, &[CSS3_LENGTH_UNITS, &["%"]].concat())
+                    .or_else(|error| get_measure(value, &[""]).map_err(|_| error))
+                    .map(OptValue::Str)
+            }
+            Conv::Percentage => {
+                let Some(value) = value else {
+                    return Err(
+                        "int() argument must be a string, a bytes-like object or a real \
+                                number, not 'NoneType'"
+                            .into(),
+                    );
+                };
+                let value = value.trim_end_matches([' ', '%']);
+                let number = crate::py::int(value).ok_or_else(|| {
+                    format!(
+                        "invalid literal for int() with base 10: {}",
+                        crate::py::repr(value)
+                    )
+                })?;
+                if number < 0 {
+                    return Err("negative value; must be positive or zero".into());
+                }
+                Ok(OptValue::Int(i64::try_from(number).unwrap_or(i64::MAX)))
+            }
+            Conv::Choice(values) => {
+                let Some(value) = value else {
+                    return Err(format!(
+                        "must supply an argument; choose from {}",
+                        format_values(values)
+                    ));
+                };
+                let lower = crate::lines::py_strip(&value.to_lowercase()).to_owned();
+                if values.contains(&lower.as_str()) {
+                    Ok(OptValue::Str(lower))
+                } else {
+                    Err(format!(
+                        "\"{value}\" unknown; choose from {}",
+                        format_values(values)
+                    ))
+                }
+            }
             Conv::Class => {
                 let value = value.ok_or_else(|| REQUIRED.to_owned())?;
                 crate::py::split(value)
@@ -51,6 +119,74 @@ impl Conv {
     }
 }
 
+/// docutils' `directives.uri`: whitespace removed unless escaped.
+pub(in crate::block) fn uri(argument: &str) -> String {
+    let escaped = escape2null(argument);
+    let parts: Vec<String> = split_escaped_whitespace(&escaped)
+        .into_iter()
+        .map(|part| crate::py::split(&unescape(part)).collect())
+        .collect();
+    parts.join(" ")
+}
+
+/// The `TypeError` of a regular expression given `None`.
+fn not_a_string() -> String {
+    "expected string or bytes-like object, got 'NoneType'".into()
+}
+
+/// docutils' `format_values`: `"a", "b", or "c"`.
+fn format_values(values: &[&str]) -> String {
+    let (last, rest) = values.split_last().unwrap_or((&"", &[]));
+    let rest: Vec<String> = rest.iter().map(|v| format!("\"{v}\"")).collect();
+    format!("{}, or \"{last}\"", rest.join(", "))
+}
+
+/// docutils' `nodes.parse_measure`: `(-?[0-9.]+) *([a-zA-Zµ]*|%?)`, the
+/// number as Python prints it (an `int` if possible, else a `float`) and
+/// whether it is negative.
+fn parse_measure(measure: &str) -> Option<(String, bool, &str)> {
+    let number_len = measure
+        .char_indices()
+        .find(|&(i, c)| !(c.is_ascii_digit() || c == '.' || (i == 0 && c == '-')))
+        .map_or(measure.len(), |(i, _)| i);
+    let (number, rest) = measure.split_at(number_len);
+    let unit = rest.trim_start_matches(' ');
+    let unit_ok = unit
+        .chars()
+        .all(|c| c.is_ascii_alphabetic() || c == '\u{b5}')
+        || unit == "%";
+    if number.trim_start_matches('-').is_empty() || !unit_ok {
+        return None;
+    }
+    let digits = number.trim_start_matches('-');
+    let negative_sign = number.starts_with('-');
+    if digits.bytes().all(|b| b.is_ascii_digit()) {
+        // `int()`: no leading zeros, no negative zero.
+        let trimmed = digits.trim_start_matches('0');
+        let digits = if trimmed.is_empty() { "0" } else { trimmed };
+        let negative = negative_sign && digits != "0";
+        let sign = if negative { "-" } else { "" };
+        return Some((format!("{sign}{digits}"), negative, unit));
+    }
+    let value: f64 = number.parse().ok()?;
+    Some((crate::py::float_repr(value), value < 0.0, unit))
+}
+
+/// docutils' `directives.get_measure`: a non-negative measure in one of
+/// `units`, normalised.
+fn get_measure(argument: &str, units: &[&str]) -> Result<String, String> {
+    let (value, negative, unit) =
+        parse_measure(argument).ok_or_else(|| format!("\"{argument}\" is no valid measure."))?;
+    if negative || !units.contains(&unit) {
+        let names: Vec<&str> = units.iter().copied().filter(|u| !u.is_empty()).collect();
+        return Err(format!(
+            "not a positive number or measure of one of the following units:\n{}",
+            names.join(", ")
+        ));
+    }
+    Ok(format!("{value}{unit}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -65,6 +201,45 @@ mod tests {
             Conv::Class.convert(Some("Foo  bar_Baz")),
             Ok(OptValue::List(vec!["foo".into(), "bar-baz".into()]))
         );
+        assert_eq!(
+            Conv::LengthOrUnitless.convert(Some("2.50 em")),
+            Ok(OptValue::Str("2.5em".into()))
+        );
+        assert_eq!(
+            Conv::LengthOrPercentageOrUnitless.convert(Some("007")),
+            Ok(OptValue::Str("7".into()))
+        );
+        assert_eq!(
+            Conv::LengthOrPercentageOrUnitless.convert(Some("50 %")),
+            Ok(OptValue::Str("50%".into()))
+        );
+        assert!(Conv::LengthOrUnitless.convert(Some("-1px")).is_err());
+        assert_eq!(
+            Conv::LengthOrUnitless.convert(Some("1x")),
+            Err(
+                "not a positive number or measure of one of the following units:\n\
+                 em, ex, ch, rem, vw, vh, vmin, vmax, cm, mm, Q, in, pt, pc, px"
+                    .into()
+            )
+        );
+        assert_eq!(
+            Conv::Percentage.convert(Some("50 %")),
+            Ok(OptValue::Int(50))
+        );
+        assert_eq!(
+            Conv::Percentage.convert(Some("x")),
+            Err("invalid literal for int() with base 10: 'x'".into())
+        );
+        let choice = Conv::Choice(&["top", "middle", "bottom"]);
+        assert_eq!(
+            choice.convert(Some(" TOP ")),
+            Ok(OptValue::Str("top".into()))
+        );
+        assert_eq!(
+            choice.convert(Some("up")),
+            Err("\"up\" unknown; choose from \"top\", \"middle\", or \"bottom\"".into())
+        );
+        assert_eq!(uri("a b\\ c"), "ab c");
         assert_eq!(
             Conv::Class.convert(Some("a ???")),
             Err("cannot make \"???\" into a class name".into())
