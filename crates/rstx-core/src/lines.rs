@@ -158,7 +158,7 @@ mod tests {
 
     #[test]
     fn matches_python_splitlines() {
-        assert!(texts("").is_empty());
+        assert_eq!(texts(""), Vec::<String>::new());
         assert_eq!(texts("\n"), [""]);
         assert_eq!(texts("a"), ["a"]);
         assert_eq!(texts("a\n"), ["a"]);
