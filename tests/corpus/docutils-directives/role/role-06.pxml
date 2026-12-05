@@ -1,0 +1,10 @@
+<document source="<string>">
+    <system_message level="1" line="1" source="<string>" type="INFO">
+        <paragraph>
+            No role entry for "unknown-role" in module "docutils.parsers.rst.languages.en".
+            Trying "unknown-role" as canonical role name.
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown interpreted text role "unknown-role".
+        <literal_block xml:space="preserve">
+            .. role:: custom(unknown-role)

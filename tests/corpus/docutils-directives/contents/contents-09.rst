@@ -1,0 +1,2 @@
+.. contents::
+   :width: 2

@@ -1,0 +1,8 @@
+<document source="<string>">
+    <topic classes="contents local" ids="contents" names="contents">
+        <pending>
+            .. internal attributes:
+                 .transform: docutils.transforms.parts.Contents
+                 .details:
+                   depth: 2
+                   local: None

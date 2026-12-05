@@ -1,0 +1,12 @@
+<document source="<string>">
+    <compound classes="log" ids="interesting" names="interesting">
+        <paragraph>
+            This is an extremely interesting compound paragraph containing a
+            simple paragraph, a literal block with some useless log messages:
+        <literal_block xml:space="preserve">
+            Connecting... OK
+            Transmitting data... OK
+            Disconnecting... OK
+        <paragraph>
+            and another simple paragraph which is actually just a continuation
+            of the first simple paragraph, with the literal block in between.

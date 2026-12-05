@@ -1,0 +1,7 @@
+<document source="<string>">
+    <rubric>
+        A rubric followed by a block quote
+    <comment xml:space="preserve">
+    <block_quote>
+        <paragraph>
+            Block quote

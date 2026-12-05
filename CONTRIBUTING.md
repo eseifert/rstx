@@ -38,6 +38,7 @@ In each corpus below `tests/corpus`, `NAME.rst` is an input and `NAME.pxml` the 
 
 - `tests/corpus/docutils`: rstx's own fixtures, run through the full pipeline including transforms (like `rst2pseudoxml`).
 - `tests/corpus/docutils-parser`: the test cases of docutils' parser test suite, run through the parser alone (rstx with `apply_transforms` off). Most are public domain (`LICENSES/LicenseRef-Docutils-Public-Domain.txt`); the few from test modules under the 2-Clause BSD license are annotated as such in `REUSE.toml`. The import script warns about every module that is not public domain, so a new one gets its annotation.
+- `tests/corpus/docutils-directives`: the test cases of docutils' directive test suite, run through the parser alone like the previous corpus, but with file insertion and the `raw` directive disabled on both sides, which are rstx's secure defaults.
 
 Never edit `.pxml` files by hand:
 

@@ -1,0 +1,3 @@
+.. sidebar:: containing contents
+
+   .. contents::

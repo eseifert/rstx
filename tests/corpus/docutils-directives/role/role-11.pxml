@@ -1,0 +1,9 @@
+<document source="<string>">
+    <section ids="test" names="test">
+        <title>
+            Test
+        <paragraph>
+            Testing a 
+            <emphasis classes="fileref">
+                role
+             in a nested parse.

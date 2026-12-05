@@ -6,7 +6,8 @@
 //! `NAME.pxml`, which docutils itself produced (`scripts/gen_expected.py`).
 //!
 //! * `docutils`: the full pipeline, including the standard transforms;
-//! * `docutils-parser`: the parser alone (docutils' own parser test cases).
+//! * `docutils-parser`: the parser alone (docutils' own parser test cases);
+//! * `docutils-directives`: the parser alone (docutils' directive test cases).
 //!
 //! Fixtures listed in a corpus' `EXPECTED_FAILURES` must fail; one that starts
 //! passing fails the test too, so the list has to be trimmed as the parser
@@ -69,6 +70,13 @@ fn docutils_parser_pseudoxml() {
     let mut opts = rstx::ParseOptions::default();
     opts.apply_transforms = false;
     check_corpus("docutils-parser", &opts);
+}
+
+#[test]
+fn docutils_directives_pseudoxml() {
+    let mut opts = rstx::ParseOptions::default();
+    opts.apply_transforms = false;
+    check_corpus("docutils-directives", &opts);
 }
 
 fn check_corpus(corpus: &str, opts: &rstx::ParseOptions) {

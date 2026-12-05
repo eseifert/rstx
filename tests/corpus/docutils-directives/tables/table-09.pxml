@@ -1,0 +1,13 @@
+<document source="<string>">
+    <table classes="colwidths-given">
+        <tgroup cols="2">
+            <colspec colwidth="10">
+            <colspec colwidth="20">
+            <tbody>
+                <row>
+                    <entry>
+                        <paragraph>
+                            Columns with
+                    <entry>
+                        <paragraph>
+                            custom widths.

@@ -1,0 +1,7 @@
+<document source="<string>">
+    <container>
+        <paragraph>
+            "container" is a generic element, an extension mechanism for
+            users & applications.
+        <paragraph>
+            Containers may contain arbitrary body elements.

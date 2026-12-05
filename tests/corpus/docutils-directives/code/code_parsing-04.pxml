@@ -1,0 +1,11 @@
+<document source="<string>">
+    <paragraph>
+        Code not parsed but warning silenced in ParserTestCase.
+    <system_message level="2" line="3" source="<string>" type="WARNING">
+        <paragraph>
+            Cannot analyze code. Pygments package not found.
+        <literal_block xml:space="preserve">
+            .. code:: s-lang
+            
+               % abc.sl
+               autoload("abc_mode", "abc");

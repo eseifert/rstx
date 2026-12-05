@@ -1,0 +1,6 @@
+<document source="<string>">
+    <system_message level="1" line="2" source="<string>" type="INFO">
+        <paragraph>
+            No content for meta tag "empty".
+        <literal_block xml:space="preserve">
+            :empty:

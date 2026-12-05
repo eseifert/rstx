@@ -1,0 +1,11 @@
+<document source="<string>">
+    <paragraph>
+        Test the 
+        <substitution_reference refname="name">
+            name
+         directive.
+    <substitution_definition names="name">
+        "
+        <strong>
+            replace
+        "

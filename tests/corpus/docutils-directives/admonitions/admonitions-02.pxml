@@ -1,0 +1,16 @@
+<document source="<string>">
+    <note classes="mynote">
+        <paragraph>
+            Content before options
+            is possible too.
+    <note ids="role-not-option" names="role\ not\ option">
+        <paragraph>
+            <strong>
+                a role is not an option
+            .
+    <note>
+        <paragraph>
+            a role is
+            <strong>
+                not an option
+            , even if its starts a line.

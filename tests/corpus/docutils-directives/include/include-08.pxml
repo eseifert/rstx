@@ -1,0 +1,11 @@
+<document source="<string>">
+    <section ids="include-test" names="include\ test">
+        <title>
+            Include Test
+        <system_message level="2" line="4" source="<string>" type="WARNING">
+            <paragraph>
+                "include" directive disabled.
+            <literal_block xml:space="preserve">
+                .. include:: nonexistent.rst
+        <paragraph>
+            A paragraph.

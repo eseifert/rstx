@@ -1,0 +1,14 @@
+<document source="<string>">
+    <sidebar>
+        <title>
+            Outer
+        <topic>
+            <title>
+                Topic
+            <system_message level="3" line="5" source="<string>" type="ERROR">
+                <paragraph>
+                    The "sidebar" directive may not be used within topics or body elements.
+                <literal_block xml:space="preserve">
+                    .. sidebar:: Inner
+                    
+                       text

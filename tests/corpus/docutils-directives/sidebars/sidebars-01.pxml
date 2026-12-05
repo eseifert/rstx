@@ -1,0 +1,8 @@
+<document source="<string>">
+    <sidebar classes="margin" ids="note-options" names="note:options">
+        <title>
+            Margin Notes
+        <subtitle>
+            with options
+        <paragraph>
+            Body.

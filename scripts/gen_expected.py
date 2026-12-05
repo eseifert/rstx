@@ -10,13 +10,15 @@ Each FILE.rst gets a FILE.pxml next to it. Review the diff before committing.
 Pygments is hidden from docutils, so the output does not depend on whether
 it is installed.
 
-Two corpora, which differ in what docutils runs:
+The corpora differ in what docutils runs:
 
 * tests/corpus/docutils: the full publisher with its standard transforms,
   like ``rst2pseudoxml`` (configuration files ignored, warnings kept in the
   tree but not printed);
 * tests/corpus/docutils-parser: the parser only, without transforms, like
-  docutils' own parser tests (``Parser.parse`` then ``document.pformat``).
+  docutils' own parser tests (``Parser.parse`` then ``document.pformat``);
+* tests/corpus/docutils-directives: the parser only, with file insertion and
+  the ``raw`` directive disabled, which are rstx's secure defaults.
 """
 
 import io
@@ -47,9 +49,12 @@ def publish(src: bytes) -> bytes:
     return publish_string(src, writer_name="pseudoxml", settings_overrides=dict(SETTINGS))
 
 
-def parse_only(src: bytes) -> bytes:
+def parse_only(src: bytes, secure: bool = False) -> bytes:
     parser = Parser()
     settings = get_default_settings(Parser)  # reads no configuration files
+    if secure:
+        settings.file_insertion_enabled = False
+        settings.raw_enabled = False
     settings.halt_level = 5
     settings.warning_stream = io.StringIO()
     document = new_document("<string>", settings)
@@ -61,6 +66,7 @@ def parse_only(src: bytes) -> bytes:
 CORPORA = {
     "tests/corpus/docutils": publish,
     "tests/corpus/docutils-parser": parse_only,
+    "tests/corpus/docutils-directives": lambda src: parse_only(src, secure=True),
 }
 
 

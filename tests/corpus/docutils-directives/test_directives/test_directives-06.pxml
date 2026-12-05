@@ -1,0 +1,8 @@
+<document source="<string>">
+    <system_message level="1" line="1" source="<string>" type="INFO">
+        <paragraph>
+            Directive processed. Type="reStructuredText-test-directive", arguments=[], options={}, content:
+        <literal_block xml:space="preserve">
+            Directive block contains one paragraph, with a blank line before.
+    <paragraph>
+        Paragraph.

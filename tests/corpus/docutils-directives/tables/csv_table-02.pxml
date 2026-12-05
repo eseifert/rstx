@@ -1,0 +1,46 @@
+<document source="<string>">
+    <table>
+        <title>
+            complex internal structure
+        <tgroup cols="3">
+            <colspec colwidth="33">
+            <colspec colwidth="33">
+            <colspec colwidth="33">
+            <thead>
+                <row>
+                    <entry>
+                        <paragraph>
+                            Treat
+                    <entry>
+                        <paragraph>
+                            Quantity
+                    <entry>
+                        <bullet_list bullet="*">
+                            <list_item>
+                                <paragraph>
+                                    Description,
+                            <list_item>
+                                <paragraph>
+                                    Definition, or
+                            <list_item>
+                                <paragraph>
+                                    Narrative
+            <tbody>
+                <row>
+                    <entry>
+                        <bullet_list bullet="*">
+                            <list_item>
+                                <paragraph>
+                                    Ice cream
+                            <list_item>
+                                <paragraph>
+                                    Sorbet
+                            <list_item>
+                                <paragraph>
+                                    Albatross
+                    <entry>
+                        <paragraph>
+                            2.99
+                    <entry>
+                        <paragraph>
+                            On a stick!

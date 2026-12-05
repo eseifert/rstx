@@ -1,0 +1,9 @@
+<document source="<string>">
+    <pending>
+        .. internal attributes:
+             .transform: docutils.transforms.parts.SectNum
+             .details:
+               depth: 23
+               prefix: 'A Prefix'
+               start: 42
+               suffix: 'A Suffix'

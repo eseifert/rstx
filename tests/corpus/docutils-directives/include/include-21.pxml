@@ -1,0 +1,8 @@
+<document source="<string>">
+    <paragraph>
+        Standard include data file:
+    <system_message level="2" line="3" source="<string>" type="WARNING">
+        <paragraph>
+            "include" directive disabled.
+        <literal_block xml:space="preserve">
+            .. include:: <isogrk4.txt>

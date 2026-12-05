@@ -1,0 +1,30 @@
+<document source="<string>">
+    <paragraph>
+        Insert an em-dash (
+        <substitution_reference refname="mdash">
+            mdash
+        ), a copyright symbol (
+        <substitution_reference refname="copy">
+            copy
+        ), a non-breaking
+        space (
+        <substitution_reference refname="nbsp">
+            nbsp
+        ), a backwards-not-equals (
+        <substitution_reference refname="bne">
+            bne
+        ), and a captial omega (
+        <substitution_reference refname="Omega">
+            Omega
+        ).
+    <substitution_definition names="mdash">
+        —
+    <substitution_definition names="copy">
+        ©
+    <substitution_definition names="nbsp">
+         
+    <substitution_definition names="bne">
+        =
+        ⃥
+    <substitution_definition names="Omega">
+        Ω

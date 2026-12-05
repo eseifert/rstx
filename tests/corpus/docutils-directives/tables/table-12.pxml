@@ -1,0 +1,13 @@
+<document source="<string>">
+    <table align="center">
+        <tgroup cols="2">
+            <colspec colwidth="6">
+            <colspec colwidth="5">
+            <tbody>
+                <row>
+                    <entry>
+                        <paragraph>
+                            Simple
+                    <entry>
+                        <paragraph>
+                            table

@@ -1,0 +1,11 @@
+<document source="<string>">
+    <paragraph>
+        Must define 
+        <inline classes="custom-class">
+            interpreted
+         before using it.
+    <paragraph>
+        Now that it's defined, 
+        <inline classes="custom">
+            interpreted
+         works.

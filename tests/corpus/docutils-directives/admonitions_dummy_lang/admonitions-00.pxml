@@ -1,0 +1,13 @@
+<document source="<string>">
+    <system_message level="1" line="1" source="<string>" type="INFO">
+        <paragraph>
+            No directive entry for "Dummy-Attention" in module "docutils.parsers.rst.languages.en".
+            Trying "Dummy-Attention" as canonical directive name.
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown directive type "Dummy-Attention".
+        <literal_block xml:space="preserve">
+            .. Dummy-Attention:: directive with silly localised name.
+    <attention>
+        <paragraph>
+            English fallback (an INFO is written).

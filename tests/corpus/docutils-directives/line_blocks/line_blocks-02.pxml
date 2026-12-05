@@ -1,0 +1,13 @@
+<document source="<string>">
+    <line_block>
+        <line>
+            Inline markup 
+            <problematic ids="problematic-1" refid="system-message-1">
+                *
+            may not span
+        <line_block>
+            <line>
+                multiple lines* of a line block.
+    <system_message backrefs="problematic-1" ids="system-message-1" level="2" line="3" source="<string>" type="WARNING">
+        <paragraph>
+            Inline emphasis start-string without end-string.

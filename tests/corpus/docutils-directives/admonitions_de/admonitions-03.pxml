@@ -1,0 +1,10 @@
+<document source="<string>">
+    <system_message level="1" line="1" source="<string>" type="INFO">
+        <paragraph>
+            No directive entry for "Notiz" in module "docutils.parsers.rst.languages.en".
+            Trying "Notiz" as canonical directive name.
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown directive type "Notiz".
+        <literal_block xml:space="preserve">
+            .. Notiz::

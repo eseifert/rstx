@@ -1,0 +1,5 @@
+<document source="<string>">
+    <figure classes="class1 class2" ids="fig-pix" names="fig:\ pix" width="300px">
+        <image alt="alternate text" classes="image-class" height="100" ids="img-picture" loading="lazy" names="img:picture" scale="50" uri="picture.png" width="200">
+        <caption>
+            A figure with options and this caption.

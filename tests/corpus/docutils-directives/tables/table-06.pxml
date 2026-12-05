@@ -1,0 +1,13 @@
+<document source="<string>">
+    <table width="100px">
+        <tgroup cols="2">
+            <colspec colwidth="12">
+            <colspec colwidth="14">
+            <tbody>
+                <row>
+                    <entry>
+                        <paragraph>
+                            col 1
+                    <entry>
+                        <paragraph>
+                            col 2

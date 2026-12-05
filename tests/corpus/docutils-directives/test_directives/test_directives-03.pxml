@@ -1,0 +1,6 @@
+<document source="<string>">
+    <system_message level="1" line="1" source="<string>" type="INFO">
+        <paragraph>
+            Directive processed. Type="reStructuredText-test-directive", arguments=['argument'], options={'option': 'value'}, content: None
+    <paragraph>
+        Paragraph.

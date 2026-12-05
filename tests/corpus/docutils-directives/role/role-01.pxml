@@ -1,0 +1,7 @@
+<document source="<string>">
+    <paragraph>
+        <inline classes="custom-class">
+            interpreted
+         and 
+        <inline classes="special-class">
+            interpreted

@@ -1,0 +1,12 @@
+<document source="<string>">
+    <topic classes="contents" ids="table-of-contents" names="table\ of\ contents">
+        <title>
+            <emphasis>
+                Table
+             of 
+            <literal>
+                Contents
+        <pending>
+            .. internal attributes:
+                 .transform: docutils.transforms.parts.Contents
+                 .details:

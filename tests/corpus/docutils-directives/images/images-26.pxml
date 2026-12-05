@@ -1,0 +1,5 @@
+<document source="<string>">
+    <reference refuri="a/multi/line/uri">
+        <image uri="picture.png">
+    <reference name="a multi line internal reference" refname="a multi line internal reference">
+        <image uri="picture.png">

@@ -1,0 +1,3 @@
+.. container:: custom
+
+   Some text.

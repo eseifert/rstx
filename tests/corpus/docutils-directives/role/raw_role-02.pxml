@@ -1,0 +1,9 @@
+<document source="<string>">
+    <paragraph>
+        Can't use the 
+        <problematic ids="problematic-1" refid="system-message-1">
+            :raw:`role`
+         directly.
+    <system_message backrefs="problematic-1" ids="system-message-1" level="2" line="2" source="<string>" type="WARNING">
+        <paragraph>
+            raw (and derived) roles disabled

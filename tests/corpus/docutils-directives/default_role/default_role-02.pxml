@@ -1,0 +1,11 @@
+<document source="<string>">
+    <paragraph>
+        This text uses the 
+        <inline classes="custom">
+            default role
+        .
+    <paragraph>
+        Returned the 
+        <title_reference>
+            default role
+         to its standard default.

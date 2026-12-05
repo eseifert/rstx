@@ -1,0 +1,9 @@
+<document source="<string>">
+    <paragraph>
+        Here's some 
+        <problematic ids="problematic-1" refid="system-message-1">
+            :html:`<i>raw HTML data</i>`
+        .
+    <system_message backrefs="problematic-1" ids="system-message-1" level="2" line="5" source="<string>" type="WARNING">
+        <paragraph>
+            raw (and derived) roles disabled

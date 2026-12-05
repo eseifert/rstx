@@ -1,0 +1,10 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Error in "reStructuredText-test-directive" directive:
+            invalid option value: (option: "option"; value: None)
+            argument required but none supplied.
+        <literal_block xml:space="preserve">
+            .. reStructuredText-test-directive:: :option:
+    <paragraph>
+        Paragraph.

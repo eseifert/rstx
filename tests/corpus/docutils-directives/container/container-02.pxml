@@ -1,0 +1,8 @@
+<document source="<string>">
+    <container classes="one two three four">
+        <paragraph>
+            Multiple classes.
+        <paragraph>
+            Multi-line argument.
+        <paragraph>
+            Multiple paragraphs in the container.

@@ -1,0 +1,9 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Error in "target-notes" directive:
+            invalid option value: (option: "class"; value: None)
+            argument required but none supplied.
+        <literal_block xml:space="preserve">
+            .. target-notes::
+               :class:

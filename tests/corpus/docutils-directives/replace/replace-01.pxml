@@ -1,0 +1,11 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Error in "replace" directive: may contain a single paragraph only.
+    <system_message level="2" line="1" source="<string>" type="WARNING">
+        <paragraph>
+            Substitution definition "name" empty or invalid.
+        <literal_block xml:space="preserve">
+            .. |name| replace:: paragraph 1
+            
+                                paragraph 2

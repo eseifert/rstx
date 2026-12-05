@@ -1,0 +1,22 @@
+<document source="<string>">
+    <paragraph>
+        Test directive containing english role superscript.
+    <system_message level="1" line="3" source="<string>" type="INFO">
+        <paragraph>
+            No directive entry for "remplace" in module "docutils.parsers.rst.languages.en".
+            Trying "remplace" as canonical directive name.
+    <system_message level="3" line="3" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown directive type "remplace".
+        <literal_block xml:space="preserve">
+            remplace:: Na\ :sup:`+`
+    <system_message level="2" line="3" source="<string>" type="WARNING">
+        <paragraph>
+            Substitution definition "Na+" empty or invalid.
+        <literal_block xml:space="preserve">
+            .. |Na+| remplace:: Na\ :sup:`+`
+    <paragraph>
+        Le 
+        <substitution_reference refname="Na+">
+            Na+
+         est l'ion sodium.

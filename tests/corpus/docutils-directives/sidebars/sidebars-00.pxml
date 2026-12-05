@@ -1,0 +1,11 @@
+<document source="<string>">
+    <sidebar>
+        <title>
+            Outer
+        <system_message level="3" line="3" source="<string>" type="ERROR">
+            <paragraph>
+                The "sidebar" directive may not be used within a sidebar element.
+            <literal_block xml:space="preserve">
+                .. sidebar:: Nested
+                
+                   Body.

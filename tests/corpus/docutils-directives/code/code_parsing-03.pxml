@@ -1,0 +1,9 @@
+<document source="<string>">
+    <system_message level="2" line="1" source="<string>" type="WARNING">
+        <paragraph>
+            Cannot analyze code. Pygments package not found.
+        <literal_block xml:space="preserve">
+            .. code:: rst
+              :number-lines:
+            
+              This is a code block with text.

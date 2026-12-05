@@ -1,0 +1,11 @@
+<document source="<string>">
+    <sidebar>
+        <title>
+            containing contents
+        <topic classes="contents" ids="contents" names="contents">
+            <title>
+                Contents
+            <pending>
+                .. internal attributes:
+                     .transform: docutils.transforms.parts.Contents
+                     .details:

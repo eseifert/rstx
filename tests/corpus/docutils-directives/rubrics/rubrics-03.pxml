@@ -1,0 +1,3 @@
+<document source="<string>">
+    <rubric classes="foo bar" ids="foo-rubric" names="foo\ rubric">
+        A Rubric

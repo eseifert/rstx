@@ -1,0 +1,9 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Error in "image" directive:
+            invalid option data: duplicate option "scale".
+        <literal_block xml:space="preserve">
+            .. image:: picture.png
+               :scale: 50
+               :scale: 50
