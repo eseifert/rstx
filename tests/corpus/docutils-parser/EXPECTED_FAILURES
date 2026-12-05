@@ -1,7 +1,6 @@
 # Fixtures rstx does not pass yet, one name per line (without .rst).
 # The harness fails if a listed fixture starts passing, so keep this list honest.
 # `RSTX_BLESS=1 cargo test -p rstx --test conformance` rewrites it.
-block_quotes/block_quotes-10
 block_quotes/block_quotes-11
 character_level_inline_markup/embedded_uris-00
 character_level_inline_markup/emphasis-00
@@ -27,25 +26,7 @@ citations/citations-03
 citations/citations-04
 citations/citations-05
 citations/citations-06
-citations/citations-07
 citations/citations-08
-comments/comments-00
-comments/comments-01
-comments/comments-02
-comments/comments-03
-comments/comments-04
-comments/comments-05
-comments/comments-06
-comments/comments-07
-comments/comments-08
-comments/comments-09
-comments/comments-10
-comments/comments-11
-comments/comments-12
-comments/comments-13
-comments/comments-14
-comments/comments-15
-comments/comments-16
 definition_lists/definition_lists-10
 definition_lists/definition_lists-11
 definition_lists/definition_lists-12
@@ -218,13 +199,10 @@ nested_parsing/nested_parsing-07
 nested_parsing/nested_parsing-08
 nested_parsing/nested_parsing-09
 option_lists/option_lists-13
-outdenting/outdenting-01
 root_prefix/include_root-00
 root_prefix/include_root-01
 root_prefix/include_root-04
-section_headers/section_headers-15
 section_headers/section_headers-20
-section_headers/section_headers-33
 substitutions/substitution_definitions-00
 substitutions/substitution_definitions-01
 substitutions/substitution_definitions-02
@@ -285,7 +263,6 @@ targets/anonymous_targets-02
 targets/anonymous_targets-03
 targets/anonymous_targets-04
 targets/anonymous_targets-05
-targets/anonymous_targets-06
 targets/legacy_auto_id_prefix-00
 targets/legacy_auto_id_prefix-01
 targets/legacy_auto_id_prefix-02

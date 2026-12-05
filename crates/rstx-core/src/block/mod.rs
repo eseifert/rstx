@@ -17,6 +17,7 @@
 //! start of the document.
 
 mod body;
+mod explicit;
 mod lists;
 mod patterns;
 mod section;
@@ -80,14 +81,16 @@ enum State {
     QuotedLiteralBlock,
     /// Second line of an over- and underlined section title or transition.
     Line,
+    /// Second and subsequent constructs of an explicit markup block.
+    Explicit,
 }
 
 impl State {
     /// The transitions tried, in order, for a line in this state.
     fn transitions(self, quote_seen: bool) -> &'static [Trans] {
         use Trans::{
-            Blank, Bullet, Doctest, Enumerator, FieldMarker, Indent, InitialQuoted, Line,
-            LineBlock, OptionMarker, Quoted, Text, Underline,
+            Blank, Bullet, Doctest, Enumerator, ExplicitMarkup, FieldMarker, Indent, InitialQuoted,
+            Line, LineBlock, OptionMarker, Quoted, Text, Underline,
         };
         match self {
             State::Body
@@ -96,7 +99,8 @@ impl State {
             | State::EnumeratedList
             | State::FieldList
             | State::OptionList
-            | State::LineBlock => &[
+            | State::LineBlock
+            | State::Explicit => &[
                 Blank,
                 Indent,
                 Bullet,
@@ -105,6 +109,7 @@ impl State {
                 OptionMarker,
                 Doctest,
                 LineBlock,
+                ExplicitMarkup,
                 Line,
                 Text,
             ],
@@ -126,6 +131,8 @@ enum Trans {
     OptionMarker,
     Doctest,
     LineBlock,
+    /// `..`: the start of an explicit markup construct.
+    ExplicitMarkup,
     /// Section title overline or transition marker (Body states).
     Line,
     /// Section title underline (Text states); the same pattern as `Line`.
@@ -466,6 +473,8 @@ impl<'s> Parser<'s, '_> {
             (S::FieldList, Trans::FieldMarker) => self.field_list_item(m, line),
             (S::OptionList, Trans::OptionMarker) => self.option_list_next(m, line),
             (S::LineBlock, Trans::LineBlock) => self.line_block_next(m, line),
+            (S::Body, Trans::ExplicitMarkup) => self.body_explicit_markup(m, line),
+            (S::Explicit, Trans::ExplicitMarkup) => self.explicit_next(m, line),
             (S::DefinitionList, Trans::Text) => {
                 m.context = vec![line.clone()];
                 Outcome::Next(S::Definition)
@@ -487,7 +496,8 @@ impl<'s> Parser<'s, '_> {
                 | S::EnumeratedList
                 | S::FieldList
                 | S::OptionList
-                | S::LineBlock,
+                | S::LineBlock
+                | S::Explicit,
                 _,
             ) => m.invalid_input_body(),
             (S::Text, Trans::Blank) => self.text_blank(m),
@@ -518,7 +528,8 @@ impl<'s> Parser<'s, '_> {
             | State::EnumeratedList
             | State::FieldList
             | State::OptionList
-            | State::LineBlock => Outcome::Next(m.state),
+            | State::LineBlock
+            | State::Explicit => Outcome::Next(m.state),
         }
     }
 
@@ -783,6 +794,7 @@ fn matches(t: Trans, line: &str, quote: Option<char>) -> bool {
         Trans::OptionMarker => patterns::option_marker(line).is_some(),
         Trans::Doctest => patterns::doctest(line),
         Trans::LineBlock => patterns::line_block(line).is_some(),
+        Trans::ExplicitMarkup => explicit::explicit_markup(line).is_some(),
         Trans::Line | Trans::Underline => is_line_marker(line),
         Trans::Text => true,
         Trans::InitialQuoted => line.chars().next().is_some_and(is_nonalphanum7bit),
