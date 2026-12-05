@@ -1,21 +1,9 @@
 <document source="<string>">
     <paragraph>
         Custom role based on code role:
-        <literal classes="code tex latex">
-            <inline classes="literal string">
-                $
-            <inline classes="name builtin">
-                lpha 
-            <inline classes="operator">
-                =
-            <inline classes="name builtin">
-                 f
-            <inline classes="operator">
-                (
-            <inline classes="name builtin">
-                x
-            <inline classes="operator">
-                )
-            <inline classes="literal string">
-                $
+        <problematic ids="problematic-1" refid="system-message-1">
+            :tex:`$lpha = f(x)$`
         .
+    <system_message backrefs="problematic-1" ids="system-message-1" level="2" line="5" source="<string>" type="WARNING">
+        <paragraph>
+            Cannot analyze code. Pygments package not found.

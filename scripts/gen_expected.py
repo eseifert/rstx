@@ -7,6 +7,9 @@ Usage: python3 -I scripts/gen_expected.py [CORPUS ...]
        (default: every corpus below)
 
 Each FILE.rst gets a FILE.pxml next to it. Review the diff before committing.
+Pygments is hidden from docutils, so the output does not depend on whether
+it is installed.
+
 Two corpora, which differ in what docutils runs:
 
 * tests/corpus/docutils: the full publisher with its standard transforms,
@@ -20,11 +23,17 @@ import io
 import pathlib
 import sys
 
-import docutils
-from docutils.core import publish_string
-from docutils.frontend import get_default_settings
-from docutils.parsers.rst import Parser
-from docutils.utils import new_document
+# Hide Pygments, whether installed or not: with it, docutils' `code` role and
+# directive emit syntax-highlighted tokens, without it a warning. The output
+# must not depend on the machine (CI installs docutils only), and rstx does
+# not use Pygments either.
+sys.modules["pygments"] = None  # makes `import pygments` raise ImportError
+
+import docutils  # noqa: E402
+from docutils.core import publish_string  # noqa: E402
+from docutils.frontend import get_default_settings  # noqa: E402
+from docutils.parsers.rst import Parser  # noqa: E402
+from docutils.utils import new_document  # noqa: E402
 
 SETTINGS = {
     "_disable_config": True,  # ignore docutils.conf files on this machine
