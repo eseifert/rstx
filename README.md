@@ -42,6 +42,8 @@ cargo test --workspace
 
 # Command-line tool
 cargo run -p rstx-cli -- tree README.rst
+# ... letting include and other directives read files below the current directory
+cargo run -p rstx-cli -- tree --root . README.rst
 
 # C library, header and pkg-config file (needs cargo-c)
 cargo cinstall -p rstx-capi --profile release-capi --prefix /usr/local

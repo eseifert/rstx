@@ -26,6 +26,13 @@ pub struct FileRequest<'a> {
     pub directive: &'a str,
 }
 
+impl<'a> FileRequest<'a> {
+    /// A request for `path` by `directive` (for testing resolvers).
+    pub fn new(path: &'a str, directive: &'a str) -> Self {
+        FileRequest { path, directive }
+    }
+}
+
 /// Why a file could not be read.
 ///
 /// The variants that correspond to operating system errors are shown with

@@ -27,6 +27,8 @@ pub use rstx_core::{
 
 pub use rstx_render::pseudoxml;
 
+pub mod fs;
+
 // Linked but not exposed: the Sphinx subset is not wired into parsing yet.
 #[cfg(feature = "sphinx")]
 use rstx_sphinx as _;

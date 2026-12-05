@@ -10,7 +10,7 @@ use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
 const USAGE: &str = "\
-Usage: rstx <command> [FILE]
+Usage: rstx <command> [OPTIONS] [FILE]
 
 Commands:
   tree    Print the document tree in docutils' pseudo-XML format
@@ -20,6 +20,7 @@ FILE defaults to standard input ('-'). The date directive formats the time
 in SOURCE_DATE_EPOCH, or else the current time, in UTC.
 
 Options:
+  --root DIR       Let directives such as include read files below DIR
   -h, --help       Show this help
   -V, --version    Show the version
 ";
@@ -36,8 +37,21 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Some(cmd @ ("tree" | "check")) => {
-            let path = args.get(1).map_or("-", String::as_str);
-            match run(cmd, path) {
+            let mut root = None;
+            let mut path = None;
+            let mut rest = args.iter().skip(1);
+            while let Some(arg) = rest.next() {
+                match arg.as_str() {
+                    "--root" => root = rest.next().map(String::as_str),
+                    _ if path.is_none() => path = Some(arg.as_str()),
+                    _ => {
+                        eprintln!("rstx: unexpected argument '{arg}'\n\n{USAGE}");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            let path = path.unwrap_or("-");
+            match run(cmd, path, root) {
                 Ok(code) => code,
                 Err(e) => {
                     eprintln!("rstx: {path}: {e}");
@@ -65,17 +79,26 @@ fn date() -> Result<i64, Box<dyn std::error::Error>> {
     Ok(i64::try_from(now.as_secs())?)
 }
 
-fn run(cmd: &str, path: &str) -> Result<ExitCode, Box<dyn std::error::Error>> {
+fn run(cmd: &str, path: &str, root: Option<&str>) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let mut input = Vec::new();
     let mut opts = rstx::ParseOptions::default();
     opts.date = Some(date()?);
+    let files = root
+        .map(rstx::fs::DirResolver::new)
+        .transpose()
+        .map_err(|e| format!("--root: {e}"))?;
+    let mut host = rstx::Host::default();
+    if let Some(files) = &files {
+        host.files = Some(files);
+        opts.file_insertion_enabled = true;
+    }
     if path == "-" {
         io::stdin().read_to_end(&mut input)?;
     } else {
         input = std::fs::read(path)?;
         path.clone_into(&mut opts.source_name);
     }
-    let doc = rstx::parse_bytes(&input, &opts)?;
+    let doc = rstx::parse_bytes_with(&input, &opts, &host)?;
     if cmd == "tree" {
         io::stdout().write_all(rstx::pseudoxml::to_string(&doc).as_bytes())?;
         return Ok(ExitCode::SUCCESS);
@@ -85,7 +108,7 @@ fn run(cmd: &str, path: &str) -> Result<ExitCode, Box<dyn std::error::Error>> {
         let line = d.line.unwrap_or_else(|| doc.line_col(d.span.start).0);
         eprintln!(
             "{}:{line}: ({}/{}) {}",
-            opts.source_name,
+            d.source.as_deref().unwrap_or(&opts.source_name),
             d.level.as_str(),
             d.level as u8,
             d.message
