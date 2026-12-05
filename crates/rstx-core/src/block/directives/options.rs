@@ -22,6 +22,12 @@ pub(in crate::block) enum Conv {
     Uri,
     /// `directives.encoding`: the name of a codec Python knows.
     Encoding,
+    /// `directives.single_char_or_unicode`: one character, or the code of
+    /// one.
+    SingleChar,
+    /// `directives.single_char_or_whitespace_or_unicode`: also `tab` and
+    /// `space`.
+    SingleCharOrWhitespace,
     /// `directives.parser_name`: no value, or the name of a parser. rstx
     /// only has the reStructuredText parser (and accepts docutils' null
     /// parser, which produces nothing).
@@ -107,6 +113,12 @@ impl Conv {
                 }
             }
             Conv::ParserName => parser_name(value),
+            Conv::SingleChar => single_char(value).map(OptValue::Str),
+            Conv::SingleCharOrWhitespace => match value {
+                Some("tab") => Ok(OptValue::Str("\t".into())),
+                Some("space") => Ok(OptValue::Str(" ".into())),
+                _ => single_char(value).map(OptValue::Str),
+            },
             Conv::LengthOrUnitless => {
                 let value = value.ok_or_else(not_a_string)?;
                 get_measure(value, &[CSS3_LENGTH_UNITS, &[""]].concat()).map(OptValue::Str)
@@ -173,6 +185,73 @@ fn parser_name(value: Option<&str>) -> Result<OptValue, String> {
             "Parser \"{name}\" not found. rstx has no parser for it."
         )),
     }
+}
+
+/// docutils' `directives.unicode_code`: the character with a decimal or
+/// hexadecimal code (`0x`, `x`, `\x`, `U+`, `U`, `\u` or `&#x...;`), or the
+/// code itself if it is neither. `Err` is the message of the `ValueError`.
+/// Python's `chr()` accepts surrogates, Rust's `char` does not: they become
+/// U+FFFD.
+pub(in crate::block) fn unicode_code(code: &str) -> Result<String, String> {
+    const RANGE: &str = "chr() arg not in range(0x110000)";
+    let to_char = |value: Option<u32>| match value {
+        Some(0xD800..=0xDFFF) => Ok('\u{fffd}'.to_string()),
+        value => value
+            .and_then(char::from_u32)
+            .map(String::from)
+            .ok_or_else(|| RANGE.to_owned()),
+    };
+    if !code.is_empty() && code.chars().all(crate::unicode::is_digit) {
+        if !code.chars().all(|c| crate::unicode::decimal(c).is_some()) {
+            let code = crate::py::repr(code);
+            return Err(format!("invalid literal for int() with base 10: {code}"));
+        }
+        // `None`: beyond `i128`, and so beyond Unicode.
+        let value = crate::py::int(code).and_then(|v| u32::try_from(v).ok());
+        return to_char(value);
+    }
+    let Some(hex) = unicode_hex(code) else {
+        return Ok(code.to_owned());
+    };
+    let value = if hex.trim_start_matches('0').len() > 8 {
+        None
+    } else {
+        u32::from_str_radix(hex, 16).ok()
+    };
+    to_char(value)
+}
+
+/// The hexadecimal digits of docutils' `unicode_pattern`,
+/// `(?:0x|x|\\x|U\+?|\\u)([0-9a-f]+)$|&#x([0-9a-f]+);$` (any case).
+fn unicode_hex(code: &str) -> Option<&str> {
+    let is_hex = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_hexdigit());
+    let lower = code.to_ascii_lowercase();
+    for prefix in ["0x", "x", "\\x", "u+", "u", "\\u"] {
+        if lower.starts_with(prefix) {
+            let rest = code.get(prefix.len()..)?;
+            if is_hex(rest) {
+                return Some(rest);
+            }
+        }
+    }
+    let inner = lower
+        .strip_prefix("&#x")
+        .and_then(|rest| rest.strip_suffix(';'))?;
+    let rest = code.get(3..3 + inner.len())?;
+    is_hex(rest).then_some(rest)
+}
+
+/// `directives.single_char_or_unicode`.
+fn single_char(value: Option<&str>) -> Result<String, String> {
+    let value = value.ok_or_else(|| "'NoneType' object has no attribute 'isdigit'".to_owned())?;
+    let decoded = unicode_code(value)?;
+    if decoded.chars().count() > 1 {
+        return Err(format!(
+            "{} invalid; must be a single character or a Unicode code",
+            crate::py::repr(&decoded)
+        ));
+    }
+    Ok(decoded)
 }
 
 /// `directives.class_option`: ids made from the words.
@@ -325,6 +404,54 @@ fn get_measure(argument: &str, units: &[&str]) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn single_chars() {
+        let conv = |c: Conv, v| c.convert(Some(v));
+        assert_eq!(
+            conv(Conv::SingleChar, "0x5c"),
+            Ok(OptValue::Str("\\".into()))
+        );
+        assert_eq!(conv(Conv::SingleChar, ";"), Ok(OptValue::Str(";".into())));
+        assert_eq!(
+            conv(Conv::SingleChar, "ab"),
+            Err("'ab' invalid; must be a single character or a Unicode code".into())
+        );
+        assert_eq!(
+            conv(Conv::SingleCharOrWhitespace, "tab"),
+            Ok(OptValue::Str("\t".into()))
+        );
+        assert_eq!(
+            conv(Conv::SingleCharOrWhitespace, "space"),
+            Ok(OptValue::Str(" ".into()))
+        );
+    }
+
+    #[test]
+    fn unicode_codes() {
+        assert_eq!(unicode_code("0x02014"), Ok("\u{2014}".into()));
+        assert_eq!(unicode_code("\\u00A9"), Ok("©".into()));
+        assert_eq!(unicode_code("&#x000A0;"), Ok("\u{a0}".into()));
+        assert_eq!(unicode_code("U0003D"), Ok("=".into()));
+        assert_eq!(unicode_code("U+003A9"), Ok("Ω".into()));
+        assert_eq!(unicode_code("X41"), Ok("A".into()));
+        assert_eq!(unicode_code("65"), Ok("A".into()));
+        assert_eq!(unicode_code("\u{663}"), Ok("\u{3}".into()));
+        assert_eq!(unicode_code("0xHEX"), Ok("0xHEX".into()));
+        assert_eq!(unicode_code("UABCX"), Ok("UABCX".into()));
+        assert_eq!(unicode_code("&#x41"), Ok("&#x41".into()));
+        let range = Err("chr() arg not in range(0x110000)".into());
+        assert_eq!(unicode_code("0x110000"), range);
+        assert_eq!(unicode_code("0x0000000000041"), Ok("A".into()));
+        assert_eq!(
+            unicode_code("99999999999999999999999999999999999999999"),
+            range
+        );
+        assert_eq!(
+            unicode_code("\u{b2}"),
+            Err("invalid literal for int() with base 10: '\u{b2}'".into())
+        );
+    }
 
     #[test]
     fn conversions() {

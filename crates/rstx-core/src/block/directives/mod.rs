@@ -27,7 +27,7 @@ use crate::tree::{NodeId, NodeKind, Span};
 pub(super) use images::PendingFigure;
 pub(super) use misc::PendingMeta;
 pub(super) use options::{Conv, OptValue};
-pub(super) use tables::PendingTable;
+pub(super) use tables::{PendingCsvTable, PendingTable};
 
 /// The attributes of a docutils `Directive` class that the parser reads.
 pub(super) struct Spec {
@@ -112,6 +112,12 @@ pub(super) enum Run {
         offset: isize,
         class: &'static str,
     },
+    /// Nested parses of table cells (entries, contents and offsets), after
+    /// which `after` makes the directive's nodes.
+    Cells {
+        cells: Vec<(NodeId, Block, isize)>,
+        after: After,
+    },
     /// A nested parse of `content` into `node`, whose result `after` turns
     /// into the directive's nodes.
     Deferred {
@@ -161,6 +167,7 @@ pub(super) enum Kind {
     Code,
     Compound,
     Contents,
+    CsvTable,
     DefaultRole,
     Container,
     Date,
@@ -222,6 +229,7 @@ impl Kind {
             "include" => Some(Kind::Include),
             "line-block" => Some(Kind::LineBlock),
             "list-table" => Some(Kind::ListTable),
+            "csv-table" => Some(Kind::CsvTable),
             "table" => Some(Kind::Table),
             "math" => Some(Kind::Math),
             "meta" => Some(Kind::Meta),
@@ -252,6 +260,7 @@ impl Kind {
             }
             Kind::Container => &body::CONTAINER,
             Kind::Contents => &parts::CONTENTS,
+            Kind::CsvTable => &tables::CSV_TABLE,
             Kind::Date => &misc::DATE,
             Kind::Decoration(_) => &parts::DECORATION,
             Kind::DefaultRole => &misc::DEFAULT_ROLE,
@@ -502,6 +511,7 @@ impl<'s> Parser<'s, '_> {
                 let child = Machine::nested(content, offset, node, after.initial_state());
                 Construct::Deferred(child, after, blank_finish)
             }
+            Ok(Run::Cells { cells, after }) => Construct::Cells(cells, after, blank_finish),
             Err(error) => {
                 let line = Some(lineno);
                 let msg = self.report(m, error.level, &error.message, line);
@@ -529,6 +539,7 @@ impl<'s> Parser<'s, '_> {
             Kind::Compound => self.compound_or_container(m, call, NodeKind::Compound),
             Kind::Container => self.compound_or_container(m, call, NodeKind::Container),
             Kind::Contents => self.contents(m, call),
+            Kind::CsvTable => Ok(self.csv_table(m, call)),
             Kind::Date => self.date(call),
             Kind::Decoration(kind) => self.decoration(call, kind),
             Kind::DefaultRole => Ok(self.default_role_directive(m, call)),

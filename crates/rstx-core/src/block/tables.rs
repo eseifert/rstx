@@ -7,6 +7,7 @@
 
 use std::borrow::Cow;
 
+use super::explicit::{After, Ctx};
 use super::tableparser::{self, PAD, Row, TableData};
 use super::{Block, Machine, Outcome, Parser, Resume, State, lines_span};
 use crate::diagnostics::Level;
@@ -18,9 +19,44 @@ use crate::unicode::is_wide;
 pub(super) struct PendingCells {
     /// Entries and their contents, last first.
     cells: Vec<(NodeId, Block, isize)>,
-    /// The table and messages for the parent.
-    nodelist: Vec<NodeId>,
-    blank_finish: bool,
+    then: CellsThen,
+}
+
+/// What follows the parse of the cells.
+enum CellsThen {
+    /// A grid or simple table: the table and messages for the parent, and
+    /// whether a blank line followed.
+    Table {
+        nodelist: Vec<NodeId>,
+        blank_finish: bool,
+    },
+    /// A directive (`csv-table`): its continuation.
+    Directive {
+        after: Box<After>,
+        blank_finish: bool,
+        ctx: Ctx,
+    },
+}
+
+impl PendingCells {
+    /// The cells of a directive's table (in document order), which `after`
+    /// finishes.
+    pub(super) fn directive(
+        mut cells: Vec<(NodeId, Block, isize)>,
+        after: After,
+        blank_finish: bool,
+        ctx: Ctx,
+    ) -> Self {
+        cells.reverse();
+        PendingCells {
+            cells,
+            then: CellsThen::Directive {
+                after: Box::new(after),
+                blank_finish,
+                ctx,
+            },
+        }
+    }
 }
 
 /// An isolated table: its lines as characters (with [`PAD`] after wide
@@ -69,8 +105,10 @@ impl<'s> Parser<'s, '_> {
             m,
             PendingCells {
                 cells,
-                nodelist,
-                blank_finish,
+                then: CellsThen::Table {
+                    nodelist,
+                    blank_finish,
+                },
             },
         )
     }
@@ -85,10 +123,27 @@ impl<'s> Parser<'s, '_> {
             let child = Machine::nested(block, offset, entry, State::Body);
             return Outcome::Push(child, Resume::TableCells(pending));
         }
-        for id in pending.nodelist {
+        let (nodelist, blank_finish) = match pending.then {
+            CellsThen::Table {
+                nodelist,
+                blank_finish,
+            } => (nodelist, blank_finish),
+            CellsThen::Directive {
+                after,
+                blank_finish,
+                ctx,
+            } => {
+                let child = super::ChildResult {
+                    abs_line_offset: m.abs_line_offset(),
+                    blank_finish,
+                };
+                return self.explicit_deferred(m, *after, blank_finish, &child, ctx);
+            }
+        };
+        for id in nodelist {
             self.doc.append_child(m.node, id);
         }
-        if !pending.blank_finish {
+        if !blank_finish {
             let line = Some(m.abs_line_number() + 1);
             if let Some(id) =
                 self.report(m, Level::Warning, "Blank line required after table.", line)

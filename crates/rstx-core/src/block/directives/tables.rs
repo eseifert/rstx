@@ -2,13 +2,18 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! Table directives (docutils' `directives/tables.py`): `table`, whose
-//! content is a grid or simple table, and `list-table`, whose content is a
-//! two-level bullet list.
+//! content is a grid or simple table, `csv-table`, whose content is
+//! comma-separated values, and `list-table`, whose content is a two-level
+//! bullet list.
+
+use std::borrow::Cow;
 
 use super::{CLASS, Call, Conv, NAME, OptValue, Run, Spec};
 use crate::block::explicit::After;
-use crate::block::{Machine, Parser};
+use crate::block::{Block, Machine, Parser};
+use crate::csv::Dialect;
 use crate::diagnostics::Level;
+use crate::lines::Line;
 use crate::tree::{AttrValue, NodeId, NodeKind};
 
 const ALIGN: Conv = Conv::Choice(&["left", "center", "right"]);
@@ -43,6 +48,38 @@ pub(super) const LIST_TABLE: Spec = Spec {
     ],
     content: true,
 };
+
+pub(super) const CSV_TABLE: Spec = Spec {
+    required: 0,
+    optional: 1,
+    final_whitespace: true,
+    options: &[
+        ("header-rows", Conv::NonnegativeInt),
+        ("stub-columns", Conv::NonnegativeInt),
+        ("header", Conv::Unchanged),
+        ("width", WIDTH),
+        ("widths", Conv::ValueOrPositiveIntList(&["auto"])),
+        ("file", Conv::Path),
+        ("url", Conv::Uri),
+        ("encoding", Conv::Encoding),
+        CLASS,
+        NAME,
+        ("align", ALIGN),
+        ("delim", Conv::SingleCharOrWhitespace),
+        ("keepspace", Conv::Flag),
+        ("quote", Conv::SingleChar),
+        ("escape", Conv::SingleChar),
+    ],
+    content: true,
+};
+
+/// A `csv-table` whose cells are being parsed.
+pub(in crate::block) struct PendingCsvTable {
+    call: Call,
+    table: NodeId,
+    title: Option<NodeId>,
+    messages: Vec<NodeId>,
+}
 
 /// A `table` or `list-table` whose content is being parsed.
 pub(in crate::block) struct PendingTable {
@@ -80,17 +117,7 @@ impl<'s> Parser<'s, '_> {
             };
             return Run::Done(self.table_error(m, call, level, &msg).into_iter().collect());
         }
-        // `make_title`
-        let line = self.source_line(m, Some(call.lineno));
-        let mut title = None;
-        let mut messages = Vec::new();
-        if let Some(text) = call.arguments.first()
-            && let Some(node) = self.doc.new_node(NodeKind::Title, call.span)
-        {
-            messages = self.inline_text(m, node, text, call.span, line);
-            self.doc.set_line(node, line);
-            title = Some(node);
-        }
+        let (title, messages) = self.make_title(m, call);
         let Some(element) = self.doc.new_node(NodeKind::Generic, call.span) else {
             return Run::Done(Vec::new());
         };
@@ -107,6 +134,236 @@ impl<'s> Parser<'s, '_> {
             offset: call.content_offset,
             after: After::Table(Box::new(pending)),
         }
+    }
+
+    /// The `csv-table` directive: a table of the rows of its content. The
+    /// cells are parsed before [`Parser::finish_csv_table`] finishes it.
+    pub(super) fn csv_table(&mut self, m: &Machine<'s>, call: &Call) -> Run {
+        match self.build_csv_table(m, call) {
+            Ok(run) => run,
+            Err(message) => Run::Done(message.into_iter().collect()),
+        }
+    }
+
+    fn build_csv_table(&mut self, m: &Machine<'s>, call: &Call) -> Result<Run, Propagate> {
+        let file = call.option("file");
+        let url = call.option("url");
+        if !self.opts.file_insertion_enabled && (file.is_some() || url.is_some()) {
+            let msg = format!(
+                "File and URL access deactivated; ignoring \"{}\" directive.",
+                call.name
+            );
+            return Err(self.table_error(m, call, Level::Warning, &msg));
+        }
+        let (title, messages) = self.make_title(m, call);
+        let data = self.csv_data(m, call)?;
+        let dialect = csv_dialect(call);
+        let parsed = dialect.validate().and_then(|()| {
+            let head = match call.option("header") {
+                Some(OptValue::Str(header)) => crate::csv::read(header.split('\n'), &dialect)?,
+                _ => Vec::new(),
+            };
+            let rows = crate::csv::read(data.iter().map(String::as_str), &dialect)?;
+            Ok((head, rows))
+        });
+        let (mut head, mut body) = parsed.map_err(|detail| {
+            let msg = format!(
+                "Error with CSV data in \"{}\" directive:\n{detail}",
+                call.name
+            );
+            self.table_error(m, call, Level::Error, &msg)
+        })?;
+        let max_cols = head.iter().chain(&body).map(Vec::len).max().unwrap_or(0);
+        let int_option = |name: &str| match call.option(name) {
+            Some(OptValue::Int(n)) => usize::try_from(*n).unwrap_or(0),
+            _ => 0,
+        };
+        let (header_rows, stub_columns) = (int_option("header-rows"), int_option("stub-columns"));
+        let lens: Vec<usize> = body.iter().map(Vec::len).collect();
+        self.check_table_dimensions(m, call, &lens, header_rows, stub_columns)?;
+        let mut rest = body.split_off(header_rows.min(body.len()));
+        head.append(&mut body);
+        let widths = self.column_widths(m, call, max_cols)?;
+        for row in head.iter_mut().chain(&mut rest) {
+            row.resize(max_cols.max(row.len()), String::new());
+        }
+        let table = self.doc.new_node(NodeKind::Table, call.span).ok_or(None)?;
+        self.doc
+            .set_line(table, self.source_line(m, Some(call.content_offset)));
+        let mut cells = Vec::new();
+        self.build_csv_rows(table, &widths, stub_columns, [head, rest], call, &mut cells)?;
+        let pending = PendingCsvTable {
+            call: call.clone(),
+            table,
+            title,
+            messages,
+        };
+        Ok(Run::Cells {
+            cells,
+            after: After::CsvTable(Box::new(pending)),
+        })
+    }
+
+    /// `CSVTable.get_csv_data`: the lines of CSV data.
+    fn csv_data(&mut self, m: &Machine<'s>, call: &Call) -> Result<Vec<String>, Propagate> {
+        let file = call.option("file");
+        let url = call.option("url");
+        let (level, msg) = if !call.content.is_empty() {
+            if file.is_none() && url.is_none() {
+                let lines = self.lines(call.content);
+                return Ok(lines.iter().map(|l| l.text.to_string()).collect());
+            }
+            (
+                Level::Error,
+                format!(
+                    "\"{}\" directive may not both specify an external file and have content.",
+                    call.name
+                ),
+            )
+        } else if file.is_some() && url.is_some() {
+            (
+                Level::Error,
+                format!(
+                    "The \"file\" and \"url\" options may not be simultaneously specified \
+                     for the \"{}\" directive.",
+                    call.name
+                ),
+            )
+        } else if file.is_some() {
+            (
+                Level::Severe,
+                format!(
+                    "Problems with \"{}\" directive path:\nno file resolver is available.",
+                    call.name
+                ),
+            )
+        } else if let Some(OptValue::Str(url)) = url {
+            (
+                Level::Severe,
+                format!(
+                    "Problems with \"{}\" directive URL \"{url}\":\nnetwork access is \
+                     disabled.",
+                    call.name
+                ),
+            )
+        } else {
+            (
+                Level::Warning,
+                format!(
+                    "The \"{}\" directive requires content; none supplied.",
+                    call.name
+                ),
+            )
+        };
+        Err(self.table_error(m, call, level, &msg))
+    }
+
+    /// `RSTState.build_table` for CSV data: the columns, and the rows of
+    /// the head and the body. Cells with text are added to `cells` for a
+    /// nested parse.
+    fn build_csv_rows(
+        &mut self,
+        table: NodeId,
+        widths: &[i64],
+        stub_columns: usize,
+        [head, body]: [Vec<Vec<String>>; 2],
+        call: &Call,
+        cells: &mut Vec<(NodeId, Block, isize)>,
+    ) -> Result<(), Propagate> {
+        let span = call.span;
+        match call.option("widths") {
+            Some(OptValue::Str(w)) if w == "auto" => self.push_class(table, "colwidths-auto"),
+            Some(_) => self.push_class(table, "colwidths-given"),
+            None => {}
+        }
+        let tgroup = self.doc.append(table, NodeKind::Tgroup, span).ok_or(None)?;
+        let cols = i64::try_from(widths.len()).unwrap_or(i64::MAX);
+        self.doc.set_attr(tgroup, "cols", AttrValue::Int(cols));
+        for (i, &width) in widths.iter().enumerate() {
+            let colspec = self
+                .doc
+                .append(tgroup, NodeKind::Colspec, span)
+                .ok_or(None)?;
+            self.doc
+                .set_attr(colspec, "colwidth", AttrValue::Int(width));
+            if i < stub_columns {
+                self.doc.set_attr(colspec, "stub", AttrValue::Bool(true));
+            }
+        }
+        for (kind, rows) in [(NodeKind::Thead, head), (NodeKind::Tbody, body)] {
+            if kind == NodeKind::Thead && rows.is_empty() {
+                continue;
+            }
+            let part = self.doc.append(tgroup, kind, span).ok_or(None)?;
+            for row in rows {
+                let row_node = self.doc.append(part, NodeKind::Row, span).ok_or(None)?;
+                for cell in row {
+                    let entry = self
+                        .doc
+                        .append(row_node, NodeKind::Entry, span)
+                        .ok_or(None)?;
+                    let lines: Vec<Line<'s>> = crate::py::splitlines(&cell)
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, text)| Line {
+                            text: Cow::Owned(text.to_owned()),
+                            start: span.start,
+                            end: span.end,
+                            // The cell's lines are numbered from its start.
+                            offset: i,
+                        })
+                        .collect();
+                    if lines.iter().all(|l| l.text.is_empty()) {
+                        continue;
+                    }
+                    let block = self.add_buffer(lines);
+                    cells.push((entry, block, call.content_offset - 1));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The rest of `CSVTable.run` after the cells were parsed.
+    pub(in crate::block) fn finish_csv_table(
+        &mut self,
+        m: &Machine<'s>,
+        st: PendingCsvTable,
+    ) -> Vec<NodeId> {
+        let (table, call) = (st.table, &st.call);
+        self.add_table_classes(table, call);
+        if let Some(OptValue::Str(align)) = call.option("align") {
+            self.doc
+                .set_attr(table, "align", AttrValue::Str(align.clone()));
+        }
+        self.set_table_width(table, call);
+        self.add_name(m, table, call);
+        if let Some(title) = st.title {
+            let rest = self.doc.take_children(table);
+            self.doc.append_child(table, title);
+            for child in rest {
+                self.doc.append_child(table, child);
+            }
+        }
+        self.doc
+            .set_line(table, self.source_line(m, Some(call.lineno)));
+        let mut nodes = vec![table];
+        nodes.extend(st.messages);
+        nodes
+    }
+
+    /// `Table.make_title`: the title from the argument, and messages.
+    fn make_title(&mut self, m: &Machine<'s>, call: &Call) -> (Option<NodeId>, Vec<NodeId>) {
+        let line = self.source_line(m, Some(call.lineno));
+        let Some(text) = call.arguments.first() else {
+            return (None, Vec::new());
+        };
+        let Some(node) = self.doc.new_node(NodeKind::Title, call.span) else {
+            return (None, Vec::new());
+        };
+        let messages = self.inline_text(m, node, text, call.span, line);
+        self.doc.set_line(node, line);
+        (Some(node), messages)
     }
 
     /// The rest of `RSTTable.run` or `ListTable.run` after the content was
@@ -219,7 +476,8 @@ impl<'s> Parser<'s, '_> {
             _ => 0,
         };
         let (header_rows, stub_columns) = (int_option("header-rows"), int_option("stub-columns"));
-        self.check_table_dimensions(m, call, &rows, header_rows, stub_columns)?;
+        let lens: Vec<usize> = rows.iter().map(Vec::len).collect();
+        self.check_table_dimensions(m, call, &lens, header_rows, stub_columns)?;
         // `build_table_from_list`
         let table = self.doc.new_node(NodeKind::Table, call.span).ok_or(None)?;
         self.doc
@@ -366,7 +624,7 @@ impl<'s> Parser<'s, '_> {
         &mut self,
         m: &Machine<'s>,
         call: &Call,
-        rows: &[Vec<NodeId>],
+        rows: &[usize],
         header_rows: usize,
         stub_columns: usize,
     ) -> Result<(), Propagate> {
@@ -384,18 +642,16 @@ impl<'s> Parser<'s, '_> {
                 rows.len()
             ))
         } else {
-            rows.iter().find_map(|row| {
-                if row.len() < stub_columns {
+            rows.iter().find_map(|&len| {
+                if len < stub_columns {
                     Some(format!(
-                        "{stub_columns} stub column(s) specified but only {} columns(s) of data \
-                         supplied (\"{name}\" directive).",
-                        row.len()
+                        "{stub_columns} stub column(s) specified but only {len} columns(s) of \
+                         data supplied (\"{name}\" directive)."
                     ))
-                } else if row.len() == stub_columns && stub_columns > 0 {
+                } else if len == stub_columns && stub_columns > 0 {
                     Some(format!(
-                        "Insufficient data supplied ({} columns(s)); no data remaining for \
-                         table body, required by \"{name}\" directive.",
-                        row.len()
+                        "Insufficient data supplied ({len} columns(s)); no data remaining for \
+                         table body, required by \"{name}\" directive."
                     ))
                 } else {
                     None
@@ -450,5 +706,22 @@ impl<'s> Parser<'s, '_> {
 
     fn kind(&self, id: NodeId) -> Option<NodeKind> {
         self.doc.get(id).map(crate::tree::Node::kind)
+    }
+}
+
+/// docutils' `CSVTable.DocutilsDialect` with the directive's options.
+fn csv_dialect(call: &Call) -> Dialect {
+    let char_option = |name: &str| match call.option(name) {
+        Some(OptValue::Str(s)) => s.chars().next(),
+        _ => None,
+    };
+    let escapechar = char_option("escape");
+    Dialect {
+        delimiter: char_option("delim").unwrap_or(','),
+        quotechar: char_option("quote").unwrap_or('"'),
+        escapechar,
+        doublequote: escapechar.is_none(),
+        skipinitialspace: call.option("keepspace").is_none(),
+        strict: true,
     }
 }

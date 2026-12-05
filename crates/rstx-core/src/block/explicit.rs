@@ -27,6 +27,9 @@ pub(super) enum Construct<'s> {
     /// Block quotes of the content at the offset, with a class (docutils'
     /// `Body.block_quote` called by a directive).
     BlockQuote(super::Block, isize, &'static str, bool),
+    /// Table cells to parse (entries, contents and offsets), after which
+    /// the continuation makes the construct's nodes.
+    Cells(Vec<(NodeId, super::Block, isize)>, After, bool),
 }
 
 /// What turns the result of a deferred nested parse into nodes.
@@ -41,6 +44,8 @@ pub(super) enum After {
     },
     /// The `table` or `list-table` directive.
     Table(Box<super::directives::PendingTable>),
+    /// The `csv-table` directive, after its cells were parsed.
+    CsvTable(Box<super::directives::PendingCsvTable>),
     /// The `meta` directive.
     Meta(Box<super::directives::PendingMeta>),
     /// The `figure` directive with content.
@@ -115,6 +120,11 @@ impl<'s> Parser<'s, '_> {
             Construct::Deferred(child, after, blank_finish) => {
                 Outcome::Push(child, Resume::Deferred(Box::new(after), blank_finish, ctx))
             }
+            Construct::Cells(cells, after, blank_finish) => {
+                let pending =
+                    super::tables::PendingCells::directive(cells, after, blank_finish, ctx);
+                self.next_cell(m, pending)
+            }
             Construct::BlockQuote(content, offset, class, blank_finish) => {
                 let done = super::body::QuoteDone::Directive {
                     class,
@@ -146,6 +156,7 @@ impl<'s> Parser<'s, '_> {
                 lineno,
             } => (self.finish_replace(m, element, &name, lineno), blank_finish),
             After::Table(pending) => (self.finish_table(m, *pending), blank_finish),
+            After::CsvTable(pending) => (self.finish_csv_table(m, *pending), blank_finish),
             After::Meta(pending) => (
                 self.finish_meta(m, &pending, child.abs_line_offset),
                 blank_finish,

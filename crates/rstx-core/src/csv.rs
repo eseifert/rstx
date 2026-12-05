@@ -5,9 +5,6 @@
 //! the `csv-table` directive, with docutils' quoting (`QUOTE_MINIMAL`).
 //! Rows, fields and error messages are the same as Python's.
 
-// Used by the `csv-table` directive, which comes next.
-#![cfg_attr(not(test), allow(dead_code))]
-
 /// Python's limit on the length of one field (`csv.field_size_limit()`).
 const FIELD_LIMIT: usize = 131_072;
 

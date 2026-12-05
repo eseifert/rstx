@@ -127,7 +127,7 @@ impl<'s> Parser<'s, '_> {
         let argument = call.arguments.first().map_or("", String::as_str);
         let mut nodes = Vec::new();
         for code in crate::py::split(strip_unicode_comment(argument)) {
-            let decoded = unicode_code(code).map_err(|detail| {
+            let decoded = super::options::unicode_code(code).map_err(|detail| {
                 DirectiveError::error(format!(
                     "Invalid character code: {code}\nValueError: {detail}"
                 ))
@@ -149,60 +149,6 @@ fn strip_unicode_comment(argument: &str) -> &str {
         .filter_map(|pattern| argument.find(pattern))
         .min();
     found.map_or(argument, |i| argument.get(..i).unwrap_or_default())
-}
-
-/// docutils' `directives.unicode_code`: the character with a decimal or
-/// hexadecimal code (`0x`, `x`, `\x`, `U+`, `U`, `\u` or `&#x...;`), or the
-/// code itself if it is neither. `Err` is the message of the `ValueError`.
-/// Python's `chr()` accepts surrogates, Rust's `char` does not: they become
-/// U+FFFD.
-fn unicode_code(code: &str) -> Result<String, String> {
-    const RANGE: &str = "chr() arg not in range(0x110000)";
-    let to_char = |value: Option<u32>| match value {
-        Some(0xD800..=0xDFFF) => Ok('\u{fffd}'.to_string()),
-        value => value
-            .and_then(char::from_u32)
-            .map(String::from)
-            .ok_or_else(|| RANGE.to_owned()),
-    };
-    if !code.is_empty() && code.chars().all(crate::unicode::is_digit) {
-        if !code.chars().all(|c| crate::unicode::decimal(c).is_some()) {
-            let code = crate::py::repr(code);
-            return Err(format!("invalid literal for int() with base 10: {code}"));
-        }
-        // `None`: beyond `i128`, and so beyond Unicode.
-        let value = crate::py::int(code).and_then(|v| u32::try_from(v).ok());
-        return to_char(value);
-    }
-    let Some(hex) = unicode_hex(code) else {
-        return Ok(code.to_owned());
-    };
-    let value = if hex.trim_start_matches('0').len() > 8 {
-        None
-    } else {
-        u32::from_str_radix(hex, 16).ok()
-    };
-    to_char(value)
-}
-
-/// The hexadecimal digits of docutils' `unicode_pattern`,
-/// `(?:0x|x|\\x|U\+?|\\u)([0-9a-f]+)$|&#x([0-9a-f]+);$` (any case).
-fn unicode_hex(code: &str) -> Option<&str> {
-    let is_hex = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_hexdigit());
-    let lower = code.to_ascii_lowercase();
-    for prefix in ["0x", "x", "\\x", "u+", "u", "\\u"] {
-        if lower.starts_with(prefix) {
-            let rest = code.get(prefix.len()..)?;
-            if is_hex(rest) {
-                return Some(rest);
-            }
-        }
-    }
-    let inner = lower
-        .strip_prefix("&#x")
-        .and_then(|rest| rest.strip_suffix(';'))?;
-    let rest = code.get(3..3 + inner.len())?;
-    is_hex(rest).then_some(rest)
 }
 
 pub(super) const DATE: Spec = Spec {
@@ -885,32 +831,6 @@ impl<'s> Parser<'s, '_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn unicode_codes() {
-        assert_eq!(unicode_code("0x02014"), Ok("\u{2014}".into()));
-        assert_eq!(unicode_code("\\u00A9"), Ok("©".into()));
-        assert_eq!(unicode_code("&#x000A0;"), Ok("\u{a0}".into()));
-        assert_eq!(unicode_code("U0003D"), Ok("=".into()));
-        assert_eq!(unicode_code("U+003A9"), Ok("Ω".into()));
-        assert_eq!(unicode_code("X41"), Ok("A".into()));
-        assert_eq!(unicode_code("65"), Ok("A".into()));
-        assert_eq!(unicode_code("\u{663}"), Ok("\u{3}".into()));
-        assert_eq!(unicode_code("0xHEX"), Ok("0xHEX".into()));
-        assert_eq!(unicode_code("UABCX"), Ok("UABCX".into()));
-        assert_eq!(unicode_code("&#x41"), Ok("&#x41".into()));
-        let range = Err("chr() arg not in range(0x110000)".into());
-        assert_eq!(unicode_code("0x110000"), range);
-        assert_eq!(unicode_code("0x0000000000041"), Ok("A".into()));
-        assert_eq!(
-            unicode_code("99999999999999999999999999999999999999999"),
-            range
-        );
-        assert_eq!(
-            unicode_code("\u{b2}"),
-            Err("invalid literal for int() with base 10: '\u{b2}'".into())
-        );
-    }
 
     #[test]
     fn date_directive() {
