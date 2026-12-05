@@ -15,6 +15,9 @@ produces the expected output with the docutils version CI pins, using
 default settings (some docutils tests change settings; their expected
 output in docutils differs, ours is always the default behaviour).
 
+Most test modules are public domain; the script warns about each one whose
+header does not say so, which then needs its own annotation in REUSE.toml.
+
 The test modules are read with ``ast`` and never executed. Cases that are
 not plain string literals are skipped (settings that some modules attach to
 their cases are ignored). DEST/MODULE directories are replaced.
@@ -72,6 +75,10 @@ def main(argv: list[str]) -> int:
         found = list(cases(module))
         if not found:
             continue
+        header = module.read_text(encoding="utf-8")[:1000]
+        if "public domain" not in header:
+            print(f"warning: {module.name} is not public domain; annotate it in REUSE.toml",
+                  file=sys.stderr)
         out = dest / module.stem.removeprefix("test_")
         shutil.rmtree(out, ignore_errors=True)
         out.mkdir(parents=True)

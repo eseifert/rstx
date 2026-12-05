@@ -30,3 +30,10 @@ path = "tests/corpus/docutils-parser/EXPECTED_FAILURES"
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Erich Seifert <dev@erichseifert.de>"
 SPDX-License-Identifier = "MIT OR Apache-2.0"
+
+# Cases from docutils test modules under the 2-Clause BSD license.
+[[annotations]]
+path = "tests/corpus/docutils-parser/root_prefix/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2022 Günter Milde"
+SPDX-License-Identifier = "BSD-2-Clause"
