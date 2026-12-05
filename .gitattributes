@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+# Text files use LF everywhere, including Windows checkouts.
+* text=auto eol=lf
+
+# Conformance fixtures are compared byte for byte (some contain CR and other
+# special characters on purpose): never convert them.
+tests/corpus/** -text
