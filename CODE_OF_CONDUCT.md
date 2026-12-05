@@ -4,4 +4,4 @@ This project adopts the [Contributor Covenant, version 2.1](https://www.contribu
 
 ## Reporting
 
-Report unacceptable behaviour privately to the maintainers at **TODO: contact address**. All reports are reviewed and kept confidential.
+Report unacceptable behaviour privately to the maintainer, Erich Seifert, at <dev@erichseifert.de>. All reports are reviewed and kept confidential.
