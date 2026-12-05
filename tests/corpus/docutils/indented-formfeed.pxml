@@ -1,0 +1,11 @@
+<document source="<string>">
+    <paragraph>
+        Line one
+        line two
+        line three
+    <system_message level="3" line="4" source="<string>" type="ERROR">
+        <paragraph>
+            Unexpected indentation.
+    <block_quote>
+        <paragraph>
+            feed   and     tabs

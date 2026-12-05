@@ -1,0 +1,8 @@
+<document source="<string>">
+    <paragraph>
+        First paragraph.
+    <paragraph>
+        Second paragraph,
+        with  internal   spaces.
+    <paragraph>
+        Third < & > "quotes".
