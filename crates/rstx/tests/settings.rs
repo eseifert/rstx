@@ -248,6 +248,78 @@ const INSERTIONS_EXPECTED: &str = r#"<document source="<string>">
             Inline emphasis start-string without end-string.
 "#;
 
+/// A file included with the `parser` option: a document of its own.
+const SEPARATE: &str = r"Main
+====
+
+Sub
+---
+
+.. include:: sep.rst
+   :parser: rst
+
+.. _tgt:
+
+x *bad
+
+.. include:: sep.rst
+   :parser: null
+";
+
+/// docutils' output for [`SEPARATE`], with the files of [`file_insertion`].
+const SEPARATE_EXPECTED: &str = r#"<document source="<string>">
+    <section ids="main" names="main">
+        <title>
+            Main
+        <section ids="sub" names="sub">
+            <title>
+                Sub
+            <decoration>
+                <header>
+                    <paragraph>
+                        hd
+            <section ids="sec-a" names="sec\ a">
+                <title>
+                    Sec A
+                <paragraph>
+                    para 
+                    <problematic ids="problematic-1" refid="system-message-1">
+                        *
+                    x
+                <system_message backrefs="problematic-1" ids="system-message-1" level="2" line="4" source="sep.rst" type="WARNING">
+                    <paragraph>
+                        Inline emphasis start-string without end-string.
+                <substitution_definition names="s">
+                    S
+                <target dupnames="tgt" ids="tgt">
+                <paragraph>
+                    t
+                <section ids="sec-b" names="sec\ b">
+                    <title>
+                        Sec B
+                    <paragraph>
+                        <substitution_reference refname="s">
+                            s
+                         
+                        <footnote_reference auto="1" ids="footnote-reference-1">
+                         problem
+                    <footnote auto="1" ids="footnote-1">
+                        <paragraph>
+                            fn
+            <system_message level="2" line="10" source="<string>" type="WARNING">
+                <paragraph>
+                    Duplicate explicit target name: "tgt".
+            <target dupnames="tgt" ids="tgt-1">
+            <paragraph>
+                x 
+                <problematic ids="problematic-2" refid="system-message-2">
+                    *
+                bad
+            <system_message backrefs="problematic-2" ids="system-message-2" level="2" line="12" source="<string>" type="WARNING">
+                <paragraph>
+                    Inline emphasis start-string without end-string.
+"#;
+
 /// A resolver serving files from memory.
 struct Files(&'static [(&'static str, &'static [u8])]);
 
@@ -275,11 +347,14 @@ fn file_insertion() {
         ("part.rst", b"Included *para*.\n\n- inc item\n"),
         ("bad.rst", b"Bad *x\n"),
         ("circ.rst", b".. include:: circ.rst\n"),
+        ("sep.rst", b"Sec A\n=====\n\npara *x\n\n.. |s| replace:: S\n\n.. _tgt:\n\nt\n\n.. header:: hd\n\nSec B\n-----\n\n|s| [#]_ problem\n\n.. [#] fn\n"),
     ]);
     let mut host = Host::default();
     host.files = Some(&files);
     let doc = parse_with(INCLUDES, &opts, &host).unwrap();
     assert_eq!(pseudoxml::to_string(&doc), INCLUDES_EXPECTED);
+    let doc = parse_with(SEPARATE, &opts, &host).unwrap();
+    assert_eq!(pseudoxml::to_string(&doc), SEPARATE_EXPECTED);
     let doc = parse_with(INSERTIONS, &opts, &host).unwrap();
     assert_eq!(pseudoxml::to_string(&doc), INSERTIONS_EXPECTED);
     let sources: Vec<_> = doc

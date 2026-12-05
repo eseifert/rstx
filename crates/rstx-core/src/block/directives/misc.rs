@@ -250,7 +250,7 @@ impl<'s> Parser<'s, '_> {
             }
         }
         // `first_child_not_matching_class((Titular, meta)) or 0`
-        let root = self.doc.root();
+        let root = self.root;
         let mut children = self.doc.children(root);
         let first = children.clone().next();
         let next = children
@@ -515,14 +515,72 @@ impl<'s> Parser<'s, '_> {
             // docutils passes the text as one line of content.
             return self.code_block(m, call, language, code, 1, Some(&path));
         }
-        if call.option("parser").is_some() {
-            return Err(DirectiveError::error(format!(
-                "Problems with \"{}\" directive:\nthe \"parser\" option is not supported yet.",
+        match call.option("parser") {
+            Some(OptValue::Str(parser)) => self.include_parsed(call, &path, &text, parser),
+            _ => self
+                .include_lines(call, &path, &text, tab_width)
+                .map(Run::Insert),
+        }
+    }
+
+    /// `Include.custom_parse`: the file parsed as a document of its own
+    /// (with the null parser: nothing), whose children become the
+    /// directive's nodes. docutils does not check for circular inclusion
+    /// here and fails; rstx notes the file in the include log while it is
+    /// parsed, so it does.
+    fn include_parsed(
+        &mut self,
+        call: &Call,
+        path: &str,
+        text: &str,
+        parser: &str,
+    ) -> Result<Run, DirectiveError> {
+        if parser != "docutils.parsers.rst" {
+            return Ok(Run::Done(Vec::new()));
+        }
+        let clip = (None, None, None, None);
+        if self.include_log.is_empty() {
+            let source = self.opts.source_name.clone();
+            self.include_log.push((source, clip.clone()));
+        }
+        let circular = self.include_log.iter().any(|(p, _)| p == path);
+        let max = self.opts.limits.max_include_depth as usize;
+        if circular || self.include_log.len() > max {
+            return Err(DirectiveError::warning(format!(
+                "\"{}\" directive: inclusion of \"{path}\" is circular or nested too deeply.",
                 call.name
             )));
         }
-        self.include_lines(call, &path, &text, tab_width)
-            .map(Run::Insert)
+        let total = self.included_bytes.saturating_add(text.len());
+        if total > self.opts.limits.max_input_bytes {
+            return Err(DirectiveError::warning(format!(
+                "\"{}\" directive: the included text exceeds the input size limit.",
+                call.name
+            )));
+        }
+        self.included_bytes = total;
+        // The lines are numbered as lines of the file, from 1.
+        let first = self.next_line_offset;
+        let span = call.span;
+        let lines: Vec<Line<'s>> = crate::lines::split_lines(text, 0, self.opts.tab_width)
+            .into_iter()
+            .enumerate()
+            .map(|(i, l)| Line {
+                text: Cow::Owned(l.text.into_owned()),
+                start: span.start,
+                end: span.end,
+                offset: first + i,
+            })
+            .collect();
+        self.next_line_offset = first + lines.len() + crate::block::LINE_OFFSET_GAP;
+        self.doc.add_line_source(first, 1, path.to_owned(), span);
+        let Some(root) = self.doc.new_node(NodeKind::Generic, span) else {
+            return Ok(Run::Done(Vec::new()));
+        };
+        self.include_log.push((path.to_owned(), clip));
+        self.parse_separately(root, lines);
+        self.include_log.pop();
+        Ok(Run::Done(self.doc.take_children(root)))
     }
 
     /// `Include.insert_into_input_lines`: the lines to insert into the input
@@ -851,7 +909,7 @@ impl<'s> Parser<'s, '_> {
     /// The `title` directive: sets the document's `title` attribute.
     pub(super) fn title_directive(&mut self, call: &Call) -> Run {
         let title = call.arguments.first().cloned().unwrap_or_default();
-        let root = self.doc.root();
+        let root = self.root;
         self.doc.set_attr(root, "title", AttrValue::Str(title));
         Run::Done(Vec::new())
     }

@@ -43,40 +43,85 @@ pub(crate) fn parse_document(
     host: Host<'_>,
 ) {
     let len = lines.len();
-    let mut parser = Parser {
-        doc,
-        opts,
-        host,
-        decoration: None,
-        bufs: vec![lines],
-        stack: Vec::new(),
-        max_depth: opts.limits.max_nesting_depth as usize,
-        // Generous: docutils looks at each line a few times per nesting level.
-        title_styles: Vec::new(),
-        line_indents: std::collections::HashMap::new(),
-        include_log: Vec::new(),
-        included_bytes: 0,
-        insert_budget: opts.limits.max_input_bytes / 16,
-        // Inserted lines get internal line offsets after the document's.
-        next_line_offset: len + LINE_OFFSET_GAP,
-        step_budget: (len + 16).saturating_mul(64 + 16 * opts.limits.max_nesting_depth as usize),
-        inline: inline::Context {
-            raw_enabled: opts.raw_enabled,
-            ..inline::Context::default()
-        },
+    let inline = inline::Context {
+        raw_enabled: opts.raw_enabled,
+        ..inline::Context::default()
     };
-    let mut root = Machine::new(
-        Block {
+    let mut parser = Parser::new(doc, opts, host, NodeId::ROOT, lines, inline);
+    parser.next_line_offset = len + LINE_OFFSET_GAP;
+    parser.run_root();
+}
+
+impl<'s, 'd> Parser<'s, 'd> {
+    /// A parser for `lines` into `root` (the document, or the container of a
+    /// separately parsed file).
+    fn new(
+        doc: &'d mut Document,
+        opts: &'d ParseOptions,
+        host: Host<'d>,
+        root: NodeId,
+        lines: Vec<Line<'s>>,
+        inline: inline::Context,
+    ) -> Self {
+        let len = lines.len();
+        let depth = opts.limits.max_nesting_depth as usize;
+        Parser {
+            doc,
+            opts,
+            host,
+            root,
+            decoration: None,
+            bufs: vec![lines],
+            stack: Vec::new(),
+            max_depth: depth,
+            title_styles: Vec::new(),
+            line_indents: std::collections::HashMap::new(),
+            include_log: Vec::new(),
+            included_bytes: 0,
+            insert_budget: opts.limits.max_input_bytes / 16,
+            next_line_offset: 0,
+            // Generous: docutils looks at each line a few times per nesting
+            // level.
+            step_budget: (len + 16).saturating_mul(64 + 16 * depth),
+            inline,
+        }
+    }
+
+    /// Runs the root machine over all lines, with section titles allowed.
+    fn run_root(&mut self) {
+        let len = self.bufs.first().map_or(0, Vec::len);
+        let block = Block {
             buf: 0,
             lo: 0,
             hi: len,
-        },
-        0,
-        State::Body,
-        NodeId::ROOT,
-    );
-    root.match_titles = true;
-    parser.run(root);
+        };
+        let mut root = Machine::new(block, 0, State::Body, self.root);
+        root.match_titles = true;
+        self.run(root);
+    }
+
+    /// Parses `lines` as a document of its own into the detached `root`,
+    /// as docutils does for `include` with a `parser` option: with its own
+    /// section title styles, decoration, id counters and substitution
+    /// definitions, but the names, ids, roles and include log of this one.
+    fn parse_separately(&mut self, root: NodeId, lines: Vec<Line<'s>>) {
+        let inline = std::mem::take(&mut self.inline);
+        let own = self
+            .doc
+            .swap_own_registry(crate::names::OwnRegistry::default());
+        let mut sub = Parser::new(&mut *self.doc, self.opts, self.host, root, lines, inline);
+        sub.include_log = std::mem::take(&mut self.include_log);
+        sub.included_bytes = self.included_bytes;
+        sub.insert_budget = self.insert_budget;
+        sub.next_line_offset = self.next_line_offset;
+        sub.run_root();
+        self.inline = std::mem::take(&mut sub.inline);
+        self.include_log = std::mem::take(&mut sub.include_log);
+        self.included_bytes = sub.included_bytes;
+        self.insert_budget = sub.insert_budget;
+        self.next_line_offset = sub.next_line_offset;
+        self.doc.swap_own_registry(own);
+    }
 }
 
 /// The states of docutils' reStructuredText state machine.
@@ -392,6 +437,9 @@ struct Parser<'s, 'd> {
     opts: &'d ParseOptions,
     /// What the host supplies.
     host: Host<'d>,
+    /// The node of the root machine: the document, or the container of a
+    /// separately parsed file.
+    root: NodeId,
     /// The document's `decoration` element, once created.
     decoration: Option<NodeId>,
     /// Line buffers: 0 is the document; nested blocks get their own.

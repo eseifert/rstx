@@ -187,7 +187,7 @@ impl<'s> Parser<'s, '_> {
             return Some(decoration);
         }
         let decoration = self.doc.new_node(NodeKind::Decoration, span)?;
-        let root = self.doc.root();
+        let root = self.root;
         let next = self.doc.children(root).find(|&c| {
             !matches!(
                 self.doc.get(c).map(Node::kind),

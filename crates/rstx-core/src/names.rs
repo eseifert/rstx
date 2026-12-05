@@ -121,6 +121,16 @@ pub(crate) fn make_id(name: &str) -> String {
     id.trim_end_matches('-').to_owned()
 }
 
+/// The parts of the [`Registry`] a separately parsed document has of its own
+/// (`include` with a `parser` option): docutils makes a new document that
+/// shares only the names and ids.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct OwnRegistry {
+    id_counter: HashMap<String, u32>,
+    substitution_defs: HashMap<String, NodeId>,
+    substitution_names: HashMap<String, String>,
+}
+
 /// The document-wide name and id registry (docutils' `document.ids`,
 /// `names`, `nametypes`, `nameids` and `id_counter`).
 #[derive(Debug, Clone, Default)]
@@ -141,6 +151,20 @@ pub(crate) struct Registry {
 }
 
 impl Document {
+    /// Exchanges the parts of the registry a separately parsed document has
+    /// of its own with `own`.
+    pub(crate) fn swap_own_registry(&mut self, own: OwnRegistry) -> OwnRegistry {
+        let reg = self.names_mut();
+        OwnRegistry {
+            id_counter: std::mem::replace(&mut reg.id_counter, own.id_counter),
+            substitution_defs: std::mem::replace(&mut reg.substitution_defs, own.substitution_defs),
+            substitution_names: std::mem::replace(
+                &mut reg.substitution_names,
+                own.substitution_names,
+            ),
+        }
+    }
+
     /// docutils' `note_implicit_target`. `msgnode` receives messages about
     /// duplicate names; `fallback_line` is the line reported when neither the
     /// node nor its ancestors know their line.
