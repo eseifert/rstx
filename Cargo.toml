@@ -1,0 +1,54 @@
+# SPDX-FileCopyrightText: 2026 The rstx contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+# The fuzz crate needs nightly + cargo-fuzz and is built separately.
+exclude = ["fuzz"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.94"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/rstx-rs/rstx"
+homepage = "https://github.com/rstx-rs/rstx"
+authors = ["The rstx contributors"]
+keywords = ["restructuredtext", "rst", "docutils", "parser", "markup"]
+categories = ["parser-implementations", "text-processing"]
+
+[workspace.dependencies]
+rstx-core = { path = "crates/rstx-core", version = "0.0.0" }
+rstx-render = { path = "crates/rstx-render", version = "0.0.0" }
+rstx-sphinx = { path = "crates/rstx-sphinx", version = "0.0.0" }
+rstx = { path = "crates/rstx", version = "0.0.0" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+# Parsers index and cast a lot; these are reviewed case by case instead.
+cast_possible_truncation = "allow"
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+# Option structs mirror docutils settings, which are mostly flags.
+struct_excessive_bools = "allow"
+# Panics in library code are bugs: surface them in review.
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+indexing_slicing = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+# The C library is built with this profile (see crates/rstx-capi).
+[profile.release-capi]
+inherits = "release"
+panic = "abort"

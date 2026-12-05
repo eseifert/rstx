@@ -1,0 +1,95 @@
+// SPDX-FileCopyrightText: 2026 The rstx contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! Parser options and resource limits.
+//!
+//! All defaults are chosen to be safe for untrusted input: file insertion and
+//! `raw` are disabled, and every resource has an upper bound.
+
+/// Which directive and role set is active.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum Dialect {
+    /// Plain docutils reStructuredText.
+    #[default]
+    Docutils,
+    /// docutils plus the single-document Sphinx subset (requires `rstx-sphinx`).
+    SphinxSubset,
+}
+
+/// Upper bounds on resources the parser may use.
+///
+/// Exceeding a limit never panics: the parser stops descending or expanding and
+/// reports a diagnostic, or rejects the input up front (see [`crate::InputError`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Limits {
+    /// Maximum input size in bytes.
+    pub max_input_bytes: usize,
+    /// Maximum nesting depth of body elements (block quotes, lists, directives, ...).
+    pub max_nesting_depth: u32,
+    /// Maximum number of nodes in one document.
+    pub max_nodes: u32,
+    /// Maximum depth of substitution references inside substitution definitions.
+    pub max_substitution_depth: u32,
+    /// Maximum total number of bytes produced by substitution expansion.
+    pub max_substitution_bytes: usize,
+    /// Maximum depth of nested `include` directives.
+    pub max_include_depth: u32,
+    /// Maximum number of cells in one table.
+    pub max_table_cells: u32,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            max_input_bytes: 64 * 1024 * 1024,
+            max_nesting_depth: 128,
+            max_nodes: 10_000_000,
+            max_substitution_depth: 16,
+            max_substitution_bytes: 16 * 1024 * 1024,
+            max_include_depth: 8,
+            max_table_cells: 1_000_000,
+        }
+    }
+}
+
+/// Options controlling a single parse.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ParseOptions {
+    /// Active directive/role set.
+    pub dialect: Dialect,
+    /// Resource limits.
+    pub limits: Limits,
+    /// Column width of a tab stop (docutils `tab_width`, default 8).
+    pub tab_width: u32,
+    /// Allow directives that read files (docutils `file_insertion_enabled`).
+    /// Even when enabled, files are only read through a host-supplied resolver.
+    pub file_insertion_enabled: bool,
+    /// Allow the `raw` directive and role (docutils `raw_enabled`).
+    pub raw_enabled: bool,
+    /// Replace invalid UTF-8 with U+FFFD instead of rejecting the input.
+    pub lossy_utf8: bool,
+    /// Ignore a byte order mark at the start of the input. Off by default,
+    /// like docutils 0.23 (default input encoding `utf-8`), which keeps it as
+    /// text unless the input encoding is `utf-8-sig`.
+    pub strip_bom: bool,
+    /// Value of the document's `source` attribute.
+    pub source_name: String,
+}
+
+impl Default for ParseOptions {
+    fn default() -> Self {
+        Self {
+            dialect: Dialect::default(),
+            limits: Limits::default(),
+            tab_width: 8,
+            file_insertion_enabled: false,
+            raw_enabled: false,
+            lossy_utf8: false,
+            strip_bom: false,
+            source_name: String::from("<string>"),
+        }
+    }
+}

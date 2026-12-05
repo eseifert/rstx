@@ -1,0 +1,488 @@
+// SPDX-FileCopyrightText: 2026 The rstx contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! The document tree: an arena of nodes addressed by [`NodeId`].
+//!
+//! Node kinds mirror docutils' node classes one to one, so a tree can be
+//! compared with docutils' output directly (see the pseudo-XML writer in
+//! `rstx-render`).
+
+use crate::diagnostics::{Diagnostic, Level};
+
+/// Index of a node inside its [`Document`].
+///
+/// Ids are only meaningful for the document that produced them. Looking up an
+/// id that does not exist returns `None`; it never panics.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct NodeId(u32);
+
+impl NodeId {
+    /// The document root always has this id.
+    pub const ROOT: NodeId = NodeId(0);
+
+    /// Builds an id from its raw value (as used by the C API).
+    pub const fn from_u32(raw: u32) -> Self {
+        NodeId(raw)
+    }
+
+    /// The raw value of the id.
+    pub const fn as_u32(self) -> u32 {
+        self.0
+    }
+
+    fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+/// A byte range into the document source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
+pub struct Span {
+    /// Offset of the first byte.
+    pub start: usize,
+    /// Offset one past the last byte.
+    pub end: usize,
+}
+
+impl Span {
+    /// Creates a span.
+    pub const fn new(start: usize, end: usize) -> Self {
+        Span { start, end }
+    }
+}
+
+macro_rules! node_kinds {
+    ($($variant:ident => $name:literal,)*) => {
+        /// Kind of a node. Each kind corresponds to a docutils node class.
+        ///
+        /// The numeric values are part of the C ABI: new kinds are only ever
+        /// appended, and consumers must accept kinds they do not know.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        #[non_exhaustive]
+        #[repr(u16)]
+        pub enum NodeKind {
+            $(
+                #[doc = concat!("docutils `", $name, "` node.")]
+                $variant,
+            )*
+        }
+
+        impl NodeKind {
+            /// Every kind, in ABI order.
+            pub const ALL: &'static [NodeKind] = &[$(NodeKind::$variant,)*];
+
+            /// The docutils tag name, e.g. `"bullet_list"`.
+            pub fn name(self) -> &'static str {
+                match self {
+                    $(NodeKind::$variant => $name,)*
+                }
+            }
+        }
+    };
+}
+
+node_kinds! {
+    Document => "document",
+    Text => "#text",
+    // Structural elements.
+    Section => "section",
+    Topic => "topic",
+    Sidebar => "sidebar",
+    Transition => "transition",
+    // Titles and bibliographic elements.
+    Title => "title",
+    Subtitle => "subtitle",
+    Rubric => "rubric",
+    Docinfo => "docinfo",
+    Author => "author",
+    Authors => "authors",
+    Organization => "organization",
+    Address => "address",
+    Contact => "contact",
+    Version => "version",
+    Revision => "revision",
+    Status => "status",
+    Date => "date",
+    Copyright => "copyright",
+    // Decorations.
+    Decoration => "decoration",
+    Header => "header",
+    Footer => "footer",
+    // Body elements.
+    Paragraph => "paragraph",
+    Compound => "compound",
+    Container => "container",
+    BulletList => "bullet_list",
+    EnumeratedList => "enumerated_list",
+    ListItem => "list_item",
+    DefinitionList => "definition_list",
+    DefinitionListItem => "definition_list_item",
+    Term => "term",
+    Classifier => "classifier",
+    Definition => "definition",
+    FieldList => "field_list",
+    Field => "field",
+    FieldName => "field_name",
+    FieldBody => "field_body",
+    OptionList => "option_list",
+    OptionListItem => "option_list_item",
+    OptionGroup => "option_group",
+    Option => "option",
+    OptionString => "option_string",
+    OptionArgument => "option_argument",
+    Description => "description",
+    LiteralBlock => "literal_block",
+    DoctestBlock => "doctest_block",
+    MathBlock => "math_block",
+    LineBlock => "line_block",
+    Line => "line",
+    BlockQuote => "block_quote",
+    Attribution => "attribution",
+    Attention => "attention",
+    Caution => "caution",
+    Danger => "danger",
+    Error => "error",
+    Important => "important",
+    Note => "note",
+    Tip => "tip",
+    Hint => "hint",
+    Warning => "warning",
+    Admonition => "admonition",
+    Comment => "comment",
+    SubstitutionDefinition => "substitution_definition",
+    Target => "target",
+    Footnote => "footnote",
+    Citation => "citation",
+    Label => "label",
+    Figure => "figure",
+    Caption => "caption",
+    Legend => "legend",
+    Table => "table",
+    Tgroup => "tgroup",
+    Colspec => "colspec",
+    Thead => "thead",
+    Tbody => "tbody",
+    Row => "row",
+    Entry => "entry",
+    SystemMessage => "system_message",
+    Pending => "pending",
+    Raw => "raw",
+    Meta => "meta",
+    // Inline elements.
+    Emphasis => "emphasis",
+    Strong => "strong",
+    Literal => "literal",
+    Reference => "reference",
+    FootnoteReference => "footnote_reference",
+    CitationReference => "citation_reference",
+    SubstitutionReference => "substitution_reference",
+    TitleReference => "title_reference",
+    Abbreviation => "abbreviation",
+    Acronym => "acronym",
+    Superscript => "superscript",
+    Subscript => "subscript",
+    Math => "math",
+    Image => "image",
+    Inline => "inline",
+    Problematic => "problematic",
+    Generated => "generated",
+    // Placeholder for directives/roles from unknown extensions.
+    Generic => "generic",
+}
+
+/// Value of a node attribute, following docutils' attribute types.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum AttrValue {
+    /// A string value.
+    Str(String),
+    /// A list of names (`ids`, `names`, `classes`, `backrefs`, `dupnames`).
+    List(Vec<String>),
+    /// An integer.
+    Int(i64),
+    /// A boolean.
+    Bool(bool),
+}
+
+/// A named attribute.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Attr {
+    /// Attribute name, e.g. `"ids"`.
+    pub name: String,
+    /// Attribute value.
+    pub value: AttrValue,
+}
+
+/// One node of the tree.
+#[derive(Debug, Clone)]
+pub struct Node {
+    kind: NodeKind,
+    parent: Option<NodeId>,
+    first_child: Option<NodeId>,
+    last_child: Option<NodeId>,
+    next_sibling: Option<NodeId>,
+    span: Span,
+    text: Option<String>,
+    attrs: Vec<Attr>,
+}
+
+impl Node {
+    /// The node's kind.
+    pub fn kind(&self) -> NodeKind {
+        self.kind
+    }
+    /// The parent, `None` for the root.
+    pub fn parent(&self) -> Option<NodeId> {
+        self.parent
+    }
+    /// The first child.
+    pub fn first_child(&self) -> Option<NodeId> {
+        self.first_child
+    }
+    /// The last child.
+    pub fn last_child(&self) -> Option<NodeId> {
+        self.last_child
+    }
+    /// The next sibling.
+    pub fn next_sibling(&self) -> Option<NodeId> {
+        self.next_sibling
+    }
+    /// Where the node came from in the source.
+    pub fn span(&self) -> Span {
+        self.span
+    }
+    /// The text of a [`NodeKind::Text`] node.
+    pub fn text(&self) -> Option<&str> {
+        self.text.as_deref()
+    }
+    /// The attributes, in insertion order.
+    pub fn attrs(&self) -> &[Attr] {
+        &self.attrs
+    }
+    /// Looks up an attribute by name.
+    pub fn attr(&self, name: &str) -> Option<&AttrValue> {
+        self.attrs.iter().find(|a| a.name == name).map(|a| &a.value)
+    }
+}
+
+/// A parsed document: the source, the node arena and the diagnostics.
+#[derive(Debug, Clone)]
+pub struct Document {
+    source: String,
+    nodes: Vec<Node>,
+    line_starts: Vec<usize>,
+    diagnostics: Vec<Diagnostic>,
+    max_nodes: u32,
+    node_limit_hit: bool,
+}
+
+impl Document {
+    pub(crate) fn new(source: String, source_name: &str, max_nodes: u32) -> Self {
+        let line_starts = std::iter::once(0)
+            .chain(
+                source
+                    .bytes()
+                    .enumerate()
+                    .filter(|&(_, b)| b == b'\n')
+                    .map(|(i, _)| i + 1),
+            )
+            .collect();
+        let root = Node {
+            kind: NodeKind::Document,
+            parent: None,
+            first_child: None,
+            last_child: None,
+            next_sibling: None,
+            span: Span::new(0, source.len()),
+            text: None,
+            attrs: vec![Attr {
+                name: "source".into(),
+                value: AttrValue::Str(source_name.into()),
+            }],
+        };
+        Document {
+            source,
+            nodes: vec![root],
+            line_starts,
+            diagnostics: Vec::new(),
+            max_nodes: max_nodes.max(1),
+            node_limit_hit: false,
+        }
+    }
+
+    /// The root node id (always [`NodeId::ROOT`]).
+    pub fn root(&self) -> NodeId {
+        NodeId::ROOT
+    }
+
+    /// The full source text the document was parsed from.
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+
+    /// Number of nodes in the document.
+    pub fn len(&self) -> usize {
+        self.nodes.len()
+    }
+
+    /// Always `false`: a document has at least its root node.
+    pub fn is_empty(&self) -> bool {
+        self.nodes.is_empty()
+    }
+
+    /// Looks up a node.
+    pub fn get(&self, id: NodeId) -> Option<&Node> {
+        self.nodes.get(id.index())
+    }
+
+    /// Iterates over the children of `id` (empty if `id` is invalid).
+    pub fn children(&self, id: NodeId) -> Children<'_> {
+        Children {
+            doc: self,
+            next: self.get(id).and_then(Node::first_child),
+        }
+    }
+
+    /// The diagnostics collected while parsing, in source order.
+    pub fn diagnostics(&self) -> &[Diagnostic] {
+        &self.diagnostics
+    }
+
+    /// Converts a byte offset into a 1-based line and a 0-based byte column.
+    pub fn line_col(&self, offset: usize) -> (usize, usize) {
+        let line = self.line_starts.partition_point(|&s| s <= offset);
+        let start = self
+            .line_starts
+            .get(line.saturating_sub(1))
+            .copied()
+            .unwrap_or(0);
+        (line.max(1), offset.saturating_sub(start))
+    }
+
+    // ---- building (crate-internal) ----
+
+    /// Adds a node as the last child of `parent`.
+    ///
+    /// Returns `None` once the node limit is reached; the first time that
+    /// happens a severe diagnostic is recorded.
+    pub(crate) fn append(&mut self, parent: NodeId, kind: NodeKind, span: Span) -> Option<NodeId> {
+        if self.nodes.len() >= self.max_nodes as usize {
+            if !self.node_limit_hit {
+                self.node_limit_hit = true;
+                self.diagnostics.push(Diagnostic {
+                    level: Level::Severe,
+                    message: format!(
+                        "node limit of {} reached; rest of the document ignored",
+                        self.max_nodes
+                    ),
+                    span,
+                });
+            }
+            return None;
+        }
+        let id = NodeId(u32::try_from(self.nodes.len()).ok()?);
+        let prev_last = self.nodes.get(parent.index())?.last_child;
+        self.nodes.push(Node {
+            kind,
+            parent: Some(parent),
+            first_child: None,
+            last_child: None,
+            next_sibling: None,
+            span,
+            text: None,
+            attrs: Vec::new(),
+        });
+        if let Some(prev) = prev_last.and_then(|p| self.nodes.get_mut(p.index())) {
+            prev.next_sibling = Some(id);
+        }
+        if let Some(p) = self.nodes.get_mut(parent.index()) {
+            if p.first_child.is_none() {
+                p.first_child = Some(id);
+            }
+            p.last_child = Some(id);
+        }
+        Some(id)
+    }
+
+    /// Adds a text node as the last child of `parent`.
+    pub(crate) fn append_text(
+        &mut self,
+        parent: NodeId,
+        text: String,
+        span: Span,
+    ) -> Option<NodeId> {
+        let id = self.append(parent, NodeKind::Text, span)?;
+        if let Some(n) = self.nodes.get_mut(id.index()) {
+            n.text = Some(text);
+        }
+        Some(id)
+    }
+
+    /// Records a diagnostic.
+    #[allow(dead_code)] // Used once the block parser reports problems (M1).
+    pub(crate) fn report(&mut self, level: Level, message: impl Into<String>, span: Span) {
+        self.diagnostics.push(Diagnostic {
+            level,
+            message: message.into(),
+            span,
+        });
+    }
+}
+
+/// Iterator over the children of a node.
+#[derive(Debug, Clone)]
+pub struct Children<'a> {
+    doc: &'a Document,
+    next: Option<NodeId>,
+}
+
+impl Iterator for Children<'_> {
+    type Item = NodeId;
+
+    fn next(&mut self) -> Option<NodeId> {
+        let id = self.next?;
+        self.next = self.doc.get(id).and_then(Node::next_sibling);
+        Some(id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kind_names_are_unique() {
+        let mut names: Vec<_> = NodeKind::ALL.iter().map(|k| k.name()).collect();
+        names.sort_unstable();
+        let before = names.len();
+        names.dedup();
+        assert_eq!(before, names.len());
+    }
+
+    #[test]
+    fn append_links_siblings_and_respects_limit() {
+        let mut doc = Document::new("abc".into(), "<string>", 3);
+        let a = doc.append(NodeId::ROOT, NodeKind::Paragraph, Span::new(0, 1));
+        let b = doc.append(NodeId::ROOT, NodeKind::Paragraph, Span::new(1, 2));
+        assert!(a.is_some() && b.is_some());
+        assert_eq!(
+            doc.children(NodeId::ROOT).collect::<Vec<_>>(),
+            vec![a.unwrap(), b.unwrap()]
+        );
+        assert!(
+            doc.append(NodeId::ROOT, NodeKind::Paragraph, Span::new(2, 3))
+                .is_none()
+        );
+        assert_eq!(doc.diagnostics().len(), 1);
+        assert!(doc.get(NodeId::from_u32(99)).is_none());
+        assert_eq!(doc.children(NodeId::from_u32(99)).count(), 0);
+    }
+
+    #[test]
+    fn line_col() {
+        let doc = Document::new("ab\ncd\n".into(), "<string>", 10);
+        assert_eq!(doc.line_col(0), (1, 0));
+        assert_eq!(doc.line_col(4), (2, 1));
+        assert_eq!(doc.line_col(6), (3, 0));
+    }
+}
