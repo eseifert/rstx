@@ -39,6 +39,8 @@ pub(super) enum After {
         name: String,
         lineno: isize,
     },
+    /// The `table` or `list-table` directive.
+    Table(Box<super::directives::PendingTable>),
 }
 
 /// Where an explicit construct is parsed.
@@ -123,6 +125,7 @@ impl<'s> Parser<'s, '_> {
                 name,
                 lineno,
             } => (self.finish_replace(m, element, &name, lineno), blank_finish),
+            After::Table(pending) => (self.finish_table(m, *pending), blank_finish),
         };
         for id in nodes {
             self.doc.append_child(m.node, id);

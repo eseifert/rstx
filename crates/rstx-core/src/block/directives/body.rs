@@ -47,7 +47,7 @@ impl<'s> Parser<'s, '_> {
                 OptValue::Str(s) => AttrValue::Str(s.clone()),
                 OptValue::List(l) => AttrValue::List(l.clone()),
                 OptValue::Int(i) => AttrValue::Int(*i),
-                OptValue::None => continue,
+                OptValue::None | OptValue::IntList(_) => continue,
             };
             self.doc.set_attr(node, name, value);
         }

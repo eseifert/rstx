@@ -15,6 +15,7 @@ mod body;
 mod images;
 mod misc;
 mod options;
+mod tables;
 
 use super::explicit::{After, Construct};
 use super::{Block, Indented, Machine, Parser, State, join_lines, lines_span, patterns};
@@ -23,6 +24,7 @@ use crate::lines::{Line, py_strip};
 use crate::names::{fully_normalize_name, simplename};
 use crate::tree::{NodeId, NodeKind, Span};
 pub(super) use options::{Conv, OptValue};
+pub(super) use tables::PendingTable;
 
 /// The attributes of a docutils `Directive` class that the parser reads.
 pub(super) struct Spec {
@@ -40,6 +42,7 @@ pub(super) struct Spec {
 
 /// The parsed parts of a directive, as docutils passes them to a
 /// `Directive` instance.
+#[derive(Debug, Clone)]
 pub(super) struct Call {
     /// The directive name as written.
     pub(super) name: String,
@@ -59,8 +62,12 @@ pub(super) struct Call {
     pub(super) substitution: Option<String>,
 }
 
+/// The `class` option.
+const CLASS: (&str, Conv) = ("class", Conv::Class);
+/// The `name` option.
+const NAME: (&str, Conv) = ("name", Conv::Unchanged);
 /// The `class` and `name` options most directives have.
-const CLASS_NAME: &[(&str, Conv)] = &[("class", Conv::Class), ("name", Conv::Unchanged)];
+const CLASS_NAME: &[(&str, Conv)] = &[CLASS, NAME];
 
 impl Call {
     /// `Directive.assert_has_content`.
@@ -152,11 +159,13 @@ pub(super) enum Kind {
     Container,
     Image,
     LineBlock,
+    ListTable,
     Math,
     ParsedLiteral,
     Replace,
     Rubric,
     Sidebar,
+    Table,
     Topic,
 }
 
@@ -184,6 +193,8 @@ impl Kind {
             "container" => Some(Kind::Container),
             "image" => Some(Kind::Image),
             "line-block" => Some(Kind::LineBlock),
+            "list-table" => Some(Kind::ListTable),
+            "table" => Some(Kind::Table),
             "math" => Some(Kind::Math),
             "parsed-literal" => Some(Kind::ParsedLiteral),
             "replace" => Some(Kind::Replace),
@@ -205,6 +216,8 @@ impl Kind {
             }
             Kind::Container => &body::CONTAINER,
             Kind::Image => &images::IMAGE,
+            Kind::ListTable => &tables::LIST_TABLE,
+            Kind::Table => &tables::TABLE,
             Kind::Replace => &misc::REPLACE,
             Kind::Rubric => &body::RUBRIC,
             Kind::Sidebar => &body::SIDEBAR,
@@ -466,6 +479,8 @@ impl<'s> Parser<'s, '_> {
             Kind::Container => self.compound_or_container(m, call, NodeKind::Container),
             Kind::Image => self.image(m, call),
             Kind::LineBlock => self.line_block_directive(m, call),
+            Kind::ListTable => Ok(self.table_directive(m, call, true)),
+            Kind::Table => Ok(self.table_directive(m, call, false)),
             Kind::Math => self.math_block(m, call),
             Kind::ParsedLiteral => self.parsed_literal(m, call),
             Kind::Replace => self.replace(call),

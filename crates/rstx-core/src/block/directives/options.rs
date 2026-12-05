@@ -26,6 +26,10 @@ pub(in crate::block) enum Conv {
     Choice(&'static [&'static str]),
     /// `directives.value_or((None,), int)`: no value, or an integer.
     OptionalInt,
+    /// `directives.nonnegative_int`.
+    NonnegativeInt,
+    /// `directives.value_or(values, directives.positive_int_list)`.
+    ValueOrPositiveIntList(&'static [&'static str]),
 }
 
 /// A converted option value.
@@ -39,6 +43,8 @@ pub(in crate::block) enum OptValue {
     Int(i64),
     /// No value (docutils: `None`).
     None,
+    /// A list of integers.
+    IntList(Vec<i64>),
 }
 
 /// docutils' `CSS3_LENGTH_UNITS`.
@@ -69,70 +75,43 @@ impl Conv {
                     .map(OptValue::Str)
             }
             Conv::Percentage => {
-                let Some(value) = value else {
-                    return Err(
-                        "int() argument must be a string, a bytes-like object or a real \
-                                number, not 'NoneType'"
-                            .into(),
-                    );
-                };
-                let value = value.trim_end_matches([' ', '%']);
-                let number = crate::py::int(value).ok_or_else(|| {
-                    format!(
-                        "invalid literal for int() with base 10: {}",
-                        crate::py::repr(value)
-                    )
-                })?;
+                let value = value.ok_or_else(int_of_none)?;
+                let number = int(value.trim_end_matches([' ', '%']))?;
                 if number < 0 {
                     return Err("negative value; must be positive or zero".into());
                 }
-                Ok(OptValue::Int(i64::try_from(number).unwrap_or(i64::MAX)))
+                Ok(OptValue::Int(number))
             }
-            Conv::OptionalInt => match value {
-                None => Ok(OptValue::None),
-                Some(value) => crate::py::int(value)
-                    .and_then(|n| i64::try_from(n).ok())
-                    .map(OptValue::Int)
-                    .ok_or_else(|| {
-                        format!(
-                            "invalid literal for int() with base 10: {}",
-                            crate::py::repr(value)
-                        )
-                    }),
-            },
-            Conv::Choice(values) => {
-                let Some(value) = value else {
-                    return Err(format!(
-                        "must supply an argument; choose from {}",
-                        format_values(values)
-                    ));
-                };
-                let lower = crate::lines::py_strip(&value.to_lowercase()).to_owned();
-                if values.contains(&lower.as_str()) {
-                    Ok(OptValue::Str(lower))
-                } else {
-                    Err(format!(
-                        "\"{value}\" unknown; choose from {}",
-                        format_values(values)
-                    ))
+            Conv::OptionalInt => value.map_or(Ok(OptValue::None), |v| int(v).map(OptValue::Int)),
+            Conv::NonnegativeInt => {
+                let value = value.ok_or_else(int_of_none)?;
+                let number = int(value)?;
+                if number < 0 {
+                    return Err("negative value; must be positive or zero".into());
                 }
+                Ok(OptValue::Int(number))
             }
-            Conv::Class => {
-                let value = value.ok_or_else(|| REQUIRED.to_owned())?;
-                crate::py::split(value)
-                    .map(|name| {
-                        let id = make_id(name);
-                        if id.is_empty() {
-                            Err(format!("cannot make \"{name}\" into a class name"))
-                        } else {
-                            Ok(id)
-                        }
-                    })
-                    .collect::<Result<Vec<_>, _>>()
-                    .map(OptValue::List)
-            }
+            Conv::ValueOrPositiveIntList(values) => value_or_positive_int_list(value, values),
+            Conv::Choice(values) => choice(value, values),
+            Conv::Class => class_option(value),
         }
     }
+}
+
+/// `directives.class_option`: ids made from the words.
+fn class_option(value: Option<&str>) -> Result<OptValue, String> {
+    let value = value.ok_or_else(|| REQUIRED.to_owned())?;
+    crate::py::split(value)
+        .map(|name| {
+            let id = make_id(name);
+            if id.is_empty() {
+                Err(format!("cannot make \"{name}\" into a class name"))
+            } else {
+                Ok(id)
+            }
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(OptValue::List)
 }
 
 /// docutils' `directives.uri`: whitespace removed unless escaped.
@@ -143,6 +122,69 @@ pub(in crate::block) fn uri(argument: &str) -> String {
         .map(|part| crate::py::split(&unescape(part)).collect())
         .collect();
     parts.join(" ")
+}
+
+/// `directives.value_or(values, directives.positive_int_list)`.
+fn value_or_positive_int_list(value: Option<&str>, values: &[&str]) -> Result<OptValue, String> {
+    match value {
+        Some(v) if values.contains(&v) => Ok(OptValue::Str(v.to_owned())),
+        Some(v) => {
+            let entries: Vec<&str> = if v.contains(',') {
+                v.split(',').collect()
+            } else {
+                crate::py::split(v).collect()
+            };
+            entries
+                .into_iter()
+                .map(|entry| {
+                    let n = int(entry)?;
+                    if n < 1 {
+                        Err("negative or zero value; must be positive".to_owned())
+                    } else {
+                        Ok(n)
+                    }
+                })
+                .collect::<Result<Vec<_>, _>>()
+                .map(OptValue::IntList)
+        }
+        None => Err("argument of type 'NoneType' is not iterable".into()),
+    }
+}
+
+/// `directives.choice`.
+fn choice(value: Option<&str>, values: &[&str]) -> Result<OptValue, String> {
+    let Some(value) = value else {
+        return Err(format!(
+            "must supply an argument; choose from {}",
+            format_values(values)
+        ));
+    };
+    let lower = crate::lines::py_strip(&value.to_lowercase()).to_owned();
+    if values.contains(&lower.as_str()) {
+        Ok(OptValue::Str(lower))
+    } else {
+        Err(format!(
+            "\"{value}\" unknown; choose from {}",
+            format_values(values)
+        ))
+    }
+}
+
+/// Python's `int()` with its error message.
+fn int(value: &str) -> Result<i64, String> {
+    crate::py::int(value)
+        .and_then(|n| i64::try_from(n).ok())
+        .ok_or_else(|| {
+            format!(
+                "invalid literal for int() with base 10: {}",
+                crate::py::repr(value)
+            )
+        })
+}
+
+/// The `TypeError` of `int(None)`.
+fn int_of_none() -> String {
+    "int() argument must be a string, a bytes-like object or a real number, not 'NoneType'".into()
 }
 
 /// The `TypeError` of a regular expression given `None`.
