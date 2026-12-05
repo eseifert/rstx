@@ -15,6 +15,7 @@ rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into a 
 - **Many outputs**: HTML5 (docutils-compatible classes), Markdown (CommonMark/GFM/MyST), JSON, plain text, a reST formatter, and pseudo-XML.
 - **Stable interfaces**: the Rust crate `rstx`, the C library `librstx` with `rstx.h`, the header-only `rstx.hpp`, a pure-Python `rstx` package using `ctypes`, and any language that can call C.
 - **Editor integration**: a language server (`rstx-lsp`) for Kate, VS Code, Neovim and other editors.
+- **Python docstrings**: an opt-in docstring mode that also understands the Google and NumPy styles.
 
 See [docs/design.md](docs/design.md) for the architecture, security model, API stability rules and roadmap.
 

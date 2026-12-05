@@ -22,8 +22,8 @@ Key decisions:
 ### Naming scheme (used everywhere below)
 | Artifact | Name |
 |---|---|
-| Facade crate (what Rust users depend on) | `rstx` (re-exports core, render and sphinx behind features) |
-| Internal crates | `rstx-core`, `rstx-render`, `rstx-sphinx`, `rstx-capi`, `rstx-cli`, `rstx-lsp` |
+| Facade crate (what Rust users depend on) | `rstx` (re-exports core, render, sphinx and docstring behind features, plus the convenience API) |
+| Internal crates | `rstx-core`, `rstx-render`, `rstx-sphinx`, `rstx-docstring`, `rstx-capi`, `rstx-cli`, `rstx-lsp` |
 | Binaries | `rstx` (CLI), `rstx-lsp` (language server) |
 | C library | `librstx.so.<soversion>` / `librstx.a` / `rstx.dll`, header `rstx.h`, pkg-config `rstx.pc`, CMake package `rstx` |
 | C symbol/macro prefix | `rstx_` / `RSTX_` |
@@ -45,6 +45,7 @@ rstx/
     rstx-core/      # lexer, block + inline parser, doctree arena, transforms. #![forbid(unsafe_code)], no I/O
     rstx-render/    # writers: html5, markdown (CommonMark/GFM/MyST), json, pseudoxml, text, rst (formatter)
     rstx-sphinx/    # optional Sphinx-subset directives/roles plugged into the core registry (single document, no conf.py)
+    rstx-docstring/ # optional docstring mode: dedent, Google/NumPy sections to reST (napoleon-style), line map
     rstx-capi/      # extern "C" ABI -> librstx.so / .a / rstx.h  (the only crate allowed `unsafe`)
     rstx-cli/       # `rstx` binary: convert, check, tree dump
     rstx-lsp/       # `rstx-lsp` language server (uses the Rust crates directly, not the C ABI)
@@ -136,6 +137,22 @@ Constraints:
   - Jinja themes and other Sphinx builders.
 - **Unknown directives and roles** (third-party extensions) become `Generic` nodes that keep their name, arguments, options and raw content. Writers render the content block (or a placeholder), with an info diagnostic. This is never a hard error.
 
+### Docstring mode (opt-in)
+Python docstrings are the most common reST that is not a whole document: they are indented, often mix reST with the Google or NumPy conventions, and carry Markdown habits such as ```` ``` ```` fences and single backquotes meant as code. rstx supports it **without making the core parser lenient**: a front end turns the docstring into standard reST, which the unchanged, docutils-exact parser then parses.
+
+- **Where**: a new optional crate `rstx-docstring` (facade feature `docstring`, on by default), which depends on `rstx-core` and `rstx-sphinx`. It is a pure text-to-text transformation plus a line map; it does no I/O and imports no Python.
+- **Pipeline**:
+  1. **Dedent** like Python's `inspect.cleandoc`: the first line is kept apart, the common indentation of the others is removed, and leading and trailing blank lines are dropped.
+  2. **Style**: `DocstringStyle::{Auto, Rest, Google, Numpy}`. `Auto` looks for Google section headers (`Args:`, `Returns:`, `Raises:`, `Yields:`, `Examples:`, `Note:`, `Attributes:`, …) and NumPy headers (`Parameters` underlined with `-`); with neither, the text is plain reST (Sphinx info fields such as `:param x:` included).
+  3. **Google and NumPy sections become reST**, following Sphinx's **napoleon** extension (BSD-2-Clause, so behaviour and test cases can be ported): parameter sections become `:param name:`/`:type name:` fields, returns become `:returns:`/`:rtype:`, raises become `:raises Type:`, note/warning/see-also sections become admonitions, examples become doctest or literal blocks, and the other sections become rubrics. The same `napoleon_*` options that matter for single docstrings are offered (`use_param`, `use_rtype`, `use_admonition_for_examples`, `custom_sections`, …) as `DocstringOptions` fields.
+  4. **Optional Markdown leniency** (`DocstringOptions::markdown_fences`, off by default): ```` ```lang ```` fences become `code-block` directives. Single backquotes are handled by a new `ParseOptions::default_role` (Sphinx's `default_role`, for example `literal` or `py:obj`), which is useful outside docstrings too.
+- **Positions stay right**: the front end keeps a line map from the generated reST back to the docstring's lines and columns, and the `Document`'s spans and diagnostics are mapped through it, so an editor can underline the right place in the Python file. The host passes the docstring's position in its file (line and indentation) so spans can be absolute.
+- **Dialect**: docstrings are parsed with `Dialect::SphinxSubset` by default, so info fields, `:class:`/`:func:` cross-references (through the `XrefResolver`) and `versionadded` work as in Sphinx.
+- **API**: `rstx::docstring::parse(src, &DocstringOptions, &ParseOptions) -> Result<Document, InputError>`, plus `to_html`/`to_markdown` convenience functions (see "Convenience API" below); C ABI `rstx_parse_docstring(...)` with a `rstx_docstring_options` handle; Python `rstx.parse_docstring(text, style="auto")`; CLI `rstx tree --docstring [auto|google|numpy|rest]`; the LSP uses it for hover over Python symbols when a client asks for it.
+- **Out of scope**: extracting docstrings from Python source (the host or the LSP does that), merging type annotations from signatures, and anything autodoc does.
+- **Security**: the front end is linear in the input, bounded by the same `Limits`, and never panics; its output goes through the normal parser and its limits.
+
+
 ---
 
 ## Output formats
@@ -154,7 +171,14 @@ Constraints:
 ## Public APIs and stability
 
 ### Rust
-`rstx::parse(src, &ParseOptions) -> Document`, `rstx::parse_with(src, &ParseOptions, &Host)` for what the host supplies (file resolver), `Document::root()`, node navigation and visitor, `rstx::html::render(&doc, &HtmlOptions, &mut impl Write)`. The facade crate `rstx` is the semver-stable surface, and the `rstx-*` crates are implementation details. The project runs `cargo-semver-checks` in CI.
+`rstx::parse(src, &ParseOptions) -> Document`, `rstx::parse_with(src, &ParseOptions, &Host)` for what the host supplies (file resolver, later the xref resolver and custom directives and roles), `Document::root()`, node navigation and visitor, `rstx::html::render(&doc, &HtmlOptions, &mut impl Write)`. The facade crate `rstx` is the semver-stable surface, and the `rstx-*` crates are implementation details. The project runs `cargo-semver-checks` in CI.
+
+**Convenience API** (in the facade crate; the common cases in one call, the full API stays underneath):
+- **One-call conversion** with the secure defaults, returning only `InputError` (input too large): `rstx::to_html(src) -> Result<String, InputError>` (an HTML fragment with the safe profile), `rstx::to_markdown(src)` (GFM), `rstx::to_text(src)` and `rstx::to_json(src)`. System messages appear in the output as docutils shows them (report level 2 and up).
+- **Conversion with diagnostics**: `rstx::convert(src, Format, &ParseOptions) -> Result<Converted, InputError>`, where `Converted` holds the output and the diagnostics, for callers who want to report problems.
+- **A builder** that combines options and host, because `#[non_exhaustive]` structs can't be written as literals outside the crate: `rstx::Parser::new().dialect(Dialect::SphinxSubset).raw(true).files(&resolver).date(ts).parse(src)`, with `.to_html(src)` and friends on it too.
+- **serde** (optional feature `serde`, off by default): `Document` implements `Serialize` with exactly the nested, versioned schema of the JSON writer, so `serde_json`, YAML and other serde formats work and agree with `rstx::to_json`. `Diagnostic`, `Span`, `Level` and `NodeKind` serialize as well. `Deserialize` of a `Document` (building an arena from the schema) comes later if a host needs it.
+- The same shortcuts exist where the bindings are: the CLI's `rstx convert`, C's one-shot `rstx_convert(src, len, RSTX_FORMAT_HTML, &out)` (no document handle), C++'s `rstx::to_html(std::string_view)` and Python's `rstx.to_html(text)`.
 
 ### C ABI (`rstx.h`, prefix `rstx_`)
 - **Opaque handles only**: `rstx_options`, `rstx_document`, `rstx_buffer`. Options are set through setters (`rstx_options_set_int(opts, RSTX_OPT_MAX_DEPTH, 64)`), so new options never break the ABI. There are no public structs (see the FFI rules below).
@@ -250,11 +274,12 @@ The stages in order; each builds on the ones before it.
 |---|---|
 | Repo, workspace skeleton, CI (fmt, clippy, test, deny, reuse, MSRV), licenses, governance files, fuzz scaffolding; reserve the crates.io and PyPI names | Green CI on Linux, macOS and Windows |
 | Core parser, doctree, all docutils directives/roles/transforms, pseudo-XML writer, `rstx tree` CLI command | 100% of the ported docutils parser/functional tests pass, apart from documented security-default deviations; fuzzers run 24 h without findings |
-| HTML5, Markdown/GFM/MyST, JSON, text writers; `rstx convert`; benchmarks | HTML matches docutils on the corpus (normalised diff); benchmarks published |
+| HTML5, Markdown/GFM/MyST, JSON, text writers; `rstx convert`; the convenience API (`to_html` and friends, `convert`, the `Parser` builder) and the optional `serde` support; benchmarks | HTML matches docutils on the corpus (normalised diff); `serde_json` output equals the JSON writer's; benchmarks published |
 | C ABI + `rstx.h` (with bulk serialization), `rstx.hpp`, ctypes Python package + platform wheels, cargo-c install; **0.1 release** | C/C++ example programs and Python tests pass under ASan; abidiff baseline set |
 | `rstx-lsp`, single-file features; Kate config docs | Usable in Kate: diagnostics, outline, folding, go-to |
 | `rstx-sphinx` subset (see "Sphinx: a reasonable subset" above), `XrefResolver` hook across Rust, C and Python; optional LSP workspace label index | Every file in the CPython `Doc/` and Linux `Documentation/` trees parses without crashing or errors (warnings for unknown extension directives are fine); subset directives render the same as Sphinx single-page HTML on golden samples |
 | Upstream Kate LSP default | Kate starts `rstx-lsp` for `.rst` files without any user configuration |
+| Docstring mode (see "Docstring mode" above): `rstx-docstring` with dedent, style detection and the napoleon-style Google/NumPy conversion, line mapping, `ParseOptions::default_role`; C, Python, CLI and LSP entry points | Google and NumPy docstrings convert to the same reST as napoleon on its ported test cases; spans of diagnostics point into the original docstring; the docstrings of the CPython standard library parse without crashing |
 | **1.0 release**: ABI/API freeze, docs site (built with itself), OSS-Fuzz onboarding | — |
 
 ---
@@ -275,3 +300,5 @@ The stages in order; each builds on the ones before it.
 - Python: `cargo cbuild` → `RSTX_LIBRARY=target/.../librstx.so pytest bindings/python/tests`, with `mypy --strict`; a header/`_ffi.py` signature-drift check; one wheel built through `cibuildwheel`, installed into a clean venv on CPython 3.9 and 3.13 and on PyPy, then smoke-tested.
 - LSP: integration tests that drive `rstx-lsp` over stdio with scripted JSON-RPC sessions, plus a manual check in Kate: open an `.rst`, confirm diagnostics, outline and go-to-definition.
 - Benchmarks: `cargo bench` against docutils timing on the same corpus.
+- Convenience API: doctests for every one-call function; a test that `serde_json::to_string(&doc)` equals the JSON writer's output for the whole corpus.
+- Docstring mode: napoleon's test cases (from Sphinx's `tests/test_ext_napoleon_docstring.py`) ported as golden files, with the expected reST generated by running napoleon's `GoogleDocstring`/`NumpyDocstring` standalone (no Sphinx build), the same way the docutils fixtures are generated; line-map tests that check diagnostic positions in indented docstrings; a fuzz target for the front end.
