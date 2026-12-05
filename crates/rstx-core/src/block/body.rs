@@ -22,13 +22,23 @@ pub(super) struct BlockQuoteLoop<'s> {
     blank_finish: bool,
     /// The construct named in the unindent warning.
     name: &'static str,
+    /// The block quotes and messages so far; docutils appends them to the
+    /// parent only after the last block quote.
+    elements: Vec<NodeId>,
 }
 
 impl<'s> Parser<'s, '_> {
     /// `Body.indent`: a block quote.
     pub(super) fn body_indent(&mut self, m: &mut Machine<'s>) -> Outcome<'s> {
         let (block, _, offset, blank_finish) = self.get_indented(m, false, None, None);
-        self.block_quote_next(m, Some(block), offset, blank_finish, "Block quote")
+        self.block_quote_next(
+            m,
+            Some(block),
+            offset,
+            blank_finish,
+            "Block quote",
+            Vec::new(),
+        )
     }
 
     /// One iteration of `Body.block_quote`: starts the next block quote of
@@ -40,8 +50,12 @@ impl<'s> Parser<'s, '_> {
         line_offset: isize,
         blank_finish: bool,
         name: &'static str,
+        mut elements: Vec<NodeId>,
     ) -> Outcome<'s> {
         let Some(indented) = indented.filter(|b| !b.is_empty()) else {
+            for id in elements {
+                self.doc.append_child(m.node, id);
+            }
             if !blank_finish {
                 self.unindent_warning(m, name);
             }
@@ -51,7 +65,7 @@ impl<'s> Parser<'s, '_> {
         let Some(quote) = self.doc.new_node(NodeKind::BlockQuote, span) else {
             return Outcome::Eof;
         };
-        self.doc.append_child(m.node, quote);
+        elements.push(quote);
         let split = self.split_attribution(indented, line_offset);
         let child = Machine::nested(split.content, line_offset, quote, State::Body);
         Outcome::Push(
@@ -63,6 +77,7 @@ impl<'s> Parser<'s, '_> {
                 rest_offset: split.rest_offset,
                 blank_finish,
                 name,
+                elements,
             }),
         )
     }
@@ -71,7 +86,7 @@ impl<'s> Parser<'s, '_> {
     pub(super) fn block_quote_resume(
         &mut self,
         m: &mut Machine<'s>,
-        st: BlockQuoteLoop<'s>,
+        mut st: BlockQuoteLoop<'s>,
     ) -> Outcome<'s> {
         if let Some((lines, offset)) = st.attribution {
             // `Body.parse_attribution`
@@ -80,11 +95,9 @@ impl<'s> Parser<'s, '_> {
             let span = lines_span(&lines);
             if let Some(node) = self.doc.new_node(NodeKind::Attribution, span) {
                 let line = self.source_line(m, Some(offset + 1));
-                let messages = self.inline_text(node, text, span, line);
+                let messages = self.inline_text(m, node, text, span, line);
                 self.doc.append_child(st.quote, node);
-                for msg in messages {
-                    self.doc.append_child(m.node, msg);
-                }
+                st.elements.extend(messages);
             }
         }
         let mut rest = st.rest;
@@ -98,7 +111,7 @@ impl<'s> Parser<'s, '_> {
             rest = Some(block.slice(blanks, block.len()));
             offset += blanks.cast_signed();
         }
-        self.block_quote_next(m, rest, offset, st.blank_finish, st.name)
+        self.block_quote_next(m, rest, offset, st.blank_finish, st.name, st.elements)
     }
 
     /// `Body.split_attribution`: splits an attribution (a line starting with

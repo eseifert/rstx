@@ -43,6 +43,10 @@ pub(crate) fn parse_document(doc: &mut Document, lines: Vec<Line<'_>>, opts: &Pa
         title_styles: Vec::new(),
         line_indents: std::collections::HashMap::new(),
         step_budget: (len + 16).saturating_mul(64 + 16 * opts.limits.max_nesting_depth as usize),
+        inline: inline::Context {
+            raw_enabled: opts.raw_enabled,
+            ..inline::Context::default()
+        },
     };
     let mut root = Machine::new(
         Block {
@@ -347,6 +351,8 @@ struct Parser<'s, 'd> {
     line_indents: std::collections::HashMap<NodeId, Option<usize>>,
     /// Upper bound on steps, as a safety net against non-termination.
     step_budget: usize,
+    /// The inline parser's document-wide state.
+    inline: inline::Context,
 }
 
 impl<'s> Parser<'s, '_> {
@@ -789,12 +795,21 @@ impl<'s> Parser<'s, '_> {
     /// the caller has to place. `line` is where problems are reported.
     fn inline_text(
         &mut self,
+        m: &Machine<'s>,
         parent: NodeId,
         text: &str,
         span: Span,
         line: Option<usize>,
     ) -> Vec<NodeId> {
-        inline::parse(self.doc, parent, text, span, line)
+        let lines = inline::Lines {
+            line,
+            current: self.source_line(m, None),
+        };
+        let target = inline::Target {
+            node: parent,
+            msgnode: m.node,
+        };
+        inline::parse(self.doc, &mut self.inline, target, text, span, lines)
     }
 }
 

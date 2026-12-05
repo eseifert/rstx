@@ -23,7 +23,7 @@ impl<'s> Parser<'s, '_> {
             return Run::Done(Vec::new());
         };
         let line = self.source_line(m, Some(call.lineno));
-        let messages = self.inline_text(rubric, text, call.span, line);
+        let messages = self.inline_text(m, rubric, text, call.span, line);
         self.set_classes(rubric, call);
         self.doc.set_line(rubric, line);
         self.add_name(m, rubric, call);

@@ -361,6 +361,7 @@ impl<'s> Parser<'s, '_> {
                 .append(field, NodeKind::FieldName, Span::new(line.start, line.end))?;
         let inline_line = self.source_line(m, Some(lineno));
         let messages = self.inline_text(
+            m,
             name_node,
             &name,
             Span::new(line.start, line.end),
@@ -394,7 +395,14 @@ impl<'s> Parser<'s, '_> {
                     self.doc.append_child(m.node, id);
                 }
                 let (block, _, offset, blank_finish) = self.get_indented(m, false, None, Some(end));
-                self.block_quote_next(m, Some(block), offset, blank_finish, "Option list")
+                self.block_quote_next(
+                    m,
+                    Some(block),
+                    offset,
+                    blank_finish,
+                    "Option list",
+                    Vec::new(),
+                )
             }
             Ok(None) => Outcome::TransitionCorrection(Trans::Text),
             Ok(Some((item, child, blank_finish))) => {
@@ -582,7 +590,7 @@ impl<'s> Parser<'s, '_> {
         let node = self.doc.new_node(NodeKind::Line, span)?;
         let srcline = self.source_line(m, Some(lineno));
         self.doc.set_line(node, srcline);
-        let messages = self.inline_text(node, &text, span, srcline);
+        let messages = self.inline_text(m, node, &text, span, srcline);
         let indent = (line.text.trim_end() != "|").then(|| spaces.saturating_sub(1));
         self.line_indents.insert(node, indent);
         Some((node, messages, blank_finish))

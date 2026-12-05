@@ -4,7 +4,7 @@
 //! The parts of Python's `unicodedata` that docutils relies on, backed by
 //! tables generated from Python itself (`scripts/gen_unicode_tables.py`).
 
-use crate::unicode_tables::{ALNUM, ASCII_FOLD, COMBINING, UNPRINTABLE, WIDE};
+use crate::unicode_tables::{ALNUM, ASCII_FOLD, COMBINING, DECIMAL_ZEROS, UNPRINTABLE, WIDE};
 
 /// The ASCII characters of `c`'s NFKD decomposition (Python:
 /// `normalize('NFKD', c).encode('ascii', 'ignore')`). ASCII characters map
@@ -64,6 +64,18 @@ pub(crate) fn is_printable(c: char) -> bool {
     }
 }
 
+/// The value of a Unicode decimal digit (Python `unicodedata.decimal`).
+pub(crate) fn decimal(c: char) -> Option<u32> {
+    if c.is_ascii() {
+        return c.to_digit(10);
+    }
+    let cp = u32::from(c);
+    let i = DECIMAL_ZEROS.partition_point(|&z| z <= cp);
+    let zero = *DECIMAL_ZEROS.get(i.checked_sub(1)?)?;
+    let value = cp - zero;
+    (value <= 9).then_some(value)
+}
+
 /// docutils' `utils.column_width`: wide characters count two columns,
 /// combining characters none.
 pub(crate) fn column_width(s: &str) -> usize {
@@ -100,6 +112,15 @@ mod tests {
         for c in ['_', '-', ' ', '\u{301}', '\u{2014}', '\u{3000}'] {
             assert!(!is_alnum(c), "{c:?}");
         }
+    }
+
+    #[test]
+    fn decimals() {
+        assert_eq!(decimal('7'), Some(7));
+        assert_eq!(decimal('\u{663}'), Some(3)); // Arabic-Indic three
+        assert_eq!(decimal('\u{ff19}'), Some(9)); // fullwidth nine
+        assert_eq!(decimal('\u{bd}'), None); // one half: numeric, not decimal
+        assert_eq!(decimal('a'), None);
     }
 
     #[test]

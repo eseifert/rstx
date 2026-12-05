@@ -352,7 +352,7 @@ impl<'s> Parser<'s, '_> {
             return;
         };
         let line = self.source_line(m, Some(lineno));
-        let title_messages = self.inline_text(title_node, title, span, line);
+        let title_messages = self.inline_text(m, title_node, title, span, line);
         let name = fully_normalize_name(&self.doc.astext(title_node));
         self.doc
             .set_attr(section, "names", AttrValue::List(vec![name]));

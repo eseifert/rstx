@@ -132,6 +132,28 @@ pub(super) fn is_known_scheme(scheme: &str) -> bool {
         .is_ok()
 }
 
+/// Whether all of `s` matches docutils' `email_pattern`: dot-separated runs
+/// of `emailc` characters, `@` (not escaped), a host of `emailc` characters
+/// and dots that starts with an `emailc` character, and a final `urilast`
+/// character.
+pub(super) fn is_email(s: &str) -> bool {
+    let emailc = |c: char| c.is_ascii_alphanumeric() || "-_!~*'{|}/#?^`&=+$%\0".contains(c);
+    let urilast = |c: char| c.is_ascii_alphanumeric() || "_~*/=+".contains(c);
+    let Some((name, host)) = s.split_once('@') else {
+        return false;
+    };
+    let name_ok = name
+        .split('.')
+        .all(|run| !run.is_empty() && run.chars().all(emailc))
+        && !name.ends_with('\0');
+    let mut host_chars = host.chars();
+    let host_ok = host.chars().count() >= 2
+        && host_chars.next().is_some_and(emailc)
+        && host.chars().all(|c| c == '.' || emailc(c))
+        && host_chars.next_back().is_some_and(urilast);
+    name_ok && host_ok
+}
+
 /// A standalone hyperlink at `start..end`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct UriMatch {
@@ -233,6 +255,19 @@ impl<'a> UriScanner<'a> {
             }
             self.absolute(p).or_else(|| self.email(p))
         })
+    }
+
+    /// Matches the segment `lo..hi` at its start, like
+    /// `patterns.uri.match(text[lo:hi])`.
+    pub(super) fn match_start(&mut self, lo: usize, hi: usize) -> Option<UriMatch> {
+        if hi != self.hi {
+            self.hi = hi;
+            self.uri_run = None;
+            self.scheme_run = (0, 0);
+            self.name_chain = (0, 0);
+            self.host_run = None;
+        }
+        self.absolute(lo).or_else(|| self.email(lo))
     }
 
     /// The absolute URI alternative at `p`: a scheme, `:`, the URI.
@@ -451,6 +486,22 @@ mod tests {
         assert_eq!(search("a.b@c.d"), email("a.b@c.d"));
         assert_eq!(search("a@b"), None);
         assert_eq!(search("a\0@bc"), None);
+    }
+
+    #[test]
+    fn whole_emails() {
+        assert!(is_email("jdoe@example.com"));
+        assert!(is_email("a.b@c.d"));
+        assert!(is_email("a@b..c"));
+        assert!(is_email("a@bc/"));
+        assert!(!is_email("a.b@c."));
+        assert!(!is_email("a.b@c"));
+        assert!(!is_email("a@.bc"));
+        assert!(!is_email(".a@bc"));
+        assert!(!is_email("a..b@cd"));
+        assert!(!is_email("a@b."));
+        assert!(!is_email("http://example.com"));
+        assert!(!is_email("a@b@c"));
     }
 
     #[test]

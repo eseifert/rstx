@@ -73,9 +73,11 @@ impl<'s> Parser<'s, '_> {
         let Some(para) = self.doc.new_node(NodeKind::Paragraph, span) else {
             return false;
         };
-        self.doc.append_child(m.node, para);
         let line = self.source_line(m, Some(lineno));
-        let messages = self.inline_text(para, text, span, line);
+        // docutils appends the paragraph after parsing its text, so messages
+        // the inline parser adds to the parent come first.
+        let messages = self.inline_text(m, para, text, span, line);
+        self.doc.append_child(m.node, para);
         for msg in messages {
             self.doc.append_child(m.node, msg);
         }
@@ -275,7 +277,7 @@ impl<'s> Parser<'s, '_> {
         };
         self.doc.append_child(item, term);
         let line = self.source_line(m, Some(lineno));
-        let messages = self.inline_text(term, &first.text, span, line);
+        let messages = self.inline_text(m, term, &first.text, span, line);
         self.split_classifiers(item, term);
         messages
     }

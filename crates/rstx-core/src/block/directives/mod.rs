@@ -475,7 +475,8 @@ impl<'s> Parser<'s, '_> {
             let span = Span::new(line.start, line.end);
             let (name, has_messages) = match self.doc.new_node(NodeKind::FieldName, span) {
                 Some(node) => {
-                    let messages = self.inline_text(node, fm.name, span, self.source_line(m, None));
+                    let messages =
+                        self.inline_text(m, node, fm.name, span, self.source_line(m, None));
                     (self.doc.astext(node), !messages.is_empty())
                 }
                 None => (fm.name.to_owned(), false),

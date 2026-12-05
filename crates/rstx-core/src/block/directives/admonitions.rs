@@ -45,7 +45,7 @@ impl<'s> Parser<'s, '_> {
             let text = call.arguments.first().map_or("", String::as_str);
             if let Some(title) = self.doc.append(node, NodeKind::Title, call.span) {
                 self.doc.set_line(title, line);
-                for msg in self.inline_text(title, text, call.span, line) {
+                for msg in self.inline_text(m, title, text, call.span, line) {
                     self.doc.append_child(node, msg);
                 }
             }

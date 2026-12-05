@@ -123,8 +123,11 @@ impl<'s> Parser<'s, '_> {
             let name = fully_normalize_name(&unescape(name));
             self.doc.list_attr_mut(target, "names").push(name);
             if !refuri.is_empty() {
-                self.doc
-                    .set_attr(target, "refuri", AttrValue::Str(adjust_uri(refuri)));
+                self.doc.set_attr(
+                    target,
+                    "refuri",
+                    AttrValue::Str(crate::inline::adjust_uri(refuri)),
+                );
             }
             self.doc.note_explicit_target(target, Some(m.node), line);
         } else {
@@ -240,37 +243,6 @@ fn is_reference(reference: &str) -> Option<String> {
     Some(unescape(phrase))
 }
 
-/// docutils' `Inliner.adjust_uri`: an email address gets `mailto:`.
-fn adjust_uri(uri: String) -> String {
-    if is_email(&uri) {
-        format!("mailto:{uri}")
-    } else {
-        uri
-    }
-}
-
-/// Whether all of `s` matches docutils' `email_pattern`: dot-separated runs
-/// of `emailc` characters, `@` (not escaped), a host of `emailc` characters
-/// and dots that starts with an `emailc` character, and a final `urilast`
-/// character.
-fn is_email(s: &str) -> bool {
-    let emailc = |c: char| c.is_ascii_alphanumeric() || "-_!~*'{|}/#?^`&=+$%\0".contains(c);
-    let urilast = |c: char| c.is_ascii_alphanumeric() || "_~*/=+".contains(c);
-    let Some((name, host)) = s.split_once('@') else {
-        return false;
-    };
-    let name_ok = name
-        .split('.')
-        .all(|run| !run.is_empty() && run.chars().all(emailc))
-        && !name.ends_with('\0');
-    let mut host_chars = host.chars();
-    let host_ok = host.chars().count() >= 2
-        && host_chars.next().is_some_and(emailc)
-        && host.chars().all(|c| c == '.' || emailc(c))
-        && host_chars.next_back().is_some_and(urilast);
-    name_ok && host_ok
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -300,21 +272,5 @@ mod tests {
         assert_eq!(is_reference("`a  phrase`_").as_deref(), Some("a phrase"));
         assert_eq!(is_reference("not a name_"), None);
         assert_eq!(is_reference("uri\0__"), None);
-    }
-
-    #[test]
-    fn emails() {
-        assert!(is_email("jdoe@example.com"));
-        assert!(is_email("a.b@c.d"));
-        assert!(is_email("a@b..c"));
-        assert!(is_email("a@bc/"));
-        assert!(!is_email("a.b@c."));
-        assert!(!is_email("a.b@c"));
-        assert!(!is_email("a@.bc"));
-        assert!(!is_email(".a@bc"));
-        assert!(!is_email("a..b@cd"));
-        assert!(!is_email("a@b."));
-        assert!(!is_email("http://example.com"));
-        assert!(!is_email("a@b@c"));
     }
 }

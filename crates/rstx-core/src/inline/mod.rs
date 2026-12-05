@@ -10,42 +10,77 @@
 //! between constructs becomes text nodes.
 //!
 //! Text between constructs is searched for standalone hyperlinks (docutils'
-//! `implicit_inline`).
+//! `implicit_inline`). Interpreted text runs a role (`roles.rs`).
 //!
 //! Inline nodes get the span of the whole text block for now.
 
 mod chars;
+mod roles;
 mod scan;
 mod uri;
 
 use crate::diagnostics::Level;
-use crate::escape::{escape2null, unescape};
+use crate::escape::{escape2null, split_escaped_whitespace, unescape};
 use crate::names::{fully_normalize_name, whitespace_normalize_name};
 use crate::tree::{AttrValue, Document, NodeId, NodeKind, Span};
+use roles::Role;
+pub(crate) use roles::Roles;
 use scan::{EndKind, Initial, Scanner, StartKind};
 
-/// Parses the inline markup of `text` and appends the result to `parent`.
+/// Document-wide state and settings of the inline parser.
+#[derive(Debug, Default)]
+pub(crate) struct Context {
+    /// The roles looked up or defined so far.
+    pub(crate) roles: Roles,
+    /// docutils' `raw_enabled`.
+    pub(crate) raw_enabled: bool,
+}
+
+/// Where problems in a text block are reported.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Lines {
+    /// The line of the text block (docutils passes it as `lineno`).
+    pub(crate) line: Option<usize>,
+    /// The current line of the document's root state machine, which
+    /// docutils' reporter uses when no line is given.
+    pub(crate) current: Option<usize>,
+}
+
+/// Where the inline nodes go.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Target {
+    /// The element the nodes are appended to.
+    pub(crate) node: NodeId,
+    /// The element that receives messages about duplicate names: the node
+    /// of the state machine (docutils' `self.parent` of the inliner).
+    pub(crate) msgnode: NodeId,
+}
+
+/// Parses the inline markup of `text` and appends the result to
+/// `target.node`.
 ///
-/// `line` is the line number to report problems at. Like docutils' inliner,
-/// this returns the system messages it creates instead of placing them; the
-/// caller attaches them where docutils does.
+/// Like docutils' inliner, this returns the system messages it creates
+/// instead of placing them; the caller attaches them where docutils does.
 pub(crate) fn parse(
     doc: &mut Document,
-    parent: NodeId,
+    ctx: &mut Context,
+    target: Target,
     text: &str,
     span: Span,
-    line: Option<usize>,
+    lines: Lines,
 ) -> Vec<NodeId> {
     let mut inliner = Inliner {
         doc,
-        parent,
+        ctx,
+        parent: target.msgnode,
         span,
-        line,
+        line: lines.line,
+        current_line: lines.current,
         sc: Scanner::new(&escape2null(text)),
     };
     let (nodes, messages) = inliner.parse();
     for id in nodes {
-        inliner.doc.append_child(parent, id);
+        inliner.doc.append_child(target.node, id);
     }
     messages
 }
@@ -62,10 +97,13 @@ struct Step {
 
 struct Inliner<'d> {
     doc: &'d mut Document,
-    /// The element the nodes are for (docutils' `self.parent`).
+    ctx: &'d mut Context,
+    /// The element that receives messages about duplicate names (docutils'
+    /// `self.parent`).
     parent: NodeId,
     span: Span,
     line: Option<usize>,
+    current_line: Option<usize>,
     sc: Scanner,
 }
 
@@ -124,14 +162,307 @@ impl Inliner<'_> {
                 end,
                 citation,
             } => self.footnote_reference(start, label, end, citation),
-            // Interpreted text and phrase references are not parsed yet.
-            Initial::Backquote { end, .. } => Step {
-                before_end: end,
-                inlines: Vec::new(),
-                next: end,
-                messages: Vec::new(),
-            },
+            Initial::Backquote {
+                start,
+                role,
+                backquote,
+                end,
+            } => self.interpreted_or_phrase_ref(r, start, role, backquote, end),
         }
+    }
+
+    /// docutils' `interpreted_or_phrase_ref`: `` `text` `` with an optional
+    /// role prefix or suffix, or a phrase reference `` `text`_ ``.
+    fn interpreted_or_phrase_ref(
+        &mut self,
+        r: usize,
+        rolestart: usize,
+        prefix_role: Option<(usize, usize)>,
+        matchstart: usize,
+        matchend: usize,
+    ) -> Step {
+        let mut role = prefix_role.map(|(a, b)| self.sc.text(a, b));
+        let mut position = if role.is_some() { "prefix" } else { "" };
+        if role.is_none() && self.quoted_start(r, matchstart, matchend) {
+            return Self::no_markup(matchend);
+        }
+        let Some(m) = self.sc.end(EndKind::Interpreted, matchend) else {
+            let msg = "Inline interpreted text or phrase reference start-string without \
+                       end-string.";
+            let text = self.sc.text(matchstart, matchend).replace('\0', "\\");
+            return self.problematic_step(matchstart, matchend, &text, Level::Warning, msg);
+        };
+        let textend = m.end;
+        let raw = |sc: &Scanner, a: usize| sc.text(a, textend).replace('\0', "\\");
+        if let Some((a, _)) = m.role {
+            if role.is_some() {
+                let msg = "Multiple roles in interpreted text (both prefix and suffix present; \
+                           only one allowed).";
+                let text = raw(&self.sc, rolestart);
+                return self.problematic_step(rolestart, textend, &text, Level::Warning, msg);
+            }
+            // docutils takes the role from the suffix group, which includes
+            // a reference mark if there is one.
+            let suffix = self.sc.text(a - 1, textend);
+            let len = suffix.chars().count();
+            role = Some(suffix.chars().skip(1).take(len.saturating_sub(2)).collect());
+            position = "suffix";
+        }
+        let escaped = self.sc.text(matchend, m.start);
+        let rawsource = raw(&self.sc, matchstart);
+        if rawsource.ends_with('_') {
+            if role.is_some() {
+                let msg = format!(
+                    "Mismatch: both interpreted text role {position} and reference suffix."
+                );
+                let text = raw(&self.sc, rolestart);
+                return self.problematic_step(rolestart, textend, &text, Level::Warning, &msg);
+            }
+            let inlines = self.phrase_ref(&rawsource, &escaped);
+            return Step {
+                before_end: matchstart,
+                inlines,
+                next: textend,
+                messages: Vec::new(),
+            };
+        }
+        let rawsource = raw(&self.sc, rolestart);
+        let (inlines, messages) =
+            self.interpreted(&rawsource, &escaped, role.as_deref().unwrap_or(""));
+        Step {
+            before_end: rolestart,
+            inlines,
+            next: textend,
+            messages,
+        }
+    }
+
+    /// docutils' `phrase_ref`: a reference, with a target for an embedded
+    /// URI or alias (`` `text <uri>`_ ``, `` `text <alias_>`_ ``).
+    fn phrase_ref(&mut self, rawsource: &str, escaped: &str) -> Vec<NodeId> {
+        let anonymous = rawsource.ends_with("__");
+        let embedded = embedded_link(escaped);
+        let mut target: Option<(NodeId, bool, String)> = None;
+        let text = match embedded {
+            Some((start, alias_start)) => {
+                let text: String = escaped.chars().take(start).collect();
+                let aliastext: String = escaped
+                    .chars()
+                    .skip(alias_start)
+                    .take(escaped.chars().count() - alias_start - 1)
+                    .collect();
+                let rawaliastext = aliastext.replace('\0', "\\");
+                let underscore_escaped = rawaliastext.ends_with("\\_");
+                let is_name = aliastext.ends_with('_')
+                    && !(underscore_escaped || Self::uri_matches(&aliastext));
+                let alias = if is_name {
+                    let name = aliastext.strip_suffix('_').unwrap_or(&aliastext);
+                    fully_normalize_name(&unescape(name))
+                } else {
+                    let parts: Vec<String> = split_escaped_whitespace(&aliastext)
+                        .into_iter()
+                        .map(|part| crate::py::split(part).collect())
+                        .collect();
+                    let alias = adjust_uri(unescape(&parts.join(" ")));
+                    match alias.strip_suffix("\\_") {
+                        Some(stripped) => format!("{stripped}_"),
+                        None => alias,
+                    }
+                };
+                if let Some(node) = self.doc.new_node(NodeKind::Target, self.span) {
+                    let attr = if is_name { "refname" } else { "refuri" };
+                    self.doc.set_attr(node, attr, AttrValue::Str(alias.clone()));
+                    target = Some((node, is_name, alias.clone()));
+                }
+                if text.is_empty() { alias } else { text }
+            }
+            None => escaped.to_owned(),
+        };
+        let unescaped = unescape(&text);
+        let refname = fully_normalize_name(&unescaped);
+        let Some(reference) = self.element(NodeKind::Reference, &text) else {
+            return Vec::new();
+        };
+        self.doc.set_attr(
+            reference,
+            "name",
+            AttrValue::Str(whitespace_normalize_name(&unescaped)),
+        );
+        let mut nodes = vec![reference];
+        match target {
+            Some((_, is_name, alias)) if anonymous => {
+                let attr = if is_name { "refname" } else { "refuri" };
+                self.doc.set_attr(reference, attr, AttrValue::Str(alias));
+            }
+            None if anonymous => {
+                self.doc
+                    .set_attr(reference, "anonymous", AttrValue::Bool(true));
+            }
+            Some((node, is_name, alias)) => {
+                self.doc.list_attr_mut(node, "names").push(refname);
+                let attr = if is_name { "refname" } else { "refuri" };
+                self.doc.set_attr(reference, attr, AttrValue::Str(alias));
+                self.doc
+                    .note_implicit_target(node, Some(self.parent), self.current_line);
+                nodes.push(node);
+            }
+            None => {
+                self.doc
+                    .set_attr(reference, "refname", AttrValue::Str(refname));
+            }
+        }
+        nodes
+    }
+
+    /// Whether `text` starts with a standalone hyperlink
+    /// (`patterns.uri.match`).
+    fn uri_matches(text: &str) -> bool {
+        let chars: Vec<char> = text.chars().collect();
+        uri::UriScanner::new(&chars)
+            .match_start(0, chars.len())
+            .is_some()
+    }
+
+    /// docutils' `interpreted`: runs the role `role` on `text` (escaped).
+    fn interpreted(
+        &mut self,
+        rawsource: &str,
+        text: &str,
+        role: &str,
+    ) -> (Vec<NodeId>, Vec<NodeId>) {
+        let (found, info) = self.ctx.roles.lookup(role);
+        let mut messages: Vec<NodeId> = Vec::new();
+        if let Some(info) = info {
+            messages.extend(
+                self.doc
+                    .system_message(Level::Info, &info, self.line, self.span),
+            );
+        }
+        let Some(found) = found else {
+            let msg = format!("Unknown interpreted text role \"{role}\".");
+            let (prb, msg) = self.problem(rawsource, Level::Error, &msg, self.line);
+            messages.extend(msg);
+            return (prb.into_iter().collect(), messages);
+        };
+        let (nodes, more) = self.run_role(found, role, rawsource, text);
+        messages.extend(more);
+        (nodes, messages)
+    }
+
+    /// A problematic node for `rawsource` and its system message.
+    fn problem(
+        &mut self,
+        rawsource: &str,
+        level: Level,
+        message: &str,
+        line: Option<usize>,
+    ) -> (Option<NodeId>, Option<NodeId>) {
+        let msg = self.doc.system_message(level, message, line, self.span);
+        let prb = msg.and_then(|msg| self.problematic(rawsource, msg));
+        (prb, msg)
+    }
+
+    /// Runs a role function (docutils' `roles.py`).
+    fn run_role(
+        &mut self,
+        role: Role,
+        name: &str,
+        rawsource: &str,
+        text: &str,
+    ) -> (Vec<NodeId>, Vec<NodeId>) {
+        let error = |inl: &mut Self, level, msg: &str, line| {
+            let (prb, msg) = inl.problem(rawsource, level, msg, line);
+            (prb.into_iter().collect(), msg.into_iter().collect())
+        };
+        let restored = text.replace('\0', "\\");
+        let node = match role {
+            Role::Generic(kind) => self.element(kind, text),
+            Role::Math => self.element(NodeKind::Math, &restored),
+            Role::Code => {
+                // Without Pygments, docutils cannot highlight; the language
+                // only becomes a class.
+                let mut language = if name == "code" { "" } else { name };
+                if language.to_lowercase() == "none" {
+                    language = "";
+                }
+                let mut classes = vec!["code".to_owned()];
+                if !language.is_empty() && !classes.iter().any(|c| c == language) {
+                    classes.push(language.to_owned());
+                }
+                let node = self.element(NodeKind::Literal, &restored);
+                if let Some(node) = node {
+                    self.doc.set_attr(node, "classes", AttrValue::List(classes));
+                }
+                node
+            }
+            Role::Pep => {
+                let number = crate::py::int(&unescape(text)).filter(|n| (0..=9999).contains(n));
+                let Some(number) = number else {
+                    let msg = format!(
+                        "PEP number must be a number from 0 to 9999; \"{}\" is invalid.",
+                        unescape(text)
+                    );
+                    return error(self, Level::Error, &msg, self.line);
+                };
+                let node = self.element(NodeKind::Reference, &format!("PEP {text}"));
+                if let Some(node) = node {
+                    let uri = format!("{}pep-{number:04}", roles::PEP_BASE_URL);
+                    self.doc.set_attr(node, "refuri", AttrValue::Str(uri));
+                }
+                node
+            }
+            Role::Rfc => {
+                let unescaped = unescape(text);
+                let (number, section) = if text.contains('#') {
+                    match unescaped.split_once('#') {
+                        Some((n, s)) => (n, Some(s)),
+                        None => (unescaped.as_str(), None),
+                    }
+                } else {
+                    (unescaped.as_str(), None)
+                };
+                let Some(number) = crate::py::int(number).filter(|&n| n >= 1) else {
+                    let msg = format!(
+                        "RFC number must be a number greater than or equal to 1; \
+                         \"{unescaped}\" is invalid."
+                    );
+                    return error(self, Level::Error, &msg, self.line);
+                };
+                let node = self.element(NodeKind::Reference, &format!("RFC {number}"));
+                if let Some(node) = node {
+                    let mut uri = format!("{}rfc{number}.html", roles::RFC_BASE_URL);
+                    if let Some(section) = section {
+                        uri.push('#');
+                        uri.push_str(section);
+                    }
+                    self.doc.set_attr(node, "refuri", AttrValue::Str(uri));
+                }
+                node
+            }
+            Role::Raw => {
+                if !self.ctx.raw_enabled {
+                    let line = self.current_line;
+                    return error(
+                        self,
+                        Level::Warning,
+                        "raw (and derived) roles disabled",
+                        line,
+                    );
+                }
+                let msg = format!(
+                    "No format (Writer name) is associated with this role: \"{name}\".\n\
+                     The \"raw\" role cannot be used directly.\n\
+                     Instead, use the \"role\" directive to create a new role with an \
+                     associated format."
+                );
+                return error(self, Level::Error, &msg, self.line);
+            }
+            Role::Unimplemented => {
+                let msg = format!("Interpreted text role \"{name}\" not implemented.");
+                return error(self, Level::Error, &msg, self.line);
+            }
+        };
+        (node.into_iter().collect(), Vec::new())
     }
 
     /// docutils' `quoted_start`: whether the start-string at `start..end`
@@ -222,10 +553,12 @@ impl Inliner<'_> {
     /// docutils' `problematic`: a `problematic` node with `text` that refers
     /// to `message`, which refers back to it.
     fn problematic(&mut self, text: &str, message: NodeId) -> Option<NodeId> {
-        let msgid = self.doc.set_id(message, Some(self.parent), self.line);
+        let msgid = self
+            .doc
+            .set_id(message, Some(self.parent), self.current_line);
         let prb = self.element(NodeKind::Problematic, text)?;
         self.doc.set_attr(prb, "refid", AttrValue::Str(msgid));
-        let prbid = self.doc.set_id(prb, None, self.line);
+        let prbid = self.doc.set_id(prb, None, self.current_line);
         self.doc.list_attr_mut(message, "backrefs").push(prbid);
         Some(prb)
     }
@@ -239,7 +572,7 @@ impl Inliner<'_> {
             let name = fully_normalize_name(&self.doc.astext(*target));
             self.doc.list_attr_mut(*target, "names").push(name);
             self.doc
-                .note_explicit_target(*target, Some(self.parent), self.line);
+                .note_explicit_target(*target, Some(self.parent), self.current_line);
         }
         step
     }
@@ -306,25 +639,25 @@ impl Inliner<'_> {
                     .set_attr(node, "refname", AttrValue::Str(refname.clone()));
                 self.append_text(node, &label);
                 // `note_citation_ref`
-                self.doc.set_id(node, None, self.line);
+                self.doc.set_id(node, None, self.current_line);
             } else {
                 if refname.starts_with('#') {
                     refname.remove(0);
                     self.doc.set_attr(node, "auto", AttrValue::Int(1));
                     // `note_autofootnote_ref`
-                    self.doc.set_id(node, None, self.line);
+                    self.doc.set_id(node, None, self.current_line);
                 } else if refname == "*" {
                     refname.clear();
                     self.doc.set_attr(node, "auto", AttrValue::Str("*".into()));
                     // `note_symbol_footnote_ref`
-                    self.doc.set_id(node, None, self.line);
+                    self.doc.set_id(node, None, self.current_line);
                 } else {
                     self.append_text(node, &label);
                 }
                 if !refname.is_empty() {
                     self.doc.set_attr(node, "refname", AttrValue::Str(refname));
                     // `note_footnote_ref`
-                    self.doc.set_id(node, None, self.line);
+                    self.doc.set_id(node, None, self.current_line);
                 }
             }
         }
@@ -444,5 +777,57 @@ impl Inliner<'_> {
 
     fn kind(&self, id: NodeId) -> Option<NodeKind> {
         self.doc.get(id).map(crate::tree::Node::kind)
+    }
+}
+
+/// docutils' `patterns.embedded_link` searched in `escaped`, the text of a
+/// phrase reference: `<...>` at the end, after whitespace or at the start,
+/// without unescaped angle brackets inside. Returns where the whitespace
+/// before `<` starts and where the alias after `<` starts, in characters.
+fn embedded_link(escaped: &str) -> Option<(usize, usize)> {
+    let s: Vec<char> = escaped.chars().collect();
+    let last = s.len().checked_sub(1)?;
+    if s.get(last) != Some(&'>') {
+        return None;
+    }
+    // The opening bracket: the last one that is not escaped.
+    let open = (0..last)
+        .rev()
+        .find(|&i| s.get(i) == Some(&'<') && (i == 0 || s.get(i - 1) != Some(&'\0')))?;
+    let alias = s.get(open + 1..last)?;
+    let first = *alias.first()?;
+    let final_char = *alias.last()?;
+    if crate::lines::py_isspace(first) || crate::lines::py_isspace(final_char) || final_char == '\0'
+    {
+        return None;
+    }
+    // No unescaped angle brackets inside.
+    let mut i = 0;
+    while let Some(&c) = alias.get(i) {
+        match c {
+            '\0' if matches!(alias.get(i + 1), Some('<' | '>')) => i += 2,
+            '<' | '>' => return None,
+            _ => i += 1,
+        }
+    }
+    if open == 0 {
+        return Some((0, 1));
+    }
+    // `[ \n]+` before the bracket; the match starts with the first of them.
+    let spaces = s
+        .get(..open)?
+        .iter()
+        .rev()
+        .take_while(|&&c| c == ' ' || c == '\n')
+        .count();
+    (spaces > 0).then_some((open - spaces, open + 1))
+}
+
+/// docutils' `Inliner.adjust_uri`: an email address gets `mailto:`.
+pub(crate) fn adjust_uri(uri: String) -> String {
+    if uri::is_email(&uri) {
+        format!("mailto:{uri}")
+    } else {
+        uri
     }
 }

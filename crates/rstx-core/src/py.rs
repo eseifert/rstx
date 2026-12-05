@@ -42,6 +42,31 @@ pub(crate) fn repr(s: &str) -> String {
     out
 }
 
+/// Python's `int()` of a string: optional whitespace and sign, decimal
+/// digits (any Unicode decimal digits) with single underscores between
+/// them. `None` where Python raises `ValueError`, and for values beyond
+/// `i128`.
+pub(crate) fn int(s: &str) -> Option<i128> {
+    let s = s.trim_matches(py_isspace);
+    let (negative, digits) = match s.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, s.strip_prefix('+').unwrap_or(s)),
+    };
+    if digits.is_empty()
+        || digits.starts_with('_')
+        || digits.ends_with('_')
+        || digits.contains("__")
+    {
+        return None;
+    }
+    let mut value: i128 = 0;
+    for c in digits.chars().filter(|&c| c != '_') {
+        let digit = crate::unicode::decimal(c)?;
+        value = value.checked_mul(10)?.checked_add(i128::from(digit))?;
+    }
+    Some(if negative { -value } else { value })
+}
+
 /// Python's `str.split()`: the words between runs of whitespace.
 pub(crate) fn split(s: &str) -> impl Iterator<Item = &str> {
     s.split(py_isspace).filter(|w| !w.is_empty())
@@ -81,6 +106,17 @@ mod tests {
             repr("\u{e9}\u{a0}\u{200b}\u{e0000}"),
             "'\u{e9}\\xa0\\u200b\\U000e0000'"
         );
+    }
+
+    #[test]
+    fn ints() {
+        assert_eq!(int(" 42 "), Some(42));
+        assert_eq!(int("+1_000"), Some(1000));
+        assert_eq!(int("-7"), Some(-7));
+        assert_eq!(int("\u{663}\u{664}"), Some(34));
+        for bad in ["", "1__0", "_1", "1_", "1.5", "0x10", "- 1", "\u{bd}"] {
+            assert_eq!(int(bad), None, "{bad:?}");
+        }
     }
 
     #[test]

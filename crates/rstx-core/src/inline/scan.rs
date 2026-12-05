@@ -73,10 +73,6 @@ pub(super) enum EndKind {
     Literal,
     Target,
     Substitution,
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "interpreted text is not parsed yet")
-    )]
     Interpreted,
 }
 
