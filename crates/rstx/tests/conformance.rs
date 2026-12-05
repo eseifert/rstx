@@ -6,7 +6,8 @@
 //! `NAME.pxml`, which docutils itself produced (`scripts/gen_expected.py`).
 //!
 //! * `docutils`: the full pipeline, including the standard transforms;
-//! * `docutils-parser`: the parser alone (docutils' own parser test cases);
+//! * `docutils-parser`: the parser alone (docutils' own parser test cases),
+//!   with docutils' default settings, which enable `raw`;
 //! * `docutils-directives`: the parser alone (docutils' directive test cases).
 //!
 //! Fixtures listed in a corpus' `EXPECTED_FAILURES` must fail; one that starts
@@ -69,6 +70,8 @@ fn docutils_pseudoxml() {
 fn docutils_parser_pseudoxml() {
     let mut opts = rstx::ParseOptions::default();
     opts.apply_transforms = false;
+    // docutils' default settings, which generated this corpus.
+    opts.raw_enabled = true;
     check_corpus("docutils-parser", &opts);
 }
 
