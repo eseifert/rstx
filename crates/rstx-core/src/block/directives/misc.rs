@@ -236,6 +236,45 @@ impl Parser<'_, '_> {
     }
 }
 
+pub(super) const INCLUDE: Spec = Spec {
+    required: 1,
+    optional: 0,
+    final_whitespace: true,
+    options: &[
+        ("literal", Conv::Flag),
+        ("code", Conv::Unchanged),
+        ("encoding", Conv::Encoding),
+        ("parser", Conv::ParserName),
+        ("tab-width", Conv::Int),
+        ("start-line", Conv::Int),
+        ("end-line", Conv::Int),
+        ("start-after", Conv::Unchanged),
+        ("end-before", Conv::Unchanged),
+        ("number-lines", Conv::OptionalInt),
+        super::CLASS,
+        super::NAME,
+    ],
+    content: false,
+};
+
+impl Parser<'_, '_> {
+    /// The `include` directive. Disabled unless
+    /// [`crate::ParseOptions::file_insertion_enabled`] is set; rstx reads
+    /// no files itself, so it fails until file resolvers exist.
+    pub(super) fn include(&mut self, call: &Call) -> Result<Run, DirectiveError> {
+        if !self.opts.file_insertion_enabled {
+            return Err(DirectiveError::warning(format!(
+                "\"{}\" directive disabled.",
+                call.name
+            )));
+        }
+        Err(DirectiveError::error(format!(
+            "Problems with \"{}\" directive path:\nno file resolver is available.",
+            call.name
+        )))
+    }
+}
+
 pub(super) const RAW: Spec = Spec {
     required: 1,
     optional: 0,

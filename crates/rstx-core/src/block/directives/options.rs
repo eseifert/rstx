@@ -22,6 +22,10 @@ pub(in crate::block) enum Conv {
     Uri,
     /// `directives.encoding`: the name of a codec Python knows.
     Encoding,
+    /// `directives.parser_name`: no value, or the name of a parser. rstx
+    /// only has the reStructuredText parser (and accepts docutils' null
+    /// parser, which produces nothing).
+    ParserName,
     /// `directives.class_option`: a list of ids made from the words.
     Class,
     /// `directives.length_or_unitless`: a CSS length or a number.
@@ -99,6 +103,7 @@ impl Conv {
                     Err(format!("unknown encoding: \"{value}\""))
                 }
             }
+            Conv::ParserName => parser_name(value),
             Conv::LengthOrUnitless => {
                 let value = value.ok_or_else(not_a_string)?;
                 get_measure(value, &[CSS3_LENGTH_UNITS, &[""]].concat()).map(OptValue::Str)
@@ -131,6 +136,25 @@ impl Conv {
             Conv::Choice(values) => choice(value, values),
             Conv::Class => class_option(value),
         }
+    }
+}
+
+/// `directives.parser_name` (docutils' `parsers.get_parser_class`): the
+/// normalised module name, or `None` without a name.
+fn parser_name(value: Option<&str>) -> Result<OptValue, String> {
+    const RST: &str = "docutils.parsers.rst";
+    const NULL: &str = "docutils.parsers.null";
+    let Some(name) = value.filter(|v| !v.is_empty()) else {
+        return Ok(OptValue::None);
+    };
+    match name.to_lowercase().as_str() {
+        "rst" | "restructuredtext" | "rest" | "restx" | "rtxt" | RST => {
+            Ok(OptValue::Str(RST.into()))
+        }
+        "null" | NULL => Ok(OptValue::Str(NULL.into())),
+        _ => Err(format!(
+            "Parser \"{name}\" not found. rstx has no parser for it."
+        )),
     }
 }
 
