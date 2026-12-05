@@ -30,6 +30,37 @@ pub(crate) fn whitespace_normalize_name(name: &str) -> String {
     out
 }
 
+/// docutils' `Inliner.simplename`, `(?:(?!_)\w)+(?:[-._+:](?:(?!_)\w)+)*`:
+/// the length in bytes of the longest simple reference name at the start of
+/// `s` (0 if there is none).
+pub(crate) fn simplename(s: &str) -> usize {
+    let mut end = 0;
+    let mut chars = s.char_indices().peekable();
+    loop {
+        // One run of word characters other than `_`.
+        let mut run = false;
+        while let Some(&(i, c)) = chars.peek() {
+            if !crate::unicode::is_alnum(c) {
+                break;
+            }
+            run = true;
+            end = i + c.len_utf8();
+            chars.next();
+        }
+        if !run {
+            return end;
+        }
+        // A single separator, which must be followed by another run.
+        match chars.next() {
+            Some((_, '-' | '.' | '_' | '+' | ':'))
+                if chars
+                    .peek()
+                    .is_some_and(|&(_, c)| crate::unicode::is_alnum(c)) => {}
+            _ => return end,
+        }
+    }
+}
+
 /// docutils' `make_id`: an identifier matching `[a-z](-?[a-z0-9]+)*`.
 pub(crate) fn make_id(name: &str) -> String {
     let mut ascii = String::with_capacity(name.len());
@@ -120,7 +151,6 @@ impl Document {
     }
 
     /// docutils' `note_explicit_target`.
-    #[allow(dead_code)] // Used once explicit targets are parsed.
     pub(crate) fn note_explicit_target(
         &mut self,
         node: NodeId,
@@ -358,6 +388,17 @@ mod tests {
         assert_eq!(make_id("ǅ ﬁ Ø"), "dz-fi-o");
         assert_eq!(make_id("中文"), "");
         assert_eq!(make_id("a_b.c:d"), "a-b-c-d");
+    }
+
+    #[test]
+    fn simple_names() {
+        assert_eq!(simplename("abc def"), 3);
+        assert_eq!(simplename("a.b-c_d+e:f]"), 11);
+        assert_eq!(simplename("a..b"), 1);
+        assert_eq!(simplename("a:"), 1);
+        assert_eq!(simplename("_a"), 0);
+        assert_eq!(simplename("a_"), 1);
+        assert_eq!(simplename("\u{e9}t\u{e9}"), 5);
     }
 
     #[test]

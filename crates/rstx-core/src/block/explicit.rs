@@ -9,14 +9,18 @@
 //! these, a comment.
 
 use super::{Machine, Outcome, Parser, Resume, State, lines_span};
+use crate::diagnostics::Level;
 use crate::lines::{Line, py_strip};
-use crate::tree::{NodeId, NodeKind, Span};
+use crate::names::{fully_normalize_name, simplename};
+use crate::tree::{AttrValue, NodeId, NodeKind, Span};
 
 /// What parsing one explicit construct produced.
-pub(super) enum Construct {
+pub(super) enum Construct<'s> {
     /// Finished nodes for the parent, and whether the construct ended with a
     /// blank line.
     Done(Vec<NodeId>, bool),
+    /// A node for the parent whose content still needs a nested parse.
+    Nested(NodeId, Box<Machine<'s>>, bool),
 }
 
 impl<'s> Parser<'s, '_> {
@@ -42,7 +46,7 @@ impl<'s> Parser<'s, '_> {
     fn explicit_finish(
         &mut self,
         m: &mut Machine<'s>,
-        construct: Construct,
+        construct: Construct<'s>,
         first: bool,
     ) -> Outcome<'s> {
         match construct {
@@ -51,6 +55,16 @@ impl<'s> Parser<'s, '_> {
                     self.doc.append_child(m.node, id);
                 }
                 Self::explicit_continue(m, blank_finish, first)
+            }
+            Construct::Nested(node, child, blank_finish) => {
+                self.doc.append_child(m.node, node);
+                Outcome::Push(
+                    child,
+                    Resume::Explicit {
+                        blank_finish,
+                        first,
+                    },
+                )
             }
         }
     }
@@ -79,13 +93,124 @@ impl<'s> Parser<'s, '_> {
     /// `Body.explicit_construct`: determines which construct the current
     /// line starts and parses it. Constructs that are not recognised (yet)
     /// are comments.
-    fn explicit_construct(&mut self, m: &mut Machine<'s>, line: &Line<'s>) -> Construct {
+    fn explicit_construct(&mut self, m: &mut Machine<'s>, line: &Line<'s>) -> Construct<'s> {
+        if let Some((label, end)) = footnote_label(&line.text) {
+            return self.footnote(m, line, label, end);
+        }
+        if let Some((label, end)) = citation_label(&line.text) {
+            return self.citation(m, line, label, end);
+        }
         let marker_end = explicit_markup(&line.text).unwrap_or(2);
         self.comment(m, line, marker_end)
     }
 
+    /// `Body.footnote`: a manually numbered (`[1]`), auto-numbered (`[#]`,
+    /// `[#label]`) or auto-symbol (`[*]`) footnote.
+    fn footnote(
+        &mut self,
+        m: &mut Machine<'s>,
+        line: &Line<'s>,
+        label: &str,
+        end: usize,
+    ) -> Construct<'s> {
+        let srcline = self.machine_line(m);
+        let (block, _, offset, blank_finish) = self.get_indented(m, false, None, Some(end));
+        let span = Span::new(line.start, lines_span(self.lines(block)).end.max(line.end));
+        let Some(footnote) = self.doc.new_node(NodeKind::Footnote, span) else {
+            return Construct::Done(Vec::new(), blank_finish);
+        };
+        self.doc.set_line(footnote, srcline);
+        let name = fully_normalize_name(label);
+        let name = if let Some(auto_name) = name.strip_prefix('#') {
+            self.doc.set_attr(footnote, "auto", AttrValue::Int(1));
+            if !auto_name.is_empty() {
+                self.doc
+                    .list_attr_mut(footnote, "names")
+                    .push(auto_name.into());
+            }
+            // `note_autofootnote`
+            self.doc.set_id(footnote, None, srcline);
+            auto_name.to_owned()
+        } else if name == "*" {
+            self.doc
+                .set_attr(footnote, "auto", AttrValue::Str("*".into()));
+            // `note_symbol_footnote`
+            self.doc.set_id(footnote, None, srcline);
+            String::new()
+        } else {
+            let span = Span::new(line.start, line.end);
+            if let Some(id) = self.text_element(NodeKind::Label, label, span) {
+                self.doc.append_child(footnote, id);
+            }
+            self.doc.list_attr_mut(footnote, "names").push(name.clone());
+            // `note_footnote`
+            self.doc.set_id(footnote, None, srcline);
+            name
+        };
+        if name.is_empty() {
+            self.doc.set_id(footnote, Some(footnote), srcline);
+        } else {
+            self.doc
+                .note_explicit_target(footnote, Some(footnote), srcline);
+        }
+        self.labelled_content(m, footnote, block, offset, blank_finish, "Footnote")
+    }
+
+    /// `Body.citation`.
+    fn citation(
+        &mut self,
+        m: &mut Machine<'s>,
+        line: &Line<'s>,
+        label: &str,
+        end: usize,
+    ) -> Construct<'s> {
+        let srcline = self.machine_line(m);
+        let (block, _, offset, blank_finish) = self.get_indented(m, false, None, Some(end));
+        let span = Span::new(line.start, lines_span(self.lines(block)).end.max(line.end));
+        let Some(citation) = self.doc.new_node(NodeKind::Citation, span) else {
+            return Construct::Done(Vec::new(), blank_finish);
+        };
+        self.doc.set_line(citation, srcline);
+        if let Some(id) = self.text_element(NodeKind::Label, label, Span::new(line.start, line.end))
+        {
+            self.doc.append_child(citation, id);
+        }
+        let name = fully_normalize_name(label);
+        self.doc.list_attr_mut(citation, "names").push(name);
+        self.doc
+            .note_explicit_target(citation, Some(citation), srcline);
+        self.labelled_content(m, citation, block, offset, blank_finish, "Citation")
+    }
+
+    /// The content of a footnote or citation: a nested parse of `block`, or
+    /// a warning if it is empty.
+    fn labelled_content(
+        &mut self,
+        m: &Machine<'s>,
+        node: NodeId,
+        block: super::Block,
+        offset: isize,
+        blank_finish: bool,
+        what: &str,
+    ) -> Construct<'s> {
+        if block.is_empty() {
+            let msg = format!("{what} content expected.");
+            if let Some(id) = self.report(m, Level::Warning, &msg, None) {
+                self.doc.append_child(node, id);
+            }
+            return Construct::Done(vec![node], blank_finish);
+        }
+        let child = Machine::nested(block, offset, node, State::Body);
+        Construct::Nested(node, child, blank_finish)
+    }
+
     /// `Body.comment`: everything indented after the `..` marker.
-    fn comment(&mut self, m: &mut Machine<'s>, line: &Line<'s>, marker_end: usize) -> Construct {
+    fn comment(
+        &mut self,
+        m: &mut Machine<'s>,
+        line: &Line<'s>,
+        marker_end: usize,
+    ) -> Construct<'s> {
         let next_blank = self
             .lines(m.input)
             .get(usize::try_from(m.line_offset + 1).unwrap_or(usize::MAX))
@@ -120,6 +245,48 @@ pub(super) fn explicit_markup(line: &str) -> Option<usize> {
     (spaces > 0).then_some(2 + spaces)
 }
 
+/// `\.\.[ ]+`, the start of every explicit construct but comments: the
+/// rest of the line and the number of characters before it.
+fn after_marker(line: &str) -> Option<(&str, usize)> {
+    let rest = line.strip_prefix("..")?;
+    let spaces = rest.bytes().take_while(|&b| b == b' ').count();
+    (spaces > 0).then(|| (rest.get(spaces..).unwrap_or_default(), 2 + spaces))
+}
+
+/// `\[(LABEL)\]([ ]+|$)` after the explicit markup start, where `is_label`
+/// decides whether the text between the brackets is a valid label: the label
+/// and the end of the match, in characters.
+fn bracketed(line: &str, is_label: impl Fn(&str) -> bool) -> Option<(&str, usize)> {
+    let (rest, start) = after_marker(line)?;
+    let rest = rest.strip_prefix('[')?;
+    let close = rest.find(']')?;
+    let label = rest.get(..close)?;
+    let after = rest.get(close + 1..)?;
+    let spaces = after.bytes().take_while(|&b| b == b' ').count();
+    if !is_label(label) || (spaces == 0 && !after.is_empty()) {
+        return None;
+    }
+    Some((label, start + crate::lines::char_len(label) + 2 + spaces))
+}
+
+/// docutils' footnote pattern: `[0-9]+`, `#`, `#` plus a simple name, or
+/// `*` in brackets.
+fn footnote_label(line: &str) -> Option<(&str, usize)> {
+    bracketed(line, |label| {
+        let auto = label.strip_prefix('#');
+        (!label.is_empty() && label.bytes().all(|b| b.is_ascii_digit()))
+            || label == "*"
+            || auto.is_some_and(|name| name.is_empty() || simplename(name) == name.len())
+    })
+}
+
+/// docutils' citation pattern: a simple name in brackets.
+fn citation_label(line: &str) -> Option<(&str, usize)> {
+    bracketed(line, |label| {
+        !label.is_empty() && simplename(label) == label.len()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -131,5 +298,20 @@ mod tests {
         assert_eq!(explicit_markup("..comment"), None);
         assert_eq!(explicit_markup("..."), None);
         assert_eq!(explicit_markup(". ."), None);
+    }
+
+    #[test]
+    fn footnote_and_citation_labels() {
+        assert_eq!(footnote_label(".. [1] text"), Some(("1", 7)));
+        assert_eq!(footnote_label("..  [#]"), Some(("#", 7)));
+        assert_eq!(footnote_label(".. [#note.x]  a"), Some(("#note.x", 14)));
+        assert_eq!(footnote_label(".. [*] a"), Some(("*", 7)));
+        assert_eq!(footnote_label(".. [1]a"), None);
+        assert_eq!(footnote_label(".. [1a]"), None);
+        assert_eq!(footnote_label("..[1]"), None);
+        assert_eq!(citation_label(".. [cit.a] x"), Some(("cit.a", 11)));
+        assert_eq!(citation_label(".. [_cit]"), None);
+        assert_eq!(citation_label(".. [c it]"), None);
+        assert_eq!(citation_label(".. [\u{e9}] x"), Some(("\u{e9}", 7)));
     }
 }

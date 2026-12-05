@@ -185,6 +185,9 @@ enum Resume<'s> {
     ListItem { blank_finish: bool, next: State },
     /// After the further lines of a line block.
     LineBlockRest { block: NodeId, lineno: isize },
+    /// After the nested parse of an explicit construct's content; `first`
+    /// is set for the construct that starts the block.
+    Explicit { blank_finish: bool, first: bool },
 }
 
 /// What a finished machine reports to its parent.
@@ -578,6 +581,10 @@ impl<'s> Parser<'s, '_> {
                 m.goto_line(child.abs_line_offset);
                 self.finish_line_block(m, block, lineno, child.blank_finish)
             }
+            Resume::Explicit {
+                blank_finish,
+                first,
+            } => Self::explicit_continue(m, blank_finish, first),
         }
     }
 

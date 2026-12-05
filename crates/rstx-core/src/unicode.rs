@@ -4,7 +4,7 @@
 //! The parts of Python's `unicodedata` that docutils relies on, backed by
 //! tables generated from Python itself (`scripts/gen_unicode_tables.py`).
 
-use crate::unicode_tables::{ASCII_FOLD, COMBINING, WIDE};
+use crate::unicode_tables::{ALNUM, ASCII_FOLD, COMBINING, WIDE};
 
 /// The ASCII characters of `c`'s NFKD decomposition (Python:
 /// `normalize('NFKD', c).encode('ascii', 'ignore')`). ASCII characters map
@@ -45,6 +45,16 @@ pub(crate) fn is_combining(c: char) -> bool {
     !c.is_ascii() && in_ranges(c, COMBINING)
 }
 
+/// Python's `str.isalnum()` for one character. Python's `\w` in regular
+/// expressions is this or `_`.
+pub(crate) fn is_alnum(c: char) -> bool {
+    if c.is_ascii() {
+        c.is_ascii_alphanumeric()
+    } else {
+        in_ranges(c, ALNUM)
+    }
+}
+
 /// docutils' `utils.column_width`: wide characters count two columns,
 /// combining characters none.
 pub(crate) fn column_width(s: &str) -> usize {
@@ -70,6 +80,17 @@ mod tests {
         assert_eq!(ascii_fold('ﬁ'), Some(FoldedChar::Str("fi")));
         assert_eq!(ascii_fold('ß'), None);
         assert_eq!(ascii_fold('中'), None);
+    }
+
+    #[test]
+    fn alnum() {
+        for c in ['a', 'Z', '5', 'é', 'ß', '\u{4e00}', '\u{663}', '\u{bd}'] {
+            assert!(is_alnum(c), "{c:?}");
+        }
+        // Combining marks are word characters for Rust, not for Python.
+        for c in ['_', '-', ' ', '\u{301}', '\u{2014}', '\u{3000}'] {
+            assert!(!is_alnum(c), "{c:?}");
+        }
     }
 
     #[test]

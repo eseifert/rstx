@@ -7,7 +7,9 @@ Usage: python3 -I scripts/gen_unicode_tables.py
 
 docutils relies on Python's unicodedata for identifiers (make_id: NFKD, then
 dropping non-ASCII characters) and for the width of section titles
-(column_width: East Asian width and combining characters). Generating the
+(column_width: East Asian width and combining characters), and its regular
+expressions use Python's notion of word characters (``\\w``: ``str.isalnum``
+plus the underscore). Generating the
 tables from the same module makes rstx agree with docutils exactly for the
 Unicode version of the Python that runs this script.
 """
@@ -40,6 +42,7 @@ def main() -> None:
             fold.append((cp, ascii_part))
     wide = ranges(lambda c: unicodedata.east_asian_width(c) in "WF")
     combining = ranges(lambda c: unicodedata.combining(c) != 0)
+    alnum = ranges(lambda c: not c.isascii() and c.isalnum())
 
     # REUSE-IgnoreStart
     lines = [
@@ -72,9 +75,17 @@ def main() -> None:
         "pub(crate) const COMBINING: &[(u32, u32)] = &[",
     ]
     lines += [f"    (0x{a:x}, 0x{b:x})," for a, b in combining]
+    lines += [
+        "];",
+        "",
+        "/// Non-ASCII characters for which Python's `str.isalnum()` is true, as",
+        "/// inclusive ranges.",
+        "pub(crate) const ALNUM: &[(u32, u32)] = &[",
+    ]
+    lines += [f"    (0x{a:x}, 0x{b:x})," for a, b in alnum]
     lines += ["];", ""]
     OUT.write_text("\n".join(lines), encoding="utf-8")
-    print(f"wrote {OUT}: {len(fold)} folds, {len(wide)} wide, {len(combining)} combining ranges")
+    print(f"wrote {OUT}: {len(fold)} folds, {len(wide)} wide, {len(combining)} combining, {len(alnum)} alnum ranges")
 
 
 if __name__ == "__main__":
