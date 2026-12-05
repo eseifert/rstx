@@ -196,8 +196,11 @@ impl<'s> Parser<'s, '_> {
         };
         self.doc.append_child(m.node, list);
         let termline = std::mem::take(&mut m.context);
-        self.definition_list_item(m, list, &termline, |blank_finish| {
-            Resume::DefinitionListFirst { list, blank_finish }
+        self.definition_list_item(m, list, &termline, |blank_finish| Resume::ListFirst {
+            list,
+            state: State::DefinitionList,
+            blank_finish,
+            name: "Definition list",
         })
     }
 
@@ -205,8 +208,9 @@ impl<'s> Parser<'s, '_> {
     pub(super) fn definition_indent(&mut self, m: &mut Machine<'s>) -> Outcome<'s> {
         let termline = std::mem::take(&mut m.context);
         let list = m.node;
-        self.definition_list_item(m, list, &termline, |blank_finish| {
-            Resume::DefinitionListItem { blank_finish }
+        self.definition_list_item(m, list, &termline, |blank_finish| Resume::ListItem {
+            blank_finish,
+            next: State::DefinitionList,
         })
     }
 

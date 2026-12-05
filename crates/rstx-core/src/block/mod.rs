@@ -17,6 +17,8 @@
 //! start of the document.
 
 mod body;
+mod lists;
+mod patterns;
 mod section;
 mod text;
 
@@ -36,6 +38,7 @@ pub(crate) fn parse_document(doc: &mut Document, lines: Vec<Line<'_>>, opts: &Pa
         max_depth: opts.limits.max_nesting_depth as usize,
         // Generous: docutils looks at each line a few times per nesting level.
         title_styles: Vec::new(),
+        line_indents: std::collections::HashMap::new(),
         step_budget: (len + 16).saturating_mul(64 + 16 * opts.limits.max_nesting_depth as usize),
     };
     let mut root = Machine::new(
@@ -57,8 +60,18 @@ pub(crate) fn parse_document(doc: &mut Document, lines: Vec<Line<'_>>, opts: &Pa
 enum State {
     /// Generic classifier of the first line of a block.
     Body,
+    /// Second and subsequent bullet list items.
+    BulletList,
     /// Second and subsequent definition list items.
     DefinitionList,
+    /// Second and subsequent enumerated list items.
+    EnumeratedList,
+    /// Second and subsequent fields of a field list.
+    FieldList,
+    /// Second and subsequent option list items.
+    OptionList,
+    /// Second and subsequent lines of a line block.
+    LineBlock,
     /// Classifier of the second line of a text block.
     Text,
     /// Second line of a potential definition list item.
@@ -72,9 +85,29 @@ enum State {
 impl State {
     /// The transitions tried, in order, for a line in this state.
     fn transitions(self, quote_seen: bool) -> &'static [Trans] {
-        use Trans::{Blank, Indent, InitialQuoted, Line, Quoted, Text, Underline};
+        use Trans::{
+            Blank, Bullet, Doctest, Enumerator, FieldMarker, Indent, InitialQuoted, Line,
+            LineBlock, OptionMarker, Quoted, Text, Underline,
+        };
         match self {
-            State::Body | State::DefinitionList => &[Blank, Indent, Line, Text],
+            State::Body
+            | State::BulletList
+            | State::DefinitionList
+            | State::EnumeratedList
+            | State::FieldList
+            | State::OptionList
+            | State::LineBlock => &[
+                Blank,
+                Indent,
+                Bullet,
+                Enumerator,
+                FieldMarker,
+                OptionMarker,
+                Doctest,
+                LineBlock,
+                Line,
+                Text,
+            ],
             State::Text | State::Definition | State::Line => &[Blank, Indent, Underline, Text],
             State::QuotedLiteralBlock if quote_seen => &[Quoted, Blank, Indent, Text],
             State::QuotedLiteralBlock => &[Blank, Indent, InitialQuoted, Text],
@@ -87,6 +120,12 @@ impl State {
 enum Trans {
     Blank,
     Indent,
+    Bullet,
+    Enumerator,
+    FieldMarker,
+    OptionMarker,
+    Doctest,
+    LineBlock,
     /// Section title overline or transition marker (Body states).
     Line,
     /// Section title underline (Text states); the same pattern as `Line`.
@@ -119,12 +158,26 @@ enum Resume<'s> {
     BlockQuote(body::BlockQuoteLoop<'s>),
     /// `Text.literal_block`, after a quoted literal block; then go to `next`.
     QuotedLiteral { next: State },
-    /// `Text.indent`, after the first definition list item's definition.
-    DefinitionListFirst { list: NodeId, blank_finish: bool },
-    /// `Text.indent`, after the rest of the definition list.
-    DefinitionListRest,
-    /// `Definition.indent`, after a further item's definition.
-    DefinitionListItem { blank_finish: bool },
+    /// After the first item of a list: parse the rest of the list with a
+    /// nested machine in `state`.
+    ListFirst {
+        list: NodeId,
+        state: State,
+        blank_finish: bool,
+        name: &'static str,
+    },
+    /// `ListFirst` for an enumerated list.
+    EnumListFirst {
+        list: NodeId,
+        blank_finish: bool,
+        enum_state: lists::EnumState,
+    },
+    /// After the rest of a list: warn if it did not end with a blank line.
+    ListRest { name: &'static str },
+    /// After a further list item: continue in state `next`.
+    ListItem { blank_finish: bool, next: State },
+    /// After the further lines of a line block.
+    LineBlockRest { block: NodeId, lineno: isize },
 }
 
 /// What a finished machine reports to its parent.
@@ -193,6 +246,8 @@ struct Machine<'s> {
     messages: Vec<NodeId>,
     /// `QuotedLiteralBlock`: absolute line number of the first quoted line.
     initial_lineno: Option<isize>,
+    /// `EnumeratedList`: the list's format and last ordinal.
+    enum_state: Option<lists::EnumState>,
 }
 
 impl Machine<'_> {
@@ -212,6 +267,7 @@ impl Machine<'_> {
             quote: None,
             messages: Vec::new(),
             initial_lineno: None,
+            enum_state: None,
         }
     }
 
@@ -272,6 +328,8 @@ struct Parser<'s, 'd> {
     max_depth: usize,
     /// Section title styles in order of first use (docutils' `memo.title_styles`).
     title_styles: Vec<section::TitleStyle>,
+    /// The indentation of `line` elements of line blocks being parsed.
+    line_indents: std::collections::HashMap<NodeId, Option<usize>>,
     /// Upper bound on steps, as a safety net against non-termination.
     step_budget: usize,
 }
@@ -389,28 +447,57 @@ impl<'s> Parser<'s, '_> {
     }
 
     fn dispatch(&mut self, m: &mut Machine<'s>, t: Trans, line: &Line<'s>) -> Outcome<'s> {
+        use State as S;
         match (m.state, t) {
-            (State::Body | State::DefinitionList, Trans::Blank) => Outcome::Next(m.state),
-            (State::Body, Trans::Line) => self.body_line(m, line),
-            (State::Body, Trans::Indent) => self.body_indent(m),
-            (State::Body, Trans::Text) => {
+            (S::Body, Trans::Indent) => self.body_indent(m),
+            (S::Body, Trans::Bullet) => self.body_bullet(m, line),
+            (S::Body, Trans::Enumerator) => self.body_enumerator(m, line),
+            (S::Body, Trans::FieldMarker) => self.body_field_marker(m, line),
+            (S::Body, Trans::OptionMarker) => self.body_option_marker(m, line),
+            (S::Body, Trans::Doctest) => self.body_doctest(m),
+            (S::Body, Trans::LineBlock) => self.body_line_block(m, line),
+            (S::Body, Trans::Line) => self.body_line(m, line),
+            (S::Body, Trans::Text) => {
                 m.context = vec![line.clone()];
-                Outcome::Next(State::Text)
+                Outcome::Next(S::Text)
             }
-            (State::DefinitionList, Trans::Text) => {
+            (S::BulletList, Trans::Bullet) => self.bullet_list_item(m, line),
+            (S::EnumeratedList, Trans::Enumerator) => self.enum_list_item(m, line),
+            (S::FieldList, Trans::FieldMarker) => self.field_list_item(m, line),
+            (S::OptionList, Trans::OptionMarker) => self.option_list_next(m, line),
+            (S::LineBlock, Trans::LineBlock) => self.line_block_next(m, line),
+            (S::DefinitionList, Trans::Text) => {
                 m.context = vec![line.clone()];
-                Outcome::Next(State::Definition)
+                Outcome::Next(S::Definition)
             }
-            (State::DefinitionList, _) => m.invalid_input_body(),
-            (State::Text, Trans::Blank) => self.text_blank(m),
-            (State::Text, Trans::Indent) => self.text_indent(m),
-            (State::Text, Trans::Underline) => self.text_underline(m, line),
-            (State::Text, _) => self.text_text(m),
-            (State::Definition, Trans::Indent) => self.definition_indent(m),
-            (State::Definition, _) => Outcome::Eof,
-            (State::QuotedLiteralBlock, _) => self.quoted_literal_transition(m, t, line),
-            (State::Line, _) => self.line_transition(m, t, line),
-            (State::Body, _) => Outcome::Next(m.state),
+            // Blank lines (and transitions not implemented yet) in Body; a
+            // blank line ends a line block, but not the other lists.
+            (S::Body, _)
+            | (
+                S::BulletList
+                | S::DefinitionList
+                | S::EnumeratedList
+                | S::FieldList
+                | S::OptionList,
+                Trans::Blank,
+            ) => Outcome::Next(m.state),
+            (
+                S::BulletList
+                | S::DefinitionList
+                | S::EnumeratedList
+                | S::FieldList
+                | S::OptionList
+                | S::LineBlock,
+                _,
+            ) => m.invalid_input_body(),
+            (S::Text, Trans::Blank) => self.text_blank(m),
+            (S::Text, Trans::Indent) => self.text_indent(m),
+            (S::Text, Trans::Underline) => self.text_underline(m, line),
+            (S::Text, _) => self.text_text(m),
+            (S::Definition, Trans::Indent) => self.definition_indent(m),
+            (S::Definition, _) => Outcome::Eof,
+            (S::QuotedLiteralBlock, _) => self.quoted_literal_transition(m, t, line),
+            (S::Line, _) => self.line_transition(m, t, line),
         }
     }
 
@@ -425,7 +512,13 @@ impl<'s> Parser<'s, '_> {
             }
             State::QuotedLiteralBlock => self.quoted_literal_eof(m),
             State::Line => self.line_eof(m),
-            State::Body | State::DefinitionList => Outcome::Next(m.state),
+            State::Body
+            | State::BulletList
+            | State::DefinitionList
+            | State::EnumeratedList
+            | State::FieldList
+            | State::OptionList
+            | State::LineBlock => Outcome::Next(m.state),
         }
     }
 
@@ -441,21 +534,38 @@ impl<'s> Parser<'s, '_> {
                 m.goto_line(child.abs_line_offset);
                 Outcome::Next(next)
             }
-            Resume::DefinitionListFirst { list, blank_finish } => {
-                // `Text.indent`, continued: the rest of the definition list.
-                let child = m.nested_list(list, State::DefinitionList, blank_finish);
-                Outcome::Push(child, Resume::DefinitionListRest)
-            }
-            Resume::DefinitionListRest => {
+            Resume::ListFirst {
+                list,
+                state,
+                blank_finish,
+                name,
+            } => Self::list_rest(m, list, state, blank_finish, name, None),
+            Resume::EnumListFirst {
+                list,
+                blank_finish,
+                enum_state,
+            } => Self::list_rest(
+                m,
+                list,
+                State::EnumeratedList,
+                blank_finish,
+                "Enumerated list",
+                Some(enum_state),
+            ),
+            Resume::ListRest { name } => {
                 m.goto_line(child.abs_line_offset);
                 if !child.blank_finish {
-                    self.unindent_warning(m, "Definition list");
+                    self.unindent_warning(m, name);
                 }
                 Outcome::Next(State::Body)
             }
-            Resume::DefinitionListItem { blank_finish } => {
+            Resume::ListItem { blank_finish, next } => {
                 m.blank_finish = blank_finish;
-                Outcome::Next(State::DefinitionList)
+                Outcome::Next(next)
+            }
+            Resume::LineBlockRest { block, lineno } => {
+                m.goto_line(child.abs_line_offset);
+                self.finish_line_block(m, block, lineno, child.blank_finish)
             }
         }
     }
@@ -667,6 +777,12 @@ fn matches(t: Trans, line: &str, quote: Option<char>) -> bool {
     match t {
         Trans::Blank => line.bytes().all(|b| b == b' '),
         Trans::Indent => line.starts_with(' '),
+        Trans::Bullet => patterns::bullet(line).is_some(),
+        Trans::Enumerator => patterns::enumerator(line).is_some(),
+        Trans::FieldMarker => patterns::field_marker(line).is_some(),
+        Trans::OptionMarker => patterns::option_marker(line).is_some(),
+        Trans::Doctest => patterns::doctest(line),
+        Trans::LineBlock => patterns::line_block(line).is_some(),
         Trans::Line | Trans::Underline => is_line_marker(line),
         Trans::Text => true,
         Trans::InitialQuoted => line.chars().next().is_some_and(is_nonalphanum7bit),

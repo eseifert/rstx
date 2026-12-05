@@ -20,27 +20,30 @@ pub(super) struct BlockQuoteLoop<'s> {
     rest_offset: isize,
     /// Whether the whole indented block ended with a blank line.
     blank_finish: bool,
+    /// The construct named in the unindent warning.
+    name: &'static str,
 }
 
 impl<'s> Parser<'s, '_> {
     /// `Body.indent`: a block quote.
     pub(super) fn body_indent(&mut self, m: &mut Machine<'s>) -> Outcome<'s> {
         let (block, _, offset, blank_finish) = self.get_indented(m, false, None, None);
-        self.block_quote_next(m, Some(block), offset, blank_finish)
+        self.block_quote_next(m, Some(block), offset, blank_finish, "Block quote")
     }
 
     /// One iteration of `Body.block_quote`: starts the next block quote of
     /// `indented`, or finishes when there is none.
-    fn block_quote_next(
+    pub(super) fn block_quote_next(
         &mut self,
         m: &mut Machine<'s>,
         indented: Option<Block>,
         line_offset: isize,
         blank_finish: bool,
+        name: &'static str,
     ) -> Outcome<'s> {
         let Some(indented) = indented.filter(|b| !b.is_empty()) else {
             if !blank_finish {
-                self.unindent_warning(m, "Block quote");
+                self.unindent_warning(m, name);
             }
             return Outcome::Next(m.state);
         };
@@ -59,6 +62,7 @@ impl<'s> Parser<'s, '_> {
                 rest: split.rest,
                 rest_offset: split.rest_offset,
                 blank_finish,
+                name,
             }),
         )
     }
@@ -94,7 +98,7 @@ impl<'s> Parser<'s, '_> {
             rest = Some(block.slice(blanks, block.len()));
             offset += blanks.cast_signed();
         }
-        self.block_quote_next(m, rest, offset, st.blank_finish)
+        self.block_quote_next(m, rest, offset, st.blank_finish, st.name)
     }
 
     /// `Body.split_attribution`: splits an attribution (a line starting with
