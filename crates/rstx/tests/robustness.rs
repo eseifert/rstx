@@ -102,10 +102,16 @@ fn hostile_inline_markup_is_linear() {
         parse(src, &ParseOptions::default()).unwrap();
         start.elapsed()
     };
-    for unit in ["*a ", "**a ", "``a ", "`a ", "|a ", "_`a ", "a-", "[#a-", ":a:`b "] {
+    let units = [
+        "*a ", "**a ", "``a ", "`a ", "|a ", "_`a ", "a-", "[#a-", ":a:`b ", "a:a(", "-a", "a@a(",
+    ];
+    for unit in units {
         let small = time(&unit.repeat(2_000));
         let large = time(&unit.repeat(8_000));
         let bound = small * 10 + std::time::Duration::from_millis(100);
-        assert!(large < bound, "{unit:?}: {small:?} for 2000, {large:?} for 8000");
+        assert!(
+            large < bound,
+            "{unit:?}: {small:?} for 2000, {large:?} for 8000"
+        );
     }
 }

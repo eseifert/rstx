@@ -9,10 +9,14 @@
 //! inline node, or reports the start-string as problematic. The text
 //! between constructs becomes text nodes.
 //!
+//! Text between constructs is searched for standalone hyperlinks (docutils'
+//! `implicit_inline`).
+//!
 //! Inline nodes get the span of the whole text block for now.
 
 mod chars;
 mod scan;
+mod uri;
 
 use crate::diagnostics::Level;
 use crate::escape::{escape2null, unescape};
@@ -357,14 +361,65 @@ impl Inliner<'_> {
         }
     }
 
-    /// docutils' `implicit_inline` for the text `start..end`: text nodes
-    /// (standalone hyperlinks are not recognised yet).
+    /// docutils' `implicit_inline` for the text `start..end`: standalone
+    /// hyperlinks and text nodes. docutils recurses into the text before and
+    /// after each hyperlink, searching each part as a string of its own;
+    /// a work stack does the same here.
     fn implicit_inline(&mut self, start: usize, end: usize) -> Vec<NodeId> {
-        if start >= end {
-            return Vec::new();
+        enum Piece {
+            Text(usize, usize),
+            Uri(uri::UriMatch),
         }
-        let text = unescape(&self.sc.text(start, end));
-        self.text_node(&text).into_iter().collect()
+        let mut pieces = Vec::new();
+        let mut uris = uri::UriScanner::new(&self.sc.s);
+        let mut work = vec![Piece::Text(start, end)];
+        while let Some(piece) = work.pop() {
+            let Piece::Text(lo, hi) = piece else {
+                pieces.push(piece);
+                continue;
+            };
+            if lo >= hi {
+                continue;
+            }
+            match uris.search(lo, hi) {
+                // An unknown scheme makes the whole part text (docutils'
+                // `MarkupMismatch`).
+                Some(m)
+                    if m.scheme.is_none_or(|(a, b)| {
+                        let scheme: String =
+                            self.sc.s.get(a..b).unwrap_or_default().iter().collect();
+                        uri::is_known_scheme(&scheme)
+                    }) =>
+                {
+                    work.push(Piece::Text(m.end, hi));
+                    work.push(Piece::Uri(m));
+                    work.push(Piece::Text(lo, m.start));
+                }
+                _ => pieces.push(Piece::Text(lo, hi)),
+            }
+        }
+        let mut nodes = Vec::with_capacity(pieces.len());
+        for piece in pieces {
+            let node = match piece {
+                Piece::Text(lo, hi) => {
+                    let text = unescape(&self.sc.text(lo, hi));
+                    self.text_node(&text)
+                }
+                Piece::Uri(m) => self.standalone_uri(m),
+            };
+            nodes.extend(node);
+        }
+        nodes
+    }
+
+    /// docutils' `standalone_uri`: a reference to the hyperlink.
+    fn standalone_uri(&mut self, m: uri::UriMatch) -> Option<NodeId> {
+        let text = self.sc.text(m.start, m.end);
+        let scheme = if m.scheme.is_none() { "mailto:" } else { "" };
+        let refuri = format!("{scheme}{}", unescape(&text));
+        let node = self.element(NodeKind::Reference, &text)?;
+        self.doc.set_attr(node, "refuri", AttrValue::Str(refuri));
+        Some(node)
     }
 
     /// A detached text node (docutils `Text.astext()`: without escapes).
