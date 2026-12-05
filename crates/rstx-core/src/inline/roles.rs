@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use crate::tree::NodeKind;
 
 /// A role implementation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Role {
     /// docutils' `GenericRole`: the text in a node of this kind.
     Generic(NodeKind),
@@ -25,6 +25,38 @@ pub(crate) enum Role {
     Math,
     /// docutils' `unimplemented_role`.
     Unimplemented,
+    /// docutils' `CustomRole`, defined by the `role` directive: a base role
+    /// with options.
+    Custom(Box<CustomRole>),
+}
+
+/// A role defined by the `role` directive.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct CustomRole {
+    /// The role it is based on (never custom itself).
+    pub(crate) base: Role,
+    pub(crate) options: RoleOptions,
+}
+
+/// The options of a custom role.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct RoleOptions {
+    /// `class`, which becomes the nodes' `classes`.
+    pub(crate) classes: Option<Vec<String>>,
+    /// `format` of `raw`-based roles.
+    pub(crate) format: Option<String>,
+    /// `language` of `code`-based roles.
+    pub(crate) language: Option<String>,
+}
+
+impl Role {
+    /// The role and the options it is run with.
+    pub(crate) fn resolve(&self) -> (&Role, Option<&RoleOptions>) {
+        match self {
+            Role::Custom(custom) => (&custom.base, Some(&custom.options)),
+            role => (role, None),
+        }
+    }
 }
 
 /// The roles of a document: docutils' `roles._roles`, which caches the
@@ -78,7 +110,7 @@ const EN_ROLES: &[(&str, &str)] = &[
 ];
 
 /// docutils' `_role_registry`: the role with canonical name `name`.
-fn registered(name: &str) -> Option<Role> {
+pub(crate) fn registered(name: &str) -> Option<Role> {
     Some(match name {
         "abbreviation" => Role::Generic(NodeKind::Abbreviation),
         "acronym" => Role::Generic(NodeKind::Acronym),
@@ -111,8 +143,8 @@ impl Roles {
     /// role) and the text of an info message about the lookup, if any.
     pub(crate) fn lookup(&mut self, name: &str) -> (Option<Role>, Option<String>) {
         let normname = name.to_lowercase();
-        if let Some(&role) = self.local.get(&normname) {
-            return (Some(role), None);
+        if let Some(role) = self.local.get(&normname) {
+            return (Some(role.clone()), None);
         }
         let mut message = None;
         let canonical = if name.is_empty() {
@@ -128,11 +160,25 @@ impl Roles {
             normname.clone()
         };
         let role = registered(&canonical);
-        if let Some(role) = role {
+        if let Some(role) = &role {
             // `register_local_role`
-            self.local.insert(normname, role);
+            self.local.insert(normname, role.clone());
         }
         (role, message)
+    }
+
+    /// docutils' `register_local_role`: defines role `name`.
+    pub(crate) fn register(&mut self, name: &str, role: Role) {
+        self.local.insert(name.to_lowercase(), role);
+    }
+
+    /// Sets the default role (`roles._roles['']`), or restores docutils'
+    /// default (`None`).
+    pub(crate) fn set_default(&mut self, role: Option<Role>) {
+        match role {
+            Some(role) => self.local.insert(String::new(), role),
+            None => self.local.remove(""),
+        };
     }
 }
 

@@ -23,8 +23,7 @@ use crate::diagnostics::Level;
 use crate::escape::{escape2null, split_escaped_whitespace, unescape};
 use crate::names::{fully_normalize_name, whitespace_normalize_name};
 use crate::tree::{AttrValue, Document, NodeId, NodeKind, Span};
-use roles::Role;
-pub(crate) use roles::Roles;
+pub(crate) use roles::{CustomRole, Role, RoleOptions, Roles};
 use scan::{EndKind, Initial, Scanner, StartKind};
 
 /// Document-wide state and settings of the inline parser.
@@ -344,9 +343,49 @@ impl Inliner<'_> {
             messages.extend(msg);
             return (prb.into_iter().collect(), messages);
         };
-        let (nodes, more) = self.run_role(found, role, rawsource, text);
+        let (nodes, more) = self.run_role(&found, role, rawsource, text);
         messages.extend(more);
         (nodes, messages)
+    }
+
+    /// The `pep-reference` and `rfc-reference` roles: a reference, or the
+    /// error message for an invalid number.
+    fn pep_or_rfc(&mut self, role: &Role, text: &str) -> Result<Option<NodeId>, String> {
+        let unescaped = unescape(text);
+        if *role == Role::Pep {
+            let number = crate::py::int(&unescaped).filter(|n| (0..=9999).contains(n));
+            let Some(number) = number else {
+                return Err(format!(
+                    "PEP number must be a number from 0 to 9999; \"{unescaped}\" is invalid."
+                ));
+            };
+            let node = self.element(NodeKind::Reference, &format!("PEP {text}"));
+            if let Some(node) = node {
+                let uri = format!("{}pep-{number:04}", roles::PEP_BASE_URL);
+                self.doc.set_attr(node, "refuri", AttrValue::Str(uri));
+            }
+            return Ok(node);
+        }
+        let (number, section) = match unescaped.split_once('#') {
+            Some((n, s)) if text.contains('#') => (n, Some(s)),
+            _ => (unescaped.as_str(), None),
+        };
+        let Some(number) = crate::py::int(number).filter(|&n| n >= 1) else {
+            return Err(format!(
+                "RFC number must be a number greater than or equal to 1; \"{unescaped}\" is \
+                 invalid."
+            ));
+        };
+        let node = self.element(NodeKind::Reference, &format!("RFC {number}"));
+        if let Some(node) = node {
+            let mut uri = format!("{}rfc{number}.html", roles::RFC_BASE_URL);
+            if let Some(section) = section {
+                uri.push('#');
+                uri.push_str(section);
+            }
+            self.doc.set_attr(node, "refuri", AttrValue::Str(uri));
+        }
+        Ok(node)
     }
 
     /// A problematic node for `rawsource` and its system message.
@@ -365,29 +404,44 @@ impl Inliner<'_> {
     /// Runs a role function (docutils' `roles.py`).
     fn run_role(
         &mut self,
-        role: Role,
+        role: &Role,
         name: &str,
         rawsource: &str,
         text: &str,
     ) -> (Vec<NodeId>, Vec<NodeId>) {
+        let (role, options) = role.resolve();
+        let empty = RoleOptions::default();
+        let options = options.unwrap_or(&empty);
         let error = |inl: &mut Self, level, msg: &str, line| {
             let (prb, msg) = inl.problem(rawsource, level, msg, line);
             (prb.into_iter().collect(), msg.into_iter().collect())
         };
         let restored = text.replace('\0', "\\");
         let node = match role {
-            Role::Generic(kind) => self.element(kind, text),
+            Role::Generic(kind) => self.element(*kind, text),
             Role::Math => self.element(NodeKind::Math, &restored),
             Role::Code => {
                 // Without Pygments, docutils cannot highlight; the language
                 // only becomes a class.
-                let mut language = if name == "code" { "" } else { name };
+                let mut language =
+                    options
+                        .language
+                        .as_deref()
+                        .unwrap_or(if name == "code" { "" } else { name });
                 if language.to_lowercase() == "none" {
                     language = "";
                 }
                 let mut classes = vec!["code".to_owned()];
+                classes.extend(options.classes.iter().flatten().cloned());
                 if !language.is_empty() && !classes.iter().any(|c| c == language) {
                     classes.push(language.to_owned());
+                }
+                if options.language.is_some() && !language.is_empty() && language != "text" {
+                    // The `LexerError` is reported when the language was
+                    // given explicitly.
+                    let msg = "Cannot analyze code. Pygments package not found.";
+                    let line = self.current_line;
+                    return error(self, Level::Warning, msg, line);
                 }
                 let node = self.element(NodeKind::Literal, &restored);
                 if let Some(node) = node {
@@ -395,50 +449,10 @@ impl Inliner<'_> {
                 }
                 node
             }
-            Role::Pep => {
-                let number = crate::py::int(&unescape(text)).filter(|n| (0..=9999).contains(n));
-                let Some(number) = number else {
-                    let msg = format!(
-                        "PEP number must be a number from 0 to 9999; \"{}\" is invalid.",
-                        unescape(text)
-                    );
-                    return error(self, Level::Error, &msg, self.line);
-                };
-                let node = self.element(NodeKind::Reference, &format!("PEP {text}"));
-                if let Some(node) = node {
-                    let uri = format!("{}pep-{number:04}", roles::PEP_BASE_URL);
-                    self.doc.set_attr(node, "refuri", AttrValue::Str(uri));
-                }
-                node
-            }
-            Role::Rfc => {
-                let unescaped = unescape(text);
-                let (number, section) = if text.contains('#') {
-                    match unescaped.split_once('#') {
-                        Some((n, s)) => (n, Some(s)),
-                        None => (unescaped.as_str(), None),
-                    }
-                } else {
-                    (unescaped.as_str(), None)
-                };
-                let Some(number) = crate::py::int(number).filter(|&n| n >= 1) else {
-                    let msg = format!(
-                        "RFC number must be a number greater than or equal to 1; \
-                         \"{unescaped}\" is invalid."
-                    );
-                    return error(self, Level::Error, &msg, self.line);
-                };
-                let node = self.element(NodeKind::Reference, &format!("RFC {number}"));
-                if let Some(node) = node {
-                    let mut uri = format!("{}rfc{number}.html", roles::RFC_BASE_URL);
-                    if let Some(section) = section {
-                        uri.push('#');
-                        uri.push_str(section);
-                    }
-                    self.doc.set_attr(node, "refuri", AttrValue::Str(uri));
-                }
-                node
-            }
+            Role::Pep | Role::Rfc => match self.pep_or_rfc(role, text) {
+                Ok(node) => node,
+                Err(msg) => return error(self, Level::Error, &msg, self.line),
+            },
             Role::Raw => {
                 if !self.ctx.raw_enabled {
                     let line = self.current_line;
@@ -461,7 +475,16 @@ impl Inliner<'_> {
                 let msg = format!("Interpreted text role \"{name}\" not implemented.");
                 return error(self, Level::Error, &msg, self.line);
             }
+            // `resolve` never returns a custom role.
+            Role::Custom(_) => None,
         };
+        if let Some(node) = node
+            && *role != Role::Code
+            && let Some(classes) = &options.classes
+        {
+            self.doc
+                .set_attr(node, "classes", AttrValue::List(classes.clone()));
+        }
         (node.into_iter().collect(), Vec::new())
     }
 
