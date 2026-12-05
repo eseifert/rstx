@@ -13,7 +13,6 @@ edition = "2024"
 rust-version = "1.94"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/eseifert/rstx"
-homepage = "https://github.com/eseifert/rstx"
 authors = ["Erich Seifert <dev@erichseifert.de>"]
 keywords = ["restructuredtext", "rst", "docutils", "parser", "markup"]
 categories = ["parser-implementations", "text-processing"]

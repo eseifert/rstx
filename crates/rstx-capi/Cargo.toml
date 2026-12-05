@@ -9,7 +9,6 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 authors.workspace = true
 keywords.workspace = true
 categories.workspace = true
@@ -19,7 +18,7 @@ categories.workspace = true
 capi = []
 
 [dependencies]
-rstx.workspace = true
+# rstx is added with the first functions that use it.
 
 # Build and install with: cargo cinstall -p rstx-capi --profile release-capi
 [package.metadata.capi]
