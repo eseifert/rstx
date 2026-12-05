@@ -7,7 +7,8 @@
 //!
 //! * `docutils`: the full pipeline, including the standard transforms;
 //! * `docutils-parser`: the parser alone (docutils' own parser test cases),
-//!   with docutils' default settings, which enable `raw`;
+//!   with docutils' default settings, which enable `raw` and file
+//!   insertion (no file exists);
 //! * `docutils-directives`: the parser alone (docutils' directive test cases).
 //!
 //! Fixtures listed in a corpus' `EXPECTED_FAILURES` must fail; one that starts
@@ -44,6 +45,15 @@ fn fixtures(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// The corpora's files: none (the fixtures that read files expect errors).
+struct NoFiles;
+
+impl rstx::FileResolver for NoFiles {
+    fn read(&self, _: &rstx::FileRequest<'_>) -> Result<Vec<u8>, rstx::FileError> {
+        Err(rstx::FileError::NotFound)
+    }
+}
+
 const XFAIL_FILE: &str = "EXPECTED_FAILURES";
 const XFAIL_HEADER: &str = "\
 # Fixtures rstx does not pass yet, one name per line (without .rst).
@@ -72,6 +82,7 @@ fn docutils_parser_pseudoxml() {
     opts.apply_transforms = false;
     // docutils' default settings, which generated this corpus.
     opts.raw_enabled = true;
+    opts.file_insertion_enabled = true;
     check_corpus("docutils-parser", &opts);
 }
 
@@ -96,7 +107,9 @@ fn check_corpus(corpus: &str, opts: &rstx::ParseOptions) {
         let name = name.to_string_lossy().replace('\\', "/");
         let input = fs::read(path).unwrap();
         let expected = String::from_utf8(fs::read(path.with_extension("pxml")).unwrap()).unwrap();
-        let actual = rstx::parse_bytes(&input, opts).map_or_else(
+        let mut host = rstx::Host::default();
+        host.files = Some(&NoFiles);
+        let actual = rstx::parse_bytes_with(&input, opts, &host).map_or_else(
             |e| format!("<input error: {e}>\n"),
             |doc| rstx::pseudoxml::to_string(&doc),
         );

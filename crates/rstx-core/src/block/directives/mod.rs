@@ -12,6 +12,7 @@
 
 mod admonitions;
 mod body;
+mod files;
 mod images;
 mod misc;
 mod options;
@@ -546,7 +547,7 @@ impl<'s> Parser<'s, '_> {
             Kind::Role => self.role_directive(m, call),
             Kind::Figure => self.figure(m, call),
             Kind::Image => self.image(m, call),
-            Kind::Include => self.include(call),
+            Kind::Include => self.include(m, call),
             Kind::LineBlock => self.line_block_directive(m, call),
             Kind::ListTable => Ok(self.table_directive(m, call, true)),
             Kind::Table => Ok(self.table_directive(m, call, false)),

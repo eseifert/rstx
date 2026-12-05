@@ -468,22 +468,169 @@ pub(super) const INCLUDE: Spec = Spec {
     content: false,
 };
 
-impl Parser<'_, '_> {
+impl<'s> Parser<'s, '_> {
     /// The `include` directive. Disabled unless
-    /// [`crate::ParseOptions::file_insertion_enabled`] is set; rstx reads
-    /// no files itself, so it fails until file resolvers exist.
-    pub(super) fn include(&mut self, call: &Call) -> Result<Run, DirectiveError> {
+    /// [`crate::ParseOptions::file_insertion_enabled`] is set; the file comes
+    /// from the host's resolver.
+    pub(super) fn include(&mut self, m: &Machine<'s>, call: &Call) -> Result<Run, DirectiveError> {
         if !self.opts.file_insertion_enabled {
             return Err(DirectiveError::warning(format!(
                 "\"{}\" directive disabled.",
                 call.name
             )));
         }
+        let argument = call.arguments.first().map_or("", String::as_str);
+        let Ok(OptValue::Str(path)) = Conv::Path.convert(Some(argument)) else {
+            return Ok(Run::Done(Vec::new()));
+        };
+        if path.starts_with('<') && path.ends_with('>') {
+            return Err(DirectiveError::error(format!(
+                "Problems with \"{}\" directive path:\nstandard include files are not \
+                 available.",
+                call.name
+            )));
+        }
+        let (path, text) = self.read_file(call, &path);
+        let text = text.map_err(|e| DirectiveError::error(e.message(&call.name, &path, true)))?;
+        let text = clip_include(&text, call)?;
+        let tab_width = match call.option("tab-width") {
+            Some(OptValue::Int(width)) => *width,
+            _ => i64::from(self.opts.tab_width),
+        };
+        let text = if tab_width >= 0 {
+            expandtabs(&text, usize::try_from(tab_width).unwrap_or(usize::MAX))
+        } else {
+            text
+        };
+        if call.option("literal").is_some() {
+            return Ok(self.include_literal(m, call, &text, &path));
+        }
+        if let Some(OptValue::Str(language)) = call.option("code") {
+            let code = text.strip_suffix('\n').unwrap_or(&text);
+            // docutils passes the text as one line of content.
+            return self.code_block(m, call, language, code, 1, Some(&path));
+        }
         Err(DirectiveError::error(format!(
-            "Problems with \"{}\" directive path:\nno file resolver is available.",
+            "Problems with \"{}\" directive:\nincluding reStructuredText is not supported yet.",
             call.name
         )))
     }
+
+    /// `Include.as_literal_block`: the text as a literal block.
+    fn include_literal(&mut self, m: &Machine<'s>, call: &Call, text: &str, path: &str) -> Run {
+        let Some(node) = self.text_element(NodeKind::LiteralBlock, "", call.span) else {
+            return Run::Done(Vec::new());
+        };
+        self.doc
+            .set_attr(node, "source", AttrValue::Str(path.to_owned()));
+        if let Some(OptValue::List(classes)) = call.option("class") {
+            self.doc
+                .list_attr_mut(node, "classes")
+                .extend(classes.iter().cloned());
+        }
+        let start_line = match call.option("start-line") {
+            Some(OptValue::Int(n)) => *n,
+            _ => 0,
+        };
+        self.doc
+            .set_line(node, usize::try_from(start_line + 1).ok());
+        self.add_name(m, node, call);
+        match call.option("number-lines") {
+            Some(first) => {
+                let first = match first {
+                    OptValue::Int(n) => *n,
+                    _ => 1,
+                };
+                let text = text.strip_suffix('\n').unwrap_or(text);
+                let count = crate::py::splitlines(text).len();
+                let last = first + i64::try_from(count).unwrap_or(0);
+                let tokens = super::body::number_lines(text, first, last);
+                self.append_number_tokens(node, tokens, call.span);
+            }
+            None if !text.is_empty() => {
+                let _ = self.doc.append_text(node, text.to_owned(), call.span);
+            }
+            None => {}
+        }
+        Run::Done(vec![node])
+    }
+}
+
+/// `Include.read_file`'s clipping: the lines `start-line` to `end-line`
+/// (Python slice semantics), then the text after `start-after` and before
+/// `end-before` (an empty value stands for an empty line).
+fn clip_include(text: &str, call: &Call) -> Result<String, DirectiveError> {
+    let int = |name: &str| match call.option(name) {
+        Some(OptValue::Int(n)) => Some(*n),
+        _ => None,
+    };
+    let string = |name: &str| match call.option(name) {
+        Some(OptValue::Str(s)) => Some(s.as_str()),
+        _ => None,
+    };
+    let (start_line, end_line) = (int("start-line"), int("end-line"));
+    let mut text = text.to_owned();
+    if start_line.is_some_and(|n| n != 0) || end_line.is_some() {
+        let lines = crate::py::splitlines(&text);
+        let len = i64::try_from(lines.len()).unwrap_or(i64::MAX);
+        let index = |n: Option<i64>, default: i64| {
+            let n = n.unwrap_or(default);
+            let n = if n < 0 { (n + len).max(0) } else { n.min(len) };
+            usize::try_from(n).unwrap_or(0)
+        };
+        let (from, to) = (index(start_line, 0), index(end_line, len));
+        text = lines.get(from..to.max(from)).unwrap_or_default().join("\n");
+    }
+    let not_found = |option: &str| {
+        DirectiveError::error(format!(
+            "Problem with \"{option}\" option of \"{}\" directive:\nText not found.",
+            call.name
+        ))
+    };
+    if let Some(start) = string("start-after") {
+        let start = if start.is_empty() { "\n\n" } else { start };
+        let at = text.find(start).ok_or_else(|| not_found("start-after"))?;
+        text = text.get(at + start.len()..).unwrap_or_default().to_owned();
+    }
+    match string("end-before") {
+        Some("") => {
+            if let Some(at) = text.find("\n\n").filter(|&at| at > 0) {
+                text.truncate(at + 1);
+            }
+        }
+        Some(end) => {
+            let at = text.find(end).ok_or_else(|| not_found("end-before"))?;
+            text.truncate(at);
+        }
+        None => {}
+    }
+    Ok(text)
+}
+
+/// Python's `str.expandtabs(tabsize)`.
+fn expandtabs(text: &str, tabsize: usize) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut column = 0;
+    for c in text.chars() {
+        match c {
+            '\t' => {
+                if tabsize > 0 {
+                    let spaces = tabsize - column % tabsize;
+                    out.extend(std::iter::repeat_n(' ', spaces));
+                    column += spaces;
+                }
+            }
+            '\n' | '\r' => {
+                out.push(c);
+                column = 0;
+            }
+            _ => {
+                out.push(c);
+                column += 1;
+            }
+        }
+    }
+    out
 }
 
 pub(super) const RAW: Spec = Spec {
@@ -509,9 +656,9 @@ pub(super) const TITLE: Spec = Spec {
 
 impl<'s> Parser<'s, '_> {
     /// The `raw` directive: its content, passed through to writers of the
-    /// given formats. Disabled unless [`crate::ParseOptions::raw_enabled`]
-    /// is set. rstx never accesses the network, so `url` is refused, and
-    /// it reads no files itself.
+    /// given formats, or the file it names. Disabled unless
+    /// [`crate::ParseOptions::raw_enabled`] is set. rstx never accesses the
+    /// network, so `url` is refused.
     pub(super) fn raw_directive(
         &mut self,
         m: &Machine<'s>,
@@ -545,22 +692,26 @@ impl<'s> Parser<'s, '_> {
                 call.name
             )));
         }
-        if file.is_some() {
-            return Err(DirectiveError::error(format!(
-                "Problems with \"{}\" directive path:\nno file resolver is available.",
-                call.name
-            )));
-        }
-        call.assert_has_content()?;
+        let (text, source) = if let Some(OptValue::Str(file)) = file {
+            let (path, text) = self.read_file(call, file);
+            let text =
+                text.map_err(|e| DirectiveError::error(e.message(&call.name, &path, true)))?;
+            (text, Some(path))
+        } else {
+            call.assert_has_content()?;
+            (super::join_lines(self.lines(call.content)), None)
+        };
         let argument = call.arguments.first().map_or("", String::as_str);
         let format = crate::py::split(&argument.to_lowercase())
             .collect::<Vec<_>>()
             .join(" ");
-        let text = super::join_lines(self.lines(call.content));
         let Some(raw) = self.text_element(NodeKind::Raw, &text, call.span) else {
             return Ok(Run::Done(Vec::new()));
         };
         self.doc.set_attr(raw, "format", AttrValue::Str(format));
+        if let Some(source) = source {
+            self.doc.set_attr(raw, "source", AttrValue::Str(source));
+        }
         if let Some(OptValue::List(classes)) = call.option("class") {
             self.doc
                 .list_attr_mut(raw, "classes")
@@ -831,6 +982,12 @@ impl<'s> Parser<'s, '_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tabs() {
+        assert_eq!(expandtabs("a\tb\n\tc", 4), "a   b\n    c");
+        assert_eq!(expandtabs("ab\t", 0), "ab");
+    }
 
     #[test]
     fn date_directive() {

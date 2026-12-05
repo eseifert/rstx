@@ -7,7 +7,9 @@
 
 #![allow(clippy::unwrap_used)]
 
-use rstx::{ParseOptions, parse, pseudoxml};
+use rstx::{
+    FileError, FileRequest, FileResolver, Host, ParseOptions, parse, parse_with, pseudoxml,
+};
 
 fn tree(src: &str, opts: &ParseOptions) -> String {
     pseudoxml::to_string(&parse(src, opts).unwrap())
@@ -65,4 +67,149 @@ continued\">
                :file: x.html
 ";
     assert_eq!(tree(src, &opts), expected);
+}
+
+/// Directives that read files.
+const INCLUDES: &str = r".. include:: lit.txt
+   :literal:
+   :number-lines: 9
+   :start-line: 1
+   :tab-width: 4
+
+.. include:: lit.txt
+   :code:
+   :name: code
+   :class: x
+
+.. include:: lit.txt
+   :literal:
+   :start-after: one
+   :end-before: three
+
+.. include:: lit.txt
+   :literal:
+   :end-before: nowhere
+
+.. include:: latin.txt
+   :literal:
+   :encoding: latin-1
+
+.. include:: latin.txt
+   :literal:
+
+.. include:: missing.txt
+   :literal:
+
+.. raw:: html
+   :file: raw.html
+
+.. csv-table:: From a file
+   :file: data.csv
+
+.. csv-table::
+   :file: missing.csv
+";
+
+/// docutils' output for [`INCLUDES`], with the files of [`file_insertion`].
+const INCLUDES_EXPECTED: &str = r#"<document source="<string>">
+    <literal_block source="lit.txt" xml:space="preserve">
+        <inline classes="ln">
+             9 
+            line two
+        <inline classes="ln">
+            10 
+        line three
+    <literal_block classes="code x" ids="code" names="code" source="lit.txt" xml:space="preserve">
+        line one
+                line two
+        line three
+    <literal_block source="lit.txt" xml:space="preserve">
+        
+                line two
+        line 
+    <system_message level="3" line="17" source="<string>" type="ERROR">
+        <paragraph>
+            Problem with "end-before" option of "include" directive:
+            Text not found.
+        <literal_block xml:space="preserve">
+            .. include:: lit.txt
+               :literal:
+               :end-before: nowhere
+    <literal_block source="latin.txt" xml:space="preserve">
+        café
+    <system_message level="3" line="25" source="<string>" type="ERROR">
+        <paragraph>
+            Problem with "include" directive:
+            UnicodeDecodeError: 'utf-8' codec can't decode byte 0xe9 in position 3: invalid continuation byte
+        <literal_block xml:space="preserve">
+            .. include:: latin.txt
+               :literal:
+    <system_message level="3" line="28" source="<string>" type="ERROR">
+        <paragraph>
+            Problems with "include" directive path:
+            InputError: [Errno 2] No such file or directory: 'missing.txt'.
+        <literal_block xml:space="preserve">
+            .. include:: missing.txt
+               :literal:
+    <raw format="html" source="raw.html" xml:space="preserve">
+        <b>raw</b>
+    <table>
+        <title>
+            From a file
+        <tgroup cols="2">
+            <colspec colwidth="50">
+            <colspec colwidth="50">
+            <tbody>
+                <row>
+                    <entry>
+                        <paragraph>
+                            a
+                    <entry>
+                        <paragraph>
+                            b c
+                <row>
+                    <entry>
+                        <paragraph>
+                            1
+                    <entry>
+                        <paragraph>
+                            2
+    <system_message level="4" line="37" source="<string>" type="SEVERE">
+        <paragraph>
+            Problems with "csv-table" directive path:
+            [Errno 2] No such file or directory: 'missing.csv'.
+        <literal_block xml:space="preserve">
+            .. csv-table::
+               :file: missing.csv
+"#;
+
+/// A resolver serving files from memory.
+struct Files(&'static [(&'static str, &'static [u8])]);
+
+impl FileResolver for Files {
+    fn read(&self, request: &FileRequest<'_>) -> Result<Vec<u8>, FileError> {
+        self.0
+            .iter()
+            .find(|(path, _)| *path == request.path)
+            .map(|(_, data)| data.to_vec())
+            .ok_or(FileError::NotFound)
+    }
+}
+
+#[test]
+fn file_insertion() {
+    let mut opts = ParseOptions::default();
+    opts.apply_transforms = false;
+    opts.raw_enabled = true;
+    opts.file_insertion_enabled = true;
+    let files = Files(&[
+        ("lit.txt", b"line one\n\tline two\nline three\n"),
+        ("data.csv", b"a, \"b c\"\n1, 2\n"),
+        ("raw.html", b"<b>raw</b>\n"),
+        ("latin.txt", b"caf\xe9\n"),
+    ]);
+    let mut host = Host::default();
+    host.files = Some(&files);
+    let doc = parse_with(INCLUDES, &opts, &host).unwrap();
+    assert_eq!(pseudoxml::to_string(&doc), INCLUDES_EXPECTED);
 }

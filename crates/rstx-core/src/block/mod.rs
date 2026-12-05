@@ -29,17 +29,24 @@ mod targets;
 mod text;
 
 use crate::diagnostics::Level;
+use crate::host::Host;
 use crate::inline;
 use crate::lines::Line;
 use crate::options::ParseOptions;
 use crate::tree::{AttrValue, Document, NodeId, NodeKind, Span};
 
 /// Parses `lines` (the whole document) into `doc`.
-pub(crate) fn parse_document(doc: &mut Document, lines: Vec<Line<'_>>, opts: &ParseOptions) {
+pub(crate) fn parse_document(
+    doc: &mut Document,
+    lines: Vec<Line<'_>>,
+    opts: &ParseOptions,
+    host: Host<'_>,
+) {
     let len = lines.len();
     let mut parser = Parser {
         doc,
         opts,
+        host,
         decoration: None,
         bufs: vec![lines],
         stack: Vec::new(),
@@ -373,6 +380,8 @@ enum Flow<'s> {
 struct Parser<'s, 'd> {
     doc: &'d mut Document,
     opts: &'d ParseOptions,
+    /// What the host supplies.
+    host: Host<'d>,
     /// The document's `decoration` element, once created.
     decoration: Option<NodeId>,
     /// Line buffers: 0 is the document; nested blocks get their own.

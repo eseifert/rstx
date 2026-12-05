@@ -13,9 +13,11 @@
 //! assert_eq!(doc.get(first).unwrap().kind(), NodeKind::Paragraph);
 //! ```
 //!
-//! This crate contains no `unsafe` code and performs no I/O.
+//! This crate contains no `unsafe` code and performs no I/O: files that
+//! directives read come from the host's [`FileResolver`].
 
 pub mod diagnostics;
+pub mod host;
 pub mod options;
 pub mod pending;
 pub mod tree;
@@ -34,6 +36,7 @@ mod unicode;
 mod unicode_tables;
 
 pub use diagnostics::{Diagnostic, Level};
+pub use host::{FileError, FileRequest, FileResolver, Host};
 pub use options::{Dialect, Limits, ParseOptions};
 pub use pending::{Detail, Pending, Transform};
 pub use tree::{Attr, AttrValue, Children, Document, Node, NodeId, NodeKind, Span};
@@ -85,6 +88,16 @@ impl std::error::Error for InputError {}
 ///
 /// [`InputError::TooLarge`] if `src` exceeds [`Limits::max_input_bytes`].
 pub fn parse(src: &str, opts: &ParseOptions) -> Result<Document, InputError> {
+    parse_with(src, opts, &Host::default())
+}
+
+/// Parses reStructuredText like [`parse`], with what the host supplies
+/// (such as a [`FileResolver`] for directives that read files).
+///
+/// # Errors
+///
+/// [`InputError::TooLarge`] if `src` exceeds [`Limits::max_input_bytes`].
+pub fn parse_with(src: &str, opts: &ParseOptions, host: &Host<'_>) -> Result<Document, InputError> {
     check_size(src.len(), opts)?;
     let mut doc = Document::new(src.to_owned(), &opts.source_name, opts.limits.max_nodes);
     // `lines` borrows from `src`, the caller's copy; the document owns its own.
@@ -94,7 +107,7 @@ pub fn parse(src: &str, opts: &ParseOptions) -> Result<Document, InputError> {
         0
     };
     let lines = lines::split_lines(src, start, opts.tab_width);
-    block::parse_document(&mut doc, lines, opts);
+    block::parse_document(&mut doc, lines, opts, *host);
     if opts.apply_transforms {
         transforms::apply(&mut doc, opts);
     }
@@ -109,10 +122,24 @@ pub fn parse(src: &str, opts: &ParseOptions) -> Result<Document, InputError> {
 /// [`InputError::TooLarge`] if `src` exceeds [`Limits::max_input_bytes`], and
 /// [`InputError::InvalidUtf8`] for invalid UTF-8 unless lossy decoding is on.
 pub fn parse_bytes(src: &[u8], opts: &ParseOptions) -> Result<Document, InputError> {
+    parse_bytes_with(src, opts, &Host::default())
+}
+
+/// Parses reStructuredText given as bytes like [`parse_bytes`], with what
+/// the host supplies.
+///
+/// # Errors
+///
+/// As [`parse_bytes`].
+pub fn parse_bytes_with(
+    src: &[u8],
+    opts: &ParseOptions,
+    host: &Host<'_>,
+) -> Result<Document, InputError> {
     check_size(src.len(), opts)?;
     match std::str::from_utf8(src) {
-        Ok(s) => parse(s, opts),
-        Err(_) if opts.lossy_utf8 => parse(&String::from_utf8_lossy(src), opts),
+        Ok(s) => parse_with(s, opts, host),
+        Err(_) if opts.lossy_utf8 => parse_with(&String::from_utf8_lossy(src), opts, host),
         Err(e) => Err(InputError::InvalidUtf8 {
             offset: e.valid_up_to(),
         }),

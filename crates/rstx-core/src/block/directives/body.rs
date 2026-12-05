@@ -337,6 +337,24 @@ impl<'s> Parser<'s, '_> {
     pub(super) fn code(&mut self, m: &Machine<'s>, call: &Call) -> Result<Run, DirectiveError> {
         call.assert_has_content()?;
         let language = call.arguments.first().map_or("", String::as_str);
+        let lines = self.lines(call.content);
+        let code = super::join_lines(lines);
+        let count = lines.len();
+        self.code_block(m, call, language, &code, count, None)
+    }
+
+    /// `CodeBlock.run` after the content check: a literal block of `code`
+    /// (`count` lines of content) in `language`. `include` passes the file
+    /// as `source`.
+    pub(super) fn code_block(
+        &mut self,
+        m: &Machine<'s>,
+        call: &Call,
+        language: &str,
+        code: &str,
+        count: usize,
+        source: Option<&str>,
+    ) -> Result<Run, DirectiveError> {
         if !language.is_empty() && language != "text" {
             return Err(DirectiveError::warning(
                 "Cannot analyze code. Pygments package not found.".into(),
@@ -349,36 +367,48 @@ impl<'s> Parser<'s, '_> {
         if let Some(OptValue::List(extra)) = call.option("class") {
             classes.extend(extra.iter().cloned());
         }
-        let lines = self.lines(call.content);
-        let code = super::join_lines(lines);
-        let count = lines.len();
         let Some(node) = self.text_element(NodeKind::LiteralBlock, "", call.span) else {
             return Ok(Run::Done(Vec::new()));
         };
         self.doc.set_attr(node, "classes", AttrValue::List(classes));
         self.add_name(m, node, call);
+        if let Some(source) = source {
+            self.doc
+                .set_attr(node, "source", AttrValue::Str(source.to_owned()));
+        }
         let tokens: Vec<(bool, String)> = match call.option("number-lines") {
             Some(start) => {
                 let start = match start {
                     OptValue::Int(n) => *n,
                     _ => 1,
                 };
-                number_lines(&code, start, start + i64::try_from(count).unwrap_or(0))
+                number_lines(code, start, start + i64::try_from(count).unwrap_or(0))
             }
-            None => vec![(false, code)],
+            None => vec![(false, code.to_owned())],
         };
+        self.append_number_tokens(node, tokens, call.span);
+        Ok(Run::Done(vec![node]))
+    }
+
+    /// Appends the tokens of `number_lines` to `node`: line numbers as
+    /// inline elements with the class `ln`, the rest as text.
+    pub(super) fn append_number_tokens(
+        &mut self,
+        node: NodeId,
+        tokens: Vec<(bool, String)>,
+        span: crate::tree::Span,
+    ) {
         for (is_number, value) in tokens {
             if is_number {
-                if let Some(inline) = self.doc.append(node, NodeKind::Inline, call.span) {
+                if let Some(inline) = self.doc.append(node, NodeKind::Inline, span) {
                     self.doc
                         .set_attr(inline, "classes", AttrValue::List(vec!["ln".into()]));
-                    let _ = self.doc.append_text(inline, value, call.span);
+                    let _ = self.doc.append_text(inline, value, span);
                 }
             } else if !value.is_empty() {
-                let _ = self.doc.append_text(node, value, call.span);
+                let _ = self.doc.append_text(node, value, span);
             }
         }
-        Ok(Run::Done(vec![node]))
     }
 
     /// The `math` directive: a math block per paragraph of the content.
@@ -470,7 +500,7 @@ impl<'s> Parser<'s, '_> {
 
 /// docutils' `NumberLines` over a single token: line number tokens (`true`)
 /// before each line of `code`, formatted to the width of `end`.
-fn number_lines(code: &str, start: i64, end: i64) -> Vec<(bool, String)> {
+pub(super) fn number_lines(code: &str, start: i64, end: i64) -> Vec<(bool, String)> {
     let width = end.to_string().len();
     let mut tokens = Vec::new();
     let mut lineno = start;

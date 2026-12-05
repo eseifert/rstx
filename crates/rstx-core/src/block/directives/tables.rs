@@ -229,14 +229,16 @@ impl<'s> Parser<'s, '_> {
                     call.name
                 ),
             )
-        } else if file.is_some() {
-            (
-                Level::Severe,
-                format!(
-                    "Problems with \"{}\" directive path:\nno file resolver is available.",
-                    call.name
-                ),
-            )
+        } else if let Some(OptValue::Str(file)) = file {
+            let (path, text) = self.read_file(call, file);
+            match text {
+                Ok(text) => {
+                    let lines = crate::py::splitlines(&text);
+                    return Ok(lines.into_iter().map(String::from).collect());
+                }
+                // docutils does not catch decoding errors here and fails.
+                Err(error) => (Level::Severe, error.message(&call.name, &path, false)),
+            }
         } else if let Some(OptValue::Str(url)) = url {
             (
                 Level::Severe,

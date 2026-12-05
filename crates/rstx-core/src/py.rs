@@ -11,6 +11,12 @@ use std::fmt::Write as _;
 /// Whether Python's `codecs.lookup` finds a codec named `name` (using the
 /// tables `scripts/gen_encodings.py` generates).
 pub(crate) fn codec_exists(name: &str) -> bool {
+    codec_module(name).is_some()
+}
+
+/// The module of the `encodings` package that implements the codec Python's
+/// `codecs.lookup` finds for `name` (`utf_8` for `UTF-8`, for example).
+pub(crate) fn codec_module(name: &str) -> Option<&'static str> {
     use crate::encodings::{ALIASES, MODULES};
     // `encodings.normalize_encoding` of the lower-cased name: runs of
     // characters other than alphanumerics and dots become one underscore;
@@ -30,10 +36,71 @@ pub(crate) fn codec_exists(name: &str) -> bool {
             punct = true;
         }
     }
-    let known = |table: &[&str], name: &str| table.binary_search(&name).is_ok();
-    known(ALIASES, &norm)
-        || known(ALIASES, &norm.replace('.', "_"))
-        || (!norm.contains('.') && known(MODULES, &norm))
+    let alias = |name: &str| {
+        ALIASES
+            .binary_search_by(|(a, _)| (*a).cmp(name))
+            .ok()
+            .and_then(|i| ALIASES.get(i))
+            .map(|(_, module)| *module)
+    };
+    alias(&norm)
+        .or_else(|| alias(&norm.replace('.', "_")))
+        .or_else(|| {
+            let i = MODULES.binary_search(&norm.as_str()).ok()?;
+            MODULES.get(i).copied().filter(|_| !norm.contains('.'))
+        })
+}
+
+/// The text of a file read like Python's `open(path, encoding=encoding)`
+/// does: decoded strictly, with universal newlines. rstx decodes UTF-8 (with
+/// or without signature), ASCII and Latin-1. `Err` is docutils'
+/// `error_string` of the exception.
+pub(crate) fn read_text(data: &[u8], encoding: &str) -> Result<String, String> {
+    let text = match codec_module(encoding) {
+        Some(module @ ("utf_8" | "utf_8_sig")) => {
+            let data = if module == "utf_8_sig" {
+                data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(data)
+            } else {
+                data
+            };
+            std::str::from_utf8(data)
+                .map_err(|e| {
+                    let at = e.valid_up_to();
+                    let byte = data.get(at).copied().unwrap_or(0);
+                    let reason = match e.error_len() {
+                        None => "unexpected end of data",
+                        Some(_) if byte < 0x80 || (0x80..0xc2).contains(&byte) || byte > 0xf4 => {
+                            "invalid start byte"
+                        }
+                        Some(_) => "invalid continuation byte",
+                    };
+                    format!(
+                        "UnicodeDecodeError: 'utf-8' codec can't decode byte 0x{byte:02x} in \
+                         position {at}: {reason}"
+                    )
+                })?
+                .to_owned()
+        }
+        Some("ascii") => match data.iter().position(|b| !b.is_ascii()) {
+            Some(at) => {
+                let byte = data.get(at).copied().unwrap_or(0);
+                return Err(format!(
+                    "UnicodeDecodeError: 'ascii' codec can't decode byte 0x{byte:02x} in \
+                     position {at}: ordinal not in range(128)"
+                ));
+            }
+            None => data.iter().map(|&b| char::from(b)).collect(),
+        },
+        Some("latin_1") => data.iter().map(|&b| char::from(b)).collect(),
+        Some(_) => {
+            return Err(format!(
+                "LookupError: rstx cannot decode the encoding \"{encoding}\""
+            ));
+        }
+        None => return Err(format!("LookupError: unknown encoding: {encoding}")),
+    };
+    // Universal newlines.
+    Ok(text.replace("\r\n", "\n").replace('\r', "\n"))
 }
 
 /// Python's `repr()` of a string.
@@ -214,6 +281,48 @@ mod tests {
             assert!(!codec_exists(name), "{name}");
         }
         assert!(codec_exists("\u{fc}utf8"));
+        assert_eq!(codec_module("UTF8"), Some("utf_8"));
+        assert_eq!(codec_module("utf-8-sig"), Some("utf_8_sig"));
+        assert_eq!(codec_module("Latin-1"), Some("latin_1"));
+        assert_eq!(codec_module("ascii"), Some("ascii"));
+    }
+
+    #[test]
+    fn text_files() {
+        assert_eq!(read_text(b"a\r\nb\rc", "utf-8"), Ok("a\nb\nc".into()));
+        assert_eq!(read_text(b"\xef\xbb\xbfa", "utf-8-sig"), Ok("a".into()));
+        assert_eq!(read_text(b"\xef\xbb\xbfa", "utf-8"), Ok("\u{feff}a".into()));
+        assert_eq!(read_text(b"\xe4", "latin-1"), Ok("\u{e4}".into()));
+        assert_eq!(
+            read_text(b"ab\xff", "utf8"),
+            Err(
+                "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 2: \
+                 invalid start byte"
+                    .into()
+            )
+        );
+        assert_eq!(
+            read_text(b"\xc3(", "utf8"),
+            Err(
+                "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xc3 in position 0: \
+                 invalid continuation byte"
+                    .into()
+            )
+        );
+        assert_eq!(
+            read_text(b"a\xc3", "utf8"),
+            Err(
+                "UnicodeDecodeError: 'utf-8' codec can't decode byte 0xc3 in position 1: \
+                 unexpected end of data"
+                    .into()
+            )
+        );
+        assert!(
+            read_text(b"\xc3", "ascii")
+                .unwrap_err()
+                .ends_with("ordinal not in range(128)")
+        );
+        assert!(read_text(b"a", "cp1252").is_err());
     }
 
     #[test]

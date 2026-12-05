@@ -78,7 +78,7 @@ rstx/
 ## Security model (a primary requirement)
 - `rstx-core` declares `#![forbid(unsafe_code)]`. `unsafe` lives only in `rstx-capi`; there every `extern "C"` function is wrapped in `catch_unwind`, and the release profile uses `panic = "abort"` as a backstop.
 - **Resource limits** in `ParseOptions`, with safe defaults: maximum input size, nesting depth, node count, substitution expansion depth and total size (stops "billion laughs" through nested substitutions), include depth, and table cell count.
-- **No ambient I/O.** `include`, `literalinclude`, `csv-table :file:`, `raw :file:` and `image` sizing go through a host-supplied `FileResolver` trait/callback that is sandboxed to a root directory. The default is "file insertion disabled", like docutils' `file_insertion_enabled=False`. **There is never network access** (`:url:` options are refused). The parser reads no clock either: the `date` directive formats a time the host supplies (`ParseOptions::date`, in UTC), which keeps output reproducible; the CLI passes `SOURCE_DATE_EPOCH` or the current time.
+- **No ambient I/O.** `include`, `literalinclude`, `csv-table :file:`, `raw :file:` and `image` sizing go through a host-supplied `FileResolver` trait/callback, which decides what may be read (typically only files below a root directory). Rust hosts pass it in a `Host` to `parse_with`, separate from the plain-data `ParseOptions`. The default is "file insertion disabled", like docutils' `file_insertion_enabled=False`. **There is never network access** (`:url:` options are refused). The parser reads no clock either: the `date` directive formats a time the host supplies (`ParseOptions::date`, in UTC), which keeps output reproducible; the CLI passes `SOURCE_DATE_EPOCH` or the current time.
 - `raw` is disabled by default (`raw_enabled`). The HTML writer escapes everything, checks URL schemes against an allowlist (no `javascript:`), and has a "safe" profile for previews.
 - Algorithms run in linear time. No backtracking regex is used (the Rust `regex` crate is linear, and hand-written scanners are preferred anyway).
 - Assurance: cargo-fuzz targets (parse, parse+render for each writer, the C API through a harness), with an application to **OSS-Fuzz** once the project is public; Miri on `rstx-capi` tests; ASan/UBSan on the C/C++ tests; `cargo-deny` (advisories and licenses); a SECURITY.md disclosure policy.
@@ -155,7 +155,7 @@ Constraints:
 ## Public APIs and stability
 
 ### Rust
-`rstx::parse(src, &ParseOptions) -> Document`, `Document::root()`, node navigation and visitor, `rstx::html::render(&doc, &HtmlOptions, &mut impl Write)`. The facade crate `rstx` is the semver-stable surface, and the `rstx-*` crates are implementation details. The project runs `cargo-semver-checks` in CI.
+`rstx::parse(src, &ParseOptions) -> Document`, `rstx::parse_with(src, &ParseOptions, &Host)` for what the host supplies (file resolver), `Document::root()`, node navigation and visitor, `rstx::html::render(&doc, &HtmlOptions, &mut impl Write)`. The facade crate `rstx` is the semver-stable surface, and the `rstx-*` crates are implementation details. The project runs `cargo-semver-checks` in CI.
 
 ### C ABI (`rstx.h`, prefix `rstx_`)
 - **Opaque handles only**: `rstx_options`, `rstx_document`, `rstx_buffer`. Options are set through setters (`rstx_options_set_int(opts, RSTX_OPT_MAX_DEPTH, 64)`), so new options never break the ABI. There are no public structs (see the FFI rules below).
