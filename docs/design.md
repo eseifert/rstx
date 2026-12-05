@@ -9,14 +9,14 @@ reStructuredText tooling today means docutils and Sphinx, which are Python, slow
 - fully covers docutils (all standard directives, roles and transforms), builds a docutils-compatible document tree, and supports a reasonable single-document subset of Sphinx;
 - converts to HTML, Markdown and other formats;
 - has a stable C ABI, a C++ wrapper, Python bindings, and a route to other languages through C;
-- works in Kate through an **LSP server** and a **preview KPart**; the KPart is a separate project, [rstx-kpart](https://github.com/eseifert/rstx-kpart).
+- works in editors such as Kate through an **LSP server**.
 
 Key decisions:
 - **Name**: **`rstx`**. It is free on crates.io and PyPI, and it avoids confusion with REST, the web-API style.
 - **Core and license**: a **Rust** core under **MIT OR Apache-2.0**.
 - **Coverage**: **full docutils plus a Sphinx subset**. The library never reads conf.py and has no model of a multi-document project.
 - **Python**: a **ctypes binding over the C ABI**, so no PyO3, maturin or cffi.
-- **Kate**: integration through an **LSP server** (in this repository) and a **preview KPart** in its own repository, `rstx-kpart`, which uses rstx through the C ABI like any other application.
+- **Editors**: integration through an **LSP server** in this repository. Applications that embed rstx, such as editor plugins, live in their own repositories and use the installed C library like any other application.
 
 
 ### Naming scheme (used everywhere below)
@@ -29,7 +29,6 @@ Key decisions:
 | C symbol/macro prefix | `rstx_` / `RSTX_` |
 | C++ | `rstx.hpp`, namespace `rstx::` |
 | Python | distribution and import package `rstx`, env var `RSTX_LIBRARY` |
-| KPart (separate repository `rstx-kpart`) | `rstxpart` |
 
 Register `rstx` and the `rstx-*` crate names on crates.io, and `rstx` on PyPI, with placeholder 0.0.0 releases early, so nobody can take them first.
 
@@ -37,7 +36,7 @@ Register `rstx` and the `rstx-*` crate names on crates.io, and `rstx` on PyPI, w
 
 ## Architecture
 
-One Cargo workspace. The preview KPart for Kate is not part of it: it is a separate CMake project in its own repository, [rstx-kpart](https://github.com/eseifert/rstx-kpart), and builds against the installed C library.
+One Cargo workspace. Applications that embed rstx are not part of it; they build against the installed C library.
 
 ```
 rstx/
@@ -116,7 +115,7 @@ Constraints:
 - it has **no multi-document environment**;
 - everything is configured through explicit `ParseOptions` set by the host (API, CLI flags, or LSP settings).
 
-`rstx-sphinx` is an optional plugin crate that registers these with the core registry. It is enabled by a `dialect = Docutils | SphinxSubset` option, which defaults to `SphinxSubset` for the CLI, LSP and KPart, since most real-world .rst is Sphinx-flavoured.
+`rstx-sphinx` is an optional plugin crate that registers these with the core registry. It is enabled by a `dialect = Docutils | SphinxSubset` option, which defaults to `SphinxSubset` for the CLI and LSP, since most real-world .rst is Sphinx-flavoured.
 - **Directives, fully handled**:
   - code-block/sourcecode, highlight;
   - versionadded/versionchanged/deprecated/versionremoved, seealso;
@@ -142,7 +141,7 @@ Constraints:
 ## Output formats
 | Writer | Notes |
 |---|---|
-| **HTML5** | Class names and structure follow docutils' `html5_polyglot`, so existing CSS works. Has a fragment mode (body only) and a "Qt rich-text" profile for the KPart. |
+| **HTML5** | Class names and structure follow docutils' `html5_polyglot`, so existing CSS works. Has a fragment mode (body only) and a "Qt rich-text" profile (the HTML subset that Qt's `QTextBrowser` renders) for previews in Qt applications without a web engine. |
 | **Markdown** | CommonMark, GFM (tables, footnotes), and **MyST** (directives kept as ```` ```{directive} ```` fences, so the conversion is lossless for Sphinx users). Anything lost in conversion is reported as a warning. |
 | **JSON** | A versioned schema of the doctree. This is the universal interchange for languages without bindings. |
 | **pseudo-XML** | Byte-for-byte docutils `pseudoxml` format, used by the conformance tests. |
@@ -210,7 +209,7 @@ Through the C ABI and documented examples: Go (cgo), Node (N-API wrapper), Ruby 
 
 ---
 
-## Kate / KDE integration
+## Editor integration
 
 ### LSP server (`rstx-lsp`)
 - Built with `lsp-server` (rust-analyzer's synchronous crate) and worker threads; `tower-lsp-server` was the alternative and is not needed.
@@ -228,18 +227,11 @@ Through the C ABI and documented examples: Go (cgo), Node (N-API wrapper), Ruby 
 - LSP settings (from the client) supply `dialect`, `only` tags, and the file-insertion root.
 - Kate: document the `lspclient` user-settings snippet (`"rst": {"command": ["rstx-lsp"], ...}`), then upstream a default `"rst"` entry to Kate's `lspclient/settings.json`. The server also works in VS Code, Neovim, Helix and Emacs at no extra cost.
 
-### Preview KPart (separate repository)
-The KDE preview part `rstxpart` (a Qt6/KF6 KParts `ReadOnlyPart` for `text/x-rst`, used by Kate's Preview plugin) is developed in its own repository, [rstx-kpart](https://github.com/eseifert/rstx-kpart), under LGPL-2.1-or-later, the usual license for KDE plugins. It is a regular consumer of rstx: it finds the installed library with `find_package(rstx)` or pkg-config and uses only the C ABI. Keeping it separate keeps Qt and KDE build dependencies out of this repository and lets the KPart follow KDE's review process and release cycle. What rstx provides for it:
-- the HTML writer's Qt rich-text profile, which renders in a `QTextBrowser` without WebEngine;
-- safe defaults for previews: `raw` disabled, and file insertion only through a host-supplied resolver (the KPart sandboxes it to the document's directory);
-- the stable, append-only C ABI and the CMake package configuration it builds against.
-
 ---
 
 ## License and governance
 - **MIT OR Apache-2.0**: `LICENSE-MIT`, `LICENSE-APACHE`, and SPDX `MIT OR Apache-2.0` in every file. The repo is REUSE-compliant (`reuse lint` in CI).
   - The MIT option makes it GPL-2.0-compatible for KDE. Apache-2.0 adds a patent grant.
-  - The preview KPart (`rstx-kpart`) is licensed separately under LGPL-2.1-or-later and uses rstx under the MIT option.
 - Third-party material:
   - docutils is mostly public domain with some BSD-2 parts, and Sphinx is BSD-2-Clause. Both allow porting behaviour and test fixtures.
   - Keep a `LICENSES/` attribution for any copied fixtures or data (docutils' footnote symbols, language/label tables, and similar data).
@@ -262,14 +254,14 @@ The stages in order; each builds on the ones before it.
 | C ABI + `rstx.h` (with bulk serialization), `rstx.hpp`, ctypes Python package + platform wheels, cargo-c install; **0.1 release** | C/C++ example programs and Python tests pass under ASan; abidiff baseline set |
 | `rstx-lsp`, single-file features; Kate config docs | Usable in Kate: diagnostics, outline, folding, go-to |
 | `rstx-sphinx` subset (see "Sphinx: a reasonable subset" above), `XrefResolver` hook across Rust, C and Python; optional LSP workspace label index | Every file in the CPython `Doc/` and Linux `Documentation/` trees parses without crashing or errors (warnings for unknown extension directives are fine); subset directives render the same as Sphinx single-page HTML on golden samples |
-| Upstream Kate LSP default; preview KPart released from `rstx-kpart` against a released rstx | Kate's Preview shows live .rst |
+| Upstream Kate LSP default | Kate starts `rstx-lsp` for `.rst` files without any user configuration |
 | **1.0 release**: ABI/API freeze, docs site (built with itself), OSS-Fuzz onboarding | — |
 
 ---
 
 ## Open questions
 - The binary serialization format for the bulk export needs a versioned spec. A first version comes with the C API, documented in `docs/serialization.md`.
-- The math rendering strategy for the HTML output (including the Qt rich-text profile the KPart uses): MathML from LaTeX in Rust (e.g. `latex2mathml`-style) or leaving it to MathJax.
+- The math rendering strategy for the HTML output (including the Qt rich-text profile): MathML from LaTeX in Rust (e.g. `latex2mathml`-style) or leaving it to MathJax.
 
 ---
 
@@ -282,5 +274,4 @@ The stages in order; each builds on the ones before it.
 - C/C++: compile `examples/c/*.c` and `examples/cpp/*.cpp` against the installed `rstx.pc` with `-fsanitize=address,undefined` and run them; `abidiff` against the previous release.
 - Python: `cargo cbuild` → `RSTX_LIBRARY=target/.../librstx.so pytest bindings/python/tests`, with `mypy --strict`; a header/`_ffi.py` signature-drift check; one wheel built through `cibuildwheel`, installed into a clean venv on CPython 3.9 and 3.13 and on PyPy, then smoke-tested.
 - LSP: integration tests that drive `rstx-lsp` over stdio with scripted JSON-RPC sessions, plus a manual check in Kate: open an `.rst`, confirm diagnostics, outline and go-to-definition.
-- The KPart is built and tested in its own repository against an installed rstx; here, the C examples and Python tests cover the C ABI it relies on.
 - Benchmarks: `cargo bench` against docutils timing on the same corpus.

@@ -14,7 +14,7 @@ rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into a 
 - **Fast**: a single pass over the lines, an arena-allocated tree, zero-copy text where possible.
 - **Many outputs**: HTML5 (docutils-compatible classes), Markdown (CommonMark/GFM/MyST), JSON, plain text, a reST formatter, and pseudo-XML.
 - **Stable interfaces**: the Rust crate `rstx`, the C library `librstx` with `rstx.h`, the header-only `rstx.hpp`, a pure-Python `rstx` package using `ctypes`, and any language that can call C.
-- **Editor integration**: a language server (`rstx-lsp`); a preview KPart for KDE's Kate is developed separately in [rstx-kpart](https://github.com/eseifert/rstx-kpart).
+- **Editor integration**: a language server (`rstx-lsp`) for Kate, VS Code, Neovim and other editors.
 
 See [docs/design.md](docs/design.md) for the architecture, security model, API stability rules and roadmap.
 
