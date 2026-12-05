@@ -154,6 +154,11 @@ impl Document {
         self.set_id(node, msgnode, fallback_line);
     }
 
+    /// docutils' `has_name`: whether `name` is the name of a target.
+    pub(crate) fn has_name(&self, name: &str) -> bool {
+        self.names().nameids.contains_key(name)
+    }
+
     /// docutils' `note_explicit_target`.
     pub(crate) fn note_explicit_target(
         &mut self,

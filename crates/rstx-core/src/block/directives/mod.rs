@@ -15,6 +15,7 @@ mod body;
 mod images;
 mod misc;
 mod options;
+mod parts;
 mod tables;
 
 use super::explicit::{After, Construct};
@@ -157,6 +158,7 @@ pub(super) enum Kind {
     Class,
     Code,
     Compound,
+    Contents,
     DefaultRole,
     Container,
     Date,
@@ -168,8 +170,10 @@ pub(super) enum Kind {
     Replace,
     Role,
     Rubric,
+    SectNum,
     Sidebar,
     Table,
+    TargetNotes,
     Topic,
     Unicode,
 }
@@ -198,6 +202,7 @@ impl Kind {
             "default-role" => Some(Kind::DefaultRole),
             "role" => Some(Kind::Role),
             "compound" => Some(Kind::Compound),
+            "contents" => Some(Kind::Contents),
             "container" => Some(Kind::Container),
             "date" => Some(Kind::Date),
             "image" => Some(Kind::Image),
@@ -208,6 +213,8 @@ impl Kind {
             "parsed-literal" => Some(Kind::ParsedLiteral),
             "replace" => Some(Kind::Replace),
             "rubric" => Some(Kind::Rubric),
+            "sectnum" => Some(Kind::SectNum),
+            "target-notes" => Some(Kind::TargetNotes),
             "sidebar" => Some(Kind::Sidebar),
             "topic" => Some(Kind::Topic),
             "unicode" => Some(Kind::Unicode),
@@ -226,6 +233,7 @@ impl Kind {
                 &body::CONTENT_CLASS_NAME
             }
             Kind::Container => &body::CONTAINER,
+            Kind::Contents => &parts::CONTENTS,
             Kind::Date => &misc::DATE,
             Kind::DefaultRole => &misc::DEFAULT_ROLE,
             Kind::Role => &misc::ROLE,
@@ -234,7 +242,9 @@ impl Kind {
             Kind::Table => &tables::TABLE,
             Kind::Replace => &misc::REPLACE,
             Kind::Rubric => &body::RUBRIC,
+            Kind::SectNum => &parts::SECTNUM,
             Kind::Sidebar => &body::SIDEBAR,
+            Kind::TargetNotes => &parts::TARGET_NOTES,
             Kind::Topic => &body::TOPIC,
             Kind::Unicode => &misc::UNICODE,
         }
@@ -493,6 +503,7 @@ impl<'s> Parser<'s, '_> {
             Kind::Code => self.code(m, call),
             Kind::Compound => self.compound_or_container(m, call, NodeKind::Compound),
             Kind::Container => self.compound_or_container(m, call, NodeKind::Container),
+            Kind::Contents => self.contents(m, call),
             Kind::Date => self.date(call),
             Kind::DefaultRole => Ok(self.default_role_directive(m, call)),
             Kind::Role => self.role_directive(m, call),
@@ -504,7 +515,9 @@ impl<'s> Parser<'s, '_> {
             Kind::ParsedLiteral => self.parsed_literal(m, call),
             Kind::Replace => self.replace(call),
             Kind::Rubric => Ok(self.rubric(m, call)),
+            Kind::SectNum => Ok(self.sectnum(call)),
             Kind::Sidebar => self.pseudo_section(m, call, NodeKind::Sidebar),
+            Kind::TargetNotes => Ok(self.target_notes(call)),
             Kind::Topic => self.pseudo_section(m, call, NodeKind::Topic),
             Kind::Unicode => self.unicode_directive(m, call),
         }

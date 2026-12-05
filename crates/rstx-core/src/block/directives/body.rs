@@ -117,7 +117,7 @@ pub(super) const CONTAINER: Spec = Spec {
 /// The node kinds in which docutils' `BasePseudoSection` (`topic`,
 /// `sidebar`) refuses to run: its `invalid_parents` other than `Root`,
 /// `section` and `sidebar`.
-fn invalid_pseudo_section_parent(kind: NodeKind) -> bool {
+pub(super) fn invalid_pseudo_section_parent(kind: NodeKind) -> bool {
     const NAMES: &[&str] = &[
         "address",
         "admonition",

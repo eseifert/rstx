@@ -1,19 +1,6 @@
 # Fixtures rstx does not pass yet, one name per line (without .rst).
 # The harness fails if a listed fixture starts passing, so keep this list honest.
 # `RSTX_BLESS=1 cargo test -p rstx --test conformance` rewrites it.
-contents/contents-00
-contents/contents-01
-contents/contents-02
-contents/contents-03
-contents/contents-04
-contents/contents-05
-contents/contents-06
-contents/contents-07
-contents/contents-09
-contents/contents-10
-contents/contents-11
-contents/contents-12
-contents/contents-13
 decorations/footers-00
 decorations/footers-01
 decorations/headers-00
@@ -52,8 +39,6 @@ raw/raw-04
 raw/raw-07
 raw/raw-08
 raw/raw-09
-sectnum/sectnum-00
-sectnum/sectnum-01
 tables/csv_table-00
 tables/csv_table-01
 tables/csv_table-02
@@ -71,10 +56,6 @@ tables/csv_table-13
 tables/csv_table-14
 tables/csv_table-15
 tables/csv_table-17
-target_notes/target_notes-00
-target_notes/target_notes-01
-target_notes/target_notes-02
-target_notes/target_notes-03
 test_directives/test_directives-00
 test_directives/test_directives-01
 test_directives/test_directives-02

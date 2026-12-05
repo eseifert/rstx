@@ -26,6 +26,8 @@ pub(in crate::block) enum Conv {
     Percentage,
     /// `directives.choice`: one of the values (any case).
     Choice(&'static [&'static str]),
+    /// Python's `int`: an integer, which must be given.
+    Int,
     /// `directives.value_or((None,), int)`: no value, or an integer.
     OptionalInt,
     /// `directives.nonnegative_int`.
@@ -90,6 +92,7 @@ impl Conv {
                 }
                 Ok(OptValue::Int(number))
             }
+            Conv::Int => int(value.ok_or_else(int_of_none)?).map(OptValue::Int),
             Conv::OptionalInt => value.map_or(Ok(OptValue::None), |v| int(v).map(OptValue::Int)),
             Conv::NonnegativeInt => {
                 let value = value.ok_or_else(int_of_none)?;
