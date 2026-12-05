@@ -33,6 +33,7 @@ sys.modules["pygments"] = None  # makes `import pygments` raise ImportError
 
 import docutils  # noqa: E402
 from docutils.core import publish_string  # noqa: E402
+from docutils.parsers.rst import directives, roles  # noqa: E402
 from docutils.frontend import get_default_settings  # noqa: E402
 from docutils.parsers.rst import Parser  # noqa: E402
 from docutils.utils import new_document  # noqa: E402
@@ -45,11 +46,26 @@ SETTINGS = {
 }
 
 
+def fresh_registries() -> None:
+    """Forget the roles and directives earlier fixtures looked up or defined.
+
+    docutils caches them per process, and the ``role`` directive adds to the
+    cache, so without this a fixture could see another fixture's custom
+    roles, and whether a lookup reports an info message would depend on
+    the order of the fixtures. Each fixture is processed like a document
+    converted on its own.
+    """
+    roles._roles.clear()
+    directives._directives.clear()
+
+
 def publish(src: bytes) -> bytes:
+    fresh_registries()
     return publish_string(src, writer_name="pseudoxml", settings_overrides=dict(SETTINGS))
 
 
 def parse_only(src: bytes, secure: bool = False) -> bytes:
+    fresh_registries()
     parser = Parser()
     settings = get_default_settings(Parser)  # reads no configuration files
     if secure:
