@@ -3,9 +3,28 @@
 
 //! docutils' `Body` state: the first line of a block.
 
+use super::explicit::Ctx;
 use super::{Block, Machine, Outcome, Parser, Resume, State, join_lines, lines_span};
 use crate::lines::{Line, char_len, py_lstrip, trim_left};
 use crate::tree::{NodeId, NodeKind};
+
+/// What happens after the last block quote of `Body.block_quote`.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum QuoteDone {
+    /// After `Body.indent` (and the option list fallback): warn if the
+    /// indented block did not end with a blank line, naming `name`.
+    Warn {
+        blank_finish: bool,
+        name: &'static str,
+    },
+    /// After a block quote directive (`epigraph`, ...): add `class` to the
+    /// block quotes, then continue after the directive.
+    Directive {
+        class: &'static str,
+        blank_finish: bool,
+        ctx: Ctx,
+    },
+}
 
 /// `Body.block_quote`'s loop state between the nested parses of consecutive
 /// block quotes (separated by attributions).
@@ -18,10 +37,8 @@ pub(super) struct BlockQuoteLoop<'s> {
     rest: Option<Block>,
     /// Absolute offset of `rest`.
     rest_offset: isize,
-    /// Whether the whole indented block ended with a blank line.
-    blank_finish: bool,
-    /// The construct named in the unindent warning.
-    name: &'static str,
+    /// What happens after the last block quote.
+    done: QuoteDone,
     /// The block quotes and messages so far; docutils appends them to the
     /// parent only after the last block quote.
     elements: Vec<NodeId>,
@@ -31,14 +48,11 @@ impl<'s> Parser<'s, '_> {
     /// `Body.indent`: a block quote.
     pub(super) fn body_indent(&mut self, m: &mut Machine<'s>) -> Outcome<'s> {
         let (block, _, offset, blank_finish) = self.get_indented(m, false, None, None);
-        self.block_quote_next(
-            m,
-            Some(block),
-            offset,
+        let done = QuoteDone::Warn {
             blank_finish,
-            "Block quote",
-            Vec::new(),
-        )
+            name: "Block quote",
+        };
+        self.block_quote_next(m, Some(block), offset, done, Vec::new())
     }
 
     /// One iteration of `Body.block_quote`: starts the next block quote of
@@ -48,18 +62,11 @@ impl<'s> Parser<'s, '_> {
         m: &mut Machine<'s>,
         indented: Option<Block>,
         line_offset: isize,
-        blank_finish: bool,
-        name: &'static str,
+        done: QuoteDone,
         mut elements: Vec<NodeId>,
     ) -> Outcome<'s> {
         let Some(indented) = indented.filter(|b| !b.is_empty()) else {
-            for id in elements {
-                self.doc.append_child(m.node, id);
-            }
-            if !blank_finish {
-                self.unindent_warning(m, name);
-            }
-            return Outcome::Next(m.state);
+            return self.block_quotes_done(m, done, elements);
         };
         let span = lines_span(self.lines(indented));
         let Some(quote) = self.doc.new_node(NodeKind::BlockQuote, span) else {
@@ -75,8 +82,7 @@ impl<'s> Parser<'s, '_> {
                 attribution: split.attribution,
                 rest: split.rest,
                 rest_offset: split.rest_offset,
-                blank_finish,
-                name,
+                done,
                 elements,
             }),
         )
@@ -111,7 +117,42 @@ impl<'s> Parser<'s, '_> {
             rest = Some(block.slice(blanks, block.len()));
             offset += blanks.cast_signed();
         }
-        self.block_quote_next(m, rest, offset, st.blank_finish, st.name, st.elements)
+        self.block_quote_next(m, rest, offset, st.done, st.elements)
+    }
+
+    /// Appends the block quotes and messages of `Body.block_quote` and
+    /// continues.
+    fn block_quotes_done(
+        &mut self,
+        m: &mut Machine<'s>,
+        done: QuoteDone,
+        elements: Vec<NodeId>,
+    ) -> Outcome<'s> {
+        if let QuoteDone::Directive { class, .. } = done {
+            for &id in &elements {
+                if self
+                    .doc
+                    .get(id)
+                    .is_some_and(|n| n.kind() == NodeKind::BlockQuote)
+                {
+                    self.doc.list_attr_mut(id, "classes").push(class.to_owned());
+                }
+            }
+        }
+        for id in elements {
+            self.doc.append_child(m.node, id);
+        }
+        match done {
+            QuoteDone::Warn { blank_finish, name } => {
+                if !blank_finish {
+                    self.unindent_warning(m, name);
+                }
+                Outcome::Next(m.state)
+            }
+            QuoteDone::Directive {
+                blank_finish, ctx, ..
+            } => Self::construct_done(m, blank_finish, ctx),
+        }
     }
 
     /// `Body.split_attribution`: splits an attribution (a line starting with

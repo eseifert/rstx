@@ -395,14 +395,11 @@ impl<'s> Parser<'s, '_> {
                     self.doc.append_child(m.node, id);
                 }
                 let (block, _, offset, blank_finish) = self.get_indented(m, false, None, Some(end));
-                self.block_quote_next(
-                    m,
-                    Some(block),
-                    offset,
+                let done = super::body::QuoteDone::Warn {
                     blank_finish,
-                    "Option list",
-                    Vec::new(),
-                )
+                    name: "Option list",
+                };
+                self.block_quote_next(m, Some(block), offset, done, Vec::new())
             }
             Ok(None) => Outcome::TransitionCorrection(Trans::Text),
             Ok(Some((item, child, blank_finish))) => {
@@ -599,7 +596,7 @@ impl<'s> Parser<'s, '_> {
     /// `Body.nest_line_block_lines` and `nest_line_block_segment`: lines
     /// indented more than their neighbours go into nested line blocks.
     /// Iterative, so the depth of the nesting does not matter.
-    fn nest_line_block_lines(&mut self, block: NodeId) {
+    pub(super) fn nest_line_block_lines(&mut self, block: NodeId) {
         let mut items = Vec::new();
         let mut prev = 0;
         for line in self.doc.take_children(block) {

@@ -95,6 +95,13 @@ pub(super) enum Run {
         content: Block,
         offset: isize,
     },
+    /// docutils' `state.block_quote(content, offset)`: block quotes with
+    /// `class` added.
+    BlockQuote {
+        content: Block,
+        offset: isize,
+        class: &'static str,
+    },
     /// A nested parse of `content` into `node`, whose result `after` turns
     /// into the directive's nodes.
     Deferred {
@@ -120,6 +127,14 @@ impl DirectiveError {
             message,
         }
     }
+
+    /// `Directive.warning()`.
+    pub(super) fn warning(message: String) -> Self {
+        DirectiveError {
+            level: Level::Warning,
+            message,
+        }
+    }
 }
 
 /// The standard directives rstx implements.
@@ -130,9 +145,19 @@ pub(super) enum Kind {
     Admonition(NodeKind),
     /// The generic `admonition`.
     GenericAdmonition,
+    /// `epigraph`, `highlights` or `pull-quote`: the class.
+    BlockQuote(&'static str),
+    Code,
+    Compound,
+    Container,
     Image,
+    LineBlock,
+    Math,
+    ParsedLiteral,
     Replace,
     Rubric,
+    Sidebar,
+    Topic,
 }
 
 impl Kind {
@@ -151,9 +176,20 @@ impl Kind {
             "tip" => admonition(NodeKind::Tip),
             "warning" => admonition(NodeKind::Warning),
             "admonition" => Some(Kind::GenericAdmonition),
+            "epigraph" => Some(Kind::BlockQuote("epigraph")),
+            "highlights" => Some(Kind::BlockQuote("highlights")),
+            "pull-quote" => Some(Kind::BlockQuote("pull-quote")),
+            "code" => Some(Kind::Code),
+            "compound" => Some(Kind::Compound),
+            "container" => Some(Kind::Container),
             "image" => Some(Kind::Image),
+            "line-block" => Some(Kind::LineBlock),
+            "math" => Some(Kind::Math),
+            "parsed-literal" => Some(Kind::ParsedLiteral),
             "replace" => Some(Kind::Replace),
             "rubric" => Some(Kind::Rubric),
+            "sidebar" => Some(Kind::Sidebar),
+            "topic" => Some(Kind::Topic),
             _ => None,
         }
     }
@@ -162,9 +198,17 @@ impl Kind {
         match self {
             Kind::Admonition(_) => &admonitions::ADMONITION,
             Kind::GenericAdmonition => &admonitions::GENERIC_ADMONITION,
+            Kind::BlockQuote(_) => &body::BLOCK_QUOTE,
+            Kind::Code => &body::CODE,
+            Kind::Compound | Kind::LineBlock | Kind::Math | Kind::ParsedLiteral => {
+                &body::CONTENT_CLASS_NAME
+            }
+            Kind::Container => &body::CONTAINER,
             Kind::Image => &images::IMAGE,
             Kind::Replace => &misc::REPLACE,
             Kind::Rubric => &body::RUBRIC,
+            Kind::Sidebar => &body::SIDEBAR,
+            Kind::Topic => &body::TOPIC,
         }
     }
 }
@@ -381,6 +425,11 @@ impl<'s> Parser<'s, '_> {
                 let child = Machine::nested(content, offset, node, State::Body);
                 Construct::Nested(nodes, child, blank_finish)
             }
+            Ok(Run::BlockQuote {
+                content,
+                offset,
+                class,
+            }) => Construct::BlockQuote(content, offset, class, blank_finish),
             Ok(Run::Deferred {
                 node,
                 content,
@@ -411,9 +460,18 @@ impl<'s> Parser<'s, '_> {
         match kind {
             Kind::Admonition(node) => self.admonition(m, call, node),
             Kind::GenericAdmonition => self.admonition(m, call, NodeKind::Admonition),
+            Kind::BlockQuote(class) => Self::block_quote_directive(call, class),
+            Kind::Code => self.code(m, call),
+            Kind::Compound => self.compound_or_container(m, call, NodeKind::Compound),
+            Kind::Container => self.compound_or_container(m, call, NodeKind::Container),
             Kind::Image => self.image(m, call),
+            Kind::LineBlock => self.line_block_directive(m, call),
+            Kind::Math => self.math_block(m, call),
+            Kind::ParsedLiteral => self.parsed_literal(m, call),
             Kind::Replace => self.replace(call),
             Kind::Rubric => Ok(self.rubric(m, call)),
+            Kind::Sidebar => self.pseudo_section(m, call, NodeKind::Sidebar),
+            Kind::Topic => self.pseudo_section(m, call, NodeKind::Topic),
         }
     }
 

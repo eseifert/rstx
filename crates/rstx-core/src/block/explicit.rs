@@ -24,6 +24,9 @@ pub(super) enum Construct<'s> {
     Nested(Vec<NodeId>, Box<Machine<'s>>, bool),
     /// A nested parse whose result becomes the construct's nodes afterwards.
     Deferred(Box<Machine<'s>>, After, bool),
+    /// Block quotes of the content at the offset, with a class (docutils'
+    /// `Body.block_quote` called by a directive).
+    BlockQuote(super::Block, isize, &'static str, bool),
 }
 
 /// What turns the result of a deferred nested parse into nodes.
@@ -89,6 +92,14 @@ impl<'s> Parser<'s, '_> {
             }
             Construct::Deferred(child, after, blank_finish) => {
                 Outcome::Push(child, Resume::Deferred(Box::new(after), blank_finish, ctx))
+            }
+            Construct::BlockQuote(content, offset, class, blank_finish) => {
+                let done = super::body::QuoteDone::Directive {
+                    class,
+                    blank_finish,
+                    ctx,
+                };
+                self.block_quote_next(m, Some(content), offset, done, Vec::new())
             }
         }
     }

@@ -24,6 +24,8 @@ pub(in crate::block) enum Conv {
     Percentage,
     /// `directives.choice`: one of the values (any case).
     Choice(&'static [&'static str]),
+    /// `directives.value_or((None,), int)`: no value, or an integer.
+    OptionalInt,
 }
 
 /// A converted option value.
@@ -35,6 +37,8 @@ pub(in crate::block) enum OptValue {
     List(Vec<String>),
     /// An integer.
     Int(i64),
+    /// No value (docutils: `None`).
+    None,
 }
 
 /// docutils' `CSS3_LENGTH_UNITS`.
@@ -84,6 +88,18 @@ impl Conv {
                 }
                 Ok(OptValue::Int(i64::try_from(number).unwrap_or(i64::MAX)))
             }
+            Conv::OptionalInt => match value {
+                None => Ok(OptValue::None),
+                Some(value) => crate::py::int(value)
+                    .and_then(|n| i64::try_from(n).ok())
+                    .map(OptValue::Int)
+                    .ok_or_else(|| {
+                        format!(
+                            "invalid literal for int() with base 10: {}",
+                            crate::py::repr(value)
+                        )
+                    }),
+            },
             Conv::Choice(values) => {
                 let Some(value) = value else {
                     return Err(format!(
