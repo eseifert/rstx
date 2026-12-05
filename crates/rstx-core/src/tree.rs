@@ -513,6 +513,31 @@ impl Document {
         Some(id)
     }
 
+    /// Inserts the detached node `child` into `parent` before its child
+    /// `next`; appends it if `next` is not a child of `parent`.
+    pub(crate) fn insert_before(&mut self, parent: NodeId, next: NodeId, child: NodeId) {
+        if self.get(next).and_then(Node::parent) != Some(parent) {
+            self.append_child(parent, child);
+            return;
+        }
+        if child == NodeId::ROOT || self.get(child).is_none_or(|c| c.parent.is_some()) {
+            return;
+        }
+        let prev = self.children(parent).take_while(|&c| c != next).last();
+        match prev.and_then(|p| self.nodes.get_mut(p.index())) {
+            Some(prev) => prev.next_sibling = Some(child),
+            None => {
+                if let Some(p) = self.nodes.get_mut(parent.index()) {
+                    p.first_child = Some(child);
+                }
+            }
+        }
+        if let Some(c) = self.nodes.get_mut(child.index()) {
+            c.parent = Some(parent);
+            c.next_sibling = Some(next);
+        }
+    }
+
     /// Attaches the detached node `child` as the last child of `parent`.
     ///
     /// Does nothing if `child` is the root, already has a parent, or either id
@@ -784,6 +809,23 @@ mod tests {
         assert_eq!(doc.diagnostics().len(), 1);
         assert!(doc.get(NodeId::from_u32(99)).is_none());
         assert_eq!(doc.children(NodeId::from_u32(99)).count(), 0);
+    }
+
+    #[test]
+    fn insert_before_links_siblings() {
+        let mut doc = Document::new("abc".into(), "<string>", 10);
+        let span = Span::new(0, 1);
+        let b = doc.append(NodeId::ROOT, NodeKind::Paragraph, span).unwrap();
+        let a = doc.new_node(NodeKind::Title, span).unwrap();
+        doc.insert_before(NodeId::ROOT, b, a);
+        let c = doc.new_node(NodeKind::Comment, span).unwrap();
+        doc.insert_before(NodeId::ROOT, b, c);
+        let d = doc.new_node(NodeKind::Comment, span).unwrap();
+        // `a` is not a child of `b`: appended to the root instead.
+        doc.insert_before(b, a, d);
+        assert_eq!(doc.children(NodeId::ROOT).collect::<Vec<_>>(), [a, c, b]);
+        assert_eq!(doc.children(b).collect::<Vec<_>>(), [d]);
+        assert_eq!(doc.get(NodeId::ROOT).unwrap().last_child(), Some(b));
     }
 
     #[test]
