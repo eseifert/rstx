@@ -530,6 +530,13 @@ impl Document {
         Some(id)
     }
 
+    /// Replaces the text of text node `id`.
+    pub(crate) fn set_text(&mut self, id: NodeId, text: String) {
+        if let Some(n) = self.nodes.get_mut(id.index()) {
+            n.text = Some(text);
+        }
+    }
+
     /// Adds a text node as the last child of `parent`.
     pub(crate) fn append_text(
         &mut self,

@@ -7,6 +7,7 @@
 
 use super::{Machine, Outcome, Parser, Resume, State, Trans, join_lines, lines_span};
 use crate::diagnostics::Level;
+use crate::escape::unescape;
 use crate::lines::{Line, get_text_block, py_isspace};
 use crate::tree::{NodeId, NodeKind, Span};
 
@@ -277,7 +278,11 @@ impl<'s> Parser<'s, '_> {
         };
         self.doc.append_child(item, term);
         let line = self.source_line(m, Some(lineno));
+        // docutils splits the text with its escapes, so an escaped colon
+        // does not delimit a classifier.
+        self.inline.keep_escapes = true;
         let messages = self.inline_text(m, term, &first.text, span, line);
+        self.inline.keep_escapes = false;
         self.split_classifiers(item, term);
         messages
     }
@@ -298,15 +303,16 @@ impl Parser<'_, '_> {
                 _ => Vec::new(),
             };
             if parts.len() < 2 {
+                if node.kind() == NodeKind::Text {
+                    let text = unescape(node.text().unwrap_or_default());
+                    self.doc.set_text(child, text);
+                }
                 self.doc.append_child(last, child);
                 continue;
             }
             let span = node.span();
-            let first = parts
-                .first()
-                .map_or("", |p| p.trim_end_matches(py_isspace))
-                .to_owned();
-            let rest: Vec<String> = parts.iter().skip(1).map(|p| (*p).to_owned()).collect();
+            let first = unescape(parts.first().map_or("", |p| p.trim_end_matches(py_isspace)));
+            let rest: Vec<String> = parts.iter().skip(1).map(|p| unescape(p)).collect();
             if !first.is_empty() {
                 let _ = self.doc.append_text(last, first, span);
             }

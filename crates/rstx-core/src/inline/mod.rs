@@ -33,6 +33,10 @@ pub(crate) struct Context {
     pub(crate) roles: Roles,
     /// docutils' `raw_enabled`.
     pub(crate) raw_enabled: bool,
+    /// Keep the escapes (NUL characters, see `escape2null`) in the text
+    /// nodes between inline elements, as docutils' `Text` nodes do, for a
+    /// caller that processes them further.
+    pub(crate) keep_escapes: bool,
 }
 
 /// Where problems in a text block are reported.
@@ -758,7 +762,12 @@ impl Inliner<'_> {
         for piece in pieces {
             let node = match piece {
                 Piece::Text(lo, hi) => {
-                    let text = unescape(&self.sc.text(lo, hi));
+                    let text = self.sc.text(lo, hi);
+                    let text = if self.ctx.keep_escapes {
+                        text
+                    } else {
+                        unescape(&text)
+                    };
                     self.text_node(&text)
                 }
                 Piece::Uri(m) => self.standalone_uri(m),
