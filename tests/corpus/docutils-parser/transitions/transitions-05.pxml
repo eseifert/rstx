@@ -1,0 +1,14 @@
+<document source="<string>">
+    <paragraph>
+        Sections with transitions at beginning and end.
+    <section ids="section-1" names="section\ 1">
+        <title>
+            Section 1
+        <transition>
+        <paragraph>
+            The next transition is legal:
+        <transition>
+    <section ids="section-2" names="section\ 2">
+        <title>
+            Section 2
+        <transition>

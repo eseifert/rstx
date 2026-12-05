@@ -1,0 +1,9 @@
+<document source="<string>">
+    <citation ids="citation" names="citation">
+        <label>
+            citation
+        <system_message level="2" line="2" source="<string>" type="WARNING">
+            <paragraph>
+                Citation content expected.
+    <paragraph>
+        That was an empty citation.

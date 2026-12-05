@@ -1,0 +1,21 @@
+<document source="<string>">
+    <paragraph>
+        Mixed anonymous & named indirect hyperlink targets:
+    <target anonymous="1" ids="target-1" refname="reference">
+    <target anonymous="1" ids="target-2" refname="reference">
+    <target anonymous="1" ids="target-3" refname="reference">
+    <target ids="target1" names="target1" refname="reference">
+    <system_message level="2" line="7" source="<string>" type="WARNING">
+        <paragraph>
+            Explicit markup ends without a blank line; unexpected unindent.
+    <paragraph>
+        no blank line
+    <target ids="target2" names="target2" refname="reference">
+    <target anonymous="1" ids="target-4" refname="reference">
+    <target anonymous="1" ids="target-5" refname="reference">
+    <target anonymous="1" ids="target-6" refname="reference">
+    <system_message level="2" line="13" source="<string>" type="WARNING">
+        <paragraph>
+            Explicit markup ends without a blank line; unexpected unindent.
+    <paragraph>
+        no blank line

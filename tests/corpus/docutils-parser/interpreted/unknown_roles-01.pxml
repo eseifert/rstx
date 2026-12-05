@@ -1,0 +1,11 @@
+<document source="<string>">
+    <paragraph>
+        <problematic ids="problematic-1" refid="system-message-1">
+            `interpreted`:role:
+    <system_message level="1" line="1" source="<string>" type="INFO">
+        <paragraph>
+            No role entry for "role" in module "docutils.parsers.rst.languages.en".
+            Trying "role" as canonical role name.
+    <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown interpreted text role "role".

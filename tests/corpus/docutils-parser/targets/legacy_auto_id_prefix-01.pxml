@@ -1,0 +1,8 @@
+<document source="<string>">
+    <paragraph>
+        Duplicate external targets (same URIs):
+    <target ids="target" names="target" refuri="first">
+    <system_message level="1" line="5" source="<string>" type="INFO">
+        <paragraph>
+            Duplicate name "target" for external target "first".
+    <target dupnames="target" ids="target-1" refuri="first">

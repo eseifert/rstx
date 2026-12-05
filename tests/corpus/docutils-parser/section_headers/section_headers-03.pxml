@@ -1,0 +1,25 @@
+<document source="<string>">
+    <paragraph>
+        Test unexpected section titles.
+    <block_quote>
+        <system_message level="3" line="4" source="<string>" type="ERROR">
+            <paragraph>
+                Unexpected section title.
+            <literal_block xml:space="preserve">
+                Title
+                =====
+        <paragraph>
+            Paragraph.
+        <system_message level="3" line="7" source="<string>" type="ERROR">
+            <paragraph>
+                Unexpected section title or transition.
+            <literal_block xml:space="preserve">
+                -----
+        <system_message level="3" line="9" source="<string>" type="ERROR">
+            <paragraph>
+                Unexpected section title.
+            <literal_block xml:space="preserve">
+                Title
+                -----
+        <paragraph>
+            Paragraph.

@@ -1,0 +1,7 @@
+<document source="<string>">
+    <paragraph>
+        Incorrect option syntax → no option list.
+    <paragraph>
+        -f, , --force   Empty synonym.
+        -f <a, , b      Unbalanced angle bracket.
+        -f a, , b>      Unbalanced angle bracket.

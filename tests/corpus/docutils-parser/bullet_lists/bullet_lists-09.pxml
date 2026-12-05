@@ -1,0 +1,15 @@
+<document source="<string>">
+    <paragraph>
+        Unicode bullets:
+    <bullet_list bullet="•">
+        <list_item>
+            <paragraph>
+                BULLET
+    <bullet_list bullet="‣">
+        <list_item>
+            <paragraph>
+                TRIANGULAR BULLET
+    <bullet_list bullet="⁃">
+        <list_item>
+            <paragraph>
+                HYPHEN BULLET

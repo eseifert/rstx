@@ -1,0 +1,6 @@
+<document source="<string>">
+    <paragraph>
+        no blank 
+        <literal>
+            after closing``continues
+         literal.

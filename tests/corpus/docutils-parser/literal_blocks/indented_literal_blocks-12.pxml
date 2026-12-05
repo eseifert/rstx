@@ -1,0 +1,8 @@
+<document source="<string>">
+    <paragraph>
+        A paragraph:
+    <system_message level="2" line="3" source="<string>" type="WARNING">
+        <paragraph>
+            Literal block expected; none found.
+    <paragraph>
+        Not a literal block.

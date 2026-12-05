@@ -1,0 +1,10 @@
+<document source="<string>">
+    <paragraph>
+        Substitution reference with 
+        <substitution_reference refname="mix">
+            mix
+        .
+    <substitution_definition names="mix">
+        text and 
+        <reference name="hyperlink-reference" refname="hyperlink-reference">
+            hyperlink-reference

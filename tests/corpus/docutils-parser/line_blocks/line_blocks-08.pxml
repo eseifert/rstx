@@ -1,0 +1,24 @@
+<document source="<string>">
+    <line_block>
+        <line>
+            Initial indentation is also significant and preserved:
+        <line>
+        <line_block>
+            <line>
+                Indented 4 spaces
+        <line>
+            Not indented
+        <line_block>
+            <line_block>
+                <line>
+                    Indented 2 spaces
+                <line_block>
+                    <line>
+                        Indented 4 spaces
+            <line>
+                Only one space
+            <line>
+            <line_block>
+                <line>
+                    Continuation lines may be indented less
+                    than their base lines.

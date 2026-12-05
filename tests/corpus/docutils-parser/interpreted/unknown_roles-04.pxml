@@ -1,0 +1,11 @@
+<document source="<string>">
+    <paragraph>
+        <problematic ids="problematic-1" refid="system-message-1">
+            :restructuredtext-unimplemented-role:`interpreted`
+    <system_message level="1" line="1" source="<string>" type="INFO">
+        <paragraph>
+            No role entry for "restructuredtext-unimplemented-role" in module "docutils.parsers.rst.languages.en".
+            Trying "restructuredtext-unimplemented-role" as canonical role name.
+    <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Interpreted text role "restructuredtext-unimplemented-role" not implemented.

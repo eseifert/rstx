@@ -1,0 +1,76 @@
+<document source="<string>">
+    <definition_list>
+        <definition_list_item>
+            <term>
+                Term 
+                <problematic ids="problematic-1" refid="system-message-1">
+                    `
+                with 
+                <problematic ids="problematic-2" refid="system-message-2">
+                    *
+                inline 
+                <problematic ids="problematic-3" refid="system-message-3">
+                    ``
+                text 
+                <problematic ids="problematic-4" refid="system-message-4">
+                    **
+                errors
+            <classifier>
+                classifier 
+                <problematic ids="problematic-5" refid="system-message-5">
+                    `
+                with 
+                <problematic ids="problematic-6" refid="system-message-6">
+                    *
+                errors 
+                <problematic ids="problematic-7" refid="system-message-7">
+                    ``
+                too
+            <definition>
+                <system_message backrefs="problematic-1" ids="system-message-1" level="2" line="1" source="<string>" type="WARNING">
+                    <paragraph>
+                        Inline interpreted text or phrase reference start-string without end-string.
+                <system_message backrefs="problematic-2" ids="system-message-2" level="2" line="1" source="<string>" type="WARNING">
+                    <paragraph>
+                        Inline emphasis start-string without end-string.
+                <system_message backrefs="problematic-3" ids="system-message-3" level="2" line="1" source="<string>" type="WARNING">
+                    <paragraph>
+                        Inline literal start-string without end-string.
+                <system_message backrefs="problematic-4" ids="system-message-4" level="2" line="1" source="<string>" type="WARNING">
+                    <paragraph>
+                        Inline strong start-string without end-string.
+                <system_message backrefs="problematic-5" ids="system-message-5" level="2" line="1" source="<string>" type="WARNING">
+                    <paragraph>
+                        Inline interpreted text or phrase reference start-string without end-string.
+                <system_message backrefs="problematic-6" ids="system-message-6" level="2" line="1" source="<string>" type="WARNING">
+                    <paragraph>
+                        Inline emphasis start-string without end-string.
+                <system_message backrefs="problematic-7" ids="system-message-7" level="2" line="1" source="<string>" type="WARNING">
+                    <paragraph>
+                        Inline literal start-string without end-string.
+                <paragraph>
+                    Definition 
+                    <problematic ids="problematic-8" refid="system-message-8">
+                        `
+                    with 
+                    <problematic ids="problematic-9" refid="system-message-9">
+                        *
+                    inline 
+                    <problematic ids="problematic-10" refid="system-message-10">
+                        ``
+                    text 
+                    <problematic ids="problematic-11" refid="system-message-11">
+                        **
+                    markup errors.
+                <system_message backrefs="problematic-8" ids="system-message-8" level="2" line="2" source="<string>" type="WARNING">
+                    <paragraph>
+                        Inline interpreted text or phrase reference start-string without end-string.
+                <system_message backrefs="problematic-9" ids="system-message-9" level="2" line="2" source="<string>" type="WARNING">
+                    <paragraph>
+                        Inline emphasis start-string without end-string.
+                <system_message backrefs="problematic-10" ids="system-message-10" level="2" line="2" source="<string>" type="WARNING">
+                    <paragraph>
+                        Inline literal start-string without end-string.
+                <system_message backrefs="problematic-11" ids="system-message-11" level="2" line="2" source="<string>" type="WARNING">
+                    <paragraph>
+                        Inline strong start-string without end-string.

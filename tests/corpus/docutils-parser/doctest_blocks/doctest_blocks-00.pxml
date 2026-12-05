@@ -1,0 +1,8 @@
+<document source="<string>">
+    <paragraph>
+        Paragraph.
+    <doctest_block xml:space="preserve">
+        >>> print("Doctest block.")
+        Doctest block.
+    <paragraph>
+        Paragraph.

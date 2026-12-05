@@ -1,0 +1,6 @@
+<document source="<string>">
+    <paragraph>
+        A paragraph:
+    <literal_block xml:space="preserve">
+        > A literal block.
+        > Line 2.

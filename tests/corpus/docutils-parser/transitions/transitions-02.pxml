@@ -1,0 +1,18 @@
+<document source="<string>">
+    <transition>
+    <paragraph>
+        According to the DTD, a section or document may not begin with a transition.
+    <paragraph>
+        Note: There is currently no warning, but in future these
+        DTD violations should be prevented or at least trigger a warning.
+        Alternatively, the DTD may be relaxed to accomodate for more use cases.
+    <paragraph>
+        The DTD specifies that two transitions may not
+        be adjacent:
+    <transition>
+    <transition>
+    <transition>
+    <paragraph>
+        The DTD also specifies that a section or document
+        may not end with a transition.
+    <transition>

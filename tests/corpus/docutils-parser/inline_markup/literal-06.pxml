@@ -1,0 +1,17 @@
+<document source="<string>">
+    <paragraph>
+        <literal>
+            'literal'
+         with quotes, 
+        <literal>
+            "literal"
+         with quotes,
+        <literal>
+            ‘literal’
+         with quotes, 
+        <literal>
+            “literal”
+         with quotes,
+        <literal>
+            «literal»
+         with quotes

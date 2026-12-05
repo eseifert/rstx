@@ -1,0 +1,12 @@
+<document source="<string>">
+    <paragraph>
+        This isn't a _target; targets require backquotes.
+    <paragraph>
+        With simple-inline-markup, 
+        <problematic ids="problematic-1" refid="system-message-1">
+            _`
+        this`_ is a a target followed by an
+        underscore.
+    <system_message backrefs="problematic-1" ids="system-message-1" level="2" line="3" source="<string>" type="WARNING">
+        <paragraph>
+            Inline target start-string without end-string.

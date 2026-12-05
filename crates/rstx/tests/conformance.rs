@@ -1,12 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! docutils conformance: every `tests/corpus/docutils/**/NAME.rst` is parsed
-//! and rendered as pseudo-XML, and compared byte for byte with `NAME.pxml`,
-//! which docutils itself produced (`scripts/gen_expected.py`).
+//! docutils conformance: every `NAME.rst` in a corpus below `tests/corpus` is
+//! parsed and rendered as pseudo-XML, and compared byte for byte with
+//! `NAME.pxml`, which docutils itself produced (`scripts/gen_expected.py`).
 //!
-//! Fixtures listed in `EXPECTED_FAILURES` must fail; one that starts passing
-//! fails the test too, so the list has to be trimmed as the parser improves.
+//! * `docutils`: the full pipeline, including the standard transforms;
+//! * `docutils-parser`: the parser alone (docutils' own parser test cases).
+//!
+//! Fixtures listed in a corpus' `EXPECTED_FAILURES` must fail; one that starts
+//! passing fails the test too, so the list has to be trimmed as the parser
+//! improves.
 
 #![allow(clippy::unwrap_used)]
 
@@ -15,8 +19,10 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-fn corpus_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/corpus/docutils")
+fn corpus_dir(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/corpus")
+        .join(name)
 }
 
 fn fixtures(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -36,8 +42,15 @@ fn fixtures(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+const XFAIL_FILE: &str = "EXPECTED_FAILURES";
+const XFAIL_HEADER: &str = "\
+# Fixtures rstx does not pass yet, one name per line (without .rst).
+# The harness fails if a listed fixture starts passing, so keep this list honest.
+# `RSTX_BLESS=1 cargo test -p rstx --test conformance` rewrites it.
+";
+
 fn expected_failures(dir: &Path) -> BTreeSet<String> {
-    fs::read_to_string(dir.join("EXPECTED_FAILURES"))
+    fs::read_to_string(dir.join(XFAIL_FILE))
         .unwrap_or_default()
         .lines()
         .map(str::trim)
@@ -48,31 +61,39 @@ fn expected_failures(dir: &Path) -> BTreeSet<String> {
 
 #[test]
 fn docutils_pseudoxml() {
-    let dir = corpus_dir();
+    check_corpus("docutils", &rstx::ParseOptions::default());
+}
+
+#[test]
+fn docutils_parser_pseudoxml() {
+    let mut opts = rstx::ParseOptions::default();
+    opts.apply_transforms = false;
+    check_corpus("docutils-parser", &opts);
+}
+
+fn check_corpus(corpus: &str, opts: &rstx::ParseOptions) {
+    let dir = corpus_dir(corpus);
     let mut paths = Vec::new();
     fixtures(&dir, &mut paths);
     assert!(!paths.is_empty(), "no fixtures found in {}", dir.display());
     let xfail = expected_failures(&dir);
+    let bless = std::env::var_os("RSTX_BLESS").is_some_and(|v| v == "1");
 
-    let (mut passed, mut problems) = (0, String::new());
+    let (mut failing, mut problems) = (BTreeSet::new(), String::new());
     for path in &paths {
         let name = path.strip_prefix(&dir).unwrap().with_extension("");
         let name = name.to_string_lossy().replace('\\', "/");
         let input = fs::read(path).unwrap();
         let expected = String::from_utf8(fs::read(path.with_extension("pxml")).unwrap()).unwrap();
-        let actual = rstx::parse_bytes(&input, &rstx::ParseOptions::default()).map_or_else(
+        let actual = rstx::parse_bytes(&input, opts).map_or_else(
             |e| format!("<input error: {e}>\n"),
             |doc| rstx::pseudoxml::to_string(&doc),
         );
         let ok = actual == expected;
         match (ok, xfail.contains(&name)) {
-            (true, false) => passed += 1,
-            (false, true) => {}
+            (true, false) | (false, true) => {}
             (true, true) => {
-                let _ = writeln!(
-                    problems,
-                    "{name}: passes now; remove it from EXPECTED_FAILURES"
-                );
+                let _ = writeln!(problems, "{name}: passes now; remove it from {XFAIL_FILE}");
             }
             (false, false) => {
                 let _ = writeln!(
@@ -81,11 +102,33 @@ fn docutils_pseudoxml() {
                 );
             }
         }
+        if !ok {
+            failing.insert(name);
+        }
+    }
+    for stale in xfail
+        .iter()
+        .filter(|n| !dir.join(format!("{n}.rst")).exists())
+    {
+        let _ = writeln!(
+            problems,
+            "{stale}: listed in {XFAIL_FILE} but no such fixture"
+        );
     }
     eprintln!(
-        "docutils conformance: {passed}/{} fixtures pass ({} expected failures)",
+        "docutils conformance ({corpus}): {}/{} fixtures pass ({} expected failures)",
+        paths.len() - failing.len(),
         paths.len(),
         xfail.len()
     );
+    if bless {
+        let mut list = String::from(XFAIL_HEADER);
+        for name in &failing {
+            list.push_str(name);
+            list.push('\n');
+        }
+        fs::write(dir.join(XFAIL_FILE), list).unwrap();
+        return;
+    }
     assert!(problems.is_empty(), "\n{problems}");
 }

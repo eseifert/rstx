@@ -34,14 +34,21 @@ CI also runs on macOS and Windows, checks the MSRV (1.94), builds the C library 
 
 ## Conformance fixtures
 
-`tests/corpus/docutils/NAME.rst` is the input and `NAME.pxml` the expected output, which **docutils** generates. Never edit `.pxml` files by hand:
+In each corpus below `tests/corpus`, `NAME.rst` is an input and `NAME.pxml` the expected output, which **docutils** generates:
+
+- `tests/corpus/docutils`: rstx's own fixtures, run through the full pipeline including transforms (like `rst2pseudoxml`).
+- `tests/corpus/docutils-parser`: the test cases of docutils' parser test suite, run through the parser alone (rstx with `apply_transforms` off). They are public domain, see `LICENSES/LicenseRef-Docutils-Public-Domain.txt`.
+
+Never edit `.pxml` files by hand:
 
 ```sh
 python3 -m pip install docutils==0.23   # the version CI uses
 python3 -I scripts/gen_expected.py
 ```
 
-A fixture rstx does not pass yet goes into `tests/corpus/docutils/EXPECTED_FAILURES`. The test fails as soon as a listed fixture passes, so remove it then.
+To re-import docutils' parser test cases (for example after a docutils update), unpack a docutils source distribution and run `python3 -I scripts/import_docutils_tests.py DOCUTILS_SRC`, then regenerate the expected output.
+
+A fixture rstx does not pass yet goes into the corpus' `EXPECTED_FAILURES`. The test fails as soon as a listed fixture passes, so remove it then. `RSTX_BLESS=1 cargo test -p rstx --test conformance` rewrites both lists from the current results; review the diff.
 
 ## Fuzzing
 

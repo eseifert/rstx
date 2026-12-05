@@ -1,0 +1,29 @@
+<document source="<string>">
+    <section ids="sec1" names="sec1">
+        <title>
+            sec1
+        <section ids="sec1-1" names="sec1.1">
+            <title>
+                sec1.1
+            <note>
+                <paragraph>
+                    The next directive is parsed with "nested_list_parse()".
+            <system_message level="1" line="6" source="<string>" type="INFO">
+                <paragraph>
+                    No directive entry for "nested-current" in module "docutils.parsers.rst.languages.en".
+                    Trying "nested-current" as canonical directive name.
+            <system_message level="3" line="6" source="<string>" type="ERROR">
+                <paragraph>
+                    Unknown directive type "nested-current".
+                <literal_block xml:space="preserve">
+                    .. nested-current::
+                    
+                      nc1.1.1
+                      *******
+                      nc1.2
+                      -----
+                      nc2
+                      ===
+        <section ids="sec2-2" names="sec2.2">
+            <title>
+                sec2.2

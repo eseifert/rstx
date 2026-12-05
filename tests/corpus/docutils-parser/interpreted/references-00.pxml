@@ -1,0 +1,4 @@
+<document source="<string>">
+    <paragraph>
+        <reference refuri="https://peps.python.org/pep-0000">
+            PEP 0

@@ -1,0 +1,42 @@
+<document source="<string>">
+    <block_quote>
+        <system_message level="1" line="1" source="<string>" type="INFO">
+            <paragraph>
+                No directive entry for "nested" in module "docutils.parsers.rst.languages.en".
+                Trying "nested" as canonical directive name.
+        <system_message level="3" line="1" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown directive type "nested".
+            <literal_block xml:space="preserve">
+                .. nested::
+                
+                  A section in a block-quote is invalid.
+                
+                  invalid section
+                  ---------------
+        <system_message level="1" line="8" source="<string>" type="INFO">
+            <paragraph>
+                No directive entry for "nested-current" in module "docutils.parsers.rst.languages.en".
+                Trying "nested-current" as canonical directive name.
+        <system_message level="3" line="8" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown directive type "nested-current".
+            <literal_block xml:space="preserve">
+                .. nested-current::
+                
+                  invalid, too
+                  ============
+        <system_message level="1" line="13" source="<string>" type="INFO">
+            <paragraph>
+                No directive entry for "nested-section" in module "docutils.parsers.rst.languages.en".
+                Trying "nested-section" as canonical directive name.
+        <system_message level="3" line="13" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown directive type "nested-section".
+            <literal_block xml:space="preserve">
+                .. nested-section::
+                
+                  The <section> base node is discarded.
+                
+                  invalid section (sic!)
+                  ----------------------

@@ -1,0 +1,12 @@
+<document source="<string>">
+    <paragraph>
+        Duplicate implicit/directive targets.
+    <section dupnames="title" ids="title">
+        <title>
+            Title
+        <note ids="title-1" names="title">
+            <system_message backrefs="title-1" level="1" line="7" source="<string>" type="INFO">
+                <paragraph>
+                    Target name overrides implicit target name "title".
+            <paragraph>
+                remember remember

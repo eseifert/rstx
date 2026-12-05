@@ -1,0 +1,103 @@
+<document source="<string>">
+    <paragraph>
+        Complex optargs:
+    <option_list>
+        <option_list_item>
+            <option_group>
+                <option>
+                    <option_string>
+                        --source-url
+                    <option_argument delimiter="=">
+                        <URL>
+            <description>
+                <paragraph>
+                    Use the supplied <URL> verbatim.
+        <option_list_item>
+            <option_group>
+                <option>
+                    <option_string>
+                        --output-encoding
+                    <option_argument delimiter="=">
+                        <name[:handler]>
+                <option>
+                    <option_string>
+                        -o
+                    <option_argument delimiter="">
+                        <name[:handler]>
+            <description>
+                <paragraph>
+                    Specify the text encoding for output.
+        <option_list_item>
+            <option_group>
+                <option>
+                    <option_string>
+                        --af
+                    <option_argument delimiter="=">
+                        <filter1[=parameter1:parameter2:...],filter2,...>
+            <description>
+                <paragraph>
+                    Setup a chain of audio filters.
+                    Option argument containing delimiter 
+                    <literal>
+                        =
+                    .
+        <option_list_item>
+            <option_group>
+                <option>
+                    <option_string>
+                        -f
+                    <option_argument delimiter=" ">
+                        <[path]filename>
+            <description>
+                <paragraph>
+                    Send output to file.
+        <option_list_item>
+            <option_group>
+                <option>
+                    <option_string>
+                        -d
+                    <option_argument delimiter=" ">
+                        <src dest>
+            <description>
+                <paragraph>
+                    Use diff from <src> to <dest>.
+        <option_list_item>
+            <option_group>
+                <option>
+                    <option_string>
+                        --point
+                    <option_argument delimiter="=">
+                        <x y z>
+            <description>
+                <paragraph>
+                    3D coordinates.
+        <option_list_item>
+            <option_group>
+                <option>
+                    <option_string>
+                        --vector
+                    <option_argument delimiter=" ">
+                        <"x, y, z">
+            <description>
+                <paragraph>
+                    Another option expecting 3 arguments.
+        <option_list_item>
+            <option_group>
+                <option>
+                    <option_string>
+                        --cvs
+                    <option_argument delimiter="=">
+                        <'a[, b[, ...]]]'>
+            <description>
+                <paragraph>
+                    Comma separated arguments.
+        <option_list_item>
+            <option_group>
+                <option>
+                    <option_string>
+                        -g
+                    <option_argument delimiter=" ">
+                        <a, , c>
+            <description>
+                <paragraph>
+                    Complex arg with empty list element.

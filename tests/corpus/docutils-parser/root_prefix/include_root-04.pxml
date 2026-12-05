@@ -1,0 +1,8 @@
+<document source="<string>">
+    <system_message level="4" line="1" source="<string>" type="SEVERE">
+        <paragraph>
+            Problems with "CSV-table" directive path:
+            [Errno 2] No such file or directory: '/include 11.rst'.
+        <literal_block xml:space="preserve">
+            .. CSV-table::
+               :file: /include 11.rst

@@ -1,0 +1,21 @@
+<document source="<string>">
+    <table>
+        <tgroup cols="2">
+            <colspec colwidth="14">
+            <colspec colwidth="8">
+            <thead>
+                <row>
+                    <entry>
+                        <paragraph>
+                            A table
+                    <entry>
+                        <paragraph>
+                            with
+            <tbody>
+                <row>
+                    <entry>
+                        <paragraph>
+                            centered
+                    <entry>
+                        <paragraph>
+                            cells.

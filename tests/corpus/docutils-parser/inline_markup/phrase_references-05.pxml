@@ -1,0 +1,9 @@
+<document source="<string>">
+    <paragraph>
+        l'
+        <reference anonymous="1" name="anonymous reference">
+            anonymous reference
+         and l’
+        <reference anonymous="1" name="anonymous reference">
+            anonymous reference
+         with apostrophe

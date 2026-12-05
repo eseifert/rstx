@@ -1,0 +1,5 @@
+<document source="<string>">
+    <paragraph>
+        Anonymous external hyperlink target, not indirect:
+    <target anonymous="1" ids="target-1" refuri="uri_">
+    <target anonymous="1" ids="target-2" refuri="thisURIendswithanunderscore_">

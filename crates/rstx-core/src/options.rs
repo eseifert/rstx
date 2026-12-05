@@ -77,6 +77,10 @@ pub struct ParseOptions {
     pub strip_bom: bool,
     /// Value of the document's `source` attribute.
     pub source_name: String,
+    /// Run the standard transforms after parsing (on by default). Turning
+    /// this off gives the raw parser output, like docutils' `Parser.parse()`
+    /// without a publisher, which is mainly useful for testing and debugging.
+    pub apply_transforms: bool,
 }
 
 impl Default for ParseOptions {
@@ -90,6 +94,7 @@ impl Default for ParseOptions {
             lossy_utf8: false,
             strip_bom: false,
             source_name: String::from("<string>"),
+            apply_transforms: true,
         }
     }
 }

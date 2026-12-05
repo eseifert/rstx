@@ -1,0 +1,18 @@
+<document source="<string>">
+    <paragraph>
+        Elements that are prohibited inside of substitution definitions:
+    <system_message level="3" line="3" source="<string>" type="ERROR">
+        <paragraph>
+            Targets (names and identifiers) are not supported in a substitution definition.
+        <literal_block xml:space="preserve">
+            .. |target| replace:: _`target`
+    <system_message level="3" line="4" source="<string>" type="ERROR">
+        <paragraph>
+            Anonymous references are not supported in a substitution definition.
+        <literal_block xml:space="preserve">
+            .. |reference| replace:: anonymous__
+    <system_message level="3" line="5" source="<string>" type="ERROR">
+        <paragraph>
+            References to auto-numbered and auto-symbol footnotes are not supported in a substitution definition.
+        <literal_block xml:space="preserve">
+            .. |auto-numbered footnote| replace:: [#]_

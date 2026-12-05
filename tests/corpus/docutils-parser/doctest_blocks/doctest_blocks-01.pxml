@@ -1,0 +1,6 @@
+<document source="<string>">
+    <paragraph>
+        Paragraph.
+    <doctest_block xml:space="preserve">
+        >>> print("    Indented output.")
+            Indented output.

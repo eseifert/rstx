@@ -1,0 +1,16 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Malformed table.
+            No bottom table border found or no blank line after table bottom.
+        <literal_block xml:space="preserve">
+            ==============  ======
+            A simple table  cell 2
+            cell 3          cell 4
+            ==============  ======
+    <system_message level="2" line="5" source="<string>" type="WARNING">
+        <paragraph>
+            Blank line required after table.
+    <block_quote>
+        <paragraph>
+            Unexpected indent and no blank line after table.

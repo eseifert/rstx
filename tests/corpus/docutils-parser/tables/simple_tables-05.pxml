@@ -1,0 +1,14 @@
+<document source="<string>">
+    <table>
+        <tgroup cols="3">
+            <colspec colwidth="7">
+            <colspec colwidth="9">
+            <colspec colwidth="8">
+            <tbody>
+                <row>
+                    <entry morecols="1">
+                        <paragraph>
+                            A table with three
+                    <entry>
+                        <paragraph>
+                            columns.

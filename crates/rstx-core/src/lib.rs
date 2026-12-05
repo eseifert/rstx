@@ -85,7 +85,9 @@ pub fn parse(src: &str, opts: &ParseOptions) -> Result<Document, InputError> {
     };
     let lines = lines::split_lines(src, start, opts.tab_width);
     block::parse_body(&mut doc, NodeId::ROOT, &lines);
-    transforms::apply(&mut doc, opts);
+    if opts.apply_transforms {
+        transforms::apply(&mut doc, opts);
+    }
     Ok(doc)
 }
 

@@ -1,0 +1,13 @@
+<document source="<string>">
+    <paragraph>
+        Test unexpected transition markers.
+    <block_quote>
+        <paragraph>
+            Block quote.
+        <system_message level="3" line="5" source="<string>" type="ERROR">
+            <paragraph>
+                Unexpected section title or transition.
+            <literal_block xml:space="preserve">
+                --------
+        <paragraph>
+            Paragraph.

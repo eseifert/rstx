@@ -1,0 +1,6 @@
+<document source="<string>">
+    <comment xml:space="preserve">
+        [comment] Not a citation.
+    <paragraph>
+        The extra newline before the comment text prevents
+        the parser from recognizing a citation.

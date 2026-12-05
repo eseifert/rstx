@@ -1,0 +1,14 @@
+<document source="<string>">
+    <paragraph>
+        <citation_reference ids="citation-reference-1" refname="citation">
+            citation
+         and 
+        <citation_reference ids="citation-reference-2" refname="cit-ation">
+            cit-ation
+         and 
+        <citation_reference ids="citation-reference-3" refname="cit.ation">
+            cit.ation
+         and 
+        <citation_reference ids="citation-reference-4" refname="cit1">
+            CIT1
+         but not [CIT 1]_

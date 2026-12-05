@@ -1,0 +1,9 @@
+<document source="<string>">
+    <paragraph>
+        Python 
+        <problematic ids="problematic-1" refid="system-message-1">
+            ``
+        list``s use square bracket syntax.
+    <system_message backrefs="problematic-1" ids="system-message-1" level="2" line="2" source="<string>" type="WARNING">
+        <paragraph>
+            Inline literal start-string without end-string.

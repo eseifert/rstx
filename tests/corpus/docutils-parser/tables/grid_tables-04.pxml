@@ -1,0 +1,10 @@
+<document source="<string>">
+    <system_message level="3" line="3" source="<string>" type="ERROR">
+        <paragraph>
+            Malformed table.
+            Bottom border missing or corrupt.
+        <literal_block xml:space="preserve">
+            +-------------------------+
+            | A table with one cell   |
+            | and corrupt bottom.     |
+            +------------------------ +

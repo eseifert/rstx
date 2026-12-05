@@ -1,0 +1,5 @@
+<document source="<string>">
+    <paragraph>
+        Anonymous indirect hyperlink targets:
+    <target anonymous="1" ids="target-1" refname="reference">
+    <target anonymous="1" ids="target-2" refname="a very long reference">

@@ -1,0 +1,28 @@
+<document source="<string>">
+    <paragraph>
+        Test bad subsection order (Title 4).
+    <section ids="title-1" names="title\ 1">
+        <title>
+            Title 1
+        <paragraph>
+            Paragraph 1.
+        <section ids="title-2" names="title\ 2">
+            <title>
+                Title 2
+            <paragraph>
+                Paragraph 2.
+    <section ids="title-3" names="title\ 3">
+        <title>
+            Title 3
+        <paragraph>
+            Paragraph 3.
+        <system_message level="3" line="15" source="<string>" type="ERROR">
+            <paragraph>
+                Inconsistent title style: skip from level 1 to 3.
+            <literal_block xml:space="preserve">
+                Title 4
+                ```````
+            <paragraph>
+                Established title styles: = -
+        <paragraph>
+            Paragraph 4.

@@ -1,0 +1,17 @@
+<document source="<string>">
+    <paragraph>
+        <reference anonymous="1" name="'anonymous reference'">
+            'anonymous reference'
+         with quotes, 
+        <reference anonymous="1" name=""anonymous reference"">
+            "anonymous reference"
+         with quotes,
+        <reference anonymous="1" name="‘anonymous reference’">
+            ‘anonymous reference’
+         with quotes,
+        <reference anonymous="1" name="“anonymous reference”">
+            “anonymous reference”
+         with quotes,
+        <reference anonymous="1" name="«anonymous reference»">
+            «anonymous reference»
+         with quotes

@@ -1,0 +1,37 @@
+<document source="<string>">
+    <paragraph>
+        Mixed anonymous and labelled auto-numbered footnotes:
+    <paragraph>
+        <footnote_reference auto="1" ids="footnote-reference-1" refname="four">
+         should be 4, 
+        <footnote_reference auto="1" ids="footnote-reference-2">
+         should be 1,
+        <footnote_reference auto="1" ids="footnote-reference-3">
+         should be 3, 
+        <footnote_reference auto="1" ids="footnote-reference-4">
+         is one too many,
+        <footnote_reference auto="1" ids="footnote-reference-5" refname="two">
+         should be 2, and 
+        <footnote_reference auto="1" ids="footnote-reference-6" refname="six">
+         doesn't exist.
+    <footnote auto="1" ids="footnote-1">
+        <paragraph>
+            Auto-numbered footnote 1.
+    <footnote auto="1" ids="two" names="two">
+        <paragraph>
+            Auto-numbered footnote 2.
+    <footnote auto="1" ids="footnote-2">
+        <paragraph>
+            Auto-numbered footnote 3.
+    <footnote auto="1" ids="four" names="four">
+        <paragraph>
+            Auto-numbered footnote 4.
+    <footnote auto="1" dupnames="five" ids="five">
+        <paragraph>
+            Auto-numbered footnote 5.
+    <footnote auto="1" dupnames="five" ids="five-1">
+        <system_message backrefs="five-1" level="2" line="12" source="<string>" type="WARNING">
+            <paragraph>
+                Duplicate explicit target name: "five".
+        <paragraph>
+            Auto-numbered footnote 5 again (duplicate).

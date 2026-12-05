@@ -1,0 +1,24 @@
+<document source="<string>">
+    <section ids="sec1" names="sec1">
+        <title>
+            sec1
+        <section ids="sec1-1" names="sec1.1">
+            <title>
+                sec1.1
+            <system_message level="1" line="5" source="<string>" type="INFO">
+                <paragraph>
+                    No directive entry for "nested-section" in module "docutils.parsers.rst.languages.en".
+                    Trying "nested-section" as canonical directive name.
+            <system_message level="3" line="5" source="<string>" type="ERROR">
+                <paragraph>
+                    Unknown directive type "nested-section".
+                <literal_block xml:space="preserve">
+                    .. nested-section::
+                    
+                      nested-section1.1.1
+                      *******************
+            <paragraph>
+                This paragraph belongs to the last nested section (sic!).
+    <section ids="sec2" names="sec2">
+        <title>
+            sec2

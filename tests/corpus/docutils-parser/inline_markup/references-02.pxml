@@ -1,0 +1,22 @@
+<document source="<string>">
+    <paragraph>
+        quoted '
+        <reference name="ref" refname="ref">
+            ref
+        ', quoted "
+        <reference name="ref" refname="ref">
+            ref
+        ",
+        quoted ‘
+        <reference name="ref" refname="ref">
+            ref
+        ’, quoted “
+        <reference name="ref" refname="ref">
+            ref
+        ”,
+        quoted «
+        <reference name="ref" refname="ref">
+            ref
+        »,
+        but not 'ref ref'_, "ref ref"_, ‘ref ref’_,
+        “ref ref”_, or «ref ref»_

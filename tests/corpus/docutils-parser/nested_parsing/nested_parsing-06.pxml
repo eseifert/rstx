@@ -1,0 +1,17 @@
+<document source="<string>">
+    <section ids="sec1" names="sec1">
+        <title>
+            sec1
+        <system_message level="1" line="3" source="<string>" type="INFO">
+            <paragraph>
+                No directive entry for "nested-section" in module "docutils.parsers.rst.languages.en".
+                Trying "nested-section" as canonical directive name.
+        <system_message level="3" line="3" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown directive type "nested-section".
+            <literal_block xml:space="preserve">
+                .. nested-section::
+                
+                  nested-section1
+                  ===============
+                  with content

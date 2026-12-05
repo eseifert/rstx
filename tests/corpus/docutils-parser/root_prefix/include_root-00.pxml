@@ -1,0 +1,7 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Problems with "include" directive path:
+            InputError: [Errno 2] No such file or directory: '/include 11.rst'.
+        <literal_block xml:space="preserve">
+            .. include:: /include 11.rst

@@ -1,0 +1,11 @@
+<document source="<string>">
+    <bullet_list bullet="+">
+        <list_item>
+            <paragraph>
+                bullet paragraph 1
+            <paragraph>
+                bullet paragraph 2
+            <comment xml:space="preserve">
+                comment between bullet paragraphs 2 and 3
+            <paragraph>
+                bullet paragraph 3

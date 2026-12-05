@@ -1,0 +1,9 @@
+<document source="<string>">
+    <line_block>
+        <line>
+            Individual lines in line blocks
+            <emphasis>
+                may
+             wrap, as indicated by the lack of a vertical bar prefix.
+        <line>
+            These are called "continuation lines".

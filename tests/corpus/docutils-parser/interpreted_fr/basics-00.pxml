@@ -1,0 +1,36 @@
+<document source="<string>">
+    <paragraph>
+        Simple explicit roles and english fallbacks:
+        <acronym>
+            acronym
+        ,
+        <problematic ids="problematic-1" refid="system-message-1">
+            :exp:`superscript`
+        ,
+        <problematic ids="problematic-2" refid="system-message-2">
+            :ind:`subscript`
+        ,
+        <problematic ids="problematic-3" refid="system-message-3">
+            :titre:`title reference`
+        .
+    <system_message level="1" line="1" source="<string>" type="INFO">
+        <paragraph>
+            No role entry for "exp" in module "docutils.parsers.rst.languages.en".
+            Trying "exp" as canonical role name.
+    <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown interpreted text role "exp".
+    <system_message level="1" line="1" source="<string>" type="INFO">
+        <paragraph>
+            No role entry for "ind" in module "docutils.parsers.rst.languages.en".
+            Trying "ind" as canonical role name.
+    <system_message backrefs="problematic-2" ids="system-message-2" level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown interpreted text role "ind".
+    <system_message level="1" line="1" source="<string>" type="INFO">
+        <paragraph>
+            No role entry for "titre" in module "docutils.parsers.rst.languages.en".
+            Trying "titre" as canonical role name.
+    <system_message backrefs="problematic-3" ids="system-message-3" level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown interpreted text role "titre".

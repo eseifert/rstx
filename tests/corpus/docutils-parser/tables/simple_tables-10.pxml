@@ -1,0 +1,26 @@
+<document source="<string>">
+    <table>
+        <tgroup cols="2">
+            <colspec colwidth="14">
+            <colspec colwidth="6">
+            <thead>
+                <row>
+                    <entry>
+                        <paragraph>
+                            A simple table
+                    <entry>
+                        <paragraph>
+                            cell 2
+            <tbody>
+                <row>
+                    <entry>
+                        <paragraph>
+                            cell 3
+                    <entry>
+                        <paragraph>
+                            cell 4
+    <system_message level="2" line="6" source="<string>" type="WARNING">
+        <paragraph>
+            Blank line required after table.
+    <paragraph>
+        No blank line after table.

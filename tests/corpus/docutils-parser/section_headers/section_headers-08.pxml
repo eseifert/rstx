@@ -1,0 +1,7 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Incomplete section title.
+        <literal_block xml:space="preserve">
+            ========================
+             Test Missing Underline

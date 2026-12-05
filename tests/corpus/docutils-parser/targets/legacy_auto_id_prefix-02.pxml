@@ -1,0 +1,16 @@
+<document source="<string>">
+    <paragraph>
+        Duplicate external targets (embedded/explicit, same URIs):
+    <paragraph>
+        See the 
+        <reference name="example" refuri="example.rst">
+            example
+        <target ids="example" names="example" refuri="example.rst">
+    <paragraph>
+        See the 
+        <reference name="example" refname="example">
+            example
+    <system_message level="1" line="7" source="<string>" type="INFO">
+        <paragraph>
+            Duplicate name "example" for external target "example.rst".
+    <target dupnames="example" ids="example-1" refuri="example.rst">

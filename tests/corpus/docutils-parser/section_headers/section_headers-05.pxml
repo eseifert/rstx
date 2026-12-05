@@ -1,0 +1,6 @@
+<document source="<string>">
+    <section ids="a-with-combining-varia" names="à\ with\ combining\ varia">
+        <title>
+            à with combining varia
+        <paragraph>
+            Do not count combining chars in title column width.

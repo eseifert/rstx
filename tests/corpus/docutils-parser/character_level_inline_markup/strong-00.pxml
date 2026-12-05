@@ -1,0 +1,15 @@
+<document source="<string>">
+    <paragraph>
+        (
+        <strong>
+            strong
+        ) but not (**) or '(** '
+    <paragraph>
+        However, '
+        <problematic ids="problematic-1" refid="system-message-1">
+            **
+        kwargs' and x**2 are recognized as strong markup
+        and **kwargs or ** as emphasized.
+    <system_message backrefs="problematic-1" ids="system-message-1" level="2" line="4" source="<string>" type="WARNING">
+        <paragraph>
+            Inline strong start-string without end-string.

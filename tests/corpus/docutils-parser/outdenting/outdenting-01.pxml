@@ -1,0 +1,20 @@
+<document source="<string>">
+    <bullet_list bullet="+">
+        <list_item>
+            <paragraph>
+                bullet
+    <comment xml:space="preserve">
+        Comments swallow up all indented text following.
+        
+        (Therefore this is not a) block quote.
+    <bullet_list bullet="-">
+        <list_item>
+            <paragraph>
+                bullet
+            <paragraph>
+                If we want a block quote after this bullet list item,
+                we need to use an empty comment:
+    <comment xml:space="preserve">
+    <block_quote>
+        <paragraph>
+            Block quote.

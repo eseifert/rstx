@@ -1,0 +1,10 @@
+<document source="<string>">
+    <system_message level="3" line="4" source="<string>" type="ERROR">
+        <paragraph>
+            Malformed table.
+            Bottom border or header rule does not match top border.
+        <literal_block xml:space="preserve">
+            ==============  ======
+            A simple table  this text extends to the right
+            cell 3          the bottom border below is too long
+            ==============  ========

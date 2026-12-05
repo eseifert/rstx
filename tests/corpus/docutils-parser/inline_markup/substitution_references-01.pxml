@@ -1,0 +1,9 @@
+<document source="<string>">
+    <paragraph>
+        <reference refname="subref">
+            <substitution_reference refname="subref">
+                subref
+         and 
+        <reference anonymous="1">
+            <substitution_reference refname="subref">
+                subref

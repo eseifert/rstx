@@ -1,0 +1,15 @@
+<document source="<string>">
+    <paragraph>
+        Custom role based on code role:
+    <paragraph>
+        Python code 
+        <literal classes="code testclass python">
+            <inline classes="name builtin">
+                print
+            <inline classes="punctuation">
+                (
+            <inline classes="literal string double">
+                "The end"
+            <inline classes="punctuation">
+                )
+        .

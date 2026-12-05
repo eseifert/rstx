@@ -1,0 +1,9 @@
+<document source="<string>">
+    <paragraph>
+        Strong asterisk: 
+        <strong>
+            *
+    <paragraph>
+        Strong double asterisk: 
+        <strong>
+            **

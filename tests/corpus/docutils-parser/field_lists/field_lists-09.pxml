@@ -1,0 +1,20 @@
+<document source="<string>">
+    <field_list>
+        <field>
+            <field_name>
+                Field 
+                <emphasis>
+                    name
+                 
+                <title_reference>
+                    with
+                 
+                <strong>
+                    inline
+                 
+                <literal>
+                    markup
+            <field_body>
+                <paragraph>
+                    inline markup in
+                    field name is parsed.

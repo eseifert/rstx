@@ -1,0 +1,23 @@
+<document source="<string>">
+    <paragraph>
+        Report duplicate refname.
+    <paragraph>
+        Explicit targets: 
+        <target ids="file-txt" names="file.txt">
+            file.txt
+        , 
+        <target ids="file-html" names="file.html">
+            file.html
+        .
+    <system_message level="1" line="6" source="<string>" type="INFO">
+        <paragraph>
+            Duplicate implicit target name: "file.txt".
+    <paragraph>
+        Embedded URI: named 
+        <reference name="file.txt" refuri="file.txt">
+            file.txt
+        <target dupnames="file.txt" ids="file-txt-1" refuri="file.txt">
+         and anonymous 
+        <reference name="file.html" refuri="file.html">
+            file.html
+        .

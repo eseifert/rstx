@@ -1,0 +1,11 @@
+<document source="<string>">
+    <definition_list>
+        <definition_list_item>
+            <term>
+                Term
+            <classifier>
+                <reference name="reference" refname="reference">
+                    reference
+            <definition>
+                <paragraph>
+                    classifier starting with a reference crashes from release 8197 to ...

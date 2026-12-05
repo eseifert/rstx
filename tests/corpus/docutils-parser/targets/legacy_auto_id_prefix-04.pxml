@@ -1,0 +1,16 @@
+<document source="<string>">
+    <paragraph>
+        Duplicate implicit targets.
+    <section dupnames="title" ids="title">
+        <title>
+            Title
+        <paragraph>
+            Paragraph.
+    <section dupnames="title" ids="title-1">
+        <title>
+            Title
+        <system_message backrefs="title-1" level="1" line="9" source="<string>" type="INFO">
+            <paragraph>
+                Duplicate implicit target name: "title".
+        <paragraph>
+            Paragraph.

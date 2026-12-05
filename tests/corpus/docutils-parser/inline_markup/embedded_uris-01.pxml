@@ -1,0 +1,4 @@
+<document source="<string>">
+    <paragraph>
+        <reference name="anonymous reference" refuri="http://example.com">
+            anonymous reference

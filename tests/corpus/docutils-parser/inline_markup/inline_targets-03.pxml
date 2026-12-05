@@ -1,0 +1,17 @@
+<document source="<string>">
+    <paragraph>
+        <target ids="target1" names="'target1'">
+            'target1'
+         with quotes, 
+        <target ids="target2" names=""target2"">
+            "target2"
+         with quotes,
+        <target ids="target3" names="‘target3’">
+            ‘target3’
+         with quotes, 
+        <target ids="target4" names="“target4”">
+            “target4”
+         with quotes,
+        <target ids="target5" names="«target5»">
+            «target5»
+         with quotes

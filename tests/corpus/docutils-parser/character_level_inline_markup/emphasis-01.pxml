@@ -1,0 +1,10 @@
+<document source="<string>">
+    <paragraph>
+        Emphasized asterisk: 
+        <emphasis>
+            *
+    <paragraph>
+        Emphasized double asterisk: 
+        <emphasis>
+            **
+         (requires two escape chars).

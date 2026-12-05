@@ -1,0 +1,30 @@
+<document source="<string>">
+    <paragraph>
+        Complex spanning pattern (no edge knows all rows/cols):
+    <table>
+        <tgroup cols="3">
+            <colspec colwidth="8">
+            <colspec colwidth="14">
+            <colspec colwidth="6">
+            <tbody>
+                <row>
+                    <entry morerows="1">
+                        <paragraph>
+                            北西・
+                            西セル
+                    <entry morecols="1">
+                        <paragraph>
+                            北・北東セル
+                <row>
+                    <entry>
+                        <paragraph>
+                            真ん中のセル
+                    <entry morerows="1">
+                        <paragraph>
+                            東・
+                            南東
+                            セル
+                <row>
+                    <entry morecols="1">
+                        <paragraph>
+                            南西・南セル

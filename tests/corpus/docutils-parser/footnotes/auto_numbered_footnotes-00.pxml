@@ -1,0 +1,18 @@
+<document source="<string>">
+    <paragraph>
+        <footnote_reference auto="1" ids="footnote-reference-1">
+         is the first auto-numbered footnote reference.
+        <footnote_reference auto="1" ids="footnote-reference-2">
+         is the second auto-numbered footnote reference.
+    <footnote auto="1" ids="footnote-1">
+        <paragraph>
+            Auto-numbered footnote 1.
+    <footnote auto="1" ids="footnote-2">
+        <paragraph>
+            Auto-numbered footnote 2.
+    <footnote auto="1" ids="footnote-3">
+        <paragraph>
+            Auto-numbered footnote 3.
+    <paragraph>
+        <footnote_reference auto="1" ids="footnote-reference-3">
+         is the third auto-numbered footnote reference.

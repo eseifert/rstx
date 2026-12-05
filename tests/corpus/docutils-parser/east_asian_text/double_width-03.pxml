@@ -1,0 +1,21 @@
+<document source="<string>">
+    <table>
+        <tgroup cols="2">
+            <colspec colwidth="9">
+            <colspec colwidth="9">
+            <tbody>
+                <row>
+                    <entry>
+                        <paragraph>
+                            ダイ1ラン
+                    <entry>
+                        <paragraph>
+                            ダイ2ラン
+    <system_message level="3" line="6" source="<string>" type="ERROR">
+        <paragraph>
+            Malformed table.
+            Text in column margin in table line 2.
+        <literal_block xml:space="preserve">
+            ========  =========
+            ダイ1ラン ダイ2ラン
+            ========  =========

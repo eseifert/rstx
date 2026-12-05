@@ -1,0 +1,48 @@
+<document source="<string>">
+    <section ids="sec1" names="sec1">
+        <title>
+            sec1
+        <section ids="sec1-1" names="sec1.1">
+            <title>
+                sec1.1
+            <system_message level="1" line="5" source="<string>" type="INFO">
+                <paragraph>
+                    No directive entry for "nested" in module "docutils.parsers.rst.languages.en".
+                    Trying "nested" as canonical directive name.
+            <system_message level="3" line="5" source="<string>" type="ERROR">
+                <paragraph>
+                    Unknown directive type "nested".
+                <literal_block xml:space="preserve">
+                    .. nested::
+                    
+                      nested1.1.1
+                      ***********
+                      nested1.1.1.1
+                      ~~~~~~~~~~~~~
+    <section ids="sec2" names="sec2">
+        <title>
+            sec2
+        <system_message level="1" line="14" source="<string>" type="INFO">
+            <paragraph>
+                No directive entry for "nested" in module "docutils.parsers.rst.languages.en".
+                Trying "nested" as canonical directive name.
+        <system_message level="3" line="14" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown directive type "nested".
+            <literal_block xml:space="preserve">
+                .. nested::
+                
+                  skipping2.1
+                  ***********
+                  nested2.1
+                  ---------
+                  nested2.2
+                  ---------
+                  inaccessible2
+                  =============
+        <section ids="sec2-2" names="sec2.2">
+            <title>
+                sec2.2
+            <section ids="skipping2-2-1" names="skipping2.2.1">
+                <title>
+                    skipping2.2.1

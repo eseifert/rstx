@@ -1,0 +1,7 @@
+<document source="<string>">
+    <bullet_list bullet="+">
+        <list_item>
+            <paragraph>
+                bullet
+            <comment xml:space="preserve">
+                trailing comment
