@@ -134,6 +134,10 @@ pub(crate) struct Registry {
     id_counter: HashMap<String, u32>,
     /// Elements docutils marks as `referenced`.
     referenced: HashSet<NodeId>,
+    /// docutils' `substitution_defs`: the last definition of each name.
+    substitution_defs: HashMap<String, NodeId>,
+    /// docutils' `substitution_names`: normalised name to name.
+    substitution_names: HashMap<String, String>,
 }
 
 impl Document {
@@ -340,6 +344,25 @@ impl Document {
         {
             self.append_child(parent, msg);
         }
+    }
+
+    /// docutils' `note_substitution_def`: registers substitution definition
+    /// `node` named `name`; an earlier definition of the name loses it,
+    /// with an error appended to `msgnode`.
+    pub(crate) fn note_substitution_def(&mut self, node: NodeId, name: &str, msgnode: NodeId) {
+        let name = whitespace_normalize_name(name);
+        if let Some(&old) = self.names().substitution_defs.get(&name) {
+            let msg = format!("Duplicate substitution definition name: \"{name}\".");
+            let line = self.source_line_of(node);
+            if let Some(msg) = self.system_message(Level::Error, &msg, line, self.span_of(node)) {
+                self.append_child(msgnode, msg);
+            }
+            self.dupname(old, &name);
+        }
+        let reg = self.names_mut();
+        reg.substitution_defs.insert(name.clone(), node);
+        reg.substitution_names
+            .insert(fully_normalize_name(&name), name);
     }
 
     /// docutils' `dupname`: moves `name` from `names` to `dupnames`.

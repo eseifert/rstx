@@ -2,7 +2,6 @@
 # The harness fails if a listed fixture starts passing, so keep this list honest.
 # `RSTX_BLESS=1 cargo test -p rstx --test conformance` rewrites it.
 definition_lists/definition_lists-10
-inline_markup/substitution_references-06
 interpreted/code_parsing-00
 interpreted/code_parsing-01
 interpreted/code_parsing-02
@@ -16,8 +15,6 @@ substitutions/substitution_definitions-03
 substitutions/substitution_definitions-04
 substitutions/substitution_definitions-05
 substitutions/substitution_definitions-06
-substitutions/substitution_definitions-07
 substitutions/substitution_definitions-08
 substitutions/substitution_definitions-09
 substitutions/substitution_definitions-10
-substitutions/substitution_definitions-11

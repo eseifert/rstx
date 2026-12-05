@@ -12,9 +12,10 @@
 
 mod admonitions;
 mod body;
+mod misc;
 mod options;
 
-use super::explicit::Construct;
+use super::explicit::{After, Construct};
 use super::{Block, Indented, Machine, Parser, State, join_lines, lines_span, patterns};
 use crate::diagnostics::Level;
 use crate::lines::{Line, py_strip};
@@ -52,6 +53,9 @@ pub(super) struct Call {
     /// The whole directive's source text.
     pub(super) block_text: String,
     pub(super) span: Span,
+    /// The name of the substitution definition the directive is embedded
+    /// in (docutils: the state is `SubstitutionDef`).
+    pub(super) substitution: Option<String>,
 }
 
 /// The `class` and `name` options most directives have.
@@ -90,6 +94,14 @@ pub(super) enum Run {
         content: Block,
         offset: isize,
     },
+    /// A nested parse of `content` into `node`, whose result `after` turns
+    /// into the directive's nodes.
+    Deferred {
+        node: NodeId,
+        content: Block,
+        offset: isize,
+        after: After,
+    },
 }
 
 /// docutils' `DirectiveError`: a message of the given level, reported with
@@ -117,6 +129,7 @@ pub(super) enum Kind {
     Admonition(NodeKind),
     /// The generic `admonition`.
     GenericAdmonition,
+    Replace,
     Rubric,
 }
 
@@ -136,6 +149,7 @@ impl Kind {
             "tip" => admonition(NodeKind::Tip),
             "warning" => admonition(NodeKind::Warning),
             "admonition" => Some(Kind::GenericAdmonition),
+            "replace" => Some(Kind::Replace),
             "rubric" => Some(Kind::Rubric),
             _ => None,
         }
@@ -145,6 +159,7 @@ impl Kind {
         match self {
             Kind::Admonition(_) => &admonitions::ADMONITION,
             Kind::GenericAdmonition => &admonitions::GENERIC_ADMONITION,
+            Kind::Replace => &misc::REPLACE,
             Kind::Rubric => &body::RUBRIC,
         }
     }
@@ -232,14 +247,32 @@ pub(super) fn directive_start(line: &str) -> Option<(&str, usize)> {
     Some((name, end))
 }
 
+/// `SubstitutionDef`'s `embedded_directive` pattern, `(simplename)::( +|$)`:
+/// the directive name and the end of the match, in characters.
+pub(super) fn embedded_directive(line: &str) -> Option<(&str, usize)> {
+    let name = line.get(..simplename(line))?;
+    if name.is_empty() {
+        return None;
+    }
+    let after = line.get(name.len()..)?.strip_prefix("::")?;
+    let spaces = after.bytes().take_while(|&b| b == b' ').count();
+    if spaces == 0 && !after.is_empty() {
+        return None;
+    }
+    Some((name, crate::lines::char_len(name) + 2 + spaces))
+}
+
 impl<'s> Parser<'s, '_> {
     /// `Body.directive`: looks the directive up, then runs it; `end` is the
-    /// end of the directive marker in characters.
+    /// end of the directive marker in characters. `substitution` is the name
+    /// of the substitution definition the directive is embedded in, which
+    /// is also the preset of an `alt` option.
     pub(super) fn directive(
         &mut self,
         m: &mut Machine<'s>,
         type_name: &str,
         end: usize,
+        substitution: Option<String>,
     ) -> Construct<'s> {
         // `directives.directive()`
         let normname = type_name.to_lowercase();
@@ -258,7 +291,7 @@ impl<'s> Parser<'s, '_> {
             }
         }
         match Kind::from_canonical(canonical.unwrap_or(&normname)) {
-            Some(kind) => self.run_directive(m, kind, type_name, end),
+            Some(kind) => self.run_directive(m, kind, type_name, end, substitution),
             None => self.unknown_directive(m, type_name),
         }
     }
@@ -291,6 +324,7 @@ impl<'s> Parser<'s, '_> {
         kind: Kind,
         type_name: &str,
         end: usize,
+        substitution: Option<String>,
     ) -> Construct<'s> {
         let lineno = m.abs_line_number();
         let initial = usize::try_from(m.line_offset).unwrap_or(0);
@@ -304,7 +338,11 @@ impl<'s> Parser<'s, '_> {
         let source = self.lines(m.input).get(initial..last).unwrap_or_default();
         let block_text = join_lines(source);
         let span = lines_span(source);
-        let parsed = self.parse_directive_block(m, indented, line_offset, kind.spec());
+        let presets: Vec<(&'static str, OptValue)> = substitution
+            .iter()
+            .map(|name| ("alt", OptValue::Str(name.clone())))
+            .collect();
+        let parsed = self.parse_directive_block(m, indented, line_offset, kind.spec(), presets);
         let (arguments, options, content, content_offset) = match parsed {
             Ok(parts) => parts,
             Err(detail) => {
@@ -325,6 +363,7 @@ impl<'s> Parser<'s, '_> {
             lineno,
             block_text,
             span,
+            substitution,
         };
         let blank_finish = blank_finish || self.is_next_line_blank(m);
         match self.run_kind(m, kind, &call) {
@@ -337,6 +376,15 @@ impl<'s> Parser<'s, '_> {
             }) => {
                 let child = Machine::nested(content, offset, node, State::Body);
                 Construct::Nested(nodes, child, blank_finish)
+            }
+            Ok(Run::Deferred {
+                node,
+                content,
+                offset,
+                after,
+            }) => {
+                let child = Machine::nested(content, offset, node, State::Body);
+                Construct::Deferred(child, after, blank_finish)
             }
             Err(error) => {
                 let line = Some(lineno);
@@ -359,6 +407,7 @@ impl<'s> Parser<'s, '_> {
         match kind {
             Kind::Admonition(node) => self.admonition(m, call, node),
             Kind::GenericAdmonition => self.admonition(m, call, NodeKind::Admonition),
+            Kind::Replace => self.replace(call),
             Kind::Rubric => Ok(self.rubric(m, call)),
         }
     }
@@ -372,6 +421,7 @@ impl<'s> Parser<'s, '_> {
         indented: Block,
         mut line_offset: isize,
         spec: &Spec,
+        presets: Vec<(&'static str, OptValue)>,
     ) -> Result<(Vec<String>, Vec<(&'static str, OptValue)>, Block, isize), String> {
         let mut indented = indented;
         if self.lines(indented).first().is_some_and(Line::is_blank) {
@@ -406,6 +456,7 @@ impl<'s> Parser<'s, '_> {
         let mut options = Vec::new();
         if has_options {
             // `parse_directive_options`
+            options = presets;
             let fields = self
                 .lines(arg_block)
                 .iter()
@@ -413,7 +464,10 @@ impl<'s> Parser<'s, '_> {
             if let Some(i) = fields {
                 let opt_block = arg_block.slice(i, arg_block.len());
                 arg_block = arg_block.slice(0, i);
-                options = self.parse_extension_options(m, opt_block, spec)?;
+                for (name, value) in self.parse_extension_options(m, opt_block, spec)? {
+                    options.retain(|(n, _)| *n != name);
+                    options.push((name, value));
+                }
             }
         }
         if !arg_block.is_empty() && !takes_arguments {

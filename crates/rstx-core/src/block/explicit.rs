@@ -22,6 +22,31 @@ pub(super) enum Construct<'s> {
     /// Nodes for the parent, and a nested parse (into one of them, usually)
     /// that has to run before the next construct.
     Nested(Vec<NodeId>, Box<Machine<'s>>, bool),
+    /// A nested parse whose result becomes the construct's nodes afterwards.
+    Deferred(Box<Machine<'s>>, After, bool),
+}
+
+/// What turns the result of a deferred nested parse into nodes.
+pub(super) enum After {
+    /// A substitution definition (`Body.substitution_def`).
+    SubstitutionDef(Box<super::substitutions::Pending>),
+    /// The `replace` directive.
+    Replace {
+        element: NodeId,
+        name: String,
+        lineno: isize,
+    },
+}
+
+/// Where an explicit construct is parsed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Ctx {
+    /// In an explicit markup block: `first` is set for its first construct
+    /// (in state `Body`), which starts the `Explicit` list.
+    Explicit { first: bool },
+    /// A directive embedded in a substitution definition
+    /// (`SubstitutionDef.embedded_directive`).
+    Embedded,
 }
 
 impl<'s> Parser<'s, '_> {
@@ -33,63 +58,92 @@ impl<'s> Parser<'s, '_> {
         line: &Line<'s>,
     ) -> Outcome<'s> {
         let construct = self.explicit_construct(m, line);
-        self.explicit_finish(m, construct, true)
+        self.explicit_finish(m, construct, Ctx::Explicit { first: true })
     }
 
     /// `Explicit.explicit_markup`: a further construct of the block.
     pub(super) fn explicit_next(&mut self, m: &mut Machine<'s>, line: &Line<'s>) -> Outcome<'s> {
         let construct = self.explicit_construct(m, line);
-        self.explicit_finish(m, construct, false)
+        self.explicit_finish(m, construct, Ctx::Explicit { first: false })
     }
 
-    /// Appends a construct's nodes to `m`'s node and continues; `first` is
-    /// set for the construct that starts the block (in state `Body`).
-    fn explicit_finish(
+    /// Appends a construct's nodes to `m`'s node and continues.
+    pub(super) fn explicit_finish(
         &mut self,
         m: &mut Machine<'s>,
         construct: Construct<'s>,
-        first: bool,
+        ctx: Ctx,
     ) -> Outcome<'s> {
         match construct {
             Construct::Done(nodes, blank_finish) => {
                 for id in nodes {
                     self.doc.append_child(m.node, id);
                 }
-                Self::explicit_continue(m, blank_finish, first)
+                Self::construct_done(m, blank_finish, ctx)
             }
             Construct::Nested(nodes, child, blank_finish) => {
                 for id in nodes {
                     self.doc.append_child(m.node, id);
                 }
-                Outcome::Push(
-                    child,
-                    Resume::Explicit {
-                        blank_finish,
-                        first,
-                    },
-                )
+                Outcome::Push(child, Resume::Explicit { blank_finish, ctx })
+            }
+            Construct::Deferred(child, after, blank_finish) => {
+                Outcome::Push(child, Resume::Deferred(Box::new(after), blank_finish, ctx))
             }
         }
     }
 
-    /// What follows a parsed construct: `Body.explicit_list` after the first
-    /// one, the next line in state `Explicit` after the others.
-    pub(super) fn explicit_continue(
+    /// Continues after a deferred nested parse: turns its result into nodes.
+    pub(super) fn explicit_deferred(
+        &mut self,
         m: &mut Machine<'s>,
+        after: After,
         blank_finish: bool,
-        first: bool,
+        child_blank_finish: bool,
+        ctx: Ctx,
     ) -> Outcome<'s> {
-        if first {
-            let child = m.nested_list(m.node, State::Explicit, blank_finish);
-            Outcome::Push(
-                child,
-                Resume::ListRest {
-                    name: "Explicit markup",
-                },
-            )
-        } else {
-            m.blank_finish = blank_finish;
-            Outcome::Next(m.state)
+        let (nodes, blank_finish) = match after {
+            After::SubstitutionDef(pending) => (
+                self.finish_substitution_def(m, &pending),
+                child_blank_finish,
+            ),
+            After::Replace {
+                element,
+                name,
+                lineno,
+            } => (self.finish_replace(m, element, &name, lineno), blank_finish),
+        };
+        for id in nodes {
+            self.doc.append_child(m.node, id);
+        }
+        Self::construct_done(m, blank_finish, ctx)
+    }
+
+    /// What follows a parsed construct: `Body.explicit_list` after the first
+    /// one of a block, the next line in state `Explicit` after the others,
+    /// and the end of the `SubstitutionDef` machine after an embedded
+    /// directive.
+    pub(super) fn construct_done(m: &mut Machine<'s>, blank_finish: bool, ctx: Ctx) -> Outcome<'s> {
+        match ctx {
+            Ctx::Explicit { first: true } => {
+                let child = m.nested_list(m.node, State::Explicit, blank_finish);
+                Outcome::Push(
+                    child,
+                    Resume::ListRest {
+                        name: "Explicit markup",
+                    },
+                )
+            }
+            Ctx::Explicit { first: false } => {
+                m.blank_finish = blank_finish;
+                Outcome::Next(m.state)
+            }
+            Ctx::Embedded => {
+                if !m.at_eof() {
+                    m.blank_finish = blank_finish;
+                }
+                Outcome::Eof
+            }
         }
     }
 
@@ -113,8 +167,14 @@ impl<'s> Parser<'s, '_> {
             // the machine is on now.
             let msg = "malformed hyperlink target.";
             errors.extend(self.report(m, Level::Warning, msg, Some(m.abs_line_number())));
+        } else if let Some(end) = substitution_start(&line.text) {
+            if let Some(construct) = self.substitution_def(m, line, end) {
+                return construct;
+            }
+            let msg = "malformed substitution definition.";
+            errors.extend(self.report(m, Level::Warning, msg, Some(m.abs_line_number())));
         } else if let Some((name, end)) = super::directives::directive_start(&line.text) {
-            return self.directive(m, name, end);
+            return self.directive(m, name, end, None);
         }
         let (mut nodes, blank_finish) = self.comment(m, line, marker_end);
         nodes.extend(errors);
@@ -132,7 +192,7 @@ impl<'s> Parser<'s, '_> {
         let end = anonymous(&line.text).unwrap_or(2);
         let (target, blank_finish) = self.anonymous_target(m, line, end);
         let construct = Construct::Done(target.into_iter().collect(), blank_finish);
-        self.explicit_finish(m, construct, first)
+        self.explicit_finish(m, construct, Ctx::Explicit { first })
     }
 
     /// `Body.footnote`: a manually numbered (`[1]`), auto-numbered (`[#]`,
@@ -286,6 +346,14 @@ pub(super) fn anonymous(line: &str) -> Option<usize> {
 fn hyperlink_target_start(line: &str) -> Option<usize> {
     let (rest, start) = after_marker(line)?;
     let name = rest.strip_prefix('_')?;
+    (!name.is_empty() && !name.starts_with(' ')).then_some(start + 1)
+}
+
+/// docutils' substitution definition pattern, `\.\.[ ]+\|(?![ ]|$)`: the
+/// end of the match, in characters.
+fn substitution_start(line: &str) -> Option<usize> {
+    let (rest, start) = after_marker(line)?;
+    let name = rest.strip_prefix('|')?;
     (!name.is_empty() && !name.starts_with(' ')).then_some(start + 1)
 }
 

@@ -22,6 +22,7 @@ mod explicit;
 mod lists;
 mod patterns;
 mod section;
+mod substitutions;
 mod tableparser;
 mod tables;
 mod targets;
@@ -91,15 +92,18 @@ enum State {
     Line,
     /// Second and subsequent constructs of an explicit markup block.
     Explicit,
+    /// The contents of a substitution definition: an embedded directive or
+    /// text.
+    SubstitutionDef,
 }
 
 impl State {
     /// The transitions tried, in order, for a line in this state.
     fn transitions(self, quote_seen: bool) -> &'static [Trans] {
         use Trans::{
-            Anonymous, Blank, Bullet, Doctest, Enumerator, ExplicitMarkup, FieldMarker,
-            GridTableTop, Indent, InitialQuoted, Line, LineBlock, OptionMarker, Quoted,
-            SimpleTableTop, Text, Underline,
+            Anonymous, Blank, Bullet, Doctest, EmbeddedDirective, Enumerator, ExplicitMarkup,
+            FieldMarker, GridTableTop, Indent, InitialQuoted, Line, LineBlock, OptionMarker,
+            Quoted, SimpleTableTop, Text, Underline,
         };
         match self {
             State::Body
@@ -126,6 +130,7 @@ impl State {
                 Text,
             ],
             State::Text | State::Definition | State::Line => &[Blank, Indent, Underline, Text],
+            State::SubstitutionDef => &[EmbeddedDirective, Text],
             State::QuotedLiteralBlock if quote_seen => &[Quoted, Blank, Indent, Text],
             State::QuotedLiteralBlock => &[Blank, Indent, InitialQuoted, Text],
         }
@@ -151,6 +156,8 @@ enum Trans {
     ExplicitMarkup,
     /// `__`: an anonymous hyperlink target.
     Anonymous,
+    /// `name::`: a directive in a substitution definition.
+    EmbeddedDirective,
     /// Section title overline or transition marker (Body states).
     Line,
     /// Section title underline (Text states); the same pattern as `Line`.
@@ -203,9 +210,13 @@ enum Resume<'s> {
     ListItem { blank_finish: bool, next: State },
     /// After the further lines of a line block.
     LineBlockRest { block: NodeId, lineno: isize },
-    /// After the nested parse of an explicit construct's content; `first`
-    /// is set for the construct that starts the block.
-    Explicit { blank_finish: bool, first: bool },
+    /// After the nested parse of an explicit construct's content.
+    Explicit {
+        blank_finish: bool,
+        ctx: explicit::Ctx,
+    },
+    /// After a deferred nested parse of an explicit construct.
+    Deferred(Box<explicit::After>, bool, explicit::Ctx),
     /// After the nested parse of a table cell's content.
     TableCells(tables::PendingCells),
 }
@@ -339,6 +350,11 @@ impl Machine<'_> {
 
     fn abs_line_number(&self) -> isize {
         self.abs_line_offset() + 1
+    }
+
+    /// docutils' `at_eof`: whether the current line is the last one.
+    fn at_eof(&self) -> bool {
+        self.line_offset >= self.input.len().cast_signed() - 1
     }
 }
 
@@ -502,6 +518,14 @@ impl<'s> Parser<'s, '_> {
             (S::Body, Trans::SimpleTableTop) => self.table_top(m, false),
             (S::Body, Trans::ExplicitMarkup) => self.body_explicit_markup(m, line),
             (S::Explicit, Trans::ExplicitMarkup) => self.explicit_next(m, line),
+            (S::SubstitutionDef, Trans::EmbeddedDirective) => self.embedded_directive(m, line),
+            (S::SubstitutionDef, _) => {
+                // `SubstitutionDef.text`
+                if !m.at_eof() {
+                    m.blank_finish = self.is_next_line_blank(m);
+                }
+                Outcome::Eof
+            }
             (S::Body, Trans::Anonymous) => self.anonymous(m, line, true),
             (S::Explicit, Trans::Anonymous) => self.anonymous(m, line, false),
             (S::DefinitionList, Trans::Text) => {
@@ -558,7 +582,8 @@ impl<'s> Parser<'s, '_> {
             | State::FieldList
             | State::OptionList
             | State::LineBlock
-            | State::Explicit => Outcome::Next(m.state),
+            | State::Explicit
+            | State::SubstitutionDef => Outcome::Next(m.state),
         }
     }
 
@@ -607,10 +632,10 @@ impl<'s> Parser<'s, '_> {
                 m.goto_line(child.abs_line_offset);
                 self.finish_line_block(m, block, lineno, child.blank_finish)
             }
-            Resume::Explicit {
-                blank_finish,
-                first,
-            } => Self::explicit_continue(m, blank_finish, first),
+            Resume::Explicit { blank_finish, ctx } => Self::construct_done(m, blank_finish, ctx),
+            Resume::Deferred(after, blank_finish, ctx) => {
+                self.explicit_deferred(m, *after, blank_finish, child.blank_finish, ctx)
+            }
             Resume::TableCells(pending) => self.next_cell(m, pending),
         }
     }
@@ -892,6 +917,7 @@ fn matches(t: Trans, line: &str, quote: Option<char>) -> bool {
         Trans::SimpleTableTop => tables::is_simple_top(line),
         Trans::ExplicitMarkup => explicit::explicit_markup(line).is_some(),
         Trans::Anonymous => explicit::anonymous(line).is_some(),
+        Trans::EmbeddedDirective => directives::embedded_directive(line).is_some(),
         Trans::Line | Trans::Underline => is_line_marker(line),
         Trans::Text => true,
         Trans::InitialQuoted => line.chars().next().is_some_and(is_nonalphanum7bit),

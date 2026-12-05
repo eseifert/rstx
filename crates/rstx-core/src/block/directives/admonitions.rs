@@ -37,7 +37,7 @@ impl<'s> Parser<'s, '_> {
         let Some(node) = self.doc.new_node(kind, call.span) else {
             return Ok(Run::Done(Vec::new()));
         };
-        self.set_classes(node, call);
+        self.set_option_attrs(node, call);
         self.add_name(m, node, call);
         let line = self.source_line(m, Some(call.lineno));
         self.doc.set_line(node, line);

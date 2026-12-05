@@ -105,6 +105,32 @@ macro_rules! node_kinds {
                 )
             }
 
+            /// Whether docutils' node class is an `Inline` element.
+            pub(crate) fn is_inline(self) -> bool {
+                matches!(
+                    self,
+                    NodeKind::Abbreviation
+                        | NodeKind::Acronym
+                        | NodeKind::CitationReference
+                        | NodeKind::Emphasis
+                        | NodeKind::FootnoteReference
+                        | NodeKind::Generated
+                        | NodeKind::Image
+                        | NodeKind::Inline
+                        | NodeKind::Literal
+                        | NodeKind::Math
+                        | NodeKind::Problematic
+                        | NodeKind::Raw
+                        | NodeKind::Reference
+                        | NodeKind::Strong
+                        | NodeKind::Subscript
+                        | NodeKind::SubstitutionReference
+                        | NodeKind::Superscript
+                        | NodeKind::Target
+                        | NodeKind::TitleReference
+                )
+            }
+
             /// Every kind, in ABI order.
             pub const ALL: &'static [NodeKind] = &[$(NodeKind::$variant,)*];
 
@@ -388,6 +414,21 @@ impl Document {
             doc: self,
             next: self.get(id).and_then(Node::first_child),
         }
+    }
+
+    /// The descendants of `id` in document order (depth first, `id`
+    /// itself excluded).
+    pub(crate) fn descendants(&self, id: NodeId) -> Vec<NodeId> {
+        let mut out = Vec::new();
+        let mut stack: Vec<NodeId> = self.children(id).collect();
+        stack.reverse();
+        while let Some(node) = stack.pop() {
+            out.push(node);
+            let start = stack.len();
+            stack.extend(self.children(node));
+            stack.get_mut(start..).unwrap_or_default().reverse();
+        }
+        out
     }
 
     /// The diagnostics collected while parsing, in source order.

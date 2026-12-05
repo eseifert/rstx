@@ -24,7 +24,7 @@ impl<'s> Parser<'s, '_> {
         };
         let line = self.source_line(m, Some(call.lineno));
         let messages = self.inline_text(m, rubric, text, call.span, line);
-        self.set_classes(rubric, call);
+        self.set_option_attrs(rubric, call);
         self.doc.set_line(rubric, line);
         self.add_name(m, rubric, call);
         let mut nodes = vec![rubric];
@@ -32,12 +32,22 @@ impl<'s> Parser<'s, '_> {
         Run::Done(nodes)
     }
 
-    /// Sets the `classes` of `node` from the `class` option (docutils'
-    /// `normalize_options` and the node constructor).
-    pub(super) fn set_classes(&mut self, node: NodeId, call: &Call) {
-        if let Some(OptValue::List(classes)) = call.option("class") {
-            self.doc
-                .set_attr(node, "classes", AttrValue::List(classes.clone()));
+    /// Sets the options as attributes of `node`, like docutils' node
+    /// constructors with `**normalize_options(self.options)`: `class`
+    /// becomes `classes`, and `name` is left to `add_name`. (In a
+    /// substitution definition, this includes the `alt` preset.)
+    pub(super) fn set_option_attrs(&mut self, node: NodeId, call: &Call) {
+        for (name, value) in &call.options {
+            let (name, value) = match (*name, value) {
+                ("name", _) => continue,
+                ("class", value) => ("classes", value),
+                (name, value) => (name, value),
+            };
+            let value = match value {
+                OptValue::Str(s) => AttrValue::Str(s.clone()),
+                OptValue::List(l) => AttrValue::List(l.clone()),
+            };
+            self.doc.set_attr(node, name, value);
         }
     }
 }
