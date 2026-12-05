@@ -22,6 +22,8 @@ mod explicit;
 mod lists;
 mod patterns;
 mod section;
+mod tableparser;
+mod tables;
 mod targets;
 mod text;
 
@@ -95,8 +97,9 @@ impl State {
     /// The transitions tried, in order, for a line in this state.
     fn transitions(self, quote_seen: bool) -> &'static [Trans] {
         use Trans::{
-            Anonymous, Blank, Bullet, Doctest, Enumerator, ExplicitMarkup, FieldMarker, Indent,
-            InitialQuoted, Line, LineBlock, OptionMarker, Quoted, Text, Underline,
+            Anonymous, Blank, Bullet, Doctest, Enumerator, ExplicitMarkup, FieldMarker,
+            GridTableTop, Indent, InitialQuoted, Line, LineBlock, OptionMarker, Quoted,
+            SimpleTableTop, Text, Underline,
         };
         match self {
             State::Body
@@ -115,6 +118,8 @@ impl State {
                 OptionMarker,
                 Doctest,
                 LineBlock,
+                GridTableTop,
+                SimpleTableTop,
                 ExplicitMarkup,
                 Anonymous,
                 Line,
@@ -138,6 +143,10 @@ enum Trans {
     OptionMarker,
     Doctest,
     LineBlock,
+    /// The top border of a grid table.
+    GridTableTop,
+    /// The top border of a simple table.
+    SimpleTableTop,
     /// `..`: the start of an explicit markup construct.
     ExplicitMarkup,
     /// `__`: an anonymous hyperlink target.
@@ -197,6 +206,8 @@ enum Resume<'s> {
     /// After the nested parse of an explicit construct's content; `first`
     /// is set for the construct that starts the block.
     Explicit { blank_finish: bool, first: bool },
+    /// After the nested parse of a table cell's content.
+    TableCells(tables::PendingCells),
 }
 
 /// What a finished machine reports to its parent.
@@ -487,6 +498,8 @@ impl<'s> Parser<'s, '_> {
             (S::FieldList, Trans::FieldMarker) => self.field_list_item(m, line),
             (S::OptionList, Trans::OptionMarker) => self.option_list_next(m, line),
             (S::LineBlock, Trans::LineBlock) => self.line_block_next(m, line),
+            (S::Body, Trans::GridTableTop) => self.table_top(m, true),
+            (S::Body, Trans::SimpleTableTop) => self.table_top(m, false),
             (S::Body, Trans::ExplicitMarkup) => self.body_explicit_markup(m, line),
             (S::Explicit, Trans::ExplicitMarkup) => self.explicit_next(m, line),
             (S::Body, Trans::Anonymous) => self.anonymous(m, line, true),
@@ -598,6 +611,7 @@ impl<'s> Parser<'s, '_> {
                 blank_finish,
                 first,
             } => Self::explicit_continue(m, blank_finish, first),
+            Resume::TableCells(pending) => self.next_cell(m, pending),
         }
     }
 
@@ -874,6 +888,8 @@ fn matches(t: Trans, line: &str, quote: Option<char>) -> bool {
         Trans::OptionMarker => patterns::option_marker(line).is_some(),
         Trans::Doctest => patterns::doctest(line),
         Trans::LineBlock => patterns::line_block(line).is_some(),
+        Trans::GridTableTop => tables::is_grid_border(&line.chars().collect::<Vec<_>>()),
+        Trans::SimpleTableTop => tables::is_simple_top(line),
         Trans::ExplicitMarkup => explicit::explicit_markup(line).is_some(),
         Trans::Anonymous => explicit::anonymous(line).is_some(),
         Trans::Line | Trans::Underline => is_line_marker(line),
