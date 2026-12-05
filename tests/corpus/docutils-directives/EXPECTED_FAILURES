@@ -1,23 +1,7 @@
 # Fixtures rstx does not pass yet, one name per line (without .rst).
 # The harness fails if a listed fixture starts passing, so keep this list honest.
 # `RSTX_BLESS=1 cargo test -p rstx --test conformance` rewrites it.
-admonitions/admonitions-00
-admonitions/admonitions-01
 admonitions/admonitions-02
-admonitions/admonitions-03
-admonitions/admonitions-04
-admonitions/admonitions-05
-admonitions/admonitions-06
-admonitions/admonitions-07
-admonitions_de/admonitions-00
-admonitions_de/admonitions-01
-admonitions_de/admonitions-02
-admonitions_de/admonitions-03
-admonitions_de/admonitions-04
-admonitions_de/admonitions-05
-admonitions_de/admonitions-06
-admonitions_de/admonitions-07
-admonitions_dummy_lang/admonitions-00
 class/class-00
 class/class-01
 class/class-02
@@ -170,10 +154,6 @@ role/role-10
 role/role-11
 role/role-12
 role/role-13
-rubrics/rubrics-00
-rubrics/rubrics-01
-rubrics/rubrics-02
-rubrics/rubrics-03
 sectnum/sectnum-00
 sectnum/sectnum-01
 sidebars/sidebars-00
@@ -253,4 +233,3 @@ topics/topics-11
 unicode/unicode-00
 unicode/unicode-01
 unicode/unicode-02
-unknown/unknown-00

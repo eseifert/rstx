@@ -19,8 +19,9 @@ pub(super) enum Construct<'s> {
     /// Finished nodes for the parent, and whether the construct ended with a
     /// blank line.
     Done(Vec<NodeId>, bool),
-    /// A node for the parent whose content still needs a nested parse.
-    Nested(NodeId, Box<Machine<'s>>, bool),
+    /// Nodes for the parent, and a nested parse (into one of them, usually)
+    /// that has to run before the next construct.
+    Nested(Vec<NodeId>, Box<Machine<'s>>, bool),
 }
 
 impl<'s> Parser<'s, '_> {
@@ -56,8 +57,10 @@ impl<'s> Parser<'s, '_> {
                 }
                 Self::explicit_continue(m, blank_finish, first)
             }
-            Construct::Nested(node, child, blank_finish) => {
-                self.doc.append_child(m.node, node);
+            Construct::Nested(nodes, child, blank_finish) => {
+                for id in nodes {
+                    self.doc.append_child(m.node, id);
+                }
                 Outcome::Push(
                     child,
                     Resume::Explicit {
@@ -110,6 +113,8 @@ impl<'s> Parser<'s, '_> {
             // the machine is on now.
             let msg = "malformed hyperlink target.";
             errors.extend(self.report(m, Level::Warning, msg, Some(m.abs_line_number())));
+        } else if let Some((name, end)) = super::directives::directive_start(&line.text) {
+            return self.directive(m, name, end);
         }
         let (mut nodes, blank_finish) = self.comment(m, line, marker_end);
         nodes.extend(errors);
@@ -227,7 +232,7 @@ impl<'s> Parser<'s, '_> {
             return Construct::Done(vec![node], blank_finish);
         }
         let child = Machine::nested(block, offset, node, State::Body);
-        Construct::Nested(node, child, blank_finish)
+        Construct::Nested(vec![node], child, blank_finish)
     }
 
     /// `Body.comment`: everything indented after the `..` marker.
@@ -237,10 +242,7 @@ impl<'s> Parser<'s, '_> {
         line: &Line<'s>,
         marker_end: usize,
     ) -> (Vec<NodeId>, bool) {
-        let next_blank = self
-            .lines(m.input)
-            .get(usize::try_from(m.line_offset + 1).unwrap_or(usize::MAX))
-            .is_none_or(Line::is_blank);
+        let next_blank = self.is_next_line_blank(m);
         let rest = line.text.chars().skip(marker_end).collect::<String>();
         if next_blank && py_strip(&rest).is_empty() {
             // An empty comment, which does not swallow an indented block that

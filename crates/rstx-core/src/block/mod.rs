@@ -17,6 +17,7 @@
 //! start of the document.
 
 mod body;
+mod directives;
 mod explicit;
 mod lists;
 mod patterns;
@@ -637,18 +638,28 @@ impl<'s> Parser<'s, '_> {
         block_indent: Option<usize>,
         first_indent: Option<usize>,
     ) -> (Block, usize, isize, bool) {
-        self.get_indented_with(m, until_blank, true, block_indent, first_indent)
+        let how = Indented {
+            until_blank,
+            block_indent,
+            first_indent,
+            ..Indented::default()
+        };
+        self.get_indented_with(m, how)
     }
 
-    /// [`Self::get_indented`] with docutils' `strip_indent` argument.
+    /// [`Self::get_indented`] with all of docutils' arguments.
     fn get_indented_with(
         &mut self,
         m: &mut Machine<'s>,
-        until_blank: bool,
-        strip_indent: bool,
-        block_indent: Option<usize>,
-        first_indent: Option<usize>,
+        how: Indented,
     ) -> (Block, usize, isize, bool) {
+        let Indented {
+            until_blank,
+            strip_indent,
+            strip_top,
+            block_indent,
+            first_indent,
+        } = how;
         let mut offset = m.abs_line_offset();
         let start = usize::try_from(m.line_offset).unwrap_or(0);
         let ind = crate::lines::get_indented(
@@ -664,9 +675,11 @@ impl<'s> Parser<'s, '_> {
             self.next_line(m, ind.lines.len().cast_signed() - 1);
         }
         let mut lines = ind.lines;
-        let skip = lines.iter().take_while(|l| l.is_blank()).count();
-        lines.drain(..skip);
-        offset += skip.cast_signed();
+        if strip_top {
+            let skip = lines.iter().take_while(|l| l.is_blank()).count();
+            lines.drain(..skip);
+            offset += skip.cast_signed();
+        }
         (self.add_buffer(lines), ind.indent, offset, ind.blank_finish)
     }
 
@@ -782,6 +795,33 @@ impl<'s> Parser<'s, '_> {
         line: Option<usize>,
     ) -> Vec<NodeId> {
         inline::parse(self.doc, parent, text, span, line)
+    }
+}
+
+/// The arguments of docutils' `get_indented` family of methods.
+#[derive(Debug, Clone, Copy)]
+struct Indented {
+    /// Stop at the first blank line.
+    until_blank: bool,
+    /// Remove the common indentation.
+    strip_indent: bool,
+    /// Remove leading blank lines.
+    strip_top: bool,
+    /// The known indentation of the block.
+    block_indent: Option<usize>,
+    /// The known indentation of the first line (`get_first_known_indented`).
+    first_indent: Option<usize>,
+}
+
+impl Default for Indented {
+    fn default() -> Self {
+        Indented {
+            until_blank: false,
+            strip_indent: true,
+            strip_top: true,
+            block_indent: None,
+            first_indent: None,
+        }
     }
 }
 

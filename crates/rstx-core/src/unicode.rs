@@ -4,7 +4,7 @@
 //! The parts of Python's `unicodedata` that docutils relies on, backed by
 //! tables generated from Python itself (`scripts/gen_unicode_tables.py`).
 
-use crate::unicode_tables::{ALNUM, ASCII_FOLD, COMBINING, WIDE};
+use crate::unicode_tables::{ALNUM, ASCII_FOLD, COMBINING, UNPRINTABLE, WIDE};
 
 /// The ASCII characters of `c`'s NFKD decomposition (Python:
 /// `normalize('NFKD', c).encode('ascii', 'ignore')`). ASCII characters map
@@ -52,6 +52,15 @@ pub(crate) fn is_alnum(c: char) -> bool {
         c.is_ascii_alphanumeric()
     } else {
         in_ranges(c, ALNUM)
+    }
+}
+
+/// Python's `str.isprintable()` for one character.
+pub(crate) fn is_printable(c: char) -> bool {
+    if c.is_ascii() {
+        !c.is_ascii_control()
+    } else {
+        !in_ranges(c, UNPRINTABLE)
     }
 }
 

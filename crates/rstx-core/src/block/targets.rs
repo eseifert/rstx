@@ -4,7 +4,7 @@
 //! Hyperlink targets: docutils' `Body.hyperlink_target` (`.. _name: uri`),
 //! `Body.anonymous_target` (`__ uri`) and the helpers they share.
 
-use super::{Machine, Parser, lines_span};
+use super::{Indented, Machine, Parser, lines_span};
 use crate::escape::{escape2null, split_escaped_whitespace, unescape};
 use crate::lines::{Line, py_isspace, py_strip};
 use crate::names::{fully_normalize_name, simplename, whitespace_normalize_name};
@@ -29,7 +29,13 @@ impl<'s> Parser<'s, '_> {
         end: usize,
     ) -> Option<(NodeId, bool)> {
         let lineno = m.abs_line_number();
-        let (block, _, _, blank_finish) = self.get_indented_with(m, true, false, None, Some(end));
+        let how = Indented {
+            until_blank: true,
+            strip_indent: false,
+            first_indent: Some(end),
+            ..Indented::default()
+        };
+        let (block, _, _, blank_finish) = self.get_indented_with(m, how);
         let span = Span::new(line.start, lines_span(self.lines(block)).end.max(line.end));
         let block: Vec<Vec<char>> = self
             .lines(block)
@@ -72,7 +78,12 @@ impl<'s> Parser<'s, '_> {
         end: usize,
     ) -> (Option<NodeId>, bool) {
         let lineno = m.abs_line_number();
-        let (block, _, _, blank_finish) = self.get_indented_with(m, true, true, None, Some(end));
+        let how = Indented {
+            until_blank: true,
+            first_indent: Some(end),
+            ..Indented::default()
+        };
+        let (block, _, _, blank_finish) = self.get_indented_with(m, how);
         let span = Span::new(line.start, lines_span(self.lines(block)).end.max(line.end));
         let lines: Vec<String> = self
             .lines(block)

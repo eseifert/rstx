@@ -24,6 +24,7 @@ mod escape;
 mod inline;
 mod lines;
 mod names;
+mod py;
 mod transforms;
 mod unicode;
 mod unicode_tables;

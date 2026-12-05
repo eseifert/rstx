@@ -1,0 +1,639 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! Directives: docutils' `Body.directive`, `run_directive` and
+//! `parse_directive_block`, and the standard directives.
+//!
+//! A directive's first line is `.. NAME::`; arguments, options (a field
+//! list) and content follow, indented. The block is split into these parts
+//! as docutils does, then the directive runs. A directive that needs a
+//! nested parse of its content returns [`Run::Nested`]; the parser runs the
+//! nested machine on its stack like any other nested parse.
+
+mod admonitions;
+mod body;
+mod options;
+
+use super::explicit::Construct;
+use super::{Block, Indented, Machine, Parser, State, join_lines, lines_span, patterns};
+use crate::diagnostics::Level;
+use crate::lines::{Line, py_strip};
+use crate::names::{fully_normalize_name, simplename};
+use crate::tree::{NodeId, NodeKind, Span};
+pub(super) use options::{Conv, OptValue};
+
+/// The attributes of a docutils `Directive` class that the parser reads.
+pub(super) struct Spec {
+    /// Number of required arguments.
+    pub(super) required: usize,
+    /// Number of optional arguments.
+    pub(super) optional: usize,
+    /// Whether the final argument may contain whitespace.
+    pub(super) final_whitespace: bool,
+    /// Known options and their conversion functions (`option_spec`).
+    pub(super) options: &'static [(&'static str, Conv)],
+    /// Whether content is allowed.
+    pub(super) content: bool,
+}
+
+/// The parsed parts of a directive, as docutils passes them to a
+/// `Directive` instance.
+pub(super) struct Call {
+    /// The directive name as written.
+    pub(super) name: String,
+    pub(super) arguments: Vec<String>,
+    /// Options in the order they were given.
+    pub(super) options: Vec<(&'static str, OptValue)>,
+    pub(super) content: Block,
+    /// Absolute line offset of the content.
+    pub(super) content_offset: isize,
+    /// Absolute line number of the directive's first line.
+    pub(super) lineno: isize,
+    /// The whole directive's source text.
+    pub(super) block_text: String,
+    pub(super) span: Span,
+}
+
+/// The `class` and `name` options most directives have.
+const CLASS_NAME: &[(&str, Conv)] = &[("class", Conv::Class), ("name", Conv::Unchanged)];
+
+impl Call {
+    /// `Directive.assert_has_content`.
+    pub(super) fn assert_has_content(&self) -> Result<(), DirectiveError> {
+        if self.content.is_empty() {
+            Err(DirectiveError::error(format!(
+                "Content block expected for the \"{}\" directive; none found.",
+                self.name
+            )))
+        } else {
+            Ok(())
+        }
+    }
+
+    /// The value of option `name`.
+    pub(super) fn option(&self, name: &str) -> Option<&OptValue> {
+        self.options
+            .iter()
+            .find_map(|(n, v)| (*n == name).then_some(v))
+    }
+}
+
+/// What running a directive produced.
+pub(super) enum Run {
+    /// Nodes for the parent.
+    Done(Vec<NodeId>),
+    /// Nodes for the parent, and a nested parse of `content` (at absolute
+    /// line offset `offset`) into `node` (docutils' `state.nested_parse`).
+    Nested {
+        nodes: Vec<NodeId>,
+        node: NodeId,
+        content: Block,
+        offset: isize,
+    },
+}
+
+/// docutils' `DirectiveError`: a message of the given level, reported with
+/// the directive's source.
+pub(super) struct DirectiveError {
+    level: Level,
+    message: String,
+}
+
+impl DirectiveError {
+    /// `Directive.error()`.
+    pub(super) fn error(message: String) -> Self {
+        DirectiveError {
+            level: Level::Error,
+            message,
+        }
+    }
+}
+
+/// The standard directives rstx implements.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Kind {
+    /// An admonition with a fixed title (`note`, `warning`, ...): the node
+    /// kind.
+    Admonition(NodeKind),
+    /// The generic `admonition`.
+    GenericAdmonition,
+    Rubric,
+}
+
+impl Kind {
+    /// The directive with the canonical name `name` (docutils'
+    /// `_directive_registry`).
+    fn from_canonical(name: &str) -> Option<Kind> {
+        let admonition = |kind| Some(Kind::Admonition(kind));
+        match name {
+            "attention" => admonition(NodeKind::Attention),
+            "caution" => admonition(NodeKind::Caution),
+            "danger" => admonition(NodeKind::Danger),
+            "error" => admonition(NodeKind::Error),
+            "hint" => admonition(NodeKind::Hint),
+            "important" => admonition(NodeKind::Important),
+            "note" => admonition(NodeKind::Note),
+            "tip" => admonition(NodeKind::Tip),
+            "warning" => admonition(NodeKind::Warning),
+            "admonition" => Some(Kind::GenericAdmonition),
+            "rubric" => Some(Kind::Rubric),
+            _ => None,
+        }
+    }
+
+    fn spec(self) -> &'static Spec {
+        match self {
+            Kind::Admonition(_) => &admonitions::ADMONITION,
+            Kind::GenericAdmonition => &admonitions::GENERIC_ADMONITION,
+            Kind::Rubric => &body::RUBRIC,
+        }
+    }
+}
+
+/// docutils' `languages.en.directives`: English directive names and the
+/// canonical names they stand for.
+const EN_DIRECTIVES: &[(&str, &str)] = &[
+    ("attention", "attention"),
+    ("caution", "caution"),
+    ("danger", "danger"),
+    ("error", "error"),
+    ("hint", "hint"),
+    ("important", "important"),
+    ("note", "note"),
+    ("tip", "tip"),
+    ("warning", "warning"),
+    ("admonition", "admonition"),
+    ("sidebar", "sidebar"),
+    ("topic", "topic"),
+    ("line-block", "line-block"),
+    ("parsed-literal", "parsed-literal"),
+    ("code", "code"),
+    ("code-block", "code"),
+    ("sourcecode", "code"),
+    ("math", "math"),
+    ("rubric", "rubric"),
+    ("epigraph", "epigraph"),
+    ("highlights", "highlights"),
+    ("pull-quote", "pull-quote"),
+    ("compound", "compound"),
+    ("container", "container"),
+    ("table", "table"),
+    ("csv-table", "csv-table"),
+    ("list-table", "list-table"),
+    ("meta", "meta"),
+    ("image", "image"),
+    ("figure", "figure"),
+    ("include", "include"),
+    ("raw", "raw"),
+    ("replace", "replace"),
+    ("unicode", "unicode"),
+    ("date", "date"),
+    ("class", "class"),
+    ("rst-class", "class"),
+    ("role", "role"),
+    ("default-role", "default-role"),
+    ("title", "title"),
+    ("contents", "contents"),
+    ("sectnum", "sectnum"),
+    ("section-numbering", "sectnum"),
+    ("header", "header"),
+    ("footer", "footer"),
+    ("target-notes", "target-notes"),
+    (
+        "restructuredtext-test-directive",
+        "restructuredtext-test-directive",
+    ),
+];
+
+/// docutils' directive pattern, `\.\.[ ]+(simplename)[ ]?::([ ]+|$)`: the
+/// directive name and the end of the match, in characters.
+pub(super) fn directive_start(line: &str) -> Option<(&str, usize)> {
+    let rest = line.strip_prefix("..")?;
+    let spaces = rest.bytes().take_while(|&b| b == b' ').count();
+    if spaces == 0 {
+        return None;
+    }
+    let rest = rest.get(spaces..)?;
+    let name = rest.get(..simplename(rest))?;
+    if name.is_empty() {
+        return None;
+    }
+    let after = rest.get(name.len()..)?;
+    let (after, space) = match after.strip_prefix(' ') {
+        Some(a) if a.starts_with("::") => (a, 1),
+        _ => (after, 0),
+    };
+    let after = after.strip_prefix("::")?;
+    let trailing = after.bytes().take_while(|&b| b == b' ').count();
+    if trailing == 0 && !after.is_empty() {
+        return None;
+    }
+    let end = 2 + spaces + crate::lines::char_len(name) + space + 2 + trailing;
+    Some((name, end))
+}
+
+impl<'s> Parser<'s, '_> {
+    /// `Body.directive`: looks the directive up, then runs it; `end` is the
+    /// end of the directive marker in characters.
+    pub(super) fn directive(
+        &mut self,
+        m: &mut Machine<'s>,
+        type_name: &str,
+        end: usize,
+    ) -> Construct<'s> {
+        // `directives.directive()`
+        let normname = type_name.to_lowercase();
+        let canonical = EN_DIRECTIVES
+            .iter()
+            .find_map(|&(name, canonical)| (name == normname).then_some(canonical));
+        if canonical.is_none() {
+            let msg = format!(
+                "No directive entry for \"{type_name}\" in module \
+                 \"docutils.parsers.rst.languages.en\".\n\
+                 Trying \"{type_name}\" as canonical directive name."
+            );
+            let line = self.current_line(m).map(usize::cast_signed);
+            if let Some(id) = self.report(m, Level::Info, &msg, line) {
+                self.doc.append_child(m.node, id);
+            }
+        }
+        match Kind::from_canonical(canonical.unwrap_or(&normname)) {
+            Some(kind) => self.run_directive(m, kind, type_name, end),
+            None => self.unknown_directive(m, type_name),
+        }
+    }
+
+    /// `Body.unknown_directive`: an error with the directive's text.
+    fn unknown_directive(&mut self, m: &mut Machine<'s>, type_name: &str) -> Construct<'s> {
+        let lineno = m.abs_line_number();
+        let how = Indented {
+            strip_indent: false,
+            first_indent: Some(0),
+            ..Indented::default()
+        };
+        let (block, _, _, blank_finish) = self.get_indented_with(m, how);
+        let lines = self.lines(block);
+        let text = join_lines(lines);
+        let span = lines_span(lines);
+        let msg = format!("Unknown directive type \"{type_name}\".");
+        let error = self.report(m, Level::Error, &msg, Some(lineno));
+        if let Some(id) = error {
+            self.append_literal_text(id, &text, span);
+        }
+        Construct::Done(error.into_iter().collect(), blank_finish)
+    }
+
+    /// `Body.run_directive`: parses the directive block and runs the
+    /// directive.
+    fn run_directive(
+        &mut self,
+        m: &mut Machine<'s>,
+        kind: Kind,
+        type_name: &str,
+        end: usize,
+    ) -> Construct<'s> {
+        let lineno = m.abs_line_number();
+        let initial = usize::try_from(m.line_offset).unwrap_or(0);
+        let how = Indented {
+            strip_top: false,
+            first_indent: Some(end),
+            ..Indented::default()
+        };
+        let (indented, _, line_offset, blank_finish) = self.get_indented_with(m, how);
+        let last = usize::try_from(m.line_offset + 1).unwrap_or(0);
+        let source = self.lines(m.input).get(initial..last).unwrap_or_default();
+        let block_text = join_lines(source);
+        let span = lines_span(source);
+        let parsed = self.parse_directive_block(m, indented, line_offset, kind.spec());
+        let (arguments, options, content, content_offset) = match parsed {
+            Ok(parts) => parts,
+            Err(detail) => {
+                let msg = format!("Error in \"{type_name}\" directive:\n{detail}.");
+                let error = self.report(m, Level::Error, &msg, Some(lineno));
+                if let Some(id) = error {
+                    self.append_literal_text(id, &block_text, span);
+                }
+                return Construct::Done(error.into_iter().collect(), blank_finish);
+            }
+        };
+        let call = Call {
+            name: type_name.to_owned(),
+            arguments,
+            options,
+            content,
+            content_offset,
+            lineno,
+            block_text,
+            span,
+        };
+        let blank_finish = blank_finish || self.is_next_line_blank(m);
+        match self.run_kind(m, kind, &call) {
+            Ok(Run::Done(nodes)) => Construct::Done(nodes, blank_finish),
+            Ok(Run::Nested {
+                nodes,
+                node,
+                content,
+                offset,
+            }) => {
+                let child = Machine::nested(content, offset, node, State::Body);
+                Construct::Nested(nodes, child, blank_finish)
+            }
+            Err(error) => {
+                let line = Some(lineno);
+                let msg = self.report(m, error.level, &error.message, line);
+                if let Some(id) = msg {
+                    self.append_literal_text(id, &call.block_text, call.span);
+                }
+                Construct::Done(msg.into_iter().collect(), blank_finish)
+            }
+        }
+    }
+
+    /// Runs the implementation of directive `kind`.
+    fn run_kind(
+        &mut self,
+        m: &Machine<'s>,
+        kind: Kind,
+        call: &Call,
+    ) -> Result<Run, DirectiveError> {
+        match kind {
+            Kind::Admonition(node) => self.admonition(m, call, node),
+            Kind::GenericAdmonition => self.admonition(m, call, NodeKind::Admonition),
+            Kind::Rubric => Ok(self.rubric(m, call)),
+        }
+    }
+
+    /// `Body.parse_directive_block`: splits `indented` into arguments,
+    /// options and content. `Err` is the detail of docutils' `MarkupError`.
+    #[allow(clippy::type_complexity)]
+    fn parse_directive_block(
+        &mut self,
+        m: &Machine<'s>,
+        indented: Block,
+        mut line_offset: isize,
+        spec: &Spec,
+    ) -> Result<(Vec<String>, Vec<(&'static str, OptValue)>, Block, isize), String> {
+        let mut indented = indented;
+        if self.lines(indented).first().is_some_and(Line::is_blank) {
+            indented = indented.slice(1, indented.len());
+            line_offset += 1;
+        }
+        let trailing = self
+            .lines(indented)
+            .iter()
+            .rev()
+            .take_while(|l| l.is_blank())
+            .count();
+        indented = indented.slice(0, indented.len() - trailing);
+        let takes_arguments = spec.required > 0 || spec.optional > 0;
+        let has_options = !spec.options.is_empty();
+        let (mut arg_block, mut content, mut content_offset, split) =
+            if !indented.is_empty() && (takes_arguments || has_options) {
+                let i = self
+                    .lines(indented)
+                    .iter()
+                    .position(Line::is_blank)
+                    .unwrap_or(indented.len());
+                (
+                    indented.slice(0, i),
+                    indented.slice(i + 1, indented.len()),
+                    line_offset + i.cast_signed() + 1,
+                    i,
+                )
+            } else {
+                (indented.slice(0, 0), indented, line_offset, 0)
+            };
+        let mut options = Vec::new();
+        if has_options {
+            // `parse_directive_options`
+            let fields = self
+                .lines(arg_block)
+                .iter()
+                .position(|l| patterns::field_marker(&l.text).is_some());
+            if let Some(i) = fields {
+                let opt_block = arg_block.slice(i, arg_block.len());
+                arg_block = arg_block.slice(0, i);
+                options = self.parse_extension_options(m, opt_block, spec)?;
+            }
+        }
+        if !arg_block.is_empty() && !takes_arguments {
+            // The would-be arguments are content, but the options are not.
+            content = if arg_block.len() == split {
+                indented
+            } else {
+                let mut lines = self.lines(arg_block).to_vec();
+                lines.extend_from_slice(self.lines(indented.slice(split, indented.len())));
+                self.add_buffer(lines)
+            };
+            content_offset = line_offset;
+            arg_block = indented.slice(0, 0);
+        }
+        let blank = self
+            .lines(content)
+            .iter()
+            .take_while(|l| l.is_blank())
+            .count();
+        content = content.slice(blank, content.len());
+        content_offset += blank.cast_signed();
+        let arguments = if takes_arguments {
+            parse_directive_arguments(spec, &join_lines(self.lines(arg_block)))?
+        } else {
+            Vec::new()
+        };
+        if !content.is_empty() && !spec.content {
+            return Err("no content permitted".into());
+        }
+        Ok((arguments, options, content, content_offset))
+    }
+
+    /// `Body.parse_extension_options`: the options in `block`, a field
+    /// list. docutils parses it with a nested state machine in state
+    /// `ExtensionOptions`, whose field bodies are plain paragraphs; this
+    /// does the same directly. `Err` is the detail of the `MarkupError`.
+    fn parse_extension_options(
+        &mut self,
+        m: &Machine<'s>,
+        block: Block,
+        spec: &Spec,
+    ) -> Result<Vec<(&'static str, OptValue)>, String> {
+        let lines: Vec<Line<'s>> = self.lines(block).to_vec();
+        let mut fields: Vec<(String, Vec<Vec<String>>, bool)> = Vec::new();
+        let mut blank_finish = true;
+        let mut i = 0;
+        while let Some(line) = lines.get(i) {
+            if line.is_blank() {
+                i += 1;
+                continue;
+            }
+            let Some(fm) = patterns::field_marker(&line.text) else {
+                return Err("invalid option block".into());
+            };
+            let ind = crate::lines::get_indented(&lines, i, false, true, None, Some(fm.end));
+            i += ind.lines.len().max(1);
+            blank_finish = ind.blank_finish;
+            // The field name is parsed for inline markup, like any field's.
+            let span = Span::new(line.start, line.end);
+            let (name, has_messages) = match self.doc.new_node(NodeKind::FieldName, span) {
+                Some(node) => {
+                    let messages = self.inline_text(node, fm.name, span, self.source_line(m, None));
+                    (self.doc.astext(node), !messages.is_empty())
+                }
+                None => (fm.name.to_owned(), false),
+            };
+            // `ExtensionOptions.parse_field_body`: one paragraph per group
+            // of non-blank lines.
+            let mut paragraphs: Vec<Vec<String>> = Vec::new();
+            let mut current: Vec<String> = Vec::new();
+            for l in &ind.lines {
+                if py_strip(&l.text).is_empty() {
+                    if !current.is_empty() {
+                        paragraphs.push(std::mem::take(&mut current));
+                    }
+                } else {
+                    current.push(l.text.to_string());
+                }
+            }
+            if !current.is_empty() {
+                paragraphs.push(current);
+            }
+            fields.push((name, paragraphs, has_messages));
+        }
+        // `utils.extract_options`
+        let mut list: Vec<(String, Option<String>)> = Vec::new();
+        for (name, paragraphs, has_messages) in fields {
+            if crate::py::split(&name).count() != 1 {
+                return Err("invalid option data: extension option field name may not \
+                            contain multiple words"
+                    .into());
+            }
+            let name = name.to_lowercase();
+            let data = match (paragraphs.as_slice(), has_messages) {
+                ([], false) => None,
+                ([paragraph], false) => Some(paragraph.join("\n")),
+                _ => {
+                    return Err(format!(
+                        "invalid option data: extension option field body may contain\n\
+                         a single paragraph only (option \"{name}\")"
+                    ));
+                }
+            };
+            list.push((name, data));
+        }
+        // `utils.assemble_option_dict`
+        let mut options: Vec<(&'static str, OptValue)> = Vec::new();
+        for (name, value) in list {
+            let Some(&(key, conv)) = spec.options.iter().find(|(n, _)| *n == name) else {
+                return Err(format!("unknown option: \"{name}\""));
+            };
+            if options.iter().any(|(n, _)| *n == key) {
+                return Err(format!("invalid option data: duplicate option \"{name}\""));
+            }
+            let converted = conv.convert(value.as_deref()).map_err(|detail| {
+                let value = value
+                    .as_deref()
+                    .map_or_else(|| "None".into(), crate::py::repr);
+                format!("invalid option value: (option: \"{name}\"; value: {value})\n{detail}")
+            })?;
+            options.push((key, converted));
+        }
+        if blank_finish {
+            Ok(options)
+        } else {
+            Err("option data incompletely parsed".into())
+        }
+    }
+
+    /// docutils' `state_machine.is_next_line_blank()`: whether the line after
+    /// the current one is blank or missing.
+    pub(super) fn is_next_line_blank(&self, m: &Machine<'s>) -> bool {
+        let next = usize::try_from(m.line_offset + 1).unwrap_or(usize::MAX);
+        self.lines(m.input).get(next).is_none_or(Line::is_blank)
+    }
+
+    /// Appends a literal block with `text` (the source of a construct) to a
+    /// system message.
+    fn append_literal_text(&mut self, msg: NodeId, text: &str, span: Span) {
+        if let Some(id) = self.text_element(NodeKind::LiteralBlock, text, span) {
+            self.doc.append_child(msg, id);
+        }
+    }
+
+    /// `Directive.add_name`: registers the `name` option as an explicit
+    /// target of `node`.
+    pub(super) fn add_name(&mut self, m: &Machine<'s>, node: NodeId, call: &Call) {
+        if let Some(OptValue::Str(name)) = call.option("name") {
+            let name = fully_normalize_name(name);
+            self.doc.list_attr_mut(node, "names").push(name);
+            // Messages about a node without a line get the current line.
+            let fallback = self.source_line(m, None);
+            self.doc.note_explicit_target(node, Some(node), fallback);
+        }
+    }
+}
+
+/// `Body.parse_directive_arguments`. `Err` is the detail of the
+/// `MarkupError`.
+fn parse_directive_arguments(spec: &Spec, arg_text: &str) -> Result<Vec<String>, String> {
+    let (required, optional) = (spec.required, spec.optional);
+    let count = crate::py::split(arg_text).count();
+    if count < required {
+        return Err(format!("{required} argument(s) required, {count} supplied"));
+    }
+    if count > required + optional {
+        if !spec.final_whitespace {
+            return Err(format!(
+                "maximum {} argument(s) allowed, {count} supplied",
+                required + optional
+            ));
+        }
+        let parts = crate::py::split_max(arg_text, (required + optional).saturating_sub(1));
+        return Ok(parts.into_iter().map(String::from).collect());
+    }
+    Ok(crate::py::split(arg_text).map(String::from).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn directive_marker() {
+        assert_eq!(directive_start(".. note::"), Some(("note", 9)));
+        assert_eq!(directive_start("..  note :: x"), Some(("note", 12)));
+        assert_eq!(
+            directive_start(".. py:function:: f()"),
+            Some(("py:function", 17))
+        );
+        assert_eq!(directive_start(".. note::x"), None);
+        assert_eq!(directive_start(".. note:"), None);
+        assert_eq!(directive_start(".. note  ::"), None);
+        assert_eq!(directive_start("..note::"), None);
+    }
+
+    #[test]
+    fn arguments() {
+        let spec = Spec {
+            required: 1,
+            optional: 1,
+            final_whitespace: true,
+            options: &[],
+            content: false,
+        };
+        assert_eq!(
+            parse_directive_arguments(&spec, "a b\nc d"),
+            Ok(vec!["a".into(), "b\nc d".into()])
+        );
+        assert_eq!(
+            parse_directive_arguments(&spec, ""),
+            Err("1 argument(s) required, 0 supplied".into())
+        );
+        let spec = Spec {
+            final_whitespace: false,
+            ..spec
+        };
+        assert_eq!(
+            parse_directive_arguments(&spec, "a b c"),
+            Err("maximum 2 argument(s) allowed, 3 supplied".into())
+        );
+    }
+}
