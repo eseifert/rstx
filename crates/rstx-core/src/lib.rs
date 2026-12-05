@@ -21,6 +21,7 @@ pub mod pending;
 pub mod tree;
 
 mod block;
+mod encodings;
 mod escape;
 mod inline;
 mod lines;

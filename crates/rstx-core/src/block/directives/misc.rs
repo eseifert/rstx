@@ -236,6 +236,100 @@ impl Parser<'_, '_> {
     }
 }
 
+pub(super) const RAW: Spec = Spec {
+    required: 1,
+    optional: 0,
+    final_whitespace: true,
+    options: &[
+        ("file", Conv::Path),
+        ("url", Conv::Uri),
+        ("encoding", Conv::Encoding),
+        super::CLASS,
+    ],
+    content: true,
+};
+
+pub(super) const TITLE: Spec = Spec {
+    required: 1,
+    optional: 0,
+    final_whitespace: true,
+    options: &[],
+    content: false,
+};
+
+impl<'s> Parser<'s, '_> {
+    /// The `raw` directive: its content, passed through to writers of the
+    /// given formats. Disabled unless [`crate::ParseOptions::raw_enabled`]
+    /// is set. rstx never accesses the network, so `url` is refused, and
+    /// it reads no files itself.
+    pub(super) fn raw_directive(
+        &mut self,
+        m: &Machine<'s>,
+        call: &Call,
+    ) -> Result<Run, DirectiveError> {
+        let file = call.option("file");
+        let url = call.option("url");
+        let external = file.is_some() || url.is_some();
+        if !self.opts.raw_enabled || (!self.opts.file_insertion_enabled && external) {
+            return Err(DirectiveError::warning(format!(
+                "\"{}\" directive disabled.",
+                call.name
+            )));
+        }
+        if !call.content.is_empty() && external {
+            return Err(DirectiveError::error(format!(
+                "\"{}\" directive may not both specify an external file and have content.",
+                call.name
+            )));
+        }
+        if file.is_some() && url.is_some() {
+            return Err(DirectiveError::error(format!(
+                "The \"file\" and \"url\" options may not be simultaneously specified for \
+                 the \"{}\" directive.",
+                call.name
+            )));
+        }
+        if let Some(OptValue::Str(url)) = url {
+            return Err(DirectiveError::error(format!(
+                "Problems with \"{}\" directive URL \"{url}\":\nnetwork access is disabled.",
+                call.name
+            )));
+        }
+        if file.is_some() {
+            return Err(DirectiveError::error(format!(
+                "Problems with \"{}\" directive path:\nno file resolver is available.",
+                call.name
+            )));
+        }
+        call.assert_has_content()?;
+        let argument = call.arguments.first().map_or("", String::as_str);
+        let format = crate::py::split(&argument.to_lowercase())
+            .collect::<Vec<_>>()
+            .join(" ");
+        let text = super::join_lines(self.lines(call.content));
+        let Some(raw) = self.text_element(NodeKind::Raw, &text, call.span) else {
+            return Ok(Run::Done(Vec::new()));
+        };
+        self.doc.set_attr(raw, "format", AttrValue::Str(format));
+        if let Some(OptValue::List(classes)) = call.option("class") {
+            self.doc
+                .list_attr_mut(raw, "classes")
+                .extend(classes.iter().cloned());
+        }
+        let line = self.source_line(m, Some(call.lineno));
+        self.doc.set_line(raw, line);
+        Ok(Run::Done(vec![raw]))
+    }
+
+    /// The `title` directive: sets the document's `title` attribute.
+    pub(super) fn title_directive(&mut self, call: &Call) -> Run {
+        let title = call.arguments.first().cloned().unwrap_or_default();
+        let root = self.doc.root();
+        self.doc.set_attr(root, "title", AttrValue::Str(title));
+        Run::Done(Vec::new())
+    }
+}
+
 pub(super) const CLASS: Spec = Spec {
     required: 1,
     optional: 0,

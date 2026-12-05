@@ -8,6 +8,34 @@ use crate::lines::py_isspace;
 use crate::unicode::is_printable;
 use std::fmt::Write as _;
 
+/// Whether Python's `codecs.lookup` finds a codec named `name` (using the
+/// tables `scripts/gen_encodings.py` generates).
+pub(crate) fn codec_exists(name: &str) -> bool {
+    use crate::encodings::{ALIASES, MODULES};
+    // `encodings.normalize_encoding` of the lower-cased name: runs of
+    // characters other than alphanumerics and dots become one underscore;
+    // non-ASCII alphanumerics are dropped.
+    let mut norm = String::new();
+    let mut punct = false;
+    for c in name.chars() {
+        if c == '.' || crate::unicode::is_alnum(c) {
+            if punct && !norm.is_empty() {
+                norm.push('_');
+            }
+            if c.is_ascii() {
+                norm.push(c.to_ascii_lowercase());
+            }
+            punct = false;
+        } else {
+            punct = true;
+        }
+    }
+    let known = |table: &[&str], name: &str| table.binary_search(&name).is_ok();
+    known(ALIASES, &norm)
+        || known(ALIASES, &norm.replace('.', "_"))
+        || (!norm.contains('.') && known(MODULES, &norm))
+}
+
 /// Python's `repr()` of a string.
 pub(crate) fn repr(s: &str) -> String {
     let quote = if s.contains('\'') && !s.contains('"') {
@@ -168,6 +196,25 @@ pub(crate) fn split_max(s: &str, maxsplit: usize) -> Vec<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn codecs() {
+        for name in [
+            "UTF-8",
+            "utf 8",
+            " Utf--8 ",
+            "utf8",
+            "latin-1",
+            "ISO 8859-1",
+            "8859",
+        ] {
+            assert!(codec_exists(name), "{name}");
+        }
+        for name in ["u.t.f.8", "utf.8", "x", "mbcs", ""] {
+            assert!(!codec_exists(name), "{name}");
+        }
+        assert!(codec_exists("\u{fc}utf8"));
+    }
 
     #[test]
     fn reprs() {

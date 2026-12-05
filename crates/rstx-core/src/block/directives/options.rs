@@ -16,6 +16,12 @@ pub(in crate::block) enum Conv {
     UnchangedRequired,
     /// `directives.flag`: no value.
     Flag,
+    /// `directives.path`: the lines joined, each stripped.
+    Path,
+    /// `directives.uri`: whitespace removed unless escaped.
+    Uri,
+    /// `directives.encoding`: the name of a codec Python knows.
+    Encoding,
     /// `directives.class_option`: a list of ids made from the words.
     Class,
     /// `directives.length_or_unitless`: a CSS length or a number.
@@ -74,6 +80,25 @@ impl Conv {
                 }
                 _ => Ok(OptValue::None),
             },
+            Conv::Path => {
+                let value = value.ok_or_else(|| REQUIRED.to_owned())?;
+                let lines = crate::py::splitlines(value);
+                Ok(OptValue::Str(
+                    lines.into_iter().map(crate::lines::py_strip).collect(),
+                ))
+            }
+            Conv::Uri => Ok(OptValue::Str(
+                uri(value.ok_or_else(|| REQUIRED.to_owned())?),
+            )),
+            Conv::Encoding => {
+                let value =
+                    value.ok_or_else(|| "lookup() argument must be str, not None".to_owned())?;
+                if crate::py::codec_exists(value) {
+                    Ok(OptValue::Str(value.to_owned()))
+                } else {
+                    Err(format!("unknown encoding: \"{value}\""))
+                }
+            }
             Conv::LengthOrUnitless => {
                 let value = value.ok_or_else(not_a_string)?;
                 get_measure(value, &[CSS3_LENGTH_UNITS, &[""]].concat()).map(OptValue::Str)

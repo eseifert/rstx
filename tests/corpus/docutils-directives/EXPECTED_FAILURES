@@ -27,13 +27,6 @@ meta/meta-08
 meta/meta-09
 meta/meta-10
 meta/meta-11
-raw/raw-00
-raw/raw-02
-raw/raw-03
-raw/raw-04
-raw/raw-07
-raw/raw-08
-raw/raw-09
 tables/csv_table-00
 tables/csv_table-01
 tables/csv_table-02
@@ -63,4 +56,3 @@ test_directives/test_directives-08
 test_directives/test_directives-09
 test_directives/test_directives-10
 test_directives/test_directives-11
-title/title-00
