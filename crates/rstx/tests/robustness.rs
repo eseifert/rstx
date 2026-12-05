@@ -1,0 +1,92 @@
+// SPDX-FileCopyrightText: 2026 The rstx contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! Deterministic stress tests that run with every `cargo test`, as a cheap
+//! complement to the cargo-fuzz targets in `fuzz/`.
+
+use rstx::{ParseOptions, parse, parse_bytes, pseudoxml};
+
+/// Small deterministic PRNG (xorshift64*), so failures are reproducible.
+struct Rng(u64);
+
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 ^= self.0 >> 12;
+        self.0 ^= self.0 << 25;
+        self.0 ^= self.0 >> 27;
+        self.0.wrapping_mul(0x2545_f491_4f6c_dd1d)
+    }
+}
+
+/// Fragments chosen to hit markup and line-handling edge cases.
+const PIECES: &[&[u8]] = &[
+    b"\n",
+    b"\r\n",
+    b"\r",
+    b" ",
+    b"\t",
+    b"\x0b",
+    b"\x0c",
+    b"\x1c",
+    b"\xc2\x85",
+    b"\xe2\x80\xa8",
+    b"\xef\xbb\xbf",
+    b"\xff",
+    b"\xc3",
+    b"text",
+    b"*",
+    b"**",
+    b"`",
+    b"``",
+    b"_",
+    b"|",
+    b"[#]_",
+    b".. ",
+    b"::",
+    b":role:",
+    b"- ",
+    b"1. ",
+    b"===",
+    b"---",
+    b"+--+",
+    b"\\",
+    b"<",
+    b"&",
+];
+
+#[test]
+fn random_inputs_never_panic() {
+    let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
+    let mut opts = ParseOptions::default();
+    opts.lossy_utf8 = true;
+    for _ in 0..3000 {
+        let len = (rng.next() % 64) as usize;
+        let mut input = Vec::new();
+        for _ in 0..len {
+            input.extend_from_slice(PIECES[(rng.next() % PIECES.len() as u64) as usize]);
+        }
+        let doc = parse_bytes(&input, &opts).unwrap();
+        let out = pseudoxml::to_string(&doc);
+        assert!(out.starts_with("<document"));
+    }
+}
+
+#[test]
+fn node_limit_is_enforced() {
+    let mut opts = ParseOptions::default();
+    opts.limits.max_nodes = 10;
+    let doc = parse(&"para\n\n".repeat(1000), &opts).unwrap();
+    assert!(doc.len() <= 10);
+    assert_eq!(doc.diagnostics().len(), 1);
+    assert_eq!(doc.diagnostics()[0].level, rstx::Level::Severe);
+}
+
+#[test]
+fn large_input_is_linear_enough() {
+    // 4 MiB of paragraphs must parse quickly even in debug builds.
+    let src = "Some words in a paragraph,\nspread over two lines.\n\n".repeat(80_000);
+    let start = std::time::Instant::now();
+    let doc = parse(&src, &ParseOptions::default()).unwrap();
+    assert_eq!(doc.children(doc.root()).count(), 80_000);
+    assert!(start.elapsed().as_secs() < 20, "took {:?}", start.elapsed());
+}

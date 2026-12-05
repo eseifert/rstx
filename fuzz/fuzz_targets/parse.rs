@@ -1,0 +1,20 @@
+// SPDX-FileCopyrightText: 2026 The rstx contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! Parses arbitrary bytes and renders the result. Any panic, hang or excessive
+//! allocation is a bug.
+
+#![no_main]
+
+use libfuzzer_sys::fuzz_target;
+
+fuzz_target!(|data: &[u8]| {
+    let mut opts = rstx::ParseOptions::default();
+    opts.lossy_utf8 = true;
+    if let Ok(doc) = rstx::parse_bytes(data, &opts) {
+        let _ = rstx::pseudoxml::to_string(&doc);
+        for d in doc.diagnostics() {
+            let _ = doc.line_col(d.span.start);
+        }
+    }
+});
