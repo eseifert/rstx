@@ -158,6 +158,7 @@ pub(super) enum Kind {
     Compound,
     DefaultRole,
     Container,
+    Date,
     Image,
     LineBlock,
     ListTable,
@@ -196,6 +197,7 @@ impl Kind {
             "role" => Some(Kind::Role),
             "compound" => Some(Kind::Compound),
             "container" => Some(Kind::Container),
+            "date" => Some(Kind::Date),
             "image" => Some(Kind::Image),
             "line-block" => Some(Kind::LineBlock),
             "list-table" => Some(Kind::ListTable),
@@ -221,6 +223,7 @@ impl Kind {
                 &body::CONTENT_CLASS_NAME
             }
             Kind::Container => &body::CONTAINER,
+            Kind::Date => &misc::DATE,
             Kind::DefaultRole => &misc::DEFAULT_ROLE,
             Kind::Role => &misc::ROLE,
             Kind::Image => &images::IMAGE,
@@ -486,6 +489,7 @@ impl<'s> Parser<'s, '_> {
             Kind::Code => self.code(m, call),
             Kind::Compound => self.compound_or_container(m, call, NodeKind::Compound),
             Kind::Container => self.compound_or_container(m, call, NodeKind::Container),
+            Kind::Date => self.date(call),
             Kind::DefaultRole => Ok(self.default_role_directive(m, call)),
             Kind::Role => self.role_directive(m, call),
             Kind::Image => self.image(m, call),

@@ -16,7 +16,8 @@ Commands:
   tree    Print the document tree in docutils' pseudo-XML format
   check   Report diagnostics; exit status 1 if any is a warning or worse
 
-FILE defaults to standard input ('-').
+FILE defaults to standard input ('-'). The date directive formats the time
+in SOURCE_DATE_EPOCH, or else the current time, in UTC.
 
 Options:
   -h, --help       Show this help
@@ -51,9 +52,23 @@ fn main() -> ExitCode {
     }
 }
 
+/// The time for the `date` directive: `SOURCE_DATE_EPOCH` (for reproducible
+/// builds) or the current time.
+fn date() -> Result<i64, Box<dyn std::error::Error>> {
+    if let Ok(epoch) = std::env::var("SOURCE_DATE_EPOCH") {
+        return epoch
+            .trim()
+            .parse()
+            .map_err(|e| format!("SOURCE_DATE_EPOCH: {e}").into());
+    }
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?;
+    Ok(i64::try_from(now.as_secs())?)
+}
+
 fn run(cmd: &str, path: &str) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let mut input = Vec::new();
     let mut opts = rstx::ParseOptions::default();
+    opts.date = Some(date()?);
     if path == "-" {
         io::stdin().read_to_end(&mut input)?;
     } else {

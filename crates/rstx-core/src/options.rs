@@ -75,6 +75,11 @@ pub struct ParseOptions {
     /// like docutils 0.23 (default input encoding `utf-8`), which keeps it as
     /// text unless the input encoding is `utf-8-sig`.
     pub strip_bom: bool,
+    /// The time the `date` directive formats, in seconds since the Unix
+    /// epoch; it is formatted as UTC (hosts that want local time add their
+    /// UTC offset). The parser reads no clock, so without a time the
+    /// directive reports an error. docutils uses the current local time.
+    pub date: Option<i64>,
     /// Value of the document's `source` attribute.
     pub source_name: String,
     /// Run the standard transforms after parsing (on by default). Turning
@@ -93,6 +98,7 @@ impl Default for ParseOptions {
             raw_enabled: false,
             lossy_utf8: false,
             strip_bom: false,
+            date: None,
             source_name: String::from("<string>"),
             apply_transforms: true,
         }

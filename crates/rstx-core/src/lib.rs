@@ -25,6 +25,7 @@ mod inline;
 mod lines;
 mod names;
 mod py;
+mod strftime;
 mod transforms;
 mod unicode;
 mod unicode_tables;

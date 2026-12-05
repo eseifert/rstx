@@ -39,6 +39,7 @@ pub(crate) fn parse_document(doc: &mut Document, lines: Vec<Line<'_>>, opts: &Pa
     let len = lines.len();
     let mut parser = Parser {
         doc,
+        opts,
         bufs: vec![lines],
         stack: Vec::new(),
         max_depth: opts.limits.max_nesting_depth as usize,
@@ -367,6 +368,7 @@ enum Flow<'s> {
 
 struct Parser<'s, 'd> {
     doc: &'d mut Document,
+    opts: &'d ParseOptions,
     /// Line buffers: 0 is the document; nested blocks get their own.
     bufs: Vec<Vec<Line<'s>>>,
     /// Suspended parent machines (the running one is popped off).

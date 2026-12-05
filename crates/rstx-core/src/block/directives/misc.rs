@@ -202,6 +202,39 @@ fn unicode_hex(code: &str) -> Option<&str> {
     is_hex(rest).then_some(rest)
 }
 
+pub(super) const DATE: Spec = Spec {
+    required: 0,
+    optional: 0,
+    final_whitespace: false,
+    options: &[],
+    content: true,
+};
+
+impl Parser<'_, '_> {
+    /// The `date` directive: the time from [`crate::ParseOptions::date`],
+    /// formatted with the content as `strftime` format (`%Y-%m-%d` by
+    /// default).
+    pub(super) fn date(&mut self, call: &Call) -> Result<Run, DirectiveError> {
+        call.assert_in_substitution()?;
+        let Some(timestamp) = self.opts.date else {
+            return Err(DirectiveError::error(format!(
+                "No date available for the \"{}\" directive: the application did not supply one.",
+                call.name
+            )));
+        };
+        let format = super::join_lines(self.lines(call.content));
+        let format = if format.is_empty() {
+            "%Y-%m-%d"
+        } else {
+            &format
+        };
+        let text = crate::strftime::strftime(format, timestamp);
+        Ok(Run::Done(
+            self.doc.new_text(text, call.span).into_iter().collect(),
+        ))
+    }
+}
+
 pub(super) const ROLE: Spec = Spec {
     required: 0,
     optional: 0,
@@ -419,6 +452,28 @@ mod tests {
         assert_eq!(
             unicode_code("\u{b2}"),
             Err("invalid literal for int() with base 10: '\u{b2}'".into())
+        );
+    }
+
+    #[test]
+    fn date_directive() {
+        let src = ".. |a| date::\n.. |b| date:: %d.%m.%Y\n   %H:%M\n";
+        let mut opts = crate::ParseOptions {
+            apply_transforms: false,
+            ..crate::ParseOptions::default()
+        };
+        let doc = crate::parse(src, &opts).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .any(|d| d.message.starts_with("No date available"))
+        );
+        opts.date = Some(1_796_475_849);
+        let doc = crate::parse(src, &opts).unwrap();
+        assert!(doc.diagnostics().is_empty());
+        assert_eq!(
+            doc.astext(crate::tree::NodeId::ROOT),
+            "2026-12-0505.12.2026\n13:04"
         );
     }
 
