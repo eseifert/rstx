@@ -101,7 +101,33 @@ impl<'s> Parser<'s, '_> {
             return self.citation(m, line, label, end);
         }
         let marker_end = explicit_markup(&line.text).unwrap_or(2);
-        self.comment(m, line, marker_end)
+        let mut errors = Vec::new();
+        if let Some(end) = hyperlink_target_start(&line.text) {
+            if let Some((target, blank_finish)) = self.hyperlink_target(m, line, end) {
+                return Construct::Done(vec![target], blank_finish);
+            }
+            // docutils' `MarkupError`: a warning, and a comment from the line
+            // the machine is on now.
+            let msg = "malformed hyperlink target.";
+            errors.extend(self.report(m, Level::Warning, msg, Some(m.abs_line_number())));
+        }
+        let (mut nodes, blank_finish) = self.comment(m, line, marker_end);
+        nodes.extend(errors);
+        Construct::Done(nodes, blank_finish)
+    }
+
+    /// `Body.anonymous` and `Explicit.anonymous`: an anonymous target
+    /// (`__ uri`); `first` is set in state `Body`.
+    pub(super) fn anonymous(
+        &mut self,
+        m: &mut Machine<'s>,
+        line: &Line<'s>,
+        first: bool,
+    ) -> Outcome<'s> {
+        let end = anonymous(&line.text).unwrap_or(2);
+        let (target, blank_finish) = self.anonymous_target(m, line, end);
+        let construct = Construct::Done(target.into_iter().collect(), blank_finish);
+        self.explicit_finish(m, construct, first)
     }
 
     /// `Body.footnote`: a manually numbered (`[1]`), auto-numbered (`[#]`,
@@ -210,7 +236,7 @@ impl<'s> Parser<'s, '_> {
         m: &mut Machine<'s>,
         line: &Line<'s>,
         marker_end: usize,
-    ) -> Construct<'s> {
+    ) -> (Vec<NodeId>, bool) {
         let next_blank = self
             .lines(m.input)
             .get(usize::try_from(m.line_offset + 1).unwrap_or(usize::MAX))
@@ -221,7 +247,7 @@ impl<'s> Parser<'s, '_> {
             // follows the blank line ("a tiny but practical wart").
             let span = Span::new(line.start, line.end);
             let nodes = self.text_element(NodeKind::Comment, "", span);
-            return Construct::Done(nodes.into_iter().collect(), true);
+            return (nodes.into_iter().collect(), true);
         }
         let (block, _, _, blank_finish) = self.get_indented(m, false, None, Some(marker_end));
         let lines = self.lines(block);
@@ -230,7 +256,7 @@ impl<'s> Parser<'s, '_> {
         let text = super::join_lines(lines);
         let span = Span::new(line.start, lines_span(lines).end.max(line.end));
         let nodes = self.text_element(NodeKind::Comment, &text, span);
-        Construct::Done(nodes.into_iter().collect(), blank_finish)
+        (nodes.into_iter().collect(), blank_finish)
     }
 }
 
@@ -243,6 +269,22 @@ pub(super) fn explicit_markup(line: &str) -> Option<usize> {
     }
     let spaces = rest.bytes().take_while(|&b| b == b' ').count();
     (spaces > 0).then_some(2 + spaces)
+}
+
+/// docutils' `anonymous` pattern, `__( +|$)`: the end of the match, in
+/// characters.
+pub(super) fn anonymous(line: &str) -> Option<usize> {
+    let rest = line.strip_prefix("__")?;
+    let spaces = rest.bytes().take_while(|&b| b == b' ').count();
+    (spaces > 0 || rest.is_empty()).then_some(2 + spaces)
+}
+
+/// docutils' hyperlink target pattern, `\.\.[ ]+_(?![ ]|$)`: the end of the
+/// match, in characters.
+fn hyperlink_target_start(line: &str) -> Option<usize> {
+    let (rest, start) = after_marker(line)?;
+    let name = rest.strip_prefix('_')?;
+    (!name.is_empty() && !name.starts_with(' ')).then_some(start + 1)
 }
 
 /// `\.\.[ ]+`, the start of every explicit construct but comments: the
@@ -298,6 +340,12 @@ mod tests {
         assert_eq!(explicit_markup("..comment"), None);
         assert_eq!(explicit_markup("..."), None);
         assert_eq!(explicit_markup(". ."), None);
+        assert_eq!(anonymous("__"), Some(2));
+        assert_eq!(anonymous("__  uri"), Some(4));
+        assert_eq!(anonymous("__uri"), None);
+        assert_eq!(hyperlink_target_start(".. _a: b"), Some(4));
+        assert_eq!(hyperlink_target_start(".. _ a"), None);
+        assert_eq!(hyperlink_target_start(".. _"), None);
     }
 
     #[test]

@@ -20,6 +20,7 @@ pub mod options;
 pub mod tree;
 
 mod block;
+mod escape;
 mod inline;
 mod lines;
 mod names;

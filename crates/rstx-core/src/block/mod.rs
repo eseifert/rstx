@@ -21,6 +21,7 @@ mod explicit;
 mod lists;
 mod patterns;
 mod section;
+mod targets;
 mod text;
 
 use crate::diagnostics::Level;
@@ -89,8 +90,8 @@ impl State {
     /// The transitions tried, in order, for a line in this state.
     fn transitions(self, quote_seen: bool) -> &'static [Trans] {
         use Trans::{
-            Blank, Bullet, Doctest, Enumerator, ExplicitMarkup, FieldMarker, Indent, InitialQuoted,
-            Line, LineBlock, OptionMarker, Quoted, Text, Underline,
+            Anonymous, Blank, Bullet, Doctest, Enumerator, ExplicitMarkup, FieldMarker, Indent,
+            InitialQuoted, Line, LineBlock, OptionMarker, Quoted, Text, Underline,
         };
         match self {
             State::Body
@@ -110,6 +111,7 @@ impl State {
                 Doctest,
                 LineBlock,
                 ExplicitMarkup,
+                Anonymous,
                 Line,
                 Text,
             ],
@@ -133,6 +135,8 @@ enum Trans {
     LineBlock,
     /// `..`: the start of an explicit markup construct.
     ExplicitMarkup,
+    /// `__`: an anonymous hyperlink target.
+    Anonymous,
     /// Section title overline or transition marker (Body states).
     Line,
     /// Section title underline (Text states); the same pattern as `Line`.
@@ -478,6 +482,8 @@ impl<'s> Parser<'s, '_> {
             (S::LineBlock, Trans::LineBlock) => self.line_block_next(m, line),
             (S::Body, Trans::ExplicitMarkup) => self.body_explicit_markup(m, line),
             (S::Explicit, Trans::ExplicitMarkup) => self.explicit_next(m, line),
+            (S::Body, Trans::Anonymous) => self.anonymous(m, line, true),
+            (S::Explicit, Trans::Anonymous) => self.anonymous(m, line, false),
             (S::DefinitionList, Trans::Text) => {
                 m.context = vec![line.clone()];
                 Outcome::Next(S::Definition)
@@ -631,13 +637,25 @@ impl<'s> Parser<'s, '_> {
         block_indent: Option<usize>,
         first_indent: Option<usize>,
     ) -> (Block, usize, isize, bool) {
+        self.get_indented_with(m, until_blank, true, block_indent, first_indent)
+    }
+
+    /// [`Self::get_indented`] with docutils' `strip_indent` argument.
+    fn get_indented_with(
+        &mut self,
+        m: &mut Machine<'s>,
+        until_blank: bool,
+        strip_indent: bool,
+        block_indent: Option<usize>,
+        first_indent: Option<usize>,
+    ) -> (Block, usize, isize, bool) {
         let mut offset = m.abs_line_offset();
         let start = usize::try_from(m.line_offset).unwrap_or(0);
         let ind = crate::lines::get_indented(
             self.lines(m.input),
             start,
             until_blank,
-            true,
+            strip_indent,
             block_indent,
             first_indent,
         );
@@ -802,6 +820,7 @@ fn matches(t: Trans, line: &str, quote: Option<char>) -> bool {
         Trans::Doctest => patterns::doctest(line),
         Trans::LineBlock => patterns::line_block(line).is_some(),
         Trans::ExplicitMarkup => explicit::explicit_markup(line).is_some(),
+        Trans::Anonymous => explicit::anonymous(line).is_some(),
         Trans::Line | Trans::Underline => is_line_marker(line),
         Trans::Text => true,
         Trans::InitialQuoted => line.chars().next().is_some_and(is_nonalphanum7bit),
