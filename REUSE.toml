@@ -37,3 +37,16 @@ path = "tests/corpus/docutils-parser/root_prefix/**"
 precedence = "override"
 SPDX-FileCopyrightText = "2022 Günter Milde"
 SPDX-License-Identifier = "BSD-2-Clause"
+
+# docutils' standard include files, embedded for `.. include:: <name>`.
+[[annotations]]
+path = "crates/rstx-core/data/include/**"
+precedence = "override"
+SPDX-FileCopyrightText = "David Goodger and the Docutils contributors"
+SPDX-License-Identifier = "LicenseRef-Docutils-Public-Domain"
+
+[[annotations]]
+path = "crates/rstx-core/data/include/html-roles.txt"
+precedence = "override"
+SPDX-FileCopyrightText = "2025 Günter Milde"
+SPDX-License-Identifier = "BSD-2-Clause"

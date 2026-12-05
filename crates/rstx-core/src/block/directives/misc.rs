@@ -485,14 +485,17 @@ impl<'s> Parser<'s, '_> {
         let Ok(OptValue::Str(path)) = Conv::Path.convert(Some(argument)) else {
             return Ok(Run::Done(Vec::new()));
         };
-        if path.starts_with('<') && path.ends_with('>') {
-            return Err(DirectiveError::error(format!(
-                "Problems with \"{}\" directive path:\nstandard include files are not \
-                 available.",
-                call.name
-            )));
-        }
-        let (path, text) = self.read_file(m, call, &path);
+        let (path, text) =
+            match path.strip_prefix('<').and_then(|p| p.strip_suffix('>')) {
+                // A standard include file, which rstx embeds.
+                Some(name) => {
+                    let text = standard_include(name).map(str::to_owned).ok_or(
+                        super::files::ReadError::File(crate::host::FileError::NotFound),
+                    );
+                    (path.clone(), text)
+                }
+                None => self.read_file(m, call, &path),
+            };
         let text = text.map_err(|e| DirectiveError::error(e.message(&call.name, &path, true)))?;
         let text = clip_include(&text, call)?;
         let tab_width = match call.option("tab-width") {
@@ -667,6 +670,13 @@ impl<'s> Parser<'s, '_> {
         }
         Run::Done(vec![node])
     }
+}
+
+/// The standard include file `name` (docutils' `parsers/rst/include`).
+fn standard_include(name: &str) -> Option<&'static str> {
+    let files = crate::std_includes::FILES;
+    let i = files.binary_search_by(|(n, _)| (*n).cmp(name)).ok()?;
+    files.get(i).map(|(_, text)| *text)
 }
 
 /// docutils' default `line_length_limit`.
@@ -1098,6 +1108,12 @@ impl<'s> Parser<'s, '_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn standard_includes() {
+        assert!(standard_include("isonum.txt").is_some_and(|t| t.contains("|half|")));
+        assert!(standard_include("../isonum.txt").is_none());
+    }
 
     #[test]
     fn tabs() {

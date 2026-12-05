@@ -1,6 +1,6 @@
 Docutils Public Domain Dedication
 
-Applies to the test case inputs taken from the docutils test suite (https://docutils.sourceforge.io/) and to the expected output that docutils produces for them. Source: COPYING.rst of the docutils distribution.
+Applies to the test case inputs taken from the docutils test suite (https://docutils.sourceforge.io/), to the expected output that docutils produces for them, and to docutils' standard include files in crates/rstx-core/data/include (except those annotated otherwise in REUSE.toml). Source: COPYING.rst of the docutils distribution.
 
 The persons who have associated their work with this project (the
 "Dedicator": David Goodger and the many contributors to the Docutils
