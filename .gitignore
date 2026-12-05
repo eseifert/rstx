@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: 2026 The rstx contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+/target/
+/fuzz/target/
+/fuzz/corpus/
+/fuzz/artifacts/
+/fuzz/coverage/
+*.swp

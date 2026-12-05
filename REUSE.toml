@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 The rstx contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+# Licensing of files that cannot carry their own SPDX header.
+# Checked in CI with `reuse lint` (https://reuse.software).
+version = 1
+
+[[annotations]]
+path = [
+    "**/Cargo.lock",
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
+    "**.md",
+    "tests/corpus/**",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The rstx contributors"
+SPDX-License-Identifier = "MIT OR Apache-2.0"
