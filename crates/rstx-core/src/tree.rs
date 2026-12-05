@@ -480,6 +480,15 @@ impl Document {
         }
     }
 
+    /// Creates a detached text node.
+    pub(crate) fn new_text(&mut self, text: String, span: Span) -> Option<NodeId> {
+        let id = self.new_node(NodeKind::Text, span)?;
+        if let Some(n) = self.nodes.get_mut(id.index()) {
+            n.text = Some(text);
+        }
+        Some(id)
+    }
+
     /// Adds a text node as the last child of `parent`.
     pub(crate) fn append_text(
         &mut self,
@@ -487,10 +496,8 @@ impl Document {
         text: String,
         span: Span,
     ) -> Option<NodeId> {
-        let id = self.append(parent, NodeKind::Text, span)?;
-        if let Some(n) = self.nodes.get_mut(id.index()) {
-            n.text = Some(text);
-        }
+        let id = self.new_text(text, span)?;
+        self.append_child(parent, id);
         Some(id)
     }
 

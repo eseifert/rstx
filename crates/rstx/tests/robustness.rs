@@ -90,3 +90,22 @@ fn large_input_is_linear_enough() {
     assert_eq!(doc.children(doc.root()).count(), 80_000);
     assert!(start.elapsed().as_secs() < 20, "took {:?}", start.elapsed());
 }
+
+#[test]
+fn hostile_inline_markup_is_linear() {
+    // Start-strings without end-strings and long chains of names make
+    // docutils' regular expressions search the rest of the text again and
+    // again. Four times the input must take about four times as long, not
+    // sixteen.
+    let time = |src: &str| {
+        let start = std::time::Instant::now();
+        parse(src, &ParseOptions::default()).unwrap();
+        start.elapsed()
+    };
+    for unit in ["*a ", "**a ", "``a ", "`a ", "|a ", "_`a ", "a-", "[#a-", ":a:`b "] {
+        let small = time(&unit.repeat(2_000));
+        let large = time(&unit.repeat(8_000));
+        let bound = small * 10 + std::time::Duration::from_millis(100);
+        assert!(large < bound, "{unit:?}: {small:?} for 2000, {large:?} for 8000");
+    }
+}
