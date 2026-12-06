@@ -1,0 +1,268 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! Files for directives such as `include`: a host callback, or a directory
+//! the library may read below.
+
+use std::ffi::{c_char, c_void};
+
+use rstx::{FileError, FileRequest, FileResolver};
+
+use crate::guard::{Error, guard};
+use crate::{rstx_options, rstx_status};
+
+/// Where the bytes of a file go: the callback of `rstx_options_set_file_reader`
+/// writes them with `rstx_file_sink_write`.
+pub struct rstx_file_sink {
+    data: Vec<u8>,
+    message: String,
+}
+
+/// The result of a file reader callback.
+pub type rstx_file_result = i32;
+
+/// The file was read into the sink.
+pub const RSTX_FILE_OK: rstx_file_result = 0;
+/// There is no such file.
+pub const RSTX_FILE_NOT_FOUND: rstx_file_result = 1;
+/// The operating system does not let the file be read.
+pub const RSTX_FILE_PERMISSION_DENIED: rstx_file_result = 2;
+/// The host does not allow the file to be read (for example, it is outside
+/// the directory the host serves).
+pub const RSTX_FILE_NOT_ALLOWED: rstx_file_result = 3;
+/// Another problem, described by the message given with
+/// `rstx_file_sink_set_error`.
+pub const RSTX_FILE_ERROR: rstx_file_result = 4;
+
+/// A file reader: reads the file at `path` (`path_len` bytes of UTF-8,
+/// relative to the directory of the document as docutils resolves it, `/`
+/// separated), which directive `directive` asks for, writes its bytes into
+/// `sink` and returns `RSTX_FILE_OK`, or returns another `RSTX_FILE_*`
+/// value. It is called on the thread that called `rstx_parse`, during the
+/// call, and must not unwind (throw C++ exceptions) into the library.
+pub type rstx_file_reader = Option<
+    unsafe extern "C" fn(
+        user_data: *mut c_void,
+        path: *const c_char,
+        path_len: usize,
+        directive: *const c_char,
+        directive_len: usize,
+        sink: *mut rstx_file_sink,
+    ) -> rstx_file_result,
+>;
+
+/// What the options read files with.
+pub(crate) enum Files {
+    Reader(
+        unsafe extern "C" fn(
+            *mut c_void,
+            *const c_char,
+            usize,
+            *const c_char,
+            usize,
+            *mut rstx_file_sink,
+        ) -> i32,
+        *mut c_void,
+    ),
+    Directory(rstx::fs::DirResolver),
+}
+
+impl FileResolver for Files {
+    fn read(&self, request: &FileRequest<'_>) -> Result<Vec<u8>, FileError> {
+        match self {
+            Files::Directory(dir) => dir.read(request),
+            Files::Reader(reader, user_data) => {
+                let mut sink = rstx_file_sink {
+                    data: Vec::new(),
+                    message: String::new(),
+                };
+                // SAFETY: the host guaranteed, when it set the reader, that
+                // it can be called with its user data and these arguments,
+                // which are valid for the duration of the call.
+                let result = unsafe {
+                    reader(
+                        *user_data,
+                        request.path.as_ptr().cast(),
+                        request.path.len(),
+                        request.directive.as_ptr().cast(),
+                        request.directive.len(),
+                        &raw mut sink,
+                    )
+                };
+                match result {
+                    RSTX_FILE_OK => Ok(sink.data),
+                    RSTX_FILE_NOT_FOUND => Err(FileError::NotFound),
+                    RSTX_FILE_PERMISSION_DENIED => Err(FileError::PermissionDenied),
+                    RSTX_FILE_NOT_ALLOWED => Err(FileError::NotAllowed),
+                    _ if sink.message.is_empty() => {
+                        Err(FileError::Other("cannot read the file".to_owned()))
+                    }
+                    _ => Err(FileError::Other(sink.message)),
+                }
+            }
+        }
+    }
+}
+
+/// Lets directives read files with `reader`, which receives `user_data`
+/// first, and turns `RSTX_OPT_FILE_INSERTION_ENABLED` on. `NULL` removes
+/// the reader (and leaves file insertion as it is). The host decides which
+/// files may be read.
+///
+/// # Safety
+///
+/// `options` must be live options; `reader` must be `NULL` or callable with
+/// `user_data` for as long as documents are parsed with these options.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rstx_options_set_file_reader(
+    options: *mut rstx_options,
+    reader: rstx_file_reader,
+    user_data: *mut c_void,
+) -> rstx_status {
+    guard(|| {
+        // SAFETY: guaranteed by the caller.
+        let options = unsafe { options.as_mut() }.ok_or(Error::NullPointer)?;
+        options.files = reader.map(|r| Files::Reader(r, user_data));
+        if options.files.is_some() {
+            options.opts.file_insertion_enabled = true;
+        }
+        Ok(())
+    })
+}
+
+/// Lets directives read the files below the directory `path` (`len` bytes
+/// of UTF-8), which must exist, and turns `RSTX_OPT_FILE_INSERTION_ENABLED`
+/// on: the library reads them itself, refusing paths outside the directory.
+/// It replaces a file reader.
+///
+/// # Safety
+///
+/// `options` must be live options and `path` must point to `len` readable
+/// bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rstx_options_set_file_root(
+    options: *mut rstx_options,
+    path: *const c_char,
+    len: usize,
+) -> rstx_status {
+    guard(|| {
+        // SAFETY: guaranteed by the caller.
+        let options = unsafe { options.as_mut() }.ok_or(Error::NullPointer)?;
+        // SAFETY: guaranteed by the caller.
+        let path = unsafe { crate::str_arg(path, len) }?;
+        let dir = rstx::fs::DirResolver::new(path)
+            .map_err(|e| Error::NotFound(format!("cannot use {path} as file root: {e}")))?;
+        options.files = Some(Files::Directory(dir));
+        options.opts.file_insertion_enabled = true;
+        Ok(())
+    })
+}
+
+/// Appends the `len` bytes at `data` to the file being read. Call it from
+/// a file reader, once or more.
+///
+/// # Safety
+///
+/// `sink` must be the sink the reader was called with, and `data` must
+/// point to `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rstx_file_sink_write(
+    sink: *mut rstx_file_sink,
+    data: *const c_char,
+    len: usize,
+) -> rstx_status {
+    guard(|| {
+        // SAFETY: guaranteed by the caller.
+        let sink = unsafe { sink.as_mut() }.ok_or(Error::NullPointer)?;
+        if len > 0 {
+            if data.is_null() {
+                return Err(Error::NullPointer);
+            }
+            // SAFETY: the caller guarantees `len` readable bytes at `data`.
+            sink.data
+                .extend_from_slice(unsafe { std::slice::from_raw_parts(data.cast::<u8>(), len) });
+        }
+        Ok(())
+    })
+}
+
+/// Sets the message (UTF-8) for a reader that returns `RSTX_FILE_ERROR`;
+/// the directive reports it in the document.
+///
+/// # Safety
+///
+/// `sink` must be the sink the reader was called with, and `message` must
+/// point to `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rstx_file_sink_set_error(
+    sink: *mut rstx_file_sink,
+    message: *const c_char,
+    len: usize,
+) -> rstx_status {
+    guard(|| {
+        // SAFETY: guaranteed by the caller.
+        let sink = unsafe { sink.as_mut() }.ok_or(Error::NullPointer)?;
+        // SAFETY: guaranteed by the caller.
+        unsafe { crate::str_arg(message, len) }?.clone_into(&mut sink.message);
+        Ok(())
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{RSTX_OK, rstx_document_free, rstx_options_free, rstx_options_new, rstx_parse};
+    use std::ptr;
+
+    unsafe extern "C" fn reader(
+        user_data: *mut c_void,
+        path: *const c_char,
+        path_len: usize,
+        _directive: *const c_char,
+        _directive_len: usize,
+        sink: *mut rstx_file_sink,
+    ) -> rstx_file_result {
+        // SAFETY: the library passes `path_len` bytes at `path`, and the
+        // user data is the counter the test set.
+        unsafe {
+            *user_data.cast::<u32>() += 1;
+            let path = std::slice::from_raw_parts(path.cast::<u8>(), path_len);
+            if path == b"part.rst" {
+                let text = "Included *text*.\n";
+                rstx_file_sink_write(sink, text.as_ptr().cast(), text.len());
+                RSTX_FILE_OK
+            } else {
+                let message = "no access";
+                rstx_file_sink_set_error(sink, message.as_ptr().cast(), message.len());
+                RSTX_FILE_ERROR
+            }
+        }
+    }
+
+    #[test]
+    fn reads_files_through_the_host() {
+        let src = ".. include:: part.rst\n\n.. include:: other.rst\n";
+        let mut calls = 0u32;
+        let (mut options, mut doc) = (ptr::null_mut(), ptr::null_mut());
+        // SAFETY: valid arguments; the counter outlives the parse; every
+        // handle is freed once.
+        unsafe {
+            assert_eq!(rstx_options_new(&raw mut options), RSTX_OK);
+            let user_data = (&raw mut calls).cast::<c_void>();
+            assert_eq!(
+                rstx_options_set_file_reader(options, Some(reader), user_data),
+                RSTX_OK
+            );
+            assert_eq!(
+                rstx_parse(src.as_ptr().cast(), src.len(), options, &raw mut doc),
+                RSTX_OK
+            );
+            let tree = rstx::pseudoxml::to_string(&(*doc).doc);
+            assert!(tree.contains("<emphasis>"), "{tree}");
+            assert!(tree.contains("no access"), "{tree}");
+            rstx_document_free(doc);
+            rstx_options_free(options);
+        }
+        assert_eq!(calls, 2);
+    }
+}

@@ -28,6 +28,7 @@
 
 mod attrs;
 mod diagnostics;
+mod files;
 mod guard;
 mod kinds;
 mod nodes;
@@ -36,6 +37,7 @@ mod render;
 
 pub use attrs::*;
 pub use diagnostics::*;
+pub use files::*;
 pub use guard::rstx_last_error;
 pub use kinds::*;
 pub use nodes::*;
@@ -146,8 +148,13 @@ pub unsafe extern "C" fn rstx_parse(
         };
         let defaults = rstx::ParseOptions::default();
         // SAFETY: the caller guarantees `options` is NULL or live.
-        let opts = unsafe { options.as_ref() }.map_or(&defaults, |o| &o.opts);
-        let doc = rstx::parse_bytes(input, opts).map_err(Error::Input)?;
+        let options = unsafe { options.as_ref() };
+        let opts = options.map_or(&defaults, |o| &o.opts);
+        let mut host = rstx::Host::default();
+        if let Some(files) = options.and_then(|o| o.files.as_ref()) {
+            host.files = Some(files);
+        }
+        let doc = rstx::parse_bytes_with(input, opts, &host).map_err(Error::Input)?;
         let handle = Box::into_raw(Box::new(rstx_document { doc }));
         // SAFETY: `out` is non-NULL and valid for writing (checked above
         // and guaranteed by the caller).

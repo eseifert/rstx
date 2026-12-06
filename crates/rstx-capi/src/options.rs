@@ -14,6 +14,8 @@ use crate::rstx_status;
 /// `rstx_options_free`.
 pub struct rstx_options {
     pub(crate) opts: rstx::ParseOptions,
+    /// What directives read files with, if anything.
+    pub(crate) files: Option<crate::files::Files>,
 }
 
 /// An option id, for `rstx_options_set_int` and `rstx_options_set_str`.
@@ -111,6 +113,7 @@ pub unsafe extern "C" fn rstx_options_new(out: *mut *mut rstx_options) -> rstx_s
         }
         let handle = Box::into_raw(Box::new(rstx_options {
             opts: rstx::ParseOptions::default(),
+            files: None,
         }));
         // SAFETY: `out` is non-NULL and the caller guarantees it is
         // writable.

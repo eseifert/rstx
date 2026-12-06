@@ -348,6 +348,10 @@ typedef struct rstx_buffer rstx_buffer;
 // `rstx_document_free`.
 typedef struct rstx_document rstx_document;
 
+// Where the bytes of a file go: the callback of `rstx_options_set_file_reader`
+// writes them with `rstx_file_sink_write`.
+typedef struct rstx_file_sink rstx_file_sink;
+
 // Parser options. Create them with `rstx_options_new` (which gives the
 // defaults, safe for untrusted input), free them with
 // `rstx_options_free`.
@@ -363,6 +367,22 @@ typedef int32_t rstx_status;
 
 // An attribute type, as `rstx_node_attr` reports it.
 typedef int32_t rstx_attr_type;
+
+// The result of a file reader callback.
+typedef int32_t rstx_file_result;
+
+// A file reader: reads the file at `path` (`path_len` bytes of UTF-8,
+// relative to the directory of the document as docutils resolves it, `/`
+// separated), which directive `directive` asks for, writes its bytes into
+// `sink` and returns `RSTX_FILE_OK`, or returns another `RSTX_FILE_*`
+// value. It is called on the thread that called `rstx_parse`, during the
+// call, and must not unwind (throw C++ exceptions) into the library.
+typedef rstx_file_result (*rstx_file_reader)(void *user_data,
+                                             const char *path,
+                                             size_t path_len,
+                                             const char *directive,
+                                             size_t directive_len,
+                                             rstx_file_sink *sink);
 
 // An option id, for `rstx_options_set_int` and `rstx_options_set_str`.
 typedef int32_t rstx_option;
@@ -407,6 +427,23 @@ typedef int32_t rstx_render_option;
 
 // A boolean, 0 or 1 (`rstx_node_attr_int`).
 #define RSTX_ATTR_BOOL 3
+
+// The file was read into the sink.
+#define RSTX_FILE_OK 0
+
+// There is no such file.
+#define RSTX_FILE_NOT_FOUND 1
+
+// The operating system does not let the file be read.
+#define RSTX_FILE_PERMISSION_DENIED 2
+
+// The host does not allow the file to be read (for example, it is outside
+// the directory the host serves).
+#define RSTX_FILE_NOT_ALLOWED 3
+
+// Another problem, described by the message given with
+// `rstx_file_sink_set_error`.
+#define RSTX_FILE_ERROR 4
 
 // Allow the `raw` directive and role (0 or 1; default 0).
 #define RSTX_OPT_RAW_ENABLED 1
@@ -718,6 +755,48 @@ rstx_status rstx_document_diagnostic_source(const rstx_document *doc,
                                             size_t index,
                                             const char **ptr,
                                             size_t *len);
+
+// Lets directives read files with `reader`, which receives `user_data`
+// first, and turns `RSTX_OPT_FILE_INSERTION_ENABLED` on. `NULL` removes
+// the reader (and leaves file insertion as it is). The host decides which
+// files may be read.
+//
+// # Safety
+//
+// `options` must be live options; `reader` must be `NULL` or callable with
+// `user_data` for as long as documents are parsed with these options.
+rstx_status rstx_options_set_file_reader(rstx_options *options,
+                                         rstx_file_reader reader,
+                                         void *user_data);
+
+// Lets directives read the files below the directory `path` (`len` bytes
+// of UTF-8), which must exist, and turns `RSTX_OPT_FILE_INSERTION_ENABLED`
+// on: the library reads them itself, refusing paths outside the directory.
+// It replaces a file reader.
+//
+// # Safety
+//
+// `options` must be live options and `path` must point to `len` readable
+// bytes.
+rstx_status rstx_options_set_file_root(rstx_options *options, const char *path, size_t len);
+
+// Appends the `len` bytes at `data` to the file being read. Call it from
+// a file reader, once or more.
+//
+// # Safety
+//
+// `sink` must be the sink the reader was called with, and `data` must
+// point to `len` readable bytes.
+rstx_status rstx_file_sink_write(rstx_file_sink *sink, const char *data, size_t len);
+
+// Sets the message (UTF-8) for a reader that returns `RSTX_FILE_ERROR`;
+// the directive reports it in the document.
+//
+// # Safety
+//
+// `sink` must be the sink the reader was called with, and `message` must
+// point to `len` readable bytes.
+rstx_status rstx_file_sink_set_error(rstx_file_sink *sink, const char *message, size_t len);
 
 // Stores the message of the last error on the calling thread in `*ptr`
 // and `*len` (an empty string if there was none). The message stays valid
