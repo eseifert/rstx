@@ -99,6 +99,9 @@ pub(super) struct Scanner {
     /// The text, if it is ASCII: then character offsets are byte offsets,
     /// and parts of it are copied from it without encoding characters.
     ascii: Option<String>,
+    /// The end of the last character that [`Scanner::initial`] matches need
+    /// (0 if there is none).
+    markup_end: usize,
     /// The last name chain scanned: positions `.0..end` all end at `.1`.
     chain: (usize, usize),
     /// Per end pattern: the start of the last search and its result.
@@ -108,8 +111,14 @@ pub(super) struct Scanner {
 impl Scanner {
     pub(super) fn new(text: impl Into<String>) -> Self {
         let text = text.into();
+        let s = crate::lines::chars(&text);
+        let markup_end = s
+            .iter()
+            .rposition(|&c| matches!(c, '*' | '`' | '_' | '|' | '[' | ':'))
+            .map_or(0, |i| i + 1);
         Scanner {
-            s: crate::lines::chars(&text),
+            s,
+            markup_end,
             ascii: text.is_ascii().then_some(text),
             chain: (0, 0),
             ends: [None; EndKind::COUNT],
@@ -180,8 +189,12 @@ impl Scanner {
     }
 
     /// Searches docutils' `initial` pattern in the slice starting at `r`.
+    ///
+    /// Every match has one of the characters `` *`_|[: `` at its start or,
+    /// as a reference, after its name, so the search ends at the last of
+    /// them: most of the text of a paragraph has no inline markup.
     pub(super) fn initial(&mut self, r: usize) -> Option<Initial> {
-        (r..self.s.len()).find_map(|p| self.initial_at(r, p))
+        (r..self.markup_end).find_map(|p| self.initial_at(r, p))
     }
 
     /// The `initial` pattern at position `p` of the slice starting at `r`.
