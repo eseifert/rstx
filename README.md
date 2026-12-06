@@ -19,6 +19,25 @@ rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into a 
 
 See [docs/design.md](docs/design.md) for the architecture, security model, API stability rules and roadmap.
 
+## Installation
+
+| What | How |
+|---|---|
+| Rust library | `cargo add rstx` |
+| Command-line tool `rstx` | `cargo install rstx-cli`, or the binary from a [release](https://github.com/eseifert/rstx/releases) |
+| Language server `rstx-lsp` | `cargo install rstx-lsp`, or the binary from a release; see [docs/editors.md](docs/editors.md) |
+| Python package | `pip install rstx` (wheels include the C library) |
+| C library and C++ header | the archive for your platform from a release (library, `rstx.h`, `rstx.hpp`, pkg-config file), or build it with cargo-c as below |
+
+```rust
+let html = rstx::to_html("Hello, *world*!\n")?;
+```
+
+```python
+import rstx
+html = rstx.to_html("Hello, *world*!\n")
+```
+
 ## Repository layout
 
 | Path | Contents |
