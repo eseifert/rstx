@@ -249,24 +249,44 @@ impl<'s> Parser<'s, '_> {
                 self.doc.append_child(st.element, error);
             }
         }
-        // `first_child_not_matching_class((Titular, meta)) or 0`
+        // `first_child_not_matching_class((Titular, meta)) or 0`, looked for
+        // after the last element moved there (looking from the start each
+        // time took time quadratic in the number of `meta` directives).
         let root = self.root;
-        let mut children = self.doc.children(root);
-        let first = children.clone().next();
-        let next = children
-            .find(|&c| {
-                !matches!(
-                    self.doc.get(c).map(crate::tree::Node::kind),
-                    Some(NodeKind::Title | NodeKind::Subtitle | NodeKind::Rubric | NodeKind::Meta)
-                )
-            })
-            .or(first);
+        let leading = |doc: &crate::tree::Document, c: NodeId| {
+            matches!(
+                doc.get(c).map(crate::tree::Node::kind),
+                Some(NodeKind::Title | NodeKind::Subtitle | NodeKind::Rubric | NodeKind::Meta)
+            )
+        };
+        let first = self.doc.children(root).next();
+        let mut last = self
+            .meta_last
+            .filter(|&m| self.doc.get(m).and_then(crate::tree::Node::parent) == Some(root));
+        let mut next = match last {
+            Some(m) => self.doc.get(m).and_then(crate::tree::Node::next_sibling),
+            None => first,
+        };
+        while let Some(c) = next.filter(|&c| leading(self.doc, c)) {
+            last = Some(c);
+            next = self.doc.get(c).and_then(crate::tree::Node::next_sibling);
+        }
+        // If all children are such, the elements go to the start.
+        let at_start = next.is_none();
+        let next = next.or(first);
+        let mut all_leading = true;
         for child in self.doc.take_children(st.element) {
             match next {
                 Some(next) => self.doc.insert_before(root, next, child),
                 None => self.doc.append_child(root, child),
             }
+            all_leading = all_leading && leading(self.doc, child);
+            if all_leading && !at_start {
+                last = Some(child);
+            }
         }
+        // Anything else put at the start ends the titles and elements there.
+        self.meta_last = last.filter(|_| all_leading || !at_start);
         Vec::new()
     }
 

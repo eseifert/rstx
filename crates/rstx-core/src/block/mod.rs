@@ -112,6 +112,7 @@ impl<'s, 'd> Parser<'s, 'd> {
             include_log: Vec::new(),
             included_bytes: 0,
             insert_budget: opts.limits.max_input_bytes / 16,
+            meta_last: None,
             next_line_offset: 0,
             // Generous: docutils looks at each line a few times per nesting
             // level.
@@ -533,6 +534,10 @@ struct Parser<'s, 'd> {
     /// How many more lines inserting input may copy: each insertion copies
     /// the inputs of the machines that see the lines.
     insert_budget: usize,
+    /// A child of the document that, like all before it, is a title or a
+    /// `meta` element: where the `meta` directive looks for the end of
+    /// these.
+    meta_last: Option<NodeId>,
 }
 
 /// The clipping options of an `include` directive: `start-line`,
