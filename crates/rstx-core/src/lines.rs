@@ -185,6 +185,10 @@ pub(crate) fn get_text_block(
 /// least as many characters (collecting `chars()` grows the vector several
 /// times).
 pub(crate) fn chars(text: &str) -> Vec<char> {
+    if text.is_ascii() {
+        // Each byte is a character; this copies without decoding.
+        return text.bytes().map(char::from).collect();
+    }
     let mut chars = Vec::with_capacity(text.len());
     chars.extend(text.chars());
     chars

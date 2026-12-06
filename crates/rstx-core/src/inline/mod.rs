@@ -843,8 +843,8 @@ impl Inliner<'_> {
             let node = match piece {
                 Piece::Text(lo, hi) => {
                     let text = self.sc.text(lo, hi);
-                    if self.ctx.keep_escapes {
-                        self.text_node(&text)
+                    if self.ctx.keep_escapes || !text.contains('\0') {
+                        self.doc.new_text(text, self.span)
                     } else {
                         let node = self.text_node(&unescape(&text));
                         if let Some(node) = node.filter(|_| text.contains('\0')) {

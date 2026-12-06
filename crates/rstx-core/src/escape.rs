@@ -9,17 +9,17 @@
 /// become NUL and that character (a backslash at the end becomes NUL).
 pub(crate) fn escape2null(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars();
-    while let Some(c) = chars.next() {
-        if c == '\\' {
-            out.push('\0');
-            if let Some(next) = chars.next() {
-                out.push(next);
-            }
-        } else {
-            out.push(c);
+    let mut rest = text;
+    while let Some((before, after)) = rest.split_once('\\') {
+        out.push_str(before);
+        out.push('\0');
+        let mut chars = after.chars();
+        if let Some(next) = chars.next() {
+            out.push(next);
         }
+        rest = chars.as_str();
     }
+    out.push_str(rest);
     out
 }
 
