@@ -12,6 +12,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - Finding the spans of inline nodes no longer takes time quadratic in the length of a paragraph, line block or parsed literal whose lines had tabs, or in the number of cells of a CSV table. Inline nodes in such blocks, and in the last column of tables, no longer get the span of an earlier occurrence of their text.
 - Replacing substitution references no longer takes time quadratic in their number: a paragraph that used a nested substitution 8,000 times took 35 seconds.
 - The transforms of the `class`, `contents` and `sectnum` directives, and the order in which the transforms of such directives run, no longer take time quadratic in the number of these directives.
+- A chain of targets, each giving its names and ids to the next, no longer takes time quadratic in its length: 8,000 targets took a minute.
 - Tables with many cells per line, such as 50 rows of 2,000 columns, are no longer cut off by the parser's step limit.
 
 ## [0.1.0] - 2026-12-06

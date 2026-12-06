@@ -284,6 +284,27 @@ fn many_pending_transforms_are_linear() {
     }
 }
 
+#[test]
+fn chained_targets_are_linear() {
+    // Each target gives the names and ids it has to the next one, so the
+    // last of a chain of targets passes on all of them.
+    let time = |n: usize| {
+        use std::fmt::Write as _;
+        let mut src = String::new();
+        for i in 0..n {
+            writeln!(src, ".. _t{i}:").unwrap();
+        }
+        writeln!(src, "\npara t0_ t{}_", n - 1).unwrap();
+        let start = std::time::Instant::now();
+        parse(&src, &ParseOptions::default()).unwrap();
+        start.elapsed()
+    };
+    let small = time(1_000);
+    let large = time(4_000);
+    let bound = small * 10 + std::time::Duration::from_millis(100);
+    assert!(large < bound, "{small:?} for 1000, {large:?} for 4000");
+}
+
 /// Files that include the next one many times over: `f0.rst` includes
 /// `f1.rst` 50 times, and so on, which would be 50^8 inclusions.
 struct IncludeBomb;

@@ -554,26 +554,84 @@ fn following(doc: &Document, node: NodeId) -> Option<NodeId> {
     }
 }
 
+/// The ids and names a target passes on to the next element, which it
+/// took from the targets before it, with the targets whose ids and names
+/// they were (docutils' `expect_referenced_by_*`). The lists are in
+/// reverse order, so that the next target puts its own at the end.
+#[derive(Default)]
+struct Carried {
+    ids: Vec<String>,
+    names: Vec<String>,
+    by_id: HashMap<String, NodeId>,
+    by_name: HashMap<String, NodeId>,
+}
+
+impl Carried {
+    /// Adds the ids and names of `target`, which come before those it
+    /// took; the expectations keep the first target of a name or id.
+    fn add_own(&mut self, doc: &Document, target: NodeId) {
+        for id in doc.list_attr(target, "ids").iter().rev() {
+            self.ids.push(id.clone());
+            self.by_id.entry(id.clone()).or_insert(target);
+        }
+        for name in doc.list_attr(target, "names").iter().rev() {
+            self.names.push(name.clone());
+            self.by_name.entry(name.clone()).or_insert(target);
+        }
+    }
+
+    /// Gives the ids and names to `next`.
+    fn give(self, doc: &mut Document, next: NodeId) {
+        for id in self.ids.iter().rev() {
+            doc.set_id_owner(id, next);
+        }
+        doc.list_attr_mut(next, "ids")
+            .extend(self.ids.into_iter().rev());
+        doc.list_attr_mut(next, "names")
+            .extend(self.names.into_iter().rev());
+        let notes = doc.notes_mut();
+        notes
+            .expect_by_id
+            .entry(next)
+            .or_default()
+            .extend(self.by_id);
+        notes
+            .expect_by_name
+            .entry(next)
+            .or_default()
+            .extend(self.by_name);
+    }
+}
+
 /// `PropagateTargets`: the names and ids of a block-level target without a
 /// reference go to the next element, and the target refers to it.
+///
+/// A target before another one gives its names and ids to it, which gives
+/// them on together with its own. docutils copies them at each step, which
+/// takes time quadratic in the length of a chain of targets; here they are
+/// moved along and given to an element only where the chain ends. The
+/// targets in between, which end up without names and ids, do not keep
+/// what they expected to be referenced by.
 pub(super) fn propagate_targets(doc: &mut Document) {
+    let mut carried: HashMap<NodeId, Carried> = HashMap::new();
     for target in all_of(doc, NodeKind::Target) {
+        let received = carried.remove(&target);
         let parent = doc.get(target).and_then(crate::tree::Node::parent);
-        if parent.is_some_and(|p| is_text_element(node_kind(doc, p)))
+        let next = if parent.is_some_and(|p| is_text_element(node_kind(doc, p)))
             || ["refid", "refuri", "refname"]
                 .iter()
                 .any(|a| has_attr(doc, target, a))
         {
-            continue;
-        }
-        let mut next = following(doc, target);
-        while let Some(n) = next.filter(|&n| node_kind(doc, n) == Some(NodeKind::SystemMessage)) {
-            next = following(doc, n);
-        }
-        let Some(next) = next else {
-            continue;
+            None
+        } else {
+            let mut next = following(doc, target);
+            while let Some(n) = next.filter(|&n| node_kind(doc, n) == Some(NodeKind::SystemMessage))
+            {
+                next = following(doc, n);
+            }
+            next
         };
-        let next_kind = node_kind(doc, next);
+        let next_kind = next.and_then(|n| node_kind(doc, n));
         let invisible_or_targetable = matches!(
             next_kind,
             Some(
@@ -585,60 +643,32 @@ pub(super) fn propagate_targets(doc: &mut Document) {
                     | NodeKind::Text
             )
         );
-        if invisible_or_targetable {
+        let Some(next) = next.filter(|_| !invisible_or_targetable) else {
+            // The target keeps what it received.
+            if let Some(received) = received {
+                received.give(doc, target);
+            }
             continue;
+        };
+        let mut carry = received.unwrap_or_default();
+        carry.add_own(doc, target);
+        let first_id = carry.ids.last().cloned();
+        if next_kind == Some(NodeKind::Target) {
+            // `next` is handled after `target`, as the next target.
+            if let Some(earlier) = carried.insert(next, carry) {
+                earlier.give(doc, next);
+            }
+        } else {
+            carry.give(doc, next);
         }
-        let ids = doc.list_attr(target, "ids").to_vec();
-        let names = doc.list_attr(target, "names").to_vec();
-        doc.list_attr_mut(next, "ids").extend(ids.iter().cloned());
-        doc.list_attr_mut(next, "names")
-            .extend(names.iter().cloned());
-        for id in &ids {
-            doc.set_id_owner(id, next);
-            doc.notes_mut()
-                .expect_by_id
-                .entry(next)
-                .or_default()
-                .insert(id.clone(), target);
-        }
-        for name in &names {
-            doc.notes_mut()
-                .expect_by_name
-                .entry(next)
-                .or_default()
-                .insert(name.clone(), target);
-        }
-        // The target's own expectations go along.
-        let by_name = doc
-            .notes()
-            .expect_by_name
-            .get(&target)
-            .cloned()
-            .unwrap_or_default();
-        let by_id = doc
-            .notes()
-            .expect_by_id
-            .get(&target)
-            .cloned()
-            .unwrap_or_default();
-        doc.notes_mut()
-            .expect_by_name
-            .entry(next)
-            .or_default()
-            .extend(by_name);
-        doc.notes_mut()
-            .expect_by_id
-            .entry(next)
-            .or_default()
-            .extend(by_id);
         if parent.is_some_and(|p| node_kind(doc, p) == Some(NodeKind::Figure))
             && next_kind == Some(NodeKind::Caption)
         {
             doc.detach(target);
             continue;
         }
-        if let Some(first) = ids.first() {
-            doc.set_attr(target, "refid", AttrValue::Str(first.clone()));
+        if let Some(first) = first_id {
+            doc.set_attr(target, "refid", AttrValue::Str(first));
         }
         doc.set_attr(target, "ids", AttrValue::List(Vec::new()));
         doc.set_attr(target, "names", AttrValue::List(Vec::new()));
