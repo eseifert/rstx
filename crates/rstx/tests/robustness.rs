@@ -305,6 +305,30 @@ fn chained_targets_are_linear() {
     assert!(large < bound, "{small:?} for 1000, {large:?} for 4000");
 }
 
+#[test]
+fn many_tables_are_linear() {
+    let time = |unit: &str, n: usize| {
+        let src = unit.repeat(n);
+        let start = std::time::Instant::now();
+        parse(&src, &ParseOptions::default()).unwrap();
+        start.elapsed()
+    };
+    for unit in [
+        "===  ===\na    b\n===  ===\n\n",
+        "===  ===\na    b\n===  ===\nc    d\n===  ===\n",
+        "=== ===\na\tb\n=== ===\n\n",
+        "+---+\n| a |\n+---+\n\n",
+    ] {
+        let small = time(unit, 1_000);
+        let large = time(unit, 4_000);
+        let bound = small * 10 + std::time::Duration::from_millis(100);
+        assert!(
+            large < bound,
+            "{unit:?}: {small:?} for 1000, {large:?} for 4000"
+        );
+    }
+}
+
 /// Files that include the next one many times over: `f0.rst` includes
 /// `f1.rst` 50 times, and so on, which would be 50^8 inclusions.
 struct IncludeBomb;

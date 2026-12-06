@@ -59,6 +59,22 @@ impl PendingCells {
     }
 }
 
+/// What `isolate_simple_table` found after the top border at `start`.
+#[derive(Clone, Copy)]
+enum SimpleScan {
+    /// The table ends at line `end`.
+    Table { end: usize, blank_after: bool },
+    /// The border at line `at` does not match the top border.
+    Mismatch { at: usize, blank_after: bool },
+    /// No bottom border: the last border found, if any (`found`), and the
+    /// line the scan stopped at.
+    NoBottom {
+        found_at: Option<usize>,
+        at: usize,
+        found: bool,
+    },
+}
+
 /// An isolated table: its lines as characters (with [`PAD`] after wide
 /// characters) and the lines they come from.
 struct Isolated<'s> {
@@ -293,71 +309,95 @@ impl<'s> Parser<'s, '_> {
         m: &mut Machine<'s>,
     ) -> (Option<Isolated<'s>>, Vec<NodeId>, bool) {
         let start = usize::try_from(m.line_offset).unwrap_or(0);
-        let input: Vec<Line<'s>> = self.lines(m.input).to_vec();
-        let limit = input.len().saturating_sub(1);
         let chars = |l: &Line<'_>| crate::lines::chars(&l.text);
-        let toplen = input.get(start).map_or(0, |l| strip(&chars(l)).len());
-        let blank_after = |i: usize| i == limit || input.get(i + 1).is_none_or(Line::is_blank);
-        let (mut found, mut found_at) = (0, None);
-        let mut end = None;
-        let mut i = start + 1;
-        while i <= limit {
-            let Some(line) = input.get(i) else {
-                break;
-            };
-            if is_simple_border(&line.text) {
-                if strip(&chars(line)).len() != toplen {
-                    self.next_line(m, (i - start).cast_signed());
-                    let block: Vec<Vec<char>> = input
-                        .get(start..=i)
-                        .unwrap_or_default()
-                        .iter()
-                        .map(chars)
-                        .collect();
-                    let detail = "Bottom border or header rule does not match top border.";
-                    let messages = self.malformed_table(m, &block, detail, i - start);
-                    return (None, messages.into_iter().collect(), blank_after(i));
-                }
-                found += 1;
-                found_at = Some(i);
-                if found == 2 || blank_after(i) {
-                    end = Some(i);
+        // Only what the scan found is copied out of the input: copying all
+        // of it for each table took time quadratic in their number.
+        let (scan, block): (SimpleScan, Vec<Line<'s>>) = {
+            let input = self.lines(m.input);
+            let limit = input.len().saturating_sub(1);
+            let toplen = input.get(start).map_or(0, |l| strip(&chars(l)).len());
+            let blank_after = |i: usize| i == limit || input.get(i + 1).is_none_or(Line::is_blank);
+            let (mut found, mut found_at) = (0, None);
+            let mut scan = None;
+            let mut i = start + 1;
+            while i <= limit {
+                let Some(line) = input.get(i) else {
                     break;
+                };
+                if is_simple_border(&line.text) {
+                    if strip(&chars(line)).len() != toplen {
+                        scan = Some(SimpleScan::Mismatch {
+                            at: i,
+                            blank_after: blank_after(i),
+                        });
+                        break;
+                    }
+                    found += 1;
+                    found_at = Some(i);
+                    if found == 2 || blank_after(i) {
+                        scan = Some(SimpleScan::Table {
+                            end: i,
+                            blank_after: blank_after(i),
+                        });
+                        break;
+                    }
                 }
+                i += 1;
             }
-            i += 1;
-        }
-        let Some(end) = end else {
-            let mut details = String::from("No bottom table border found");
-            let block_end = if let Some(at) = found_at {
-                details.push_str(" or no blank line after table bottom");
-                self.next_line(m, (at - start).cast_signed());
-                at + 1
-            } else {
-                self.next_line(m, (i - start).cast_signed() - 1);
-                input.len()
+            let scan = scan.unwrap_or(SimpleScan::NoBottom {
+                found_at,
+                at: i,
+                found: found > 0,
+            });
+            let block_end = match scan {
+                SimpleScan::Table { end: at, .. }
+                | SimpleScan::Mismatch { at, .. }
+                | SimpleScan::NoBottom {
+                    found_at: Some(at), ..
+                } => at + 1,
+                SimpleScan::NoBottom { found_at: None, .. } => input.len(),
             };
-            details.push('.');
-            let block: Vec<Vec<char>> = input
-                .get(start..block_end)
-                .unwrap_or_default()
-                .iter()
-                .map(chars)
-                .collect();
-            let messages = self.malformed_table(m, &block, &details, 0);
-            return (None, messages.into_iter().collect(), found == 0);
+            let block = input.get(start..block_end).unwrap_or_default().to_vec();
+            (scan, block)
         };
-        self.next_line(m, (end - start).cast_signed());
-        let lines: Vec<Line<'s>> = input.get(start..=end).unwrap_or_default().to_vec();
-        let block = lines.iter().map(|l| pad_double_width(&l.text)).collect();
-        (
-            Some(Isolated {
-                chars: block,
-                lines,
-            }),
-            Vec::new(),
-            blank_after(end),
-        )
+        match scan {
+            SimpleScan::Mismatch { at, blank_after } => {
+                self.next_line(m, (at - start).cast_signed());
+                let block: Vec<Vec<char>> = block.iter().map(chars).collect();
+                let detail = "Bottom border or header rule does not match top border.";
+                let messages = self.malformed_table(m, &block, detail, at - start);
+                (None, messages.into_iter().collect(), blank_after)
+            }
+            SimpleScan::NoBottom {
+                found_at,
+                at,
+                found,
+            } => {
+                let mut details = String::from("No bottom table border found");
+                if let Some(found_at) = found_at {
+                    details.push_str(" or no blank line after table bottom");
+                    self.next_line(m, (found_at - start).cast_signed());
+                } else {
+                    self.next_line(m, (at - start).cast_signed() - 1);
+                }
+                details.push('.');
+                let block: Vec<Vec<char>> = block.iter().map(chars).collect();
+                let messages = self.malformed_table(m, &block, &details, 0);
+                (None, messages.into_iter().collect(), !found)
+            }
+            SimpleScan::Table { end, blank_after } => {
+                self.next_line(m, (end - start).cast_signed());
+                let chars = block.iter().map(|l| pad_double_width(&l.text)).collect();
+                (
+                    Some(Isolated {
+                        chars,
+                        lines: block,
+                    }),
+                    Vec::new(),
+                    blank_after,
+                )
+            }
+        }
     }
 
     /// `Body.malformed_table`: an error with the table's text.

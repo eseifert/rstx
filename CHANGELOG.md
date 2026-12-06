@@ -13,6 +13,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - Replacing substitution references no longer takes time quadratic in their number: a paragraph that used a nested substitution 8,000 times took 35 seconds.
 - The transforms of the `class`, `contents` and `sectnum` directives, and the order in which the transforms of such directives run, no longer take time quadratic in the number of these directives.
 - A chain of targets, each giving its names and ids to the next, no longer takes time quadratic in its length: 8,000 targets took a minute.
+- Simple tables no longer take time quadratic in their number: each copied the rest of the document's lines.
 - Tables with many cells per line, such as 50 rows of 2,000 columns, are no longer cut off by the parser's step limit.
 
 ## [0.1.0] - 2026-12-06
