@@ -1,0 +1,10 @@
+<document source="<string>">
+    <paragraph>
+        <problematic ids="problematic-1" refid="system-message-1">
+            `phrase\`_ reference`_
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="1" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown target name: "phrase`_ reference".

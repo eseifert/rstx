@@ -1,0 +1,14 @@
+<document source="<string>">
+    <paragraph>
+        Must define 
+        <problematic ids="problematic-1" refid="system-message-1">
+            :custom:`interpreted`
+         before using it.
+    <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown interpreted text role "custom".
+    <paragraph>
+        Now that it's defined, 
+        <inline classes="custom">
+            interpreted
+         works.

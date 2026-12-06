@@ -1,0 +1,9 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Error in "contents" directive:
+            invalid option value: (option: "backlinks"; value: None)
+            must supply an argument; choose from "top", "entry", or "none".
+        <literal_block xml:space="preserve">
+            .. contents::
+               :backlinks:

@@ -1,0 +1,7 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Content block expected for the "topic" directive; none found.
+        <literal_block xml:space="preserve">
+            .. topic:: Title
+               Body.

@@ -1,0 +1,14 @@
+<document source="<string>">
+    <system_message level="2" line="1" source="<string>" type="WARNING">
+        <paragraph>
+            Cannot analyze code. Pygments package not found.
+        <literal_block xml:space="preserve">
+            .. code:: python
+              :number-lines: 7
+            
+              def my_function():
+                  '''Test the lexer.
+                  '''
+            
+                  # and now for something completely different
+                  print(8/2)

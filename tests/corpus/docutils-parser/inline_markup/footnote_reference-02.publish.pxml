@@ -1,0 +1,13 @@
+<document source="<string>">
+    <paragraph>
+        <problematic ids="footnote-reference-1" refid="system-message-2">
+            [#label]_
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message ids="system-message-1" level="3" line="1" source="<string>" type="ERROR">
+            <paragraph>
+                Too many autonumbered footnote references: only 0 corresponding footnote available.
+        <system_message backrefs="footnote-reference-1" ids="system-message-2" level="3" line="1" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown target name: "label".

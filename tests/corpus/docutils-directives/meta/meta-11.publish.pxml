@@ -1,0 +1,3 @@
+<document source="<string>">
+    <meta content="escaped linebreak" name="name:with:colons">
+    <meta content="content" name="unescaped:embedded:colons">

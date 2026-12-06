@@ -1,0 +1,13 @@
+<document source="<string>">
+    <paragraph>
+        Duplicate implicit targets.
+    <section dupnames="title" ids="title">
+        <title>
+            Title
+        <paragraph>
+            Paragraph.
+    <section dupnames="title" ids="title-1">
+        <title>
+            Title
+        <paragraph>
+            Paragraph.

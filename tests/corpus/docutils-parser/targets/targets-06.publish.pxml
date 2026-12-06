@@ -1,0 +1,3 @@
+<document source="<string>">
+    <target refid="a-very-long-target-name-split-across-lines">
+    <target ids="and-another-with-backquotes a-very-long-target-name-split-across-lines" names="and\ another,\ with\ backquotes a\ very\ long\ target\ name,\ split\ across\ lines">

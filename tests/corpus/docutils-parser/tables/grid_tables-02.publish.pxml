@@ -1,0 +1,17 @@
+<document source="<string>">
+    <system_message level="3" line="2" source="<string>" type="ERROR">
+        <paragraph>
+            Malformed table.
+            Right border not aligned or missing.
+        <literal_block xml:space="preserve">
+            +-----------------------+
+            | A misaligned table. |
+            +-----------------------+
+    <system_message level="3" line="6" source="<string>" type="ERROR">
+        <paragraph>
+            Malformed table.
+            Right border not aligned or missing.
+        <literal_block xml:space="preserve">
+            +-----------------------+
+            | Right border missing.
+            +-----------------------+

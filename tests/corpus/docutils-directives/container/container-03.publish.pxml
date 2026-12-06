@@ -1,0 +1,7 @@
+<document source="<string>">
+    <container ids="my-name" names="my\ name">
+        <paragraph>
+            The name argument allows hyperlinks to 
+            <reference name="my name" refid="my-name">
+                my name
+            .

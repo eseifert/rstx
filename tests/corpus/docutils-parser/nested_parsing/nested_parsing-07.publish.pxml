@@ -1,0 +1,30 @@
+<document source="<string>">
+    <block_quote>
+        <system_message level="3" line="1" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown directive type "nested".
+            <literal_block xml:space="preserve">
+                .. nested::
+                
+                  A section in a block-quote is invalid.
+                
+                  invalid section
+                  ---------------
+        <system_message level="3" line="8" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown directive type "nested-current".
+            <literal_block xml:space="preserve">
+                .. nested-current::
+                
+                  invalid, too
+                  ============
+        <system_message level="3" line="13" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown directive type "nested-section".
+            <literal_block xml:space="preserve">
+                .. nested-section::
+                
+                  The <section> base node is discarded.
+                
+                  invalid section (sic!)
+                  ----------------------

@@ -1,0 +1,9 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Error in "image" directive:
+            invalid option block.
+        <literal_block xml:space="preserve">
+            .. image:: picture.png
+               :height: 100
+               :scale 50

@@ -1,0 +1,26 @@
+<document source="<string>">
+    <system_message ids="system-message-1" level="2" line="1" source="<string>" type="WARNING">
+        <paragraph>
+            Inline emphasis start-string without end-string.
+    <system_message ids="system-message-2" level="2" line="1" source="<string>" type="WARNING">
+        <paragraph>
+            Inline strong start-string without end-string.
+    <system_message ids="system-message-3" level="2" line="1" source="<string>" type="WARNING">
+        <paragraph>
+            Inline literal start-string without end-string.
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Problematic content in substitution definition
+        <literal_block xml:space="preserve">
+            .. |name| replace::  *error in **inline ``markup
+        <block_quote>
+            <paragraph>
+                <problematic ids="problematic-1" refid="system-message-1">
+                    *
+                error in 
+                <problematic ids="problematic-2" refid="system-message-2">
+                    **
+                inline 
+                <problematic ids="problematic-3" refid="system-message-3">
+                    ``
+                markup

@@ -1,0 +1,60 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown directive type "Achtung".
+        <literal_block xml:space="preserve">
+            .. Achtung:: Directives at large.
+    <system_message level="3" line="3" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown directive type "Notiz".
+        <literal_block xml:space="preserve">
+            .. Notiz:: :name: mynote
+               :class: testnote
+            
+               Admonitions support the generic "name" and "class" options.
+    <system_message level="3" line="8" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown directive type "Tipp".
+        <literal_block xml:space="preserve">
+            .. Tipp:: 15% if the
+               service is good.
+    <system_message level="3" line="11" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown directive type "Hinweis".
+        <literal_block xml:space="preserve">
+            .. Hinweis:: It's bigger than a bread box.
+    <bullet_list bullet="-">
+        <list_item>
+            <system_message level="3" line="13" source="<string>" type="ERROR">
+                <paragraph>
+                    Unknown directive type "WARNUNG".
+                <literal_block xml:space="preserve">
+                    .. WARNUNG:: Strong prose may provoke extreme mental exertion.
+                       Reader discretion is strongly advised.
+        <list_item>
+            <system_message level="3" line="15" source="<string>" type="ERROR">
+                <paragraph>
+                    Unknown directive type "Fehler".
+                <literal_block xml:space="preserve">
+                    .. Fehler:: Does not compute.
+    <system_message level="3" line="17" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown directive type "Vorsicht".
+        <literal_block xml:space="preserve">
+            .. Vorsicht::
+            
+               Don't take any wooden nickels.
+    <system_message level="3" line="21" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown directive type "GEFAHR".
+        <literal_block xml:space="preserve">
+            .. GEFAHR:: Mad scientist at work!
+    <system_message level="3" line="23" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown directive type "Wichtig".
+        <literal_block xml:space="preserve">
+            .. Wichtig::
+               - Wash behind your ears.
+               - Clean up your room.
+               - Call your mother.
+               - Back up your data.

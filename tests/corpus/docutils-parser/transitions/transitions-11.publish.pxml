@@ -1,0 +1,13 @@
+<document source="<string>">
+    <transition>
+    <system_message level="2" line="1" source="<string>" type="WARNING">
+        <paragraph>
+            Transition at the start of the document.
+    <transition>
+    <transition>
+    <system_message level="2" line="5" source="<string>" type="WARNING">
+        <paragraph>
+            At least one body element should separate transitions.
+    <system_message level="2" line="5" source="<string>" type="WARNING">
+        <paragraph>
+            Transition at the end of the document.

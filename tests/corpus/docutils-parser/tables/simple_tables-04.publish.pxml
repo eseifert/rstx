@@ -1,0 +1,44 @@
+<document source="<string>">
+    <table>
+        <tgroup cols="3">
+            <colspec colwidth="2">
+            <colspec colwidth="11">
+            <colspec colwidth="44">
+            <tbody>
+                <row>
+                    <entry>
+                        <paragraph>
+                            1
+                    <entry morecols="1">
+                        <paragraph>
+                            A table with three rows,
+                <row>
+                    <entry>
+                        <paragraph>
+                            2
+                    <entry>
+                        <paragraph>
+                            and three
+                    <entry>
+                        <paragraph>
+                            columns.
+                <row>
+                    <entry>
+                        <paragraph>
+                            3
+                    <entry morecols="1">
+                        <paragraph>
+                            First and third rows
+                            contain column spans.
+                        <paragraph>
+                            This row is a multi-line row, and overflows to the right.
+                <row>
+                    <entry>
+                        <paragraph>
+                            4
+                    <entry>
+                        <paragraph>
+                            One last
+                    <entry>
+                        <paragraph>
+                            row.

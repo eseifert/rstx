@@ -1,0 +1,9 @@
+<document source="<string>">
+    <paragraph>
+        Invalid phrase reference:
+    <paragraph>
+        <problematic ids="problematic-1" refid="system-message-1">
+            :role:`phrase reference`_
+    <system_message backrefs="problematic-1" ids="system-message-1" level="2" line="3" source="<string>" type="WARNING">
+        <paragraph>
+            Mismatch: both interpreted text role prefix and reference suffix.

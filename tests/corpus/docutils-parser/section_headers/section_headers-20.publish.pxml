@@ -1,0 +1,10 @@
+<document ids="title-containing-inline-markup" names="title\ containing\ inline\ markup" source="<string>" title="Title containing inline markup">
+    <title>
+        Title containing 
+        <emphasis>
+            inline
+         
+        <literal>
+            markup
+    <paragraph>
+        Paragraph.

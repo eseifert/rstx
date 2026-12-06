@@ -1,0 +1,10 @@
+<document source="<string>">
+    <paragraph>
+        <problematic ids="citation-reference-1" refid="system-message-1">
+            [citation]_
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message backrefs="citation-reference-1" ids="system-message-1" level="3" line="1" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown target name: "citation".

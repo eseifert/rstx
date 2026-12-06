@@ -1,0 +1,26 @@
+<document source="<string>">
+    <paragraph>
+        Duplicate refnames in references with embedded alias.
+    <paragraph>
+        Explicit targets: 
+        <target ids="tg1" names="tg1">
+            tg1
+         and 
+        <target ids="tg2" names="tg2">
+            tg2
+        .
+    <paragraph>
+        References with embedded alias: 
+        <reference name="link" refid="tg1">
+            link
+        <target dupnames="link" ids="link" refid="tg1">
+         and 
+        <reference name="link" refid="tg2">
+            link
+        <target dupnames="link" ids="link-1" refid="tg2">
+        .
+    <paragraph>
+        No clash with anonymous reference 
+        <reference name="link" refid="tg1">
+            link
+        .

@@ -1,0 +1,3 @@
+<document source="<string>">
+    <reference refuri="path with spaces/target with spaces across lines.html">
+        <image uri="path with spaces/name with spaces.png">

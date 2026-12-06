@@ -1,0 +1,4 @@
+<document source="<string>">
+    <target refid="a-long-target-name">
+    <target refid="a-target-name-including-a-colon-quoted">
+    <target ids="a-target-name-including-a-colon-escaped a-target-name-including-a-colon-quoted a-long-target-name" names="a\ target\ name:\ including\ a\ colon\ (escaped) a\ target\ name:\ including\ a\ colon\ (quoted) a\ long\ target\ name">

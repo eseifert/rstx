@@ -1,0 +1,13 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Error in "image" directive: "left" is not a valid value for the "align" option within a substitution definition.  Valid values for "align" are: "top", "middle", "bottom".
+        <literal_block xml:space="preserve">
+            image:: picture.png
+               :align: left
+    <system_message level="2" line="1" source="<string>" type="WARNING">
+        <paragraph>
+            Substitution definition "img" empty or invalid.
+        <literal_block xml:space="preserve">
+            .. |img| image:: picture.png
+               :align: left

@@ -1,0 +1,9 @@
+<document source="<string>">
+    <system_message level="2" line="1" source="<string>" type="WARNING">
+        <paragraph>
+            "raw" directive disabled.
+        <literal_block xml:space="preserve">
+            .. raw:: html
+               :encoding: utf-8
+            
+               Should the parser complain becauße there is no :file:?  BUG?

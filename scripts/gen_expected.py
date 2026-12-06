@@ -22,6 +22,10 @@ The corpora differ in what docutils runs:
 * tests/corpus/docutils-transforms: the parser, then the transforms and with
   the settings that ``GROUP.meta`` next to ``GROUP-NN.rst`` lists, like
   docutils' own transform tests.
+
+For the parser and directive corpora, ``FILE.publish.pxml`` is the output of
+the full publisher with the same settings, which checks the parser and the
+standard transforms together.
 """
 
 import ast
@@ -64,9 +68,12 @@ def fresh_registries() -> None:
     directives._directives.clear()
 
 
-def publish(src: bytes) -> bytes:
+def publish(src: bytes, secure: bool = False) -> bytes:
     fresh_registries()
-    return publish_string(src, writer_name="pseudoxml", settings_overrides=dict(SETTINGS))
+    settings = dict(SETTINGS)
+    if secure:
+        settings.update(file_insertion_enabled=False, raw_enabled=False)
+    return publish_string(src, writer_name="pseudoxml", settings_overrides=settings)
 
 
 def parse_only(src: bytes, secure: bool = False) -> bytes:
@@ -109,6 +116,13 @@ def with_transforms(path: pathlib.Path) -> bytes:
     return document.pformat().encode("utf-8")
 
 
+# The corpora whose fixtures also get the full publisher's output, and
+# whether with the secure settings.
+PUBLISHED = {
+    "tests/corpus/docutils-parser": False,
+    "tests/corpus/docutils-directives": True,
+}
+
 CORPORA = {
     "tests/corpus/docutils": lambda path: publish(path.read_bytes()),
     "tests/corpus/docutils-parser": lambda path: parse_only(path.read_bytes()),
@@ -125,9 +139,14 @@ def main(argv: list[str]) -> int:
         if convert is None:
             print(f"unknown corpus {name!r}; known: {', '.join(CORPORA)}", file=sys.stderr)
             return 2
+        published = PUBLISHED.get(name.rstrip("/"))
         for src in sorted(pathlib.Path(name).rglob("*.rst")):
             src.with_suffix(".pxml").write_bytes(convert(src))
             count += 1
+            if published is not None:
+                out = src.with_suffix(".publish.pxml")
+                out.write_bytes(publish(src.read_bytes(), secure=published))
+                count += 1
     print(f"docutils {docutils.__version__}: wrote {count} .pxml file(s)", file=sys.stderr)
     return 0
 

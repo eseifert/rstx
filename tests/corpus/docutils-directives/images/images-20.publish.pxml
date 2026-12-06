@@ -1,0 +1,8 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Error in "image" directive:
+            invalid option data: extension option field name may not contain multiple words.
+        <literal_block xml:space="preserve">
+            .. image:: picture.png
+               :scale is: 50

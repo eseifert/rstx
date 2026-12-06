@@ -1,0 +1,10 @@
+<document source="<string>">
+    <paragraph>
+        A paragraph:
+    <literal_block xml:space="preserve">
+        A literal block.
+    <system_message level="2" line="4" source="<string>" type="WARNING">
+        <paragraph>
+            Literal block ends without a blank line; unexpected unindent.
+    <paragraph>
+        no blank line

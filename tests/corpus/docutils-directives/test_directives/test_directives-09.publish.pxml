@@ -1,0 +1,8 @@
+<document source="<string>">
+    <system_message level="2" line="3" source="<string>" type="WARNING">
+        <paragraph>
+            Explicit markup ends without a blank line; unexpected unindent.
+    <paragraph>
+        no blank line.
+    <paragraph>
+        Paragraph.

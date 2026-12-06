@@ -1,0 +1,9 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            2 header row(s) specified but only 1 row(s) of data supplied ("csv-table" directive).
+        <literal_block xml:space="preserve">
+            .. csv-table:: insufficient header row data
+               :header-rows: 2
+            
+               some, csv, data

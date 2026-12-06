@@ -1,0 +1,20 @@
+<document source="<string>">
+    <compound>
+        <paragraph>
+            Compound paragraphs are single logical paragraphs
+            which contain embedded
+        <bullet_list bullet="*">
+            <list_item>
+                <paragraph>
+                    lists
+            <list_item>
+                <paragraph>
+                    tables
+            <list_item>
+                <paragraph>
+                    literal blocks
+            <list_item>
+                <paragraph>
+                    and other body elements
+        <paragraph>
+            and are split into multiple physical paragraphs.

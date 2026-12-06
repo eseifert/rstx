@@ -1,0 +1,10 @@
+<document source="<string>">
+    <line_block>
+        <line>
+            In line blocks,
+        <line_block>
+            <line>
+                Initial indentation is 
+                <emphasis>
+                    also
+                 preserved.

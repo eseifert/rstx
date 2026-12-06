@@ -1,0 +1,12 @@
+<document source="<string>">
+    <figure>
+        <image uri="picture.png">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Figure caption must be a paragraph or empty comment.
+        <literal_block xml:space="preserve">
+            .. figure:: picture.png
+            
+               .. The comment replacing the caption must be empty.
+            
+               This should be a legend.

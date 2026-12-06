@@ -1,0 +1,13 @@
+<document ids="section-1" names="section\ 1" source="<string>" title="Section 1">
+    <title>
+        Section 1
+    <paragraph>
+        First text division of section 1.
+    <transition>
+    <paragraph>
+        Second text division of section 1.
+    <section ids="section-2" names="section\ 2">
+        <title>
+            Section 2
+        <paragraph>
+            Paragraph 2 in section 2.

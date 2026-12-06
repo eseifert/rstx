@@ -1,0 +1,9 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Error in "image" directive:
+            invalid option value: (option: "align"; value: 'ä')
+            "ä" unknown; choose from "top", "middle", "bottom", "left", "center", or "right".
+        <literal_block xml:space="preserve">
+            .. image:: picture.png
+               :align: ä

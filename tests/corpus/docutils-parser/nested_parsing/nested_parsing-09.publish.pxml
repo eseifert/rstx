@@ -1,0 +1,23 @@
+<document ids="sec1" names="sec1" source="<string>" title="sec1">
+    <title>
+        sec1
+    <section ids="sec1-1" names="sec1.1">
+        <title>
+            sec1.1
+        <system_message level="3" line="5" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown directive type "fresh-current".
+            <literal_block xml:space="preserve">
+                .. fresh-current::
+                
+                  fc1.1.1
+                  -------
+                  fc1.1.2
+                  -------
+                  fc1.1.2.1
+                  =========
+        <paragraph>
+            This text belongs into the last nested section.
+    <section ids="sec1-2" names="sec1.2">
+        <title>
+            sec1.2

@@ -1,0 +1,8 @@
+<document source="<string>">
+    <system_message level="2" line="1" source="<string>" type="WARNING">
+        <paragraph>
+            "raw" directive disabled.
+        <literal_block xml:space="preserve">
+            .. raw:: html
+               :file: rawfile.html
+               :url: http://example.org/

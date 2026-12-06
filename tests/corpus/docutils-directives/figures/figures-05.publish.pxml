@@ -1,0 +1,5 @@
+<document source="<string>">
+    <figure>
+        <image height="100" loading="embed" scale="50" uri="picture.png" width="200">
+        <caption classes="custom" ids="figure-caption" names="figure:caption">
+            A picture with image options and a caption with class value and target.

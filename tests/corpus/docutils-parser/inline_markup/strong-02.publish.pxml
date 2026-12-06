@@ -1,0 +1,20 @@
+<document source="<string>">
+    <paragraph>
+        quoted '
+        <strong>
+            strong
+        ', quoted "
+        <strong>
+            strong
+        ",
+        quoted ‘
+        <strong>
+            strong
+        ’, quoted “
+        <strong>
+            strong
+        ”,
+        quoted «
+        <strong>
+            strong
+        »

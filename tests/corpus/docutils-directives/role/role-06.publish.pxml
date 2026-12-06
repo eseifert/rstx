@@ -1,0 +1,6 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown interpreted text role "unknown-role".
+        <literal_block xml:space="preserve">
+            .. role:: custom(unknown-role)

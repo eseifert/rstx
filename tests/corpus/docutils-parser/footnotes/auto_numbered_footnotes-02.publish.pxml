@@ -1,0 +1,64 @@
+<document source="<string>">
+    <paragraph>
+        Mixed anonymous and labelled auto-numbered footnotes:
+    <paragraph>
+        <footnote_reference auto="1" ids="footnote-reference-1" refid="four">
+            4
+         should be 4, 
+        <footnote_reference auto="1" ids="footnote-reference-2" refid="footnote-1">
+            1
+         should be 1,
+        <footnote_reference auto="1" ids="footnote-reference-3" refid="footnote-2">
+            3
+         should be 3, 
+        <problematic ids="problematic-1 footnote-reference-4" refid="system-message-1">
+            [#]_
+         is one too many,
+        <footnote_reference auto="1" ids="footnote-reference-5" refid="two">
+            2
+         should be 2, and 
+        <problematic ids="footnote-reference-6" refid="system-message-2">
+            [#six]_
+         doesn't exist.
+    <footnote auto="1" backrefs="footnote-reference-2" ids="footnote-1" names="1">
+        <label>
+            1
+        <paragraph>
+            Auto-numbered footnote 1.
+    <footnote auto="1" backrefs="footnote-reference-5" ids="two" names="two">
+        <label>
+            2
+        <paragraph>
+            Auto-numbered footnote 2.
+    <footnote auto="1" backrefs="footnote-reference-3" ids="footnote-2" names="3">
+        <label>
+            3
+        <paragraph>
+            Auto-numbered footnote 3.
+    <footnote auto="1" backrefs="footnote-reference-1" ids="four" names="four">
+        <label>
+            4
+        <paragraph>
+            Auto-numbered footnote 4.
+    <footnote auto="1" dupnames="five" ids="five">
+        <label>
+            5
+        <paragraph>
+            Auto-numbered footnote 5.
+    <footnote auto="1" dupnames="five" ids="five-1">
+        <label>
+            6
+        <system_message backrefs="five-1" level="2" line="12" source="<string>" type="WARNING">
+            <paragraph>
+                Duplicate explicit target name: "five".
+        <paragraph>
+            Auto-numbered footnote 5 again (duplicate).
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="3" source="<string>" type="ERROR">
+            <paragraph>
+                Too many autonumbered footnote references: only 2 corresponding footnotes available.
+        <system_message backrefs="footnote-reference-6" ids="system-message-2" level="3" line="3" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown target name: "six".

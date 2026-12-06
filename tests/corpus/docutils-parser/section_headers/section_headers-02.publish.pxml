@@ -1,0 +1,8 @@
+<document source="<string>">
+    <paragraph>
+        Paragraph.
+    <section ids="title" names="title">
+        <title>
+            Title
+        <paragraph>
+            Paragraph.

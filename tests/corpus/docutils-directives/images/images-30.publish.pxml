@@ -1,0 +1,3 @@
+<document source="<string>">
+    <substitution_definition names="img">
+        <image align="top" alt="img" uri="picture.png">

@@ -1,0 +1,20 @@
+<document source="<string>">
+    <table>
+        <tgroup cols="2">
+            <colspec colwidth="10">
+            <colspec colwidth="10">
+            <tbody>
+                <row>
+                    <entry>
+                        <paragraph>
+                            Table
+                    <entry>
+                        <paragraph>
+                            without
+                <row>
+                    <entry>
+                        <paragraph>
+                            a
+                    <entry>
+                        <paragraph>
+                            title

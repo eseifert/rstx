@@ -1,0 +1,34 @@
+<document source="<string>">
+    <table>
+        <tgroup cols="2">
+            <colspec colwidth="12">
+            <colspec colwidth="17">
+            <tbody>
+                <row>
+                    <entry>
+                        <paragraph>
+                            A table with
+                    <entry>
+                        <paragraph>
+                            row separators.
+                <row>
+                    <entry>
+                        <paragraph>
+                            Blank line
+                    <entry>
+                        <paragraph>
+                            before.
+                <row>
+                    <entry>
+                        <paragraph>
+                            Blank lines
+                    <entry>
+                        <paragraph>
+                            before and after.
+                <row>
+                    <entry>
+                        <paragraph>
+                            Blank line
+                    <entry>
+                        <paragraph>
+                            after.

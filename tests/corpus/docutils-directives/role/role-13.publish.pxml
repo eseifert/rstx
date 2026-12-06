@@ -1,0 +1,6 @@
+<document source="<string>">
+    <paragraph>
+        Role names are 
+        <inline classes="casing">
+            case-insensitive
+        .

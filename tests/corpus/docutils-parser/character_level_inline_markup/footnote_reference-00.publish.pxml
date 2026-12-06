@@ -1,0 +1,14 @@
+<document source="<string>">
+    <paragraph>
+        Adjacent footnote refs are possible with simple-inline-markup:
+        [*]_[#label]_ [#]_[2]_ [1]_[*]_
+    <footnote auto="1" ids="footnote-1" names="1">
+        <label>
+            1
+        <paragraph>
+            test1
+    <footnote auto="*" ids="footnote-2">
+        <label>
+            *
+        <paragraph>
+            test2

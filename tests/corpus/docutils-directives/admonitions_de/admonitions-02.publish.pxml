@@ -1,0 +1,20 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown directive type "Notiz".
+        <literal_block xml:space="preserve">
+            .. Notiz:: Content before options
+               is possible too.
+               :class: mynote
+    <system_message level="3" line="5" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown directive type "Notiz".
+        <literal_block xml:space="preserve">
+            .. Notiz:: :strong:`a role is not an option`.
+               :name: role not option
+    <system_message level="3" line="8" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown directive type "Notiz".
+        <literal_block xml:space="preserve">
+            .. Notiz:: a role is
+               :strong:`not an option`, even if its starts a line.

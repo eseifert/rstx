@@ -1,0 +1,13 @@
+<document source="<string>">
+    <section ids="section-1" names="タイトル1">
+        <title>
+            タイトル1
+    <section ids="section-2" names="タイトル2">
+        <title>
+            タイトル2
+        <system_message level="2" line="5" source="<string>" type="WARNING">
+            <paragraph>
+                Title underline too short.
+            <literal_block xml:space="preserve">
+                タイトル2
+                ========

@@ -1,0 +1,18 @@
+<document source="<string>">
+    <paragraph>
+        Duplicate explicit targets.
+    <target dupnames="title" refid="title">
+    <paragraph ids="title">
+        First.
+    <system_message level="2" line="7" source="<string>" type="WARNING">
+        <paragraph>
+            Duplicate explicit target name: "title".
+    <target dupnames="title" refid="title-1">
+    <paragraph ids="title-1">
+        Second.
+    <system_message level="2" line="11" source="<string>" type="WARNING">
+        <paragraph>
+            Duplicate explicit target name: "title".
+    <target dupnames="title" refid="title-2">
+    <paragraph ids="title-2">
+        Third.

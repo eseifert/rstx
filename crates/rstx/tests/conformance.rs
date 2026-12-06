@@ -14,6 +14,10 @@
 //!   settings that the fixture's `GROUP.meta` lists (docutils' transform
 //!   test cases).
 //!
+//! The parser and directive corpora also have `NAME.publish.pxml`, the
+//! output of docutils' full publisher, which the default pipeline (with the
+//! standard transforms) must match.
+//!
 //! Fixtures listed in a corpus' `EXPECTED_FAILURES` must fail; one that starts
 //! passing fails the test too, so the list has to be trimmed as the parser
 //! improves.
@@ -64,8 +68,11 @@ const XFAIL_HEADER: &str = "\
 # `RSTX_BLESS=1 cargo test -p rstx --test conformance` rewrites it.
 ";
 
-fn expected_failures(dir: &Path) -> BTreeSet<String> {
-    fs::read_to_string(dir.join(XFAIL_FILE))
+/// The expected failures with the full publishing pipeline.
+const XFAIL_PUBLISHED_FILE: &str = "EXPECTED_FAILURES.publish";
+
+fn expected_failures(dir: &Path, file: &str) -> BTreeSet<String> {
+    fs::read_to_string(dir.join(file))
         .unwrap_or_default()
         .lines()
         .map(str::trim)
@@ -104,7 +111,7 @@ fn docutils_transforms_pseudoxml() {
     opts.raw_enabled = true;
     opts.file_insertion_enabled = true;
     opts.sectsubtitle_xform = true;
-    check_corpus_with("docutils-transforms", |path, input| {
+    check_corpus_with("docutils-transforms", false, |path, input| {
         let group = path.file_stem().unwrap().to_str().unwrap();
         let group = group.rsplit_once('-').map_or(group, |(g, _)| g);
         let meta = fs::read_to_string(path.with_file_name(format!("{group}.meta"))).unwrap();
@@ -127,8 +134,33 @@ fn docutils_transforms_pseudoxml() {
     });
 }
 
+#[test]
+fn docutils_parser_published_pseudoxml() {
+    // docutils' default settings, with the full pipeline.
+    let mut opts = rstx::ParseOptions::default();
+    opts.raw_enabled = true;
+    opts.file_insertion_enabled = true;
+    check_published("docutils-parser", &opts);
+}
+
+#[test]
+fn docutils_directives_published_pseudoxml() {
+    check_published("docutils-directives", &rstx::ParseOptions::default());
+}
+
+fn check_published(corpus: &str, opts: &rstx::ParseOptions) {
+    check_corpus_with(corpus, true, |_, input| {
+        let mut host = rstx::Host::default();
+        host.files = Some(&NoFiles);
+        rstx::parse_bytes_with(input, opts, &host).map_or_else(
+            |e| format!("<input error: {e}>\n"),
+            |doc| rstx::pseudoxml::to_string(&doc),
+        )
+    });
+}
+
 fn check_corpus(corpus: &str, opts: &rstx::ParseOptions) {
-    check_corpus_with(corpus, |_, input| {
+    check_corpus_with(corpus, false, |_, input| {
         let mut host = rstx::Host::default();
         host.files = Some(&NoFiles);
         rstx::parse_bytes_with(input, opts, &host).map_or_else(
@@ -139,13 +171,19 @@ fn check_corpus(corpus: &str, opts: &rstx::ParseOptions) {
 }
 
 /// Compares the output of `run` for each fixture of `corpus` with the
-/// expected output.
-fn check_corpus_with(corpus: &str, run: impl Fn(&Path, &[u8]) -> String) {
+/// expected output: `NAME.pxml`, or with `published` the full publisher's
+/// `NAME.publish.pxml`.
+fn check_corpus_with(corpus: &str, published: bool, run: impl Fn(&Path, &[u8]) -> String) {
+    let (extension, xfail_file) = if published {
+        ("publish.pxml", XFAIL_PUBLISHED_FILE)
+    } else {
+        ("pxml", XFAIL_FILE)
+    };
     let dir = corpus_dir(corpus);
     let mut paths = Vec::new();
     fixtures(&dir, &mut paths);
     assert!(!paths.is_empty(), "no fixtures found in {}", dir.display());
-    let xfail = expected_failures(&dir);
+    let xfail = expected_failures(&dir, xfail_file);
     let bless = std::env::var_os("RSTX_BLESS").is_some_and(|v| v == "1");
 
     let (mut failing, mut problems) = (BTreeSet::new(), String::new());
@@ -153,13 +191,14 @@ fn check_corpus_with(corpus: &str, run: impl Fn(&Path, &[u8]) -> String) {
         let name = path.strip_prefix(&dir).unwrap().with_extension("");
         let name = name.to_string_lossy().replace('\\', "/");
         let input = fs::read(path).unwrap();
-        let expected = String::from_utf8(fs::read(path.with_extension("pxml")).unwrap()).unwrap();
+        let expected =
+            String::from_utf8(fs::read(path.with_extension(extension)).unwrap()).unwrap();
         let actual = run(path, &input);
         let ok = actual == expected;
         match (ok, xfail.contains(&name)) {
             (true, false) | (false, true) => {}
             (true, true) => {
-                let _ = writeln!(problems, "{name}: passes now; remove it from {XFAIL_FILE}");
+                let _ = writeln!(problems, "{name}: passes now; remove it from {xfail_file}");
             }
             (false, false) => {
                 let _ = writeln!(
@@ -178,11 +217,12 @@ fn check_corpus_with(corpus: &str, run: impl Fn(&Path, &[u8]) -> String) {
     {
         let _ = writeln!(
             problems,
-            "{stale}: listed in {XFAIL_FILE} but no such fixture"
+            "{stale}: listed in {xfail_file} but no such fixture"
         );
     }
+    let label = if published { " published" } else { "" };
     eprintln!(
-        "docutils conformance ({corpus}): {}/{} fixtures pass ({} expected failures)",
+        "docutils conformance ({corpus}{label}): {}/{} fixtures pass ({} expected failures)",
         paths.len() - failing.len(),
         paths.len(),
         xfail.len()
@@ -193,7 +233,7 @@ fn check_corpus_with(corpus: &str, run: impl Fn(&Path, &[u8]) -> String) {
             list.push_str(name);
             list.push('\n');
         }
-        fs::write(dir.join(XFAIL_FILE), list).unwrap();
+        fs::write(dir.join(xfail_file), list).unwrap();
         return;
     }
     assert!(problems.is_empty(), "\n{problems}");

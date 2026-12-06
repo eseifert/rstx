@@ -1,0 +1,9 @@
+<document source="<string>">
+    <paragraph>
+        Custom role based on code role:
+        <problematic ids="problematic-1" refid="system-message-1">
+            :tex:`$lpha = f(x)$`
+        .
+    <system_message backrefs="problematic-1" ids="system-message-1" level="2" line="5" source="<string>" type="WARNING">
+        <paragraph>
+            Cannot analyze code. Pygments package not found.

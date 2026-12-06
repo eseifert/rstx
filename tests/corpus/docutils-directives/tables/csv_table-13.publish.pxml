@@ -1,0 +1,7 @@
+<document source="<string>">
+    <system_message level="2" line="1" source="<string>" type="WARNING">
+        <paragraph>
+            File and URL access deactivated; ignoring "csv-table" directive.
+        <literal_block xml:space="preserve">
+            .. csv-table:: no such file
+               :file: bogus.csv

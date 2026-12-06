@@ -1,0 +1,46 @@
+<document source="<string>">
+    <section ids="sec1" names="sec1">
+        <title>
+            sec1
+        <section ids="sec1-1" names="sec1.1">
+            <title>
+                sec1.1
+            <system_message level="3" line="5" source="<string>" type="ERROR">
+                <paragraph>
+                    Unknown directive type "fresh".
+                <literal_block xml:space="preserve">
+                    .. fresh::
+                    
+                      fresh1.1.1
+                      ==========
+                      fresh1.1.1.1
+                      ~~~~~~~~~~~~~
+    <section ids="sec2" names="sec2">
+        <title>
+            sec2
+        <system_message level="3" line="14" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown directive type "fresh".
+            <literal_block xml:space="preserve">
+                .. fresh::
+                
+                  fresh2.1
+                  ***********
+                  New title styles with every directive.
+                
+                  fresh2.1.1
+                  -----------
+                  fresh2.1.2
+                  -----------
+                  fresh2.1.2.1
+                  =============
+        <paragraph>
+            This text belongs into the last nested section (sic!).
+        <section ids="sec2-2" names="sec2.2">
+            <title>
+                sec2.2
+            <paragraph>
+                Document-wide title styles unchanged
+            <section ids="sec2-2-1" names="sec2.2.1">
+                <title>
+                    sec2.2.1

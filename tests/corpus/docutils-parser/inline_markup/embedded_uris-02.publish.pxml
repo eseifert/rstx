@@ -1,0 +1,4 @@
+<document source="<string>">
+    <paragraph>
+        <reference name="embedded URI on next line" refuri="http://example.com">
+            embedded URI on next line

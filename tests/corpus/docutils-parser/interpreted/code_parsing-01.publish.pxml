@@ -1,0 +1,8 @@
+<document source="<string>">
+    <paragraph>
+        Custom role based on code role:
+    <paragraph>
+        Python code 
+        <literal classes="code testclass python">
+            print("The end")
+        .

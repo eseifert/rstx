@@ -1,0 +1,8 @@
+<document source="<string>">
+    <system_message level="2" line="2" source="<string>" type="WARNING">
+        <paragraph>
+            "raw" directive disabled.
+        <literal_block xml:space="preserve">
+            .. raw:: latex html
+            
+               \[ \sum_{n=1}^\infty \frac{1}{n} \text{ etc.} \]

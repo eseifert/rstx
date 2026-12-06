@@ -1,0 +1,16 @@
+<document source="<string>">
+    <topic>
+        <title>
+            Title
+        <system_message level="3" line="3" source="<string>" type="ERROR">
+            <paragraph>
+                The "topic" directive may not be used within topics or body elements.
+            <literal_block xml:space="preserve">
+                .. topic:: Nested
+                
+                   Body.
+        <system_message level="2" line="6" source="<string>" type="WARNING">
+            <paragraph>
+                Explicit markup ends without a blank line; unexpected unindent.
+        <paragraph>
+            More.

@@ -1,0 +1,6 @@
+<document source="<string>">
+    <figure>
+        <image uri="picture.png">
+        <legend>
+            <paragraph>
+                A picture with a legend but no caption.

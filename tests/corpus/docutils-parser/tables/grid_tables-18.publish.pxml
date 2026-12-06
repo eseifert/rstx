@@ -1,0 +1,11 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Malformed table.
+            Malformed table; parse incomplete.
+        <literal_block xml:space="preserve">
+            +--------------+-------------+
+            | A bad table. |             |
+            +--------------+             |
+            | Cells must be rectangles.  |
+            +----------------------------+

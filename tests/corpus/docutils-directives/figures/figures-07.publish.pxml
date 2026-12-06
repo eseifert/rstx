@@ -1,0 +1,5 @@
+<document source="<string>">
+    <figure align="center">
+        <image uri="picture.png">
+        <caption>
+            A figure with explicit alignment.

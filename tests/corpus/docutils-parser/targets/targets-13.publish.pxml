@@ -1,0 +1,13 @@
+<document source="<string>">
+    <paragraph>
+        Duplicate indirect 
+        <target ids="targets" names="targets">
+            targets
+         (same refname):
+    <target ids="link" names="link" refid="targets">
+    <target dupnames="link" ids="link-1" refid="targets">
+    <paragraph>
+        do not conflict. The reference name can be used in a 
+        <reference name="link" refid="targets">
+            link
+        .

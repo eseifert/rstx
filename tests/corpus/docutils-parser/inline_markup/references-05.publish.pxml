@@ -1,0 +1,29 @@
+<document source="<string>">
+    <paragraph>
+        quoted '
+        <problematic ids="problematic-1" refid="system-message-1">
+            ref__
+        ', quoted "
+        <problematic ids="problematic-2" refid="system-message-1">
+            ref__
+        ",
+        quoted ‘
+        <problematic ids="problematic-3" refid="system-message-1">
+            ref__
+        ’, quoted “
+        <problematic ids="problematic-4" refid="system-message-1">
+            ref__
+        ”,
+        quoted «
+        <problematic ids="problematic-5" refid="system-message-1">
+            ref__
+        »,
+        but not 'ref ref'__, "ref ref"__, ‘ref ref’__,
+        “ref ref”__, or «ref ref»__
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message backrefs="problematic-1 problematic-2 problematic-3 problematic-4 problematic-5" ids="system-message-1" level="3" line="6" source="<string>" type="ERROR">
+            <paragraph>
+                Anonymous hyperlink mismatch: 5 references but 0 targets.
+                See "backrefs" attribute for IDs.

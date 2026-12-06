@@ -1,0 +1,79 @@
+<document source="<string>">
+    <paragraph>
+        Mixed manually-numbered, anonymous auto-numbered,
+        and labelled auto-numbered footnotes:
+    <paragraph>
+        <footnote_reference auto="1" ids="footnote-reference-1" refid="four">
+            4
+         should be 4, 
+        <footnote_reference auto="1" ids="footnote-reference-2" refid="footnote-2">
+            2
+         should be 2,
+        <footnote_reference ids="footnote-reference-3" refid="footnote-1">
+            1
+         is 1, 
+        <footnote_reference ids="footnote-reference-4" refid="footnote-3">
+            3
+         is 3,
+        <footnote_reference auto="1" ids="footnote-reference-5" refid="footnote-4">
+            7
+         should be 6, 
+        <problematic ids="problematic-1 footnote-reference-6" refid="system-message-1">
+            [#]_
+         is one too many,
+        <problematic ids="footnote-reference-7" refid="system-message-2">
+            [#five]_
+         should be 5, and 
+        <problematic ids="footnote-reference-8" refid="system-message-3">
+            [#six]_
+         doesn't exist.
+    <footnote backrefs="footnote-reference-3" ids="footnote-1" names="1">
+        <label>
+            1
+        <paragraph>
+            Manually-numbered footnote 1.
+    <footnote auto="1" backrefs="footnote-reference-2" ids="footnote-2" names="2">
+        <label>
+            2
+        <paragraph>
+            Auto-numbered footnote 2.
+    <footnote auto="1" backrefs="footnote-reference-1" ids="four" names="four">
+        <label>
+            4
+        <paragraph>
+            Auto-numbered footnote 4.
+    <footnote backrefs="footnote-reference-4" ids="footnote-3" names="3">
+        <label>
+            3
+        <paragraph>
+            Manually-numbered footnote 3
+    <footnote auto="1" dupnames="five" ids="five">
+        <label>
+            5
+        <paragraph>
+            Auto-numbered footnote 5.
+    <footnote auto="1" dupnames="five" ids="five-1">
+        <label>
+            6
+        <system_message backrefs="five-1" level="2" line="14" source="<string>" type="WARNING">
+            <paragraph>
+                Duplicate explicit target name: "five".
+        <paragraph>
+            Auto-numbered footnote 5 again (duplicate).
+    <footnote auto="1" backrefs="footnote-reference-5" ids="footnote-4" names="7">
+        <label>
+            7
+        <paragraph>
+            Auto-numbered footnote 6.
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="4" source="<string>" type="ERROR">
+            <paragraph>
+                Too many autonumbered footnote references: only 2 corresponding footnotes available.
+        <system_message backrefs="footnote-reference-7" ids="system-message-2" level="3" line="4" source="<string>" type="ERROR">
+            <paragraph>
+                Duplicate target name, cannot be used as a unique reference: "five".
+        <system_message backrefs="footnote-reference-8" ids="system-message-3" level="3" line="4" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown target name: "six".

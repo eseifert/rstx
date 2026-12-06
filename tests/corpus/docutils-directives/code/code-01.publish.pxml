@@ -1,0 +1,3 @@
+<document source="<string>">
+    <literal_block classes="code testclass" ids="without-argument" names="without\ argument" xml:space="preserve">
+        This is a code block with generic options.

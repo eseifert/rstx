@@ -1,0 +1,8 @@
+<document source="<string>">
+    <decoration>
+        <header>
+            <paragraph>
+                the header appears first
+        <footer>
+            <paragraph>
+                even if a footer is declared first

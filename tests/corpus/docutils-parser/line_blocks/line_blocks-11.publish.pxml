@@ -1,0 +1,7 @@
+<document source="<string>">
+    <line_block>
+        <line>
+            The first line is indented.
+        <line_block>
+            <line>
+                The second line is more indented.

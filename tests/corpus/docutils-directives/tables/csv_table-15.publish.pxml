@@ -1,0 +1,9 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            "csv-table" widths do not match the number of columns in table (3).
+        <literal_block xml:space="preserve">
+            .. csv-table:: column mismatch
+               :widths: 10,20
+            
+               some, csv, data

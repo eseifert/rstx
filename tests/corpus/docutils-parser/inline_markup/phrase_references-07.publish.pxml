@@ -1,0 +1,24 @@
+<document source="<string>">
+    <paragraph>
+        <problematic ids="problematic-1" refid="system-message-1">
+            `'anonymous reference'`__
+         with quotes, 
+        <problematic ids="problematic-2" refid="system-message-1">
+            `"anonymous reference"`__
+         with quotes,
+        <problematic ids="problematic-3" refid="system-message-1">
+            `‘anonymous reference’`__
+         with quotes,
+        <problematic ids="problematic-4" refid="system-message-1">
+            `“anonymous reference”`__
+         with quotes,
+        <problematic ids="problematic-5" refid="system-message-1">
+            `«anonymous reference»`__
+         with quotes
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message backrefs="problematic-1 problematic-2 problematic-3 problematic-4 problematic-5" ids="system-message-1" level="3" line="5" source="<string>" type="ERROR">
+            <paragraph>
+                Anonymous hyperlink mismatch: 5 references but 0 targets.
+                See "backrefs" attribute for IDs.

@@ -1,0 +1,5 @@
+<document source="<string>">
+    <paragraph>
+        Duplicate external targets (same URIs):
+    <target ids="target" names="target" refuri="first">
+    <target dupnames="target" ids="target-1" refuri="first">

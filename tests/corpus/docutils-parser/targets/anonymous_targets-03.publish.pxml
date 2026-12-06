@@ -1,0 +1,12 @@
+<document source="<string>">
+    <paragraph>
+        Anonymous external hyperlink target, not indirect:
+    <target anonymous="1" ids="target-1" refuri="uri_">
+    <target anonymous="1" ids="target-2" refuri="thisURIendswithanunderscore_">
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message ids="system-message-1" level="3" source="<string>" type="ERROR">
+            <paragraph>
+                Anonymous hyperlink mismatch: 0 references but 2 targets.
+                See "backrefs" attribute for IDs.

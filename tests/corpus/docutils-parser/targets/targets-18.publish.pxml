@@ -1,0 +1,17 @@
+<document source="<string>">
+    <paragraph>
+        Duplicate explicit/directive targets.
+    <target dupnames="title" refid="title">
+    <paragraph ids="title">
+        First.
+    <rubric dupnames="title" ids="title-1">
+        this is a title too
+    <paragraph>
+        The system message is left dangling
+        (to be handled by the "universal.Messages" transform).
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message backrefs="title-1" level="2" line="7" source="<string>" type="WARNING">
+            <paragraph>
+                Duplicate explicit target name: "title".

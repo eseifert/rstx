@@ -1,0 +1,10 @@
+<document source="<string>">
+    <paragraph>
+        Paragraph
+    <block_quote>
+        <paragraph>
+            ==
+            ABC
+            ==
+        <paragraph>
+            Over & underline too short.

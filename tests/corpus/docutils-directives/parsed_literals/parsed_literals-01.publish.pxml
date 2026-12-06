@@ -1,0 +1,3 @@
+<document source="<string>">
+    <literal_block classes="myliteral" ids="example-parsed" names="example:\ parsed" xml:space="preserve">
+         This is a parsed literal block with options.

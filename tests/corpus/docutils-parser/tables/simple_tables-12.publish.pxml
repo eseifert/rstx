@@ -1,0 +1,10 @@
+<document source="<string>">
+    <system_message level="3" line="4" source="<string>" type="ERROR">
+        <paragraph>
+            Malformed table.
+            Column span alignment problem in table line 4.
+        <literal_block xml:space="preserve">
+            ==============  ======
+            A bad table     cell 2
+            cell 3          cell 4
+            ============  ========

@@ -1,0 +1,11 @@
+<document ids="hi" names="hi" source="<string>" title="Hi">
+    <title>
+        Hi
+    <subtitle ids="yo" names="yo">
+        Yo
+    <comment xml:space="preserve">
+    <system_message level="2" line="2" source="<string>" type="WARNING">
+        <paragraph>
+            Explicit markup ends without a blank line; unexpected unindent.
+    <paragraph>
+        Ho

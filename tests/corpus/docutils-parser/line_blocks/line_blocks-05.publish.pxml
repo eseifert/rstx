@@ -1,0 +1,9 @@
+<document source="<string>">
+    <line_block>
+        <line>
+            This line block is incomplete.
+    <system_message level="2" line="2" source="<string>" type="WARNING">
+        <paragraph>
+            Line block ends without a blank line.
+    <paragraph>
+        There should be a blank line before this paragraph.

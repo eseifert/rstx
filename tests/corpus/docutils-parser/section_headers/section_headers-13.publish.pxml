@@ -1,0 +1,16 @@
+<document source="<string>">
+    <transition>
+    <system_message level="2" line="1" source="<string>" type="WARNING">
+        <paragraph>
+            Transition at the start of the document.
+    <transition>
+    <paragraph>
+        Test missing titles; blank line in-between.
+    <transition>
+    <transition>
+    <system_message level="2" line="9" source="<string>" type="WARNING">
+        <paragraph>
+            At least one body element should separate transitions.
+    <system_message level="2" line="9" source="<string>" type="WARNING">
+        <paragraph>
+            Transition at the end of the document.

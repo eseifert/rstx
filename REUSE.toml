@@ -26,7 +26,7 @@ SPDX-FileCopyrightText = "David Goodger and the Docutils contributors"
 SPDX-License-Identifier = "LicenseRef-Docutils-Public-Domain"
 
 [[annotations]]
-path = ["tests/corpus/docutils-parser/EXPECTED_FAILURES", "tests/corpus/docutils-directives/EXPECTED_FAILURES", "tests/corpus/docutils-transforms/EXPECTED_FAILURES"]
+path = ["tests/corpus/docutils-parser/EXPECTED_FAILURES*", "tests/corpus/docutils-directives/EXPECTED_FAILURES*", "tests/corpus/docutils-transforms/EXPECTED_FAILURES"]
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Erich Seifert <dev@erichseifert.de>"
 SPDX-License-Identifier = "MIT OR Apache-2.0"

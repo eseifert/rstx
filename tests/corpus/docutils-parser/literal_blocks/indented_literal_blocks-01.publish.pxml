@@ -1,0 +1,5 @@
+<document source="<string>">
+    <paragraph>
+        A paragraph with a space after the colons:
+    <literal_block xml:space="preserve">
+        A literal block.

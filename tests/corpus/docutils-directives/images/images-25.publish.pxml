@@ -1,0 +1,8 @@
+<document source="<string>">
+    <problematic ids="problematic-1" refid="system-message-1">
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message backrefs="problematic-1" ids="system-message-1" level="3" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown target name: "indirect".

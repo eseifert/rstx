@@ -1,0 +1,3 @@
+<document source="<string>">
+    <reference refuri="bigpicture.png">
+        <image ids="fig-pix" names="fig:pix" uri="picture.png">

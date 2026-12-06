@@ -1,0 +1,25 @@
+<document source="<string>">
+    <table>
+        <title>
+            error in the 
+            <problematic ids="problematic-1" refid="system-message-1">
+                *
+            title
+        <tgroup cols="3">
+            <colspec colwidth="33">
+            <colspec colwidth="33">
+            <colspec colwidth="33">
+            <tbody>
+                <row>
+                    <entry>
+                        <paragraph>
+                            some
+                    <entry>
+                        <paragraph>
+                            csv
+                    <entry>
+                        <paragraph>
+                            data
+    <system_message backrefs="problematic-1" ids="system-message-1" level="2" line="1" source="<string>" type="WARNING">
+        <paragraph>
+            Inline emphasis start-string without end-string.

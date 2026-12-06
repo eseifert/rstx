@@ -1,0 +1,9 @@
+<document source="<string>">
+    <paragraph>
+        Duplicate implicit/directive targets.
+    <section dupnames="title" ids="title">
+        <title>
+            Title
+        <note ids="title-1" names="title">
+            <paragraph>
+                remember remember

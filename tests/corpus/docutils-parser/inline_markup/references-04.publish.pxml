@@ -1,0 +1,16 @@
+<document source="<string>">
+    <paragraph>
+        l'
+        <problematic ids="problematic-1" refid="system-message-1">
+            ref__
+         and l’
+        <problematic ids="problematic-2" refid="system-message-1">
+            ref__
+         with apostrophe
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message backrefs="problematic-1 problematic-2" ids="system-message-1" level="3" line="2" source="<string>" type="ERROR">
+            <paragraph>
+                Anonymous hyperlink mismatch: 2 references but 0 targets.
+                See "backrefs" attribute for IDs.

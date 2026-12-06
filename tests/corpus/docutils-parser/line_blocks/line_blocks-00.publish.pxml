@@ -1,0 +1,15 @@
+<document source="<string>">
+    <line_block>
+        <line>
+            This is a line block.
+        <line>
+            Line breaks are 
+            <emphasis>
+                preserved
+            .
+    <line_block>
+        <line>
+            This is a second line block.
+    <line_block>
+        <line>
+            This is a third.

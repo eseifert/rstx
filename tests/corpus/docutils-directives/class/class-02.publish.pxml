@@ -1,0 +1,5 @@
+<document source="<string>">
+    <comment xml:space="preserve">
+    <block_quote classes="class1 class2">
+        <paragraph>
+            The classes will be applied to this block quote.

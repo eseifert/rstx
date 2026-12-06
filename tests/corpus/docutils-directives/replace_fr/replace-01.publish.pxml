@@ -1,0 +1,24 @@
+<document source="<string>">
+    <paragraph>
+        Test directive containing english role superscript.
+    <system_message level="3" line="3" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown directive type "remplace".
+        <literal_block xml:space="preserve">
+            remplace:: Na\ :sup:`+`
+    <system_message level="2" line="3" source="<string>" type="WARNING">
+        <paragraph>
+            Substitution definition "Na+" empty or invalid.
+        <literal_block xml:space="preserve">
+            .. |Na+| remplace:: Na\ :sup:`+`
+    <paragraph>
+        Le 
+        <problematic ids="problematic-1" refid="system-message-1">
+            |Na+|
+         est l'ion sodium.
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="5" source="<string>" type="ERROR">
+            <paragraph>
+                Undefined substitution referenced: "Na+".

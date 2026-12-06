@@ -1,0 +1,13 @@
+<document source="<string>">
+    <table classes="colwidths-auto">
+        <tgroup cols="2">
+            <colspec colwidth="14">
+            <colspec colwidth="19">
+            <tbody>
+                <row>
+                    <entry>
+                        <paragraph>
+                            Columns with
+                    <entry>
+                        <paragraph>
+                            automatic widths.

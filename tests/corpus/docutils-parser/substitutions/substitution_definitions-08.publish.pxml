@@ -1,0 +1,6 @@
+<document source="<string>">
+    <paragraph>
+        Raw substitution, backslashes should be preserved:
+    <substitution_definition names="alpha">
+        <raw format="latex" xml:space="preserve">
+            $\\alpha$

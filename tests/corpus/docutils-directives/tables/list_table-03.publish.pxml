@@ -1,0 +1,22 @@
+<document source="<string>">
+    <table align="center">
+        <title>
+            center aligned
+        <tgroup cols="2">
+            <colspec colwidth="50">
+            <colspec colwidth="50">
+            <tbody>
+                <row>
+                    <entry>
+                        <paragraph>
+                            11
+                    <entry>
+                        <paragraph>
+                            12
+                <row>
+                    <entry>
+                        <paragraph>
+                            21
+                    <entry>
+                        <paragraph>
+                            22

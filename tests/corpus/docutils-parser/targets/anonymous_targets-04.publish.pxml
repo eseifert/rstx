@@ -1,0 +1,18 @@
+<document source="<string>">
+    <paragraph>
+        Anonymous indirect hyperlink targets:
+    <target anonymous="1" ids="target-1" refname="reference">
+    <target anonymous="1" ids="target-2" refname="a very long reference">
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message ids="system-message-1" level="3" source="<string>" type="ERROR">
+            <paragraph>
+                Anonymous hyperlink mismatch: 0 references but 2 targets.
+                See "backrefs" attribute for IDs.
+        <system_message ids="system-message-2" level="3" line="3" source="<string>" type="ERROR">
+            <paragraph>
+                Indirect hyperlink target (id="target-1") refers to target "reference", which does not exist.
+        <system_message ids="system-message-3" level="3" line="4" source="<string>" type="ERROR">
+            <paragraph>
+                Indirect hyperlink target (id="target-2") refers to target "a very long reference", which does not exist.

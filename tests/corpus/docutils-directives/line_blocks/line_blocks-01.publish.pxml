@@ -1,0 +1,4 @@
+<document source="<string>">
+    <line_block classes="linear" ids="cit-short" names="cit:short">
+        <line>
+            This is a line block with options.

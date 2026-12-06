@@ -1,0 +1,19 @@
+<document source="<string>">
+    <table>
+        <tgroup cols="1">
+            <colspec colwidth="23">
+            <tbody>
+                <row>
+                    <entry>
+                        <bullet_list bullet="*">
+                            <list_item>
+                                <paragraph>
+                                    ヒョウ:ダイ1ギョウ
+                            <list_item>
+                                <paragraph>
+                                    ダイ2ギョウ
+                <row>
+                    <entry>
+                        <paragraph>
+                            * ダイ1ギョウ
+                            * ダイ2ギョウ

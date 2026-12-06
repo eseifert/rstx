@@ -1,0 +1,6 @@
+<document source="<string>">
+    <paragraph>
+        Empty 
+        <inline classes="custom">
+         and empty 
+        <inline classes="special">

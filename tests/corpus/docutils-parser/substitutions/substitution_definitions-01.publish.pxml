@@ -1,0 +1,5 @@
+<document source="<string>">
+    <paragraph>
+        Embedded directive starts on the next line:
+    <substitution_definition names="symbol">
+        <image alt="symbol" uri="symbol.png">

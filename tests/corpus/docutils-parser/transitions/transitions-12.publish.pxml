@@ -1,0 +1,7 @@
+<document source="<string>">
+    <paragraph>
+        A paragraph.
+    <transition>
+    <system_message level="2" line="3" source="<string>" type="WARNING">
+        <paragraph>
+            Transition at the end of the document.

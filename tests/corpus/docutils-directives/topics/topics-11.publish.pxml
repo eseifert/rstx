@@ -1,0 +1,15 @@
+<document source="<string>">
+    <sidebar>
+        <title>
+            Title
+        <subtitle>
+            Outer
+        <topic>
+            <title>
+                Nested
+            <paragraph>
+                Body.
+        <paragraph>
+            More.
+    <paragraph>
+        More.

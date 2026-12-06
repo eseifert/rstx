@@ -1,0 +1,8 @@
+<document ids="test" names="test" source="<string>" title="Test">
+    <title>
+        Test
+    <paragraph>
+        Testing a 
+        <emphasis classes="fileref">
+            role
+         in a nested parse.

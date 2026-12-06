@@ -1,0 +1,8 @@
+<document source="<string>">
+    <paragraph>
+        Must define a custom role before using it.
+    <system_message level="3" line="3" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown interpreted text role "custom".
+        <literal_block xml:space="preserve">
+            .. default-role:: custom

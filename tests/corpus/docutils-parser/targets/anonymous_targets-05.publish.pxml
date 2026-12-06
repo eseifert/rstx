@@ -1,0 +1,52 @@
+<document source="<string>">
+    <paragraph>
+        Mixed anonymous & named indirect hyperlink targets:
+    <target anonymous="1" ids="target-1" refname="reference">
+    <target anonymous="1" ids="target-2" refname="reference">
+    <target anonymous="1" ids="target-3" refname="reference">
+    <target ids="target1" names="target1" refname="reference">
+    <system_message level="2" line="7" source="<string>" type="WARNING">
+        <paragraph>
+            Explicit markup ends without a blank line; unexpected unindent.
+    <paragraph>
+        no blank line
+    <target ids="target2" names="target2" refname="reference">
+    <target anonymous="1" ids="target-4" refname="reference">
+    <target anonymous="1" ids="target-5" refname="reference">
+    <target anonymous="1" ids="target-6" refname="reference">
+    <system_message level="2" line="13" source="<string>" type="WARNING">
+        <paragraph>
+            Explicit markup ends without a blank line; unexpected unindent.
+    <paragraph>
+        no blank line
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message ids="system-message-1" level="3" line="14" source="<string>" type="ERROR">
+            <paragraph>
+                Anonymous hyperlink mismatch: 0 references but 6 targets.
+                See "backrefs" attribute for IDs.
+        <system_message ids="system-message-2" level="3" line="3" source="<string>" type="ERROR">
+            <paragraph>
+                Indirect hyperlink target (id="target-1") refers to target "reference", which does not exist.
+        <system_message ids="system-message-3" level="3" line="4" source="<string>" type="ERROR">
+            <paragraph>
+                Indirect hyperlink target (id="target-2") refers to target "reference", which does not exist.
+        <system_message ids="system-message-4" level="3" line="5" source="<string>" type="ERROR">
+            <paragraph>
+                Indirect hyperlink target (id="target-3") refers to target "reference", which does not exist.
+        <system_message ids="system-message-5" level="3" line="6" source="<string>" type="ERROR">
+            <paragraph>
+                Indirect hyperlink target "target1" (id="target1") refers to target "reference", which does not exist.
+        <system_message ids="system-message-6" level="3" line="9" source="<string>" type="ERROR">
+            <paragraph>
+                Indirect hyperlink target "target2" (id="target2") refers to target "reference", which does not exist.
+        <system_message ids="system-message-7" level="3" line="10" source="<string>" type="ERROR">
+            <paragraph>
+                Indirect hyperlink target (id="target-4") refers to target "reference", which does not exist.
+        <system_message ids="system-message-8" level="3" line="11" source="<string>" type="ERROR">
+            <paragraph>
+                Indirect hyperlink target (id="target-5") refers to target "reference", which does not exist.
+        <system_message ids="system-message-9" level="3" line="12" source="<string>" type="ERROR">
+            <paragraph>
+                Indirect hyperlink target (id="target-6") refers to target "reference", which does not exist.

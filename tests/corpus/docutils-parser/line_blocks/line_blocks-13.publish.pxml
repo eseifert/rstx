@@ -1,0 +1,27 @@
+<document source="<string>">
+    <paragraph>
+        <problematic ids="problematic-1" refid="system-message-1">
+            |
+        This is not
+        <problematic ids="problematic-2" refid="system-message-2">
+            |
+        a line block
+    <system_message backrefs="problematic-1" ids="system-message-1" level="2" line="1" source="<string>" type="WARNING">
+        <paragraph>
+            Inline substitution_reference start-string without end-string.
+    <system_message backrefs="problematic-2" ids="system-message-2" level="2" line="1" source="<string>" type="WARNING">
+        <paragraph>
+            Inline substitution_reference start-string without end-string.
+    <line_block>
+        <line>
+            This is an
+    <system_message level="2" line="5" source="<string>" type="WARNING">
+        <paragraph>
+            Line block ends without a blank line.
+    <paragraph>
+        <problematic ids="problematic-3" refid="system-message-3">
+            |
+        incomplete line block.
+    <system_message backrefs="problematic-3" ids="system-message-3" level="2" line="5" source="<string>" type="WARNING">
+        <paragraph>
+            Inline substitution_reference start-string without end-string.

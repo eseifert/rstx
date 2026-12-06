@@ -1,0 +1,8 @@
+<document source="<string>">
+    <comment xml:space="preserve">
+        Next is an empty comment, which serves to end this comment and
+        prevents the following block quote being swallowed up.
+    <comment xml:space="preserve">
+    <block_quote>
+        <paragraph>
+            A block quote.

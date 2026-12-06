@@ -1,0 +1,11 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown directive type "nested".
+        <literal_block xml:space="preserve">
+            .. nested::
+            
+              Keep the "current node", if the nested parse does not
+              contain a section.
+    <paragraph>
+        This paragraph belongs to the document.

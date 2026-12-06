@@ -1,0 +1,14 @@
+<document source="<string>">
+    <paragraph>
+        <problematic ids="problematic-1" refid="system-message-2">
+            `phrase reference <alias_>`_
+        <target ids="phrase-reference" names="phrase\ reference" refname="alias">
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message ids="system-message-1" level="3" line="1" source="<string>" type="ERROR">
+            <paragraph>
+                Indirect hyperlink target "phrase reference" (id="phrase-reference") refers to target "alias", which does not exist.
+        <system_message backrefs="problematic-1" ids="system-message-2" level="3" line="1" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown target name: "alias".

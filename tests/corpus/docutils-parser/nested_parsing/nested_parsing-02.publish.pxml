@@ -1,0 +1,16 @@
+<document source="<string>">
+    <note>
+        <paragraph>
+            The next directive is parsed with "nested_list_parse()".
+    <system_message level="3" line="2" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown directive type "nested".
+        <literal_block xml:space="preserve">
+            .. nested::
+            
+              nested1
+              *********
+              nested1.1
+              ---------
+    <paragraph>
+        This paragraph belongs to the last nested section.

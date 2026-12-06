@@ -1,0 +1,18 @@
+<document source="<string>">
+    <section ids="section-1" names="section\ 1">
+        <title>
+            Section 1
+        <transition>
+        <system_message level="2" line="4" source="<string>" type="WARNING">
+            <paragraph>
+                Transition at the start of the section.
+        <transition>
+    <transition>
+    <system_message level="2" line="8" source="<string>" type="WARNING">
+        <paragraph>
+            At least one body element should separate transitions.
+    <section ids="section-2" names="section\ 2">
+        <title>
+            Section 2
+        <paragraph>
+            Some text.

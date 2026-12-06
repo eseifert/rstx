@@ -1,0 +1,15 @@
+<document source="<string>">
+    <substitution_definition names="Python">
+        Python, 
+        <emphasis>
+            the
+         best language around
+    <target ids="python" names="python" refuri="http://www.python.org/">
+    <paragraph>
+        I recommend you try 
+        <reference refuri="http://www.python.org/">
+            Python, 
+            <emphasis>
+                the
+             best language around
+        .

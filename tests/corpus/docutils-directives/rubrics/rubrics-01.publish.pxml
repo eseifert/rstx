@@ -1,0 +1,15 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Error in "rubric" directive:
+            1 argument(s) required, 0 supplied.
+        <literal_block xml:space="preserve">
+            .. rubric::
+    <system_message level="3" line="2" source="<string>" type="ERROR">
+        <paragraph>
+            Error in "rubric" directive:
+            no content permitted.
+        <literal_block xml:space="preserve">
+            .. rubric:: A rubric has no content
+            
+               Invalid content

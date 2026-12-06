@@ -1,0 +1,40 @@
+<document source="<string>">
+    <paragraph>
+        quoted '
+        <problematic ids="problematic-1" refid="system-message-1">
+            ref_
+        ', quoted "
+        <problematic ids="problematic-2" refid="system-message-2">
+            ref_
+        ",
+        quoted ‘
+        <problematic ids="problematic-3" refid="system-message-3">
+            ref_
+        ’, quoted “
+        <problematic ids="problematic-4" refid="system-message-4">
+            ref_
+        ”,
+        quoted «
+        <problematic ids="problematic-5" refid="system-message-5">
+            ref_
+        »,
+        but not 'ref ref'_, "ref ref"_, ‘ref ref’_,
+        “ref ref”_, or «ref ref»_
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="1" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown target name: "ref".
+        <system_message backrefs="problematic-2" ids="system-message-2" level="3" line="1" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown target name: "ref".
+        <system_message backrefs="problematic-3" ids="system-message-3" level="3" line="1" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown target name: "ref".
+        <system_message backrefs="problematic-4" ids="system-message-4" level="3" line="1" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown target name: "ref".
+        <system_message backrefs="problematic-5" ids="system-message-5" level="3" line="1" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown target name: "ref".

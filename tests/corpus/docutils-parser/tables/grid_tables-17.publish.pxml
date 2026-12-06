@@ -1,0 +1,29 @@
+<document source="<string>">
+    <table>
+        <tgroup cols="2">
+            <colspec colwidth="17">
+            <colspec colwidth="8">
+            <tbody>
+                <row>
+                    <entry>
+                        <paragraph>
+                            A simple table
+                    <entry>
+                        <paragraph>
+                            cell 2
+                <row>
+                    <entry>
+                        <paragraph>
+                            cell 3
+                    <entry>
+                        <paragraph>
+                            cell 4
+    <system_message level="3" line="6" source="<string>" type="ERROR">
+        <paragraph>
+            Unexpected indentation.
+    <system_message level="2" line="6" source="<string>" type="WARNING">
+        <paragraph>
+            Blank line required after table.
+    <block_quote>
+        <paragraph>
+            Unexpected indent and no blank line after table.

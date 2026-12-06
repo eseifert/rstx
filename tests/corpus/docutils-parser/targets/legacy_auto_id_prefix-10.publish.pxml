@@ -1,0 +1,11 @@
+<document source="<string>">
+    <paragraph>
+        Anonymous external hyperlink target:
+    <target anonymous="1" ids="target-1" refuri="http://w3c.org/">
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message ids="system-message-1" level="3" source="<string>" type="ERROR">
+            <paragraph>
+                Anonymous hyperlink mismatch: 0 references but 1 targets.
+                See "backrefs" attribute for IDs.

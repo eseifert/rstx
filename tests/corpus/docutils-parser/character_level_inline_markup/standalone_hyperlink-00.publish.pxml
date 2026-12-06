@@ -1,0 +1,14 @@
+<document source="<string>">
+    <paragraph>
+        Valid URLs with escaped markup characters:
+    <paragraph>
+        <reference refuri="http://example.com/*content*/whatever">
+            http://example.com/*content*/whatever
+    <paragraph>
+        Invalid with the simple-inline-markup setting:
+    <paragraph>
+        <reference refuri="http://example.com/*content*/whatever">
+            http://example.com/*content*/whatever
+        
+        <reference refuri="http://example.com/rST_for_all.html">
+            http://example.com/rST_for_all.html

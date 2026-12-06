@@ -1,0 +1,6 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            No suitable element following "class" directive
+        <literal_block xml:space="preserve">
+            .. class:: class1  class2

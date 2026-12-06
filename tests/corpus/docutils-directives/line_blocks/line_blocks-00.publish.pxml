@@ -1,0 +1,12 @@
+<document source="<string>">
+    <line_block>
+        <line>
+            This is a line block.
+        <line>
+            Newlines are 
+            <emphasis>
+                preserved
+            .
+        <line_block>
+            <line>
+                As is initial whitespace.

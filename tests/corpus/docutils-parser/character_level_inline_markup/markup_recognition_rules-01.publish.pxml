@@ -1,0 +1,7 @@
+<document source="<string>">
+    <paragraph>
+        Character-level m*a***r**``k``
+        <title_reference>
+            u
+        p
+        with backslash-escaped whitespace, including newlines.

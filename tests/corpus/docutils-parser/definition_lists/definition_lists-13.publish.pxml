@@ -1,0 +1,17 @@
+<document source="<string>">
+    <definition_list>
+        <definition_list_item>
+            <term>
+                Term
+            <classifier>
+                <problematic ids="problematic-1" refid="system-message-1">
+                    `reference`_
+            <definition>
+                <paragraph>
+                    classifier starting with a reference crashes from release 8197 to ...
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="1" source="<string>" type="ERROR">
+            <paragraph>
+                Unknown target name: "reference".

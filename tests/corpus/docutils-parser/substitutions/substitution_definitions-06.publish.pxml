@@ -1,0 +1,11 @@
+<document source="<string>">
+    <substitution_definition names="symbol\ 1">
+        <image alt="symbol 1" uri="symbol.png">
+    <paragraph>
+        Followed by a paragraph.
+    <substitution_definition names="symbol\ 2">
+        <image alt="symbol 2" uri="symbol.png">
+    <comment xml:space="preserve">
+    <block_quote>
+        <paragraph>
+            Followed by a block quote.
