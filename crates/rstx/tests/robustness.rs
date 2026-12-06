@@ -203,6 +203,27 @@ fn wide_tables_are_parsed_completely() {
     assert_eq!(paragraphs, 50 * columns);
 }
 
+#[test]
+fn many_substitutions_are_linear() {
+    // A paragraph that uses a substitution whose definition uses another
+    // one, many times: replacing each reference must not look at all of
+    // the paragraph, or at all the expansions before it.
+    let time = |n: usize| {
+        let src = format!(
+            "{}\n\n.. |s| replace:: *s* |t|\n.. |t| replace:: t\n",
+            vec!["|s|"; n].join("\n")
+        );
+        let start = std::time::Instant::now();
+        let doc = parse(&src, &ParseOptions::default()).unwrap();
+        assert_eq!(doc.diagnostics(), []);
+        start.elapsed()
+    };
+    let small = time(2_000);
+    let large = time(8_000);
+    let bound = small * 10 + std::time::Duration::from_millis(100);
+    assert!(large < bound, "{small:?} for 2000, {large:?} for 8000");
+}
+
 /// Files that include the next one many times over: `f0.rst` includes
 /// `f1.rst` 50 times, and so on, which would be 50^8 inclusions.
 struct IncludeBomb;

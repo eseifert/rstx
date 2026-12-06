@@ -4,7 +4,7 @@
 //! docutils' `transforms/references.py`: substitutions, footnotes and
 //! hyperlinks.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
 use crate::diagnostics::Level;
@@ -21,7 +21,7 @@ pub(super) fn substitutions(doc: &mut Document, opts: &ParseOptions) {
     let root = doc.root();
     let mut refs = doc.descendants_of(root, &[NodeKind::SubstitutionReference]);
     // Definitions a definition's references were expanded from.
-    let mut nested: HashMap<String, Vec<String>> = HashMap::new();
+    let mut nested: HashMap<String, HashSet<String>> = HashMap::new();
     // The reference a nested reference was copied for (`ref-origin`).
     let mut origin: HashMap<NodeId, NodeId> = HashMap::new();
     let mut expanded = 0usize;
@@ -58,17 +58,16 @@ pub(super) fn substitutions(doc: &mut Document, opts: &ParseOptions) {
             problematic(doc, reference, Level::Error, &msg, line);
             continue;
         }
-        let Some(parent) = doc.get(reference).and_then(crate::tree::Node::parent) else {
+        let Some(node) = doc.get(reference).filter(|n| n.parent().is_some()) else {
             continue;
         };
+        let (prev, next) = (node.prev_sibling(), node.next_sibling());
         let has = |name: &str| doc.get(def).is_some_and(|n| n.attr(name).is_some());
         let (ltrim, rtrim) = (has("ltrim") || has("trim"), has("rtrim") || has("trim"));
-        let siblings: Vec<NodeId> = doc.children(parent).collect();
-        let index = siblings.iter().position(|&c| c == reference).unwrap_or(0);
-        if ltrim && let Some(&prev) = index.checked_sub(1).and_then(|i| siblings.get(i)) {
+        if ltrim && let Some(prev) = prev {
             trim_text(doc, prev, false);
         }
-        if rtrim && let Some(&next) = siblings.get(index + 1) {
+        if rtrim && let Some(next) = next {
             trim_text(doc, next, true);
         }
         let Some(copy) = doc.deep_copy(def) else {
@@ -95,7 +94,7 @@ pub(super) fn substitutions(doc: &mut Document, opts: &ParseOptions) {
                     circular = true;
                     break;
                 }
-                keys.push(key.clone());
+                keys.insert(key.clone());
             }
             origin.insert(nested_ref, reference);
             refs.push(nested_ref);

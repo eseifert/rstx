@@ -319,6 +319,10 @@ impl Node {
     pub fn next_sibling(&self) -> Option<NodeId> {
         self.next_sibling
     }
+    /// The previous sibling.
+    pub(crate) fn prev_sibling(&self) -> Option<NodeId> {
+        self.prev_sibling
+    }
     /// Where the node came from in the source.
     pub fn span(&self) -> Span {
         self.span
