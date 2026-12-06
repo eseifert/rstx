@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! The document as Markdown: GitHub Flavored Markdown (the default) or
-//! plain `CommonMark`.
+//! The document as Markdown: GitHub Flavored Markdown (the default), plain
+//! `CommonMark`, or `MyST` for Sphinx.
 //!
 //! Markdown cannot express everything reStructuredText can. What has no
 //! Markdown syntax becomes HTML, which Markdown allows (complex tables, for
@@ -16,6 +16,7 @@
 //! assert_eq!(to_string(&doc, &MarkdownOptions::default()), "# Title\n\nSome *text*.\n");
 //! ```
 
+use std::collections::HashSet;
 use std::fmt::Write as _;
 
 use rstx_core::{AttrValue, Document, Node, NodeId, NodeKind, Span};
@@ -32,6 +33,11 @@ pub enum Flavor {
     /// alerts for admonitions and `$` math.
     #[default]
     Gfm,
+    /// `MyST` Markdown, as Sphinx reads it with `myst-parser`: GFM tables
+    /// and footnotes, directives and roles for what Markdown lacks, and
+    /// the `deflist` and `fieldlist` extensions for definition and field
+    /// lists.
+    Myst,
 }
 
 /// Options of the Markdown writer.
@@ -186,7 +192,8 @@ fn escape(text: &str, flavor: Flavor, table: bool) -> String {
     for c in text.chars() {
         let special = match c {
             '\\' | '`' | '*' | '_' | '[' | ']' | '<' | '>' | '&' | '#' => true,
-            '~' | '$' => flavor == Flavor::Gfm,
+            '~' | '$' => flavor != Flavor::CommonMark,
+            '{' | '%' => flavor == Flavor::Myst,
             '|' => table,
             _ => false,
         };
@@ -247,6 +254,44 @@ fn code_block(text: &str, info: &str) -> Block {
     lines.extend(text.split('\n').map(str::to_owned));
     lines.push(fence);
     Block::new(Kind::Other, lines)
+}
+
+/// A `MyST` directive: a code fence with the directive's name in braces,
+/// its argument, its options and its content, longer than any backtick
+/// fence in the content.
+fn directive(
+    name: &str,
+    argument: &str,
+    options: &[(String, String)],
+    content: &[String],
+) -> Block {
+    let longest = content
+        .iter()
+        .map(|l| longest_run(l, '`'))
+        .max()
+        .unwrap_or(0);
+    let fence = "`".repeat(longest.max(2) + 1);
+    let head = format!("{fence}{{{name}}} {argument}")
+        .trim_end()
+        .to_owned();
+    let mut lines = vec![head];
+    for (option, value) in options {
+        lines.push(format!(":{option}: {value}").trim_end().to_owned());
+    }
+    if !options.is_empty() && !content.is_empty() {
+        lines.push(String::new());
+    }
+    lines.extend(content.iter().cloned());
+    lines.push(fence);
+    Block::new(Kind::Other, lines)
+}
+
+/// A copy of an output.
+fn clone_out(out: &Out) -> Out {
+    match out {
+        Out::Inline(text) => Out::Inline(text.clone()),
+        Out::Blocks(blocks) => Out::Blocks(blocks.clone()),
+    }
 }
 
 /// A link destination: as it is, or in angle brackets if it has spaces or
@@ -328,6 +373,8 @@ struct Writer<'a> {
     titled: bool,
     /// The footer, written at the end.
     footer: Vec<Block>,
+    /// The ids that references point to (`MyST` labels them).
+    referenced: HashSet<String>,
 }
 
 impl<'a> Writer<'a> {
@@ -336,12 +383,21 @@ impl<'a> Writer<'a> {
         let titled = doc
             .children(root)
             .any(|c| doc.get(c).is_some_and(|n| n.kind() == NodeKind::Title));
+        let mut referenced = HashSet::new();
+        let mut stack = vec![root];
+        while let Some(id) = stack.pop() {
+            if let Some(AttrValue::Str(refid)) = doc.get(id).and_then(|n| n.attr("refid")) {
+                referenced.insert(refid.clone());
+            }
+            stack.extend(doc.children(id));
+        }
         Writer {
             doc,
             opts,
             losses: Vec::new(),
             titled,
             footer: Vec::new(),
+            referenced,
         }
     }
 
@@ -365,14 +421,14 @@ impl<'a> Writer<'a> {
     fn render(&mut self, start: NodeId) -> Out {
         let mut stack: Vec<Frame> = Vec::new();
         let mut result = None;
-        if let Some(out) = self.leaf(start) {
+        if let Some(out) = self.leaf_labelled(start) {
             return out;
         }
         stack.push(self.frame(start));
         while let Some(frame) = stack.last_mut() {
             if let Some(&child) = frame.children.get(frame.next) {
                 frame.next += 1;
-                if let Some(out) = self.leaf(child) {
+                if let Some(out) = self.leaf_labelled(child) {
                     if let Some(frame) = stack.last_mut() {
                         frame.outs.push((child, out));
                     }
@@ -450,6 +506,30 @@ impl<'a> Writer<'a> {
         self.opts.flavor == Flavor::Gfm
     }
 
+    fn myst(&self) -> bool {
+        self.opts.flavor == Flavor::Myst
+    }
+
+    /// Whether the flavor has pipe tables and footnotes.
+    fn extended(&self) -> bool {
+        self.opts.flavor != Flavor::CommonMark
+    }
+
+    /// The `:class:` and `:name:` options of a `MyST` directive for `id`.
+    fn common_options(&self, id: NodeId) -> Vec<(String, String)> {
+        let mut options = Vec::new();
+        let classes: Vec<&String> = self
+            .list(id, "classes")
+            .iter()
+            .filter(|c| !c.starts_with("admonition-"))
+            .collect();
+        if !classes.is_empty() {
+            let classes: Vec<&str> = classes.iter().map(|c| c.as_str()).collect();
+            options.push(("class".to_owned(), classes.join(" ")));
+        }
+        options
+    }
+
     fn lose(&mut self, id: NodeId, message: impl Into<String>) {
         let span = self.node(id).map(Node::span).unwrap_or_default();
         self.losses.push(Loss {
@@ -522,6 +602,16 @@ impl<'a> Writer<'a> {
 
     // ---- nodes rendered without their children ----
 
+    /// [`Self::leaf`], with `MyST` labels.
+    fn leaf_labelled(&mut self, id: NodeId) -> Option<Out> {
+        let out = self.leaf(id)?;
+        Some(if self.myst() {
+            self.labelled_blocks(id, out)
+        } else {
+            out
+        })
+    }
+
     /// The output of nodes that are written as a whole.
     #[allow(clippy::too_many_lines)]
     fn leaf(&mut self, id: NodeId) -> Option<Out> {
@@ -556,6 +646,25 @@ impl<'a> Writer<'a> {
                 Out::Blocks(vec![code_block(&self.astext(id), &info)])
             }
             K::DoctestBlock => Out::Blocks(vec![code_block(&self.astext(id), "pycon")]),
+            K::MathBlock if self.myst() => {
+                let mut options = self.common_options(id);
+                if let Some(name) = self.list(id, "names").first() {
+                    options.push(("label".to_owned(), name.clone()));
+                }
+                Out::Blocks(vec![directive(
+                    "math",
+                    "",
+                    &options,
+                    &self
+                        .astext(id)
+                        .split('\n')
+                        .map(str::to_owned)
+                        .collect::<Vec<_>>(),
+                )])
+            }
+            K::Math if self.myst() => {
+                Out::Inline(format!("{{math}}{}", code_span(&self.astext(id))))
+            }
             K::MathBlock => {
                 let code = self.astext(id);
                 if self.gfm() {
@@ -573,6 +682,14 @@ impl<'a> Writer<'a> {
                     self.lose(id, "inline math has no CommonMark syntax");
                     Out::Inline(code_span(&code))
                 }
+            }
+            K::Comment if self.myst() => {
+                let lines = self
+                    .astext(id)
+                    .split('\n')
+                    .map(|l| format!("% {l}").trim_end().to_owned())
+                    .collect();
+                Out::Blocks(vec![Block::new(Kind::Other, lines)])
             }
             K::Comment => {
                 let text = self.astext(id);
@@ -605,6 +722,9 @@ impl<'a> Writer<'a> {
                         text.lines().map(str::to_owned).collect(),
                     )])
                 }
+            }
+            K::Image if self.myst() && !parent_kind.is_some_and(is_text_element) => {
+                Out::Blocks(vec![self.image_directive("image", id, &[])])
             }
             K::Image => {
                 let uri = self.attr(id, "uri").unwrap_or_default();
@@ -657,12 +777,21 @@ impl<'a> Writer<'a> {
         false
     }
 
-    /// A table: a GFM pipe table if it is simple enough, else HTML.
+    /// A table: a GFM pipe table if it is simple enough, else HTML (in
+    /// `MyST`, a `list-table` directive or the reStructuredText source).
     fn table(&mut self, id: NodeId) -> Block {
-        if self.gfm()
+        if self.extended()
             && let Some(block) = self.pipe_table(id)
         {
             return block;
+        }
+        if self.myst() {
+            if let Some(block) = self.list_table(id) {
+                return block;
+            }
+            if let Some(source) = self.source_text(id) {
+                return directive("eval-rst", "", &[], &source);
+            }
         }
         self.lose(id, "table written as HTML");
         self.html_block(id)
@@ -755,6 +884,11 @@ impl<'a> Writer<'a> {
         };
         let parent = self.parent(id);
         let parent_kind = self.kind(parent);
+        if self.myst()
+            && let Some(out) = self.myst_directive(id, kind, &outs)
+        {
+            return self.labelled_blocks(id, out);
+        }
         if let Some((alert, label)) = alert(kind) {
             let blocks = Self::blocks(outs);
             if self.gfm() {
@@ -774,7 +908,7 @@ impl<'a> Writer<'a> {
             let title = self.doc.label(label).unwrap_or(label).to_owned();
             return Out::Blocks(vec![Self::quote(Some(format!("**{title}**")), &blocks)]);
         }
-        match kind {
+        let out = match kind {
             K::Emphasis | K::TitleReference => {
                 let inner = Self::inline(outs);
                 Out::Inline(if delimitable(&inner) {
@@ -791,12 +925,16 @@ impl<'a> Writer<'a> {
                     format!("<strong>{inner}</strong>")
                 })
             }
+            K::Subscript | K::Superscript if self.myst() => {
+                let role = if kind == K::Subscript { "sub" } else { "sup" };
+                Out::Inline(format!("{{{role}}}{}", code_span(&self.astext(id))))
+            }
             K::Subscript => Out::Inline(format!("<sub>{}</sub>", Self::inline(outs))),
             K::Superscript => Out::Inline(format!("<sup>{}</sup>", Self::inline(outs))),
             K::Reference => self.reference(id, outs),
             K::FootnoteReference => {
                 let refid = self.attr(id, "refid").unwrap_or_default();
-                if self.gfm() {
+                if self.extended() {
                     Out::Inline(format!("[^{refid}]"))
                 } else {
                     Out::Inline(format!("[\\[{}\\]](#{refid})", Self::inline(outs)))
@@ -834,8 +972,19 @@ impl<'a> Writer<'a> {
             ))]),
             K::Paragraph | K::Caption | K::Attribution => {
                 let text = Self::inline(outs);
-                let text = if kind == K::Caption {
+                let in_figure = parent_kind == Some(K::Figure);
+                let text = if kind == K::Caption && self.myst() && in_figure {
+                    text
+                } else if kind == K::Caption {
                     format!("*{}*", text.trim())
+                } else if kind == K::Attribution && self.myst() {
+                    // reStructuredText's attribution syntax, which must not
+                    // be escaped.
+                    let mut block = paragraph(&text);
+                    if let Some(first) = block.lines.first_mut() {
+                        first.insert_str(0, "-- ");
+                    }
+                    return Out::Blocks(vec![block]);
                 } else if kind == K::Attribution {
                     format!("\u{2014}{text}")
                 } else {
@@ -881,10 +1030,12 @@ impl<'a> Writer<'a> {
             K::Transition => Out::Blocks(vec![Block::new(Kind::Other, vec!["---".to_owned()])]),
             K::LineBlock => self.line_block(id, outs),
             K::Line => Out::Inline(Self::inline(outs)),
+            K::DefinitionListItem if self.myst() => self.deflist_item(outs),
             K::DefinitionListItem => self.definition_item(outs),
             K::Term | K::Classifier | K::FieldName => {
                 Out::Inline(Self::inline(outs).replace('\n', " "))
             }
+            K::Field if self.myst() => self.myst_field(outs),
             K::Field => self.field(outs),
             K::OptionListItem => self.option_item(outs),
             K::OptionGroup => {
@@ -939,7 +1090,349 @@ impl<'a> Writer<'a> {
             }
             _ if is_text_element(kind) => Out::Inline(Self::inline(outs)),
             _ => Out::Blocks(Self::blocks(outs)),
+        };
+        if self.myst() {
+            self.labelled_blocks(id, out)
+        } else {
+            out
         }
+    }
+
+    /// `MyST`: `(id)=` labels before the blocks of an element whose ids
+    /// references point to.
+    fn labelled_blocks(&self, id: NodeId, out: Out) -> Out {
+        let Out::Blocks(mut blocks) = out else {
+            return out;
+        };
+        if matches!(
+            self.kind(Some(id)),
+            Some(NodeKind::Footnote | NodeKind::Citation)
+        ) {
+            return Out::Blocks(blocks);
+        }
+        let labels: Vec<String> = self
+            .list(id, "ids")
+            .iter()
+            .filter(|i| self.referenced.contains(*i))
+            .map(|i| format!("({i})="))
+            .collect();
+        if !labels.is_empty() && !blocks.is_empty() {
+            blocks.insert(0, Block::new(Kind::Other, labels));
+        }
+        Out::Blocks(blocks)
+    }
+
+    /// The source of `id`, dedented, if its span has any.
+    fn source_text(&self, id: NodeId) -> Option<Vec<String>> {
+        let span = self.node(id)?.span();
+        let text = self.doc.source().get(span.start..span.end)?;
+        if text.trim().is_empty() {
+            return None;
+        }
+        let (_, column) = self.doc.line_col(span.start);
+        let indent = column.saturating_sub(1);
+        let lines = text
+            .trim_end()
+            .split('\n')
+            .enumerate()
+            .map(|(i, line)| {
+                let line = line.trim_end_matches('\r');
+                if i == 0 {
+                    return line.to_owned();
+                }
+                let strip = line.chars().take(indent).take_while(|c| *c == ' ').count();
+                line.get(strip..).unwrap_or(line).to_owned()
+            })
+            .collect();
+        Some(lines)
+    }
+
+    /// An `image` or `figure` directive for image `image`, with `content`.
+    fn image_directive(&self, name: &str, image: NodeId, content: &[String]) -> Block {
+        let uri = self.attr(image, "uri").unwrap_or_default();
+        let mut options = Vec::new();
+        for option in ["alt", "height", "width", "scale", "align", "loading"] {
+            if let Some(value) = self.attr(image, option) {
+                options.push((option.to_owned(), value));
+            }
+        }
+        options.extend(self.common_options(image));
+        directive(name, &uri, &options, content)
+    }
+
+    /// `MyST` directives for the elements that have one; `None` for the
+    /// others.
+    #[allow(clippy::too_many_lines)]
+    fn myst_directive(
+        &mut self,
+        id: NodeId,
+        kind: NodeKind,
+        outs: &[(NodeId, Out)],
+    ) -> Option<Out> {
+        use NodeKind as K;
+        let classes = self.list(id, "classes");
+        let has = |c: &str| classes.iter().any(|x| x == c);
+        // The title (a first child) and the content of the rest.
+        let titled = |this: &Self, outs: &[(NodeId, Out)]| -> (String, Vec<String>) {
+            let mut title = String::new();
+            let mut rest = Vec::new();
+            for (child, out) in outs {
+                let blocks = match out {
+                    Out::Inline(text) => vec![paragraph(text)],
+                    Out::Blocks(blocks) => blocks.clone(),
+                };
+                if this.kind(Some(*child)) == Some(K::Title) && title.is_empty() && rest.is_empty()
+                {
+                    title = this.astext(*child).replace('\n', " ");
+                } else {
+                    rest.extend(blocks);
+                }
+            }
+            (title, join(&rest, false))
+        };
+        let name = match kind {
+            K::Attention
+            | K::Caution
+            | K::Danger
+            | K::Error
+            | K::Hint
+            | K::Important
+            | K::Note
+            | K::Tip
+            | K::Warning => kind.name(),
+            K::Admonition => "admonition",
+            K::Topic if has("contents") => {
+                let (title, _) = titled(self, outs);
+                let label = self.doc.label("contents").unwrap_or("Contents");
+                let argument = if title == label { String::new() } else { title };
+                let mut options = Vec::new();
+                if has("local") {
+                    options.push(("local".to_owned(), String::new()));
+                }
+                return Some(Out::Blocks(vec![directive(
+                    "contents",
+                    &argument,
+                    &options,
+                    &[],
+                )]));
+            }
+            K::Topic => "topic",
+            K::Sidebar => "sidebar",
+            K::Rubric => {
+                let options = self.common_options(id);
+                let title = self.astext(id).replace('\n', " ");
+                return Some(Out::Blocks(vec![directive(
+                    "rubric",
+                    &title,
+                    &options,
+                    &[],
+                )]));
+            }
+            K::BlockQuote if has("epigraph") || has("highlights") || has("pull-quote") => {
+                let name = ["epigraph", "highlights", "pull-quote"]
+                    .into_iter()
+                    .find(|c| has(c))?;
+                let options: Vec<(String, String)> = self
+                    .common_options(id)
+                    .into_iter()
+                    .filter(|(_, v)| v != name)
+                    .collect();
+                let content = join(
+                    &Self::blocks(outs.iter().map(|(c, o)| (*c, clone_out(o))).collect()),
+                    false,
+                );
+                return Some(Out::Blocks(vec![directive(name, "", &options, &content)]));
+            }
+            K::Container => {
+                let content = join(
+                    &Self::blocks(outs.iter().map(|(c, o)| (*c, clone_out(o))).collect()),
+                    false,
+                );
+                return Some(Out::Blocks(vec![directive(
+                    "container",
+                    &classes.join(" "),
+                    &[],
+                    &content,
+                )]));
+            }
+            K::Compound => "compound",
+            K::LineBlock if self.kind(self.parent(id)) != Some(K::LineBlock) => {
+                let lines = self.line_block_lines(id, 0);
+                return Some(Out::Blocks(vec![directive(
+                    "line-block",
+                    "",
+                    &self.common_options(id),
+                    &lines,
+                )]));
+            }
+            K::Raw => {
+                let format = self.attr(id, "format").unwrap_or_default();
+                let content: Vec<String> = self.astext(id).split('\n').map(str::to_owned).collect();
+                return Some(Out::Blocks(vec![directive("raw", &format, &[], &content)]));
+            }
+            K::Figure => {
+                let image = self
+                    .doc
+                    .children(id)
+                    .find(|&c| self.kind(Some(c)) == Some(K::Image))?;
+                let rest: Vec<(NodeId, Out)> = outs
+                    .iter()
+                    .filter(|(c, _)| *c != image)
+                    .map(|(c, o)| (*c, clone_out(o)))
+                    .collect();
+                let content = join(&Self::blocks(rest), false);
+                let mut block = self.image_directive("figure", image, &content);
+                if let Some(width) = self.attr(id, "width") {
+                    block.lines.insert(1, format!(":figwidth: {width}"));
+                }
+                if let Some(align) = self.attr(id, "align") {
+                    block.lines.insert(1, format!(":align: {align}"));
+                }
+                return Some(Out::Blocks(vec![block]));
+            }
+            _ => return None,
+        };
+        let (title, content) = if matches!(kind, K::Admonition | K::Topic | K::Sidebar) {
+            titled(self, outs)
+        } else {
+            let blocks = Self::blocks(outs.iter().map(|(c, o)| (*c, clone_out(o))).collect());
+            (String::new(), join(&blocks, false))
+        };
+        let options = self.common_options(id);
+        let options: Vec<(String, String)> = if kind == K::Compound {
+            options
+        } else {
+            options
+                .into_iter()
+                .map(|(k, v)| {
+                    let v = v
+                        .split(' ')
+                        .filter(|c| *c != kind.name())
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    (k, v)
+                })
+                .filter(|(_, v)| !v.is_empty())
+                .collect()
+        };
+        Some(Out::Blocks(vec![directive(
+            name, &title, &options, &content,
+        )]))
+    }
+
+    /// The lines of a line block, nested ones indented.
+    fn line_block_lines(&self, id: NodeId, indent: usize) -> Vec<String> {
+        let mut lines = Vec::new();
+        for child in self.doc.children(id) {
+            match self.kind(Some(child)) {
+                Some(NodeKind::LineBlock) => lines.extend(self.line_block_lines(child, indent + 4)),
+                _ => lines.push(format!("{}{}", " ".repeat(indent), self.astext(child))),
+            }
+        }
+        lines
+    }
+
+    /// `MyST`'s `deflist` syntax: the term, then `: ` before the definition.
+    fn deflist_item(&mut self, outs: Vec<(NodeId, Out)>) -> Out {
+        let mut term = String::new();
+        let mut blocks = Vec::new();
+        for (child, out) in outs {
+            match self.kind(Some(child)) {
+                Some(NodeKind::Term) => term = Self::inline(vec![(child, out)]),
+                Some(NodeKind::Classifier) => {
+                    let _ = write!(term, " : *{}*", Self::inline(vec![(child, out)]));
+                }
+                _ => blocks.extend(Self::blocks(vec![(child, out)])),
+            }
+        }
+        let mut lines = vec![term];
+        lines.extend(prefix(&blocks, ": ", "  ", false));
+        Out::Blocks(vec![Block::new(Kind::Other, lines)])
+    }
+
+    /// `MyST`'s `fieldlist` syntax: `:name: body`.
+    fn myst_field(&mut self, outs: Vec<(NodeId, Out)>) -> Out {
+        let mut name = String::new();
+        let mut blocks = Vec::new();
+        for (child, out) in outs {
+            if self.kind(Some(child)) == Some(NodeKind::FieldName) {
+                name = Self::inline(vec![(child, out)]);
+            } else {
+                blocks.extend(Self::blocks(vec![(child, out)]));
+            }
+        }
+        let lines = prefix(&blocks, &format!(":{name}: "), "  ", false);
+        Out::Blocks(vec![Block::new(Kind::Other, lines)])
+    }
+
+    /// A `list-table` directive: one table group, no spanning cells.
+    fn list_table(&mut self, table: NodeId) -> Option<Block> {
+        use NodeKind as K;
+        let mut title = String::new();
+        let mut tgroup = None;
+        for child in self.doc.children(table) {
+            match self.kind(Some(child)) {
+                Some(K::Title) => title = self.astext(child).replace('\n', " "),
+                Some(K::Tgroup) if tgroup.is_none() => tgroup = Some(child),
+                _ => return None,
+            }
+        }
+        let tgroup = tgroup?;
+        let mut widths = Vec::new();
+        let mut stubs = 0;
+        let mut header_rows = 0;
+        let mut rows = Vec::new();
+        for part in self.doc.children(tgroup) {
+            match self.kind(Some(part)) {
+                Some(K::Colspec) => {
+                    widths.push(
+                        self.attr(part, "colwidth")
+                            .unwrap_or_else(|| "1".to_owned()),
+                    );
+                    if self.attr(part, "stub").is_some_and(|s| s != "0") {
+                        stubs += 1;
+                    }
+                }
+                Some(K::Thead) => {
+                    header_rows += self.doc.children(part).count();
+                    rows.extend(self.doc.children(part));
+                }
+                Some(K::Tbody) => rows.extend(self.doc.children(part)),
+                _ => {}
+            }
+        }
+        let mut content = Vec::new();
+        for row in rows {
+            let mut first = true;
+            for entry in self.doc.children(row) {
+                if self.attr(entry, "morerows").is_some() || self.attr(entry, "morecols").is_some()
+                {
+                    return None;
+                }
+                let out = self.render(entry);
+                let blocks = Self::blocks(vec![(entry, out)]);
+                let marker = if first { "* - " } else { "  - " };
+                content.extend(prefix(&blocks, marker, "    ", false));
+                first = false;
+            }
+        }
+        let mut options = vec![("header-rows".to_owned(), header_rows.to_string())];
+        if stubs > 0 {
+            options.push(("stub-columns".to_owned(), stubs.to_string()));
+        }
+        if self
+            .list(table, "classes")
+            .iter()
+            .any(|c| c == "colwidths-given")
+        {
+            options.push(("widths".to_owned(), widths.join(" ")));
+        }
+        options.extend(
+            self.common_options(table)
+                .into_iter()
+                .filter(|(_, v)| v != "colwidths-given"),
+        );
+        Some(directive("list-table", &title, &options, &content))
     }
 
     /// A block quote, with an optional first line.
@@ -1033,7 +1526,7 @@ impl<'a> Writer<'a> {
             .map(|l| self.astext(l))
             .unwrap_or_default();
         let blocks = Self::blocks(outs);
-        if kind == NodeKind::Footnote && self.gfm() {
+        if kind == NodeKind::Footnote && self.extended() {
             let refid = self.list(id, "ids").first().cloned().unwrap_or_default();
             return Out::Blocks(vec![Block::new(
                 Kind::Other,

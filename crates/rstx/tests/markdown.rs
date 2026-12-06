@@ -221,3 +221,222 @@ fn losses_become_warnings() {
     assert_eq!(converted.diagnostics.len(), 1);
     assert_eq!(converted.diagnostics[0].level, rstx::Level::Warning);
 }
+
+const MYST_SRC: &str = "\
+=======
+ Title
+=======
+
+:Author: Me
+:Version: 1.0
+
+Intro with *emphasis*, **strong**, ``code``, a `link <https://example.org>`_,
+https://example.org, and a footnote [#n]_ plus 1. at a line start
+- or a dash.
+
+Section
+=======
+
+- item one
+- item two
+
+  - nested
+
+1. first
+2. second
+
+term
+   definition
+
+:field: value
+
+.. note:: Be careful.
+
+.. code:: python
+
+   print(\"hi\")
+
+>>> 1 + 1
+2
+
+| line one
+| line two
+
+====  ====
+A     B
+====  ====
+1     2
+====  ====
+
+.. [#n] The footnote.
+
+Sub
+---
+
+.. image:: pic.png
+   :alt: A picture
+
+Text with :math:`x^2` and *a|b*.
+
+.. _ref-target:
+
+See `the target`_ and ref-target_ and :sub:`low`.
+
+.. _the target:
+
+.. figure:: fig.png
+   :width: 200px
+   :alt: Fig
+
+   The caption.
+
+.. topic:: A topic
+
+   Topic text.
+
+.. epigraph::
+
+   Words.
+
+   -- Someone
+
+.. list-table:: Things
+   :header-rows: 1
+
+   * - A
+     - B
+   * - - x
+       - y
+     - text
+
+.. math::
+   :name: eq1
+
+   a + b
+
+.. container:: box
+
+   Boxed.
+
+.. admonition:: Custom
+
+   Custom text.
+
+.. comment here
+";
+
+#[test]
+fn myst() {
+    let doc = parse(MYST_SRC, &ParseOptions::default()).unwrap();
+    let mut opts = MarkdownOptions::default();
+    opts.flavor = Flavor::Myst;
+    let markdown = convert(&doc, &opts);
+    let expected = "\
+# Title
+
+**Author:** Me
+
+**Version:** 1.0
+
+Intro with *emphasis*, **strong**, `code`, a [link](https://example.org),
+<https://example.org>, and a footnote [^n] plus 1. at a line start
+\\- or a dash.
+
+## Section
+
+- item one
+- item two
+  - nested
+
+1. first
+2. second
+
+term
+: definition
+
+:field: value
+
+```{note}
+Be careful.
+```
+
+```python
+print(\"hi\")
+```
+
+```pycon
+>>> 1 + 1
+2
+```
+
+```{line-block}
+line one
+line two
+```
+
+| A | B |
+| --- | --- |
+| 1 | 2 |
+
+[^n]: The footnote.
+
+### Sub
+
+```{image} pic.png
+:alt: A picture
+```
+
+Text with {math}`x^2` and *a|b*.
+
+(ref-target)=
+
+See [the target](#the-target) and [ref-target](#ref-target) and {sub}`low`.
+
+(the-target)=
+
+```{figure} fig.png
+:alt: Fig
+:width: 200px
+
+The caption.
+```
+
+```{topic} A topic
+Topic text.
+```
+
+```{epigraph}
+Words.
+
+-- Someone
+```
+
+```{list-table} Things
+:header-rows: 1
+
+* - A
+  - B
+* - - x
+    - y
+  - text
+```
+
+```{math}
+:label: eq1
+
+a + b
+```
+
+```{container} box
+Boxed.
+```
+
+```{admonition} Custom
+Custom text.
+```
+
+% comment here
+";
+    assert_eq!(markdown.text, expected);
+    assert!(markdown.losses.is_empty(), "{:?}", markdown.losses);
+}

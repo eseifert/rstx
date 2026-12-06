@@ -79,7 +79,15 @@ fn random_inputs_never_panic() {
         assert!(out.starts_with("<document"));
         let html = rstx::html::to_string(&doc, &rstx::html::HtmlOptions::default());
         assert!(html.contains("<main"));
-        let _ = rstx::markdown::to_string(&doc, &rstx::markdown::MarkdownOptions::default());
+        for flavor in [
+            rstx::markdown::Flavor::Gfm,
+            rstx::markdown::Flavor::CommonMark,
+            rstx::markdown::Flavor::Myst,
+        ] {
+            let mut opts = rstx::markdown::MarkdownOptions::default();
+            opts.flavor = flavor;
+            let _ = rstx::markdown::to_string(&doc, &opts);
+        }
         let _ = rstx::text::to_string(&doc);
     }
 }

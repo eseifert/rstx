@@ -25,8 +25,8 @@ Options:
   --to FORMAT      Output format of convert: html (a whole page, with
                    docutils' stylesheets), html-body (the content of the
                    page's <body>), json (the document tree), markdown
-                   (GitHub Flavored Markdown), commonmark, text (plain
-                   text) or pseudoxml
+                   (GitHub Flavored Markdown), commonmark, myst (MyST
+                   Markdown), text (plain text) or pseudoxml
   -h, --help       Show this help
   -V, --version    Show the version
 ";
@@ -67,6 +67,7 @@ fn main() -> ExitCode {
                             Some("html-body") => Format::HtmlBody,
                             Some("json") => Format::Json,
                             Some("markdown") => Format::Markdown(rstx::markdown::Flavor::Gfm),
+                            Some("myst") => Format::Markdown(rstx::markdown::Flavor::Myst),
                             Some("commonmark") => {
                                 Format::Markdown(rstx::markdown::Flavor::CommonMark)
                             }
