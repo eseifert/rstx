@@ -402,8 +402,20 @@ impl Document {
         msgnode: Option<NodeId>,
         fallback_line: Option<usize>,
     ) -> String {
+        self.set_id_with_prefix(node, msgnode, fallback_line, None)
+    }
+
+    /// docutils' `set_id` with `suggested_prefix`, which replaces the tag
+    /// name in a new automatic id.
+    pub(crate) fn set_id_with_prefix(
+        &mut self,
+        node: NodeId,
+        msgnode: Option<NodeId>,
+        fallback_line: Option<usize>,
+        suggested_prefix: Option<&str>,
+    ) -> String {
         if self.list_attr(node, "ids").is_empty() {
-            let id = self.create_id(node);
+            let id = self.create_id(node, suggested_prefix);
             self.list_attr_mut(node, "ids").push(id);
         }
         let ids = self.list_attr(node, "ids").to_vec();
@@ -432,7 +444,7 @@ impl Document {
 
     /// docutils' `create_id` with the default settings (`id_prefix` empty,
     /// `auto_id_prefix` "%").
-    fn create_id(&mut self, node: NodeId) -> String {
+    fn create_id(&mut self, node: NodeId, suggested_prefix: Option<&str>) -> String {
         let mut base_id = String::new();
         for name in self.list_attr(node, "names") {
             base_id = make_id(name);
@@ -445,6 +457,8 @@ impl Document {
             format!("{base_id}-")
         } else if let Some(id) = dupname_id.filter(|id| !id.is_empty()) {
             format!("{id}-")
+        } else if let Some(prefix) = suggested_prefix.filter(|p| !p.is_empty()) {
+            format!("{prefix}-")
         } else {
             let tag = self.get(node).map_or("", |n| n.kind().name());
             format!("{}-", make_id(tag))

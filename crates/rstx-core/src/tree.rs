@@ -623,6 +623,11 @@ impl Document {
         Some(copy)
     }
 
+    /// A detached copy of `id` without its children (docutils' `copy`).
+    pub(crate) fn shallow_copy(&mut self, id: NodeId) -> Option<NodeId> {
+        self.copy_node(id)
+    }
+
     /// A detached copy of `id` without its children.
     fn copy_node(&mut self, id: NodeId) -> Option<NodeId> {
         let node = self.get(id)?.clone();

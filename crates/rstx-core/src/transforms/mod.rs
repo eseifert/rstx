@@ -16,6 +16,7 @@ use crate::tree::{Document, NodeId};
 
 mod frontmatter;
 mod misc;
+mod parts;
 mod references;
 mod universal;
 
@@ -175,6 +176,8 @@ fn pending_priority(transform: Transform) -> u32 {
 fn run_pending(doc: &mut Document, node: NodeId, transform: Transform) -> bool {
     match transform {
         Transform::ClassAttribute => misc::class_attribute(doc, node),
+        Transform::SectNum => parts::sect_num(doc, node),
+        Transform::Contents => parts::contents(doc, node),
         _ => return false,
     }
     true
