@@ -348,6 +348,6 @@ mod tests {
             Some("rST localisation for language \"xx\" not found.")
         );
         let (_, messages) = get_rst_language("en");
-        assert!(messages.is_empty());
+        assert_eq!(messages, []);
     }
 }

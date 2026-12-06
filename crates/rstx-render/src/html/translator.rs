@@ -738,6 +738,7 @@ impl<'a> Translator<'a> {
             let Some(kind) = self.kind(Some(node)) else {
                 continue;
             };
+            // Whether to look at the children; `None`: not a simple list.
             let descend = match kind {
                 K::Text
                 | K::Paragraph
@@ -751,7 +752,7 @@ impl<'a> Translator<'a> {
                 | K::Comment
                 | K::SubstitutionDefinition
                 | K::Target
-                | K::Pending => false,
+                | K::Pending => Some(false),
                 K::BulletList
                 | K::EnumeratedList
                 | K::Docinfo
@@ -760,7 +761,7 @@ impl<'a> Translator<'a> {
                 | K::DefinitionListItem
                 | K::Classifier
                 | K::FieldList
-                | K::Field => true,
+                | K::Field => Some(true),
                 K::ListItem
                 | K::Authors
                 | K::Address
@@ -781,12 +782,13 @@ impl<'a> Translator<'a> {
                     if first_paragraph && last_list {
                         children.pop();
                     }
-                    if children.len() > 1 {
-                        return false;
-                    }
-                    true
+                    // An item holds at most one block (besides that list).
+                    (children.len() <= 1).then_some(true)
                 }
-                _ => return false,
+                _ => None,
+            };
+            let Some(descend) = descend else {
+                return false;
             };
             if descend {
                 let children = self.children(node);
