@@ -387,6 +387,9 @@ pub struct Document {
     former_parents: std::collections::HashMap<NodeId, NodeId>,
     /// docutils' `legacy_ids` setting.
     legacy_ids: bool,
+    /// docutils' `str()` of text nodes whose text had escapes: the text with
+    /// a NUL before each escaped character (see `escape2null`).
+    escaped_texts: std::collections::HashMap<NodeId, String>,
 }
 
 impl Document {
@@ -433,6 +436,7 @@ impl Document {
             current_line: None,
             former_parents: std::collections::HashMap::new(),
             legacy_ids: true,
+            escaped_texts: std::collections::HashMap::new(),
         }
     }
 
@@ -517,6 +521,18 @@ impl Document {
         self.messages.get(count..).unwrap_or_default()
     }
 
+    /// The current number of system messages and diagnostics, for
+    /// [`Document::rollback_messages`].
+    pub(crate) fn message_mark(&self) -> (usize, usize) {
+        (self.messages.len(), self.diagnostics.len())
+    }
+
+    /// Forgets the system messages and diagnostics made since `mark`.
+    pub(crate) fn rollback_messages(&mut self, (messages, diagnostics): (usize, usize)) {
+        self.messages.truncate(messages);
+        self.diagnostics.truncate(diagnostics);
+    }
+
     /// Forgets the transform messages (docutils: `transform_messages[:] = []`).
     pub(crate) fn clear_transform_messages(&mut self) {
         if let Some(count) = self.parse_message_count {
@@ -568,6 +584,20 @@ impl Document {
         }
     }
 
+    /// docutils' `str()` of text node `id`: its text with a NUL before each
+    /// escaped character.
+    pub(crate) fn escaped_text(&self, id: NodeId) -> Option<&str> {
+        self.escaped_texts
+            .get(&id)
+            .map(String::as_str)
+            .or_else(|| self.get(id).and_then(Node::text))
+    }
+
+    /// Keeps the text with escapes of text node `id`.
+    pub(crate) fn set_escaped_text(&mut self, id: NodeId, escaped: String) {
+        self.escaped_texts.insert(id, escaped);
+    }
+
     /// The line of messages without a line after parsing.
     pub(crate) fn end_line(&self) -> Option<usize> {
         self.end_line
@@ -604,6 +634,9 @@ impl Document {
         }
         if let Some(raw) = self.raw_sources.get(&id).cloned() {
             self.raw_sources.insert(copy, raw);
+        }
+        if let Some(escaped) = self.escaped_texts.get(&id).cloned() {
+            self.escaped_texts.insert(copy, escaped);
         }
         Some(copy)
     }

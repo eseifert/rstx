@@ -370,6 +370,8 @@ impl<'s> Parser<'s, '_> {
         let body = self
             .doc
             .append(field, NodeKind::FieldBody, lines_span(self.lines(block)))?;
+        let raw = join_lines(self.lines(block));
+        self.doc.set_rawsource(body, raw);
         for msg in messages {
             self.doc.append_child(body, msg);
         }

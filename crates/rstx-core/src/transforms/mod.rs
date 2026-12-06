@@ -142,6 +142,7 @@ impl Step {
             Step::SectionIds => references::section_ids(doc),
             Step::DocTitle => frontmatter::doc_title(doc, opts),
             Step::SectionSubTitle => frontmatter::section_sub_title(doc, opts),
+            Step::DocInfo => frontmatter::doc_info(doc, opts),
             Step::Transitions => misc::transitions(doc),
             Step::Messages => universal::messages(doc),
             Step::FilterMessages => universal::filter_messages(doc, opts),

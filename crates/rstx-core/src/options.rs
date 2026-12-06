@@ -88,6 +88,9 @@ pub struct ParseOptions {
     /// docutils' `doctitle_xform` (default on): the title of a lone
     /// top-level section becomes the document title.
     pub doctitle_xform: bool,
+    /// docutils' `docinfo_xform` (default on): a field list at the start
+    /// becomes the bibliographic information.
+    pub docinfo_xform: bool,
     /// docutils' `sectsubtitle_xform` (default off, as in docutils'
     /// standalone reader): the title of a section's lone subsection becomes
     /// its subtitle.
@@ -122,6 +125,7 @@ impl Default for ParseOptions {
             legacy_ids: true,
             doctitle_xform: true,
             sectsubtitle_xform: false,
+            docinfo_xform: true,
             report_level: Level::Warning as u8,
             source_name: String::from("<string>"),
             apply_transforms: true,

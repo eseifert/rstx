@@ -767,12 +767,15 @@ impl Inliner<'_> {
             let node = match piece {
                 Piece::Text(lo, hi) => {
                     let text = self.sc.text(lo, hi);
-                    let text = if self.ctx.keep_escapes {
-                        text
+                    if self.ctx.keep_escapes {
+                        self.text_node(&text)
                     } else {
-                        unescape(&text)
-                    };
-                    self.text_node(&text)
+                        let node = self.text_node(&unescape(&text));
+                        if let Some(node) = node.filter(|_| text.contains('\0')) {
+                            self.doc.set_escaped_text(node, text);
+                        }
+                        node
+                    }
                 }
                 Piece::Uri(m) => self.standalone_uri(m),
             };
@@ -798,9 +801,12 @@ impl Inliner<'_> {
 
     /// Appends text (with escapes) to `node`.
     fn append_text(&mut self, node: NodeId, text: &str) {
-        let text = unescape(text);
-        if !text.is_empty() {
-            let _ = self.doc.append_text(node, text, self.span);
+        let unescaped = unescape(text);
+        if !unescaped.is_empty()
+            && let Some(id) = self.doc.append_text(node, unescaped, self.span)
+            && text.contains('\0')
+        {
+            self.doc.set_escaped_text(id, text.to_owned());
         }
     }
 

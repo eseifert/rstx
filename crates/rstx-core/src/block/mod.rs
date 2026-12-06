@@ -35,6 +35,35 @@ use crate::lines::Line;
 use crate::options::ParseOptions;
 use crate::tree::{AttrValue, Document, NodeId, NodeKind, Span};
 
+/// Parses `text` as a document of its own into a new detached node of `doc`
+/// (docutils: a new document, as the `DocInfo` transform makes), and returns
+/// it. Its system messages are dropped, as they would be in docutils.
+pub(crate) fn parse_fragment(
+    doc: &mut Document,
+    text: &str,
+    opts: &ParseOptions,
+) -> Option<NodeId> {
+    let root = doc.new_node(NodeKind::Generic, Span::default())?;
+    let mark = doc.message_mark();
+    let lines: Vec<Line<'_>> = crate::lines::split_lines(text, 0, opts.tab_width)
+        .into_iter()
+        .map(|l| Line {
+            text: std::borrow::Cow::Owned(l.text.into_owned()),
+            ..l
+        })
+        .collect();
+    let inline = inline::Context {
+        raw_enabled: opts.raw_enabled,
+        ..inline::Context::default()
+    };
+    let own = doc.swap_own_registry(crate::names::OwnRegistry::default());
+    let mut parser = Parser::new(doc, opts, Host::default(), root, lines, inline);
+    parser.run_root();
+    doc.swap_own_registry(own);
+    doc.rollback_messages(mark);
+    Some(root)
+}
+
 /// Parses `lines` (the whole document) into `doc`.
 pub(crate) fn parse_document(
     doc: &mut Document,
