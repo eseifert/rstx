@@ -9,7 +9,7 @@ use rstx_core::{
     Diagnostic, Dialect, Document, FileResolver, Host, InputError, Limits, ParseOptions,
     SmartQuotes,
 };
-use rstx_render::{html, json, markdown, pseudoxml};
+use rstx_render::{html, json, markdown, pseudoxml, text};
 
 /// An output format of [`convert`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,6 +27,8 @@ pub enum Format {
     Markdown,
     /// docutils' pseudo-XML ([`crate::pseudoxml`]).
     PseudoXml,
+    /// Plain text ([`crate::text`]).
+    Text,
 }
 
 /// The result of [`convert`]: the output and the problems found.
@@ -83,6 +85,21 @@ pub fn to_html(src: &str) -> Result<String, InputError> {
 /// ```
 pub fn to_markdown(src: &str) -> Result<String, InputError> {
     convert(src, Format::Markdown, &ParseOptions::default()).map(|c| c.output)
+}
+
+/// Converts `src` to plain text ([`crate::text`]) with the secure
+/// defaults, for search indexes and previews.
+///
+/// # Errors
+///
+/// [`InputError::TooLarge`] if `src` exceeds the default input size limit.
+///
+/// ```
+/// assert_eq!(rstx::to_text("Some *text*.\n")?, "Some text.\n");
+/// # Ok::<(), rstx::InputError>(())
+/// ```
+pub fn to_text(src: &str) -> Result<String, InputError> {
+    convert(src, Format::Text, &ParseOptions::default()).map(|c| c.output)
 }
 
 /// Converts `src` to JSON ([`crate::json`]) with the secure defaults: the
@@ -241,6 +258,7 @@ impl<'h> Parser<'h> {
                 converted.text
             }
             Format::PseudoXml => pseudoxml::to_string(&doc),
+            Format::Text => text::to_string(&doc),
         };
         Ok(Converted {
             output,

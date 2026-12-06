@@ -3,7 +3,7 @@
 
 //! `rstx`: command-line front end.
 //!
-//! Commands: `convert` (HTML, JSON, Markdown or pseudo-XML), `tree` (pseudo-XML dump) and
+//! Commands: `convert` (HTML, JSON, Markdown, text or pseudo-XML), `tree` (pseudo-XML dump) and
 //! `check` (diagnostics only).
 
 use std::io::{self, Read, Write};
@@ -25,7 +25,8 @@ Options:
   --to FORMAT      Output format of convert: html (a whole page, with
                    docutils' stylesheets), html-body (the content of the
                    page's <body>), json (the document tree), markdown
-                   (GitHub Flavored Markdown), commonmark or pseudoxml
+                   (GitHub Flavored Markdown), commonmark, text (plain
+                   text) or pseudoxml
   -h, --help       Show this help
   -V, --version    Show the version
 ";
@@ -38,6 +39,7 @@ enum Format {
     Json,
     Markdown(rstx::markdown::Flavor),
     PseudoXml,
+    Text,
 }
 
 fn main() -> ExitCode {
@@ -69,6 +71,7 @@ fn main() -> ExitCode {
                                 Format::Markdown(rstx::markdown::Flavor::CommonMark)
                             }
                             Some("pseudoxml") => Format::PseudoXml,
+                            Some("text") => Format::Text,
                             other => {
                                 let other = other.unwrap_or_default();
                                 eprintln!("rstx: unknown format '{other}'\n\n{USAGE}");
@@ -164,6 +167,7 @@ fn run(
                 markdown.text
             }
             Format::PseudoXml => rstx::pseudoxml::to_string(&doc),
+            Format::Text => rstx::text::to_string(&doc),
         };
         io::stdout().write_all(out.as_bytes())?;
         return Ok(ExitCode::SUCCESS);

@@ -16,8 +16,8 @@
 //! ```
 //!
 //! [`convert`] also returns the problems found, and [`parse`] gives the
-//! document tree, which the modules [`html`], [`json`], [`markdown`] and
-//! [`pseudoxml`] render with all their options:
+//! document tree, which the modules [`html`], [`json`], [`markdown`],
+//! [`pseudoxml`] and [`text`] render with all their options:
 //!
 //! ```
 //! let doc = rstx::parse("Hello, world!\n", &rstx::ParseOptions::default())?;
@@ -38,7 +38,7 @@ pub use rstx_core::{
     parse_with,
 };
 
-pub use rstx_render::{html, json, markdown, pseudoxml};
+pub use rstx_render::{html, json, markdown, pseudoxml, text};
 
 #[doc(hidden)]
 pub use rstx_core::__testing;
@@ -46,7 +46,7 @@ pub use rstx_core::__testing;
 mod convert;
 pub mod fs;
 
-pub use convert::{Converted, Format, Parser, convert, to_html, to_json, to_markdown};
+pub use convert::{Converted, Format, Parser, convert, to_html, to_json, to_markdown, to_text};
 
 // Linked but not exposed: the Sphinx subset is not wired into parsing yet.
 #[cfg(feature = "sphinx")]

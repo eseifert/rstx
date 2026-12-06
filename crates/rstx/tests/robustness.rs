@@ -80,6 +80,7 @@ fn random_inputs_never_panic() {
         let html = rstx::html::to_string(&doc, &rstx::html::HtmlOptions::default());
         assert!(html.contains("<main"));
         let _ = rstx::markdown::to_string(&doc, &rstx::markdown::MarkdownOptions::default());
+        let _ = rstx::text::to_string(&doc);
     }
 }
 
