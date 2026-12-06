@@ -147,6 +147,33 @@ fn hostile_inline_markup_is_linear() {
     }
 }
 
+#[test]
+fn text_not_in_the_source_is_linear() {
+    // The spans of inline nodes come from looking up each line of a text
+    // block in the source. Lines whose tabs were expanded are not there,
+    // which must not make the lookups search the rest of the block for
+    // each line.
+    let time = |src: &str| {
+        let start = std::time::Instant::now();
+        parse(src, &ParseOptions::default()).unwrap();
+        start.elapsed()
+    };
+    let blocks: [(&str, &str); 3] = [
+        ("", "a\tb *c*\n"),
+        (".. parsed-literal::\n\n", "   a\tb *c*\n"),
+        ("", "| a\tb *c*\n"),
+    ];
+    for (head, line) in blocks {
+        let small = time(&format!("{head}{}", line.repeat(4_000)));
+        let large = time(&format!("{head}{}", line.repeat(16_000)));
+        let bound = small * 10 + std::time::Duration::from_millis(100);
+        assert!(
+            large < bound,
+            "{line:?}: {small:?} for 4000, {large:?} for 16000"
+        );
+    }
+}
+
 /// Files that include the next one many times over: `f0.rst` includes
 /// `f1.rst` 50 times, and so on, which would be 50^8 inclusions.
 struct IncludeBomb;

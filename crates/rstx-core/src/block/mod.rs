@@ -1099,11 +1099,28 @@ impl<'s> Parser<'s, '_> {
 
     /// Parses inline markup of `text` into `parent`; returns system messages
     /// the caller has to place. `line` is where problems are reported.
+    /// The inline nodes get spans within `span`, where the text is looked
+    /// for.
     fn inline_text(
         &mut self,
         m: &Machine<'s>,
         parent: NodeId,
         text: &str,
+        span: Span,
+        line: Option<usize>,
+    ) -> Vec<NodeId> {
+        self.inline_lines(m, parent, text, &[], span, line)
+    }
+
+    /// [`Parser::inline_text`] for text whose lines are `sources` (with
+    /// changes such as indentation removed), which locate the inline nodes
+    /// without a search.
+    fn inline_lines(
+        &mut self,
+        m: &Machine<'s>,
+        parent: NodeId,
+        text: &str,
+        sources: &[Line<'_>],
         span: Span,
         line: Option<usize>,
     ) -> Vec<NodeId> {
@@ -1115,7 +1132,11 @@ impl<'s> Parser<'s, '_> {
             node: parent,
             msgnode: m.node,
         };
-        inline::parse(self.doc, &mut self.inline, target, text, span, lines)
+        let source = inline::Source {
+            block: span,
+            lines: sources,
+        };
+        inline::parse(self.doc, &mut self.inline, target, text, source, lines)
     }
 }
 

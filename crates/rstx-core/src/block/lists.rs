@@ -584,12 +584,13 @@ impl<'s> Parser<'s, '_> {
     ) -> Option<(NodeId, Vec<NodeId>, bool)> {
         let spaces = patterns::line_block(&line.text)?;
         let (block, _, _, blank_finish) = self.get_indented(m, true, None, Some(1 + spaces));
-        let text = join_lines(self.lines(block));
-        let span = Span::new(line.start, lines_span(self.lines(block)).end.max(line.end));
+        let lines = self.lines(block).to_vec();
+        let text = join_lines(&lines);
+        let span = Span::new(line.start, lines_span(&lines).end.max(line.end));
         let node = self.doc.new_node(NodeKind::Line, span)?;
         let srcline = self.source_line(m, Some(lineno));
         self.doc.set_line(node, srcline);
-        let messages = self.inline_text(m, node, &text, span, srcline);
+        let messages = self.inline_lines(m, node, &text, &lines, span, srcline);
         let indent = (line.text.trim_end() != "|").then(|| spaces.saturating_sub(1));
         self.line_indents.insert(node, indent);
         Some((node, messages, blank_finish))

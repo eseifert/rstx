@@ -77,7 +77,7 @@ impl<'s> Parser<'s, '_> {
         let line = self.source_line(m, Some(lineno));
         // docutils appends the paragraph after parsing its text, so messages
         // the inline parser adds to the parent come first.
-        let messages = self.inline_text(m, para, text, span, line);
+        let messages = self.inline_lines(m, para, text, lines, span, line);
         self.doc.set_line(para, self.sm_line(m, lineno));
         self.doc.append_child(m.node, para);
         for msg in messages {

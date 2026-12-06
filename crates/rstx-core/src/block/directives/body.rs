@@ -317,12 +317,13 @@ impl<'s> Parser<'s, '_> {
         call: &Call,
     ) -> Result<Run, DirectiveError> {
         call.assert_has_content()?;
-        let text = super::join_lines(self.lines(call.content));
+        let lines = self.lines(call.content).to_vec();
+        let text = super::join_lines(&lines);
         let Some(node) = self.text_element(NodeKind::LiteralBlock, "", call.span) else {
             return Ok(Run::Done(Vec::new()));
         };
         let line = self.source_line(m, Some(call.lineno));
-        let messages = self.inline_text(m, node, &text, call.span, line);
+        let messages = self.inline_lines(m, node, &text, &lines, call.span, line);
         self.set_option_attrs(node, call);
         self.doc
             .set_line(node, usize::try_from(call.content_offset + 1).ok());

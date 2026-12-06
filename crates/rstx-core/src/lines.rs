@@ -212,11 +212,6 @@ pub(crate) const fn py_isspace(c: char) -> bool {
     )
 }
 
-/// Length in bytes of a line terminator starting at `i`, or 0 if there is none.
-///
-/// Python's `splitlines()` breaks on `\n`, `\r`, `\r\n`, `\x0b`, `\x0c`,
-/// `\x1c`, `\x1d`, `\x1e`, U+0085, U+2028 and U+2029. Vertical tab and form
-/// feed are not listed here because docutils turns them into spaces first.
 /// The bytes a line terminator can start with (see [`terminator_len`]).
 // The indexes are constants below 256, evaluated at compile time.
 #[allow(clippy::indexing_slicing)]
@@ -232,6 +227,11 @@ static TERMINATOR_START: [bool; 256] = {
     table
 };
 
+/// Length in bytes of a line terminator starting at `i`, or 0 if there is none.
+///
+/// Python's `splitlines()` breaks on `\n`, `\r`, `\r\n`, `\x0b`, `\x0c`,
+/// `\x1c`, `\x1d`, `\x1e`, U+0085, U+2028 and U+2029. Vertical tab and form
+/// feed are not listed here because docutils turns them into spaces first.
 fn terminator_len(bytes: &[u8], i: usize) -> usize {
     match bytes.get(i) {
         Some(b'\n' | 0x1c..=0x1e) => 1,
@@ -252,33 +252,34 @@ fn terminator_len(bytes: &[u8], i: usize) -> usize {
     }
 }
 
+/// The end of the line that contains byte `i` and the start of the next
+/// one, by the terminators of [`split_lines`]; both are `bytes.len()` at
+/// the end.
+pub(crate) fn line_end(bytes: &[u8], i: usize) -> (usize, usize) {
+    let mut i = i.min(bytes.len());
+    while let Some(skip) = bytes.get(i..).and_then(|rest| {
+        rest.iter()
+            .position(|&b| TERMINATOR_START.get(usize::from(b)) == Some(&true))
+    }) {
+        i += skip;
+        match terminator_len(bytes, i) {
+            0 => i += 1,
+            t => return (i, i + t),
+        }
+    }
+    (bytes.len(), bytes.len())
+}
+
 /// Splits `src` into normalised lines, starting at byte offset `start`
 /// (which must be a character boundary).
 pub(crate) fn split_lines(src: &str, start: usize, tab_width: u32) -> Vec<Line<'_>> {
     let bytes = src.as_bytes();
     let mut lines = Vec::new();
     let mut start = start.min(bytes.len());
-    let mut i = start;
-    while i < bytes.len() {
-        // Skip to the next byte a terminator can start with.
-        match bytes.get(i..).and_then(|rest| {
-            rest.iter()
-                .position(|&b| TERMINATOR_START.get(usize::from(b)) == Some(&true))
-        }) {
-            Some(skip) => i += skip,
-            None => break,
-        }
-        let t = terminator_len(bytes, i);
-        if t == 0 {
-            i += 1;
-            continue;
-        }
-        lines.push(make_line(src, start, i, tab_width, lines.len()));
-        i += t;
-        start = i;
-    }
-    if start < bytes.len() {
-        lines.push(make_line(src, start, bytes.len(), tab_width, lines.len()));
+    while start < bytes.len() {
+        let (end, next) = line_end(bytes, start);
+        lines.push(make_line(src, start, end, tab_width, lines.len()));
+        start = next;
     }
     lines
 }

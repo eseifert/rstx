@@ -62,6 +62,15 @@ pub(crate) struct Lines {
     pub(crate) current: Option<usize>,
 }
 
+/// Where the text of a block is in the source.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Source<'a> {
+    /// The span of the block.
+    pub(crate) block: Span,
+    /// The lines the text's lines come from, if it was made of lines.
+    pub(crate) lines: &'a [crate::lines::Line<'a>],
+}
+
 /// Where the inline nodes go.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Target {
@@ -82,10 +91,11 @@ pub(crate) fn parse(
     ctx: &mut Context,
     target: Target,
     text: &str,
-    span: Span,
+    source: Source<'_>,
     lines: Lines,
 ) -> Vec<NodeId> {
-    let map = source_map::SourceMap::new(text, span, doc.source());
+    let span = source.block;
+    let map = source_map::SourceMap::new(text, source, doc.source());
     let mut inliner = Inliner {
         doc,
         ctx,
