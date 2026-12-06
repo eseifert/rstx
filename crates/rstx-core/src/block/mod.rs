@@ -116,8 +116,24 @@ impl<'s, 'd> Parser<'s, 'd> {
         }
     }
 
-    /// Runs the root machine over all lines, with section titles allowed.
+    /// Runs the root machine over all lines, with section titles allowed,
+    /// unless a line exceeds the line length limit (docutils' `Parser.parse`).
     fn run_root(&mut self) {
+        let limit = self.opts.line_length_limit;
+        let too_long = self
+            .bufs
+            .first()
+            .and_then(|lines| lines.iter().position(|l| l.text.chars().count() > limit));
+        if let Some(i) = too_long {
+            let msg = format!("Line {} exceeds the line-length-limit.", i + 1);
+            if let Some(id) = self
+                .doc
+                .system_message(Level::Error, &msg, None, Span::default())
+            {
+                self.doc.append_child(self.root, id);
+            }
+            return;
+        }
         let len = self.bufs.first().map_or(0, Vec::len);
         let block = Block {
             buf: 0,

@@ -604,7 +604,7 @@ impl<'s> Parser<'s, '_> {
             _ => None,
         };
         for (i, line) in text_lines.iter().enumerate() {
-            if line.chars().count() > LINE_LENGTH_LIMIT {
+            if line.chars().count() > self.opts.line_length_limit {
                 let number =
                     i64::try_from(i).unwrap_or(i64::MAX) + 1 + int("start-line").unwrap_or(0);
                 return Err(DirectiveError::warning(format!(
@@ -736,9 +736,6 @@ fn standard_include(name: &str) -> Option<&'static str> {
     let i = files.binary_search_by(|(n, _)| (*n).cmp(name)).ok()?;
     files.get(i).map(|(_, text)| *text)
 }
-
-/// docutils' default `line_length_limit`.
-const LINE_LENGTH_LIMIT: usize = 10_000;
 
 /// `Include.read_file`'s clipping: the lines `start-line` to `end-line`
 /// (Python slice semantics), then the text after `start-after` and before

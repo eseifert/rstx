@@ -194,6 +194,11 @@ pub mod __testing {
                 ("legacy_ids", "True" | "False") => opts.legacy_ids = value == "True",
                 ("doctitle_xform", "True" | "False") => opts.doctitle_xform = value == "True",
                 ("strip_comments", "True" | "False") => opts.strip_comments = value == "True",
+                ("line_length_limit", limit) => {
+                    opts.line_length_limit = limit
+                        .parse()
+                        .map_err(|_| format!("setting {name} {value}"))?;
+                }
                 ("strip_elements_with_classes", list) => {
                     opts.strip_elements_with_classes = py_str_list(list)?;
                 }
@@ -246,6 +251,19 @@ mod tests {
             ..ParseOptions::default()
         };
         assert!(parse_bytes(b"ok\xff", &lossy).is_ok());
+    }
+
+    #[test]
+    fn line_length_limit() {
+        let opts = ParseOptions {
+            line_length_limit: 5,
+            ..ParseOptions::default()
+        };
+        let doc = parse("short\n\nlonger\n", &opts).unwrap();
+        let children: Vec<_> = doc.children(doc.root()).collect();
+        assert_eq!(children.len(), 1);
+        let message = &doc.diagnostics()[0].message;
+        assert_eq!(message, "Line 3 exceeds the line-length-limit.");
     }
 
     #[test]

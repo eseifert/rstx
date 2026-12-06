@@ -13,10 +13,6 @@ use crate::names::NameOwner;
 use crate::options::ParseOptions;
 use crate::tree::{AttrValue, Document, NodeId, NodeKind};
 
-/// docutils' default `line_length_limit`, which also limits the text of a
-/// substitution definition.
-const LINE_LENGTH_LIMIT: usize = 10_000;
-
 /// `Substitutions`: each substitution reference is replaced by a copy of
 /// the contents of its definition; references in those contents are
 /// replaced in turn. Unknown and circular references become problematic
@@ -55,7 +51,7 @@ pub(super) fn substitutions(doc: &mut Document, opts: &ParseOptions) {
             continue;
         };
         let size = doc.astext(def).chars().count();
-        if size > LINE_LENGTH_LIMIT {
+        if size > opts.line_length_limit {
             let msg = format!("Substitution definition \"{key}\" exceeds the line-length-limit.");
             let line = doc.end_line();
             problematic(doc, reference, Level::Error, &msg, line);

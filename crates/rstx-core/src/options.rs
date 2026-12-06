@@ -85,6 +85,11 @@ pub struct ParseOptions {
     pub date: Option<i64>,
     /// Value of the document's `source` attribute.
     pub source_name: String,
+    /// docutils' `line_length_limit` (default 10 000): a document with a
+    /// longer line (in characters, tabs expanded) is not parsed, only an
+    /// error reported; the limit also applies to included files and the
+    /// text of substitution definitions.
+    pub line_length_limit: usize,
     /// docutils' `doctitle_xform` (default on): the title of a lone
     /// top-level section becomes the document title.
     pub doctitle_xform: bool,
@@ -131,6 +136,7 @@ impl Default for ParseOptions {
             strip_bom: false,
             date: None,
             legacy_ids: true,
+            line_length_limit: 10_000,
             strip_comments: false,
             strip_elements_with_classes: Vec::new(),
             strip_classes: Vec::new(),
