@@ -32,6 +32,8 @@ mod languages;
 mod lines;
 mod names;
 mod py;
+#[cfg(feature = "serde")]
+mod serialize;
 mod smartquotes;
 mod std_includes;
 mod strftime;

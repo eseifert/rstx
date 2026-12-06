@@ -18,11 +18,16 @@ categories.workspace = true
 default = ["sphinx"]
 # The single-document Sphinx subset (directives and roles).
 sphinx = ["dep:rstx-sphinx"]
+# `Serialize` for documents and diagnostics, in the JSON writer's format.
+serde = ["rstx-core/serde"]
 
 [dependencies]
 rstx-core.workspace = true
 rstx-render.workspace = true
 rstx-sphinx = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true
 
 [lints]
 workspace = true
