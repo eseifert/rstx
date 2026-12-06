@@ -1,0 +1,16 @@
+# Changelog
+
+All notable changes to rstx are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the crates, the C library, the C++ header and the Python package share one version, which follows [Semantic Versioning](https://semver.org/) (before 1.0, a minor version may break compatibility).
+
+## [Unreleased]
+
+### Added
+
+- A reStructuredText parser that builds docutils' document tree: all body elements, all inline markup, all of docutils' standard directives and roles, and its standard transforms. Its output matches docutils' on docutils' own parser, directive and transform tests.
+- Parser options for docutils' settings, including `language_code` (docutils' 29 languages), `smart_quotes`, `syntax_highlight` and resource limits. Defaults are safe for untrusted input: no files are read, `raw` is disabled, resources are bounded.
+- Files for directives such as `include` come from a resolver the host supplies, or from a directory (`rstx::fs::DirResolver`).
+- Writers: HTML5 like docutils' `html5_polyglot` writer (body or whole page, with a `safe` option on by default), JSON (a versioned format, see `docs/json.md`), Markdown (GitHub Flavored Markdown, CommonMark and MyST, see `docs/markdown.md`), plain text, and docutils' pseudo-XML.
+- The convenience API: `rstx::to_html`, `to_markdown`, `to_text`, `to_json`, `convert` and the `Parser` builder; `serde` support behind a feature.
+- The `rstx` command-line tool: `convert`, `tree` and `check`.
+- The C library `librstx` with `rstx.h`: parsing, navigation, attributes, diagnostics, rendering and file readers; the header-only C++17 API `rstx.hpp`.
+- The Python package `rstx`, pure Python over `librstx` with `ctypes`.
