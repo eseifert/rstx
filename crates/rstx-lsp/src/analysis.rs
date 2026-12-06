@@ -78,6 +78,22 @@ fn nodes(doc: &Document) -> Vec<NodeId> {
     out
 }
 
+/// The kinds of reference nodes.
+const REFERENCES: &[NodeKind] = &[
+    NodeKind::Reference,
+    NodeKind::FootnoteReference,
+    NodeKind::CitationReference,
+];
+
+/// The kinds of nodes references lead to.
+const DEFINITIONS: &[NodeKind] = &[
+    NodeKind::Target,
+    NodeKind::Section,
+    NodeKind::Footnote,
+    NodeKind::Citation,
+    NodeKind::SubstitutionDefinition,
+];
+
 /// What a reference under the cursor refers to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Reference {
@@ -382,6 +398,93 @@ impl Analysis {
         let text = self.text.get(start..end)?;
         let (reference, s, e) = reference_at(text, offset.saturating_sub(start))?;
         Some((reference, start + s, start + e))
+    }
+
+    /// The innermost node of one of `kinds` whose span contains `offset`.
+    fn node_at(&self, offset: usize, kinds: &[NodeKind]) -> Option<NodeId> {
+        nodes(&self.doc)
+            .into_iter()
+            .filter(|&id| kind(&self.doc, id).is_some_and(|k| kinds.contains(&k)))
+            .filter_map(|id| {
+                let span = self.doc.get(id)?.span();
+                (span.start <= offset && offset <= span.end && span.start < span.end)
+                    .then_some((span.end - span.start, id))
+            })
+            .min()
+            .map(|(_, id)| id)
+    }
+
+    /// The node a reference node leads to: the element with its `refid`,
+    /// or the explicit target named like it (external links).
+    fn target_of(&self, reference: NodeId) -> Option<NodeId> {
+        let doc = &self.doc;
+        if let Some(refid) = str_attr(doc, reference, "refid") {
+            return nodes(doc).into_iter().find(|&id| {
+                match doc.get(id).and_then(|n| n.attr("ids")) {
+                    Some(AttrValue::List(ids)) => ids.iter().any(|i| i == refid),
+                    _ => false,
+                }
+            });
+        }
+        let name =
+            str_attr(doc, reference, "name").or_else(|| str_attr(doc, reference, "refname"))?;
+        definition(doc, &Reference::Name(name.to_owned()))
+    }
+
+    /// The definition of the reference at `offset`: from the tree, or for
+    /// what the transforms replaced (substitutions), from the line's text.
+    /// Also the byte range of the reference.
+    pub(crate) fn definition_at(&self, offset: usize) -> Option<(NodeId, usize, usize)> {
+        if let Some(reference) = self.node_at(offset, REFERENCES)
+            && let Some(target) = self.target_of(reference)
+        {
+            let span = self.doc.get(reference)?.span();
+            return Some((target, span.start, span.end));
+        }
+        let (reference, start, end) = self.reference_at(offset)?;
+        Some((definition(&self.doc, &reference)?, start, end))
+    }
+
+    /// The references to what is at `offset` (a reference, or a target,
+    /// section, footnote or citation), and with `declaration` the
+    /// definition itself: their spans.
+    pub(crate) fn references(&self, offset: usize, declaration: bool) -> Vec<(usize, usize)> {
+        let target = self
+            .definition_at(offset)
+            .map(|(t, ..)| t)
+            .or_else(|| self.node_at(offset, DEFINITIONS));
+        let Some(target) = target else {
+            return Vec::new();
+        };
+        let mut out: Vec<(usize, usize)> = nodes(&self.doc)
+            .into_iter()
+            .filter(|&id| kind(&self.doc, id).is_some_and(|k| REFERENCES.contains(&k)))
+            .filter(|&id| self.target_of(id) == Some(target))
+            .filter_map(|id| self.doc.get(id).map(|n| (n.span().start, n.span().end)))
+            .collect();
+        if declaration && let Some(n) = self.doc.get(target) {
+            out.insert(0, (n.span().start, n.span().end));
+        }
+        out
+    }
+
+    /// The external links of the document: spans and URLs.
+    pub(crate) fn links(&self) -> Vec<(usize, usize, String)> {
+        nodes(&self.doc)
+            .into_iter()
+            .filter(|&id| kind(&self.doc, id) == Some(NodeKind::Reference))
+            .filter_map(|id| {
+                let uri = str_attr(&self.doc, id, "refuri")?;
+                let span = self.doc.get(id)?.span();
+                let absolute = uri.split_once(':').is_some_and(|(scheme, _)| {
+                    scheme.len() > 1
+                        && scheme
+                            .chars()
+                            .all(|c| c.is_ascii_alphanumeric() || "+.-".contains(c))
+                });
+                absolute.then(|| (span.start, span.end, uri.to_owned()))
+            })
+            .collect()
     }
 
     /// A Markdown description of what `node` is, for hovers.

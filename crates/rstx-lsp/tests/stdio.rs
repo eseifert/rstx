@@ -3,7 +3,12 @@
 
 //! A scripted session with the `rstx-lsp` binary over stdio.
 
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::too_many_lines
+)]
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
@@ -185,6 +190,40 @@ fn session() {
     assert_eq!(
         client.request("textDocument/definition", &at(3, 2)),
         Value::Null
+    );
+
+    // References to the target `link`, from its definition.
+    let mut params = at(5, 5);
+    params["context"] = json!({"includeDeclaration": false});
+    let references = client.request("textDocument/references", &params);
+    let starts: Vec<&Value> = references
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| &r["range"]["start"])
+        .collect();
+    assert_eq!(
+        starts,
+        [&json!({"line": 3, "character": 13})],
+        "{references}"
+    );
+    // References to the section, from a reference, with the declaration.
+    let mut params = at(10, 6);
+    params["context"] = json!({"includeDeclaration": true});
+    let references = client.request("textDocument/references", &params);
+    let reference_lines: Vec<u64> = references
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["range"]["start"]["line"].as_u64().unwrap())
+        .collect();
+    assert_eq!(reference_lines, [7, 10]);
+
+    let links = client.request("textDocument/documentLink", &json!({"textDocument": doc}));
+    assert_eq!(links[0]["target"], "https://example.org");
+    assert_eq!(
+        links[0]["range"]["start"],
+        json!({"line": 3, "character": 13})
     );
 
     let hover = client.request("textDocument/hover", &at(3, 15));

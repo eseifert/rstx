@@ -7,7 +7,9 @@ It offers:
 - diagnostics: docutils' errors and warnings, and its infos as hints;
 - the outline (document symbols): the document title and the sections;
 - folding of sections, lists, literal blocks, tables, admonitions and other blocks;
-- go to definition and hover for hyperlink references (`name_`, `` `phrase`_ ``), footnote and citation references (`[label]_`) and substitution references (`|name|`).
+- go to definition and hover for hyperlink references (`name_`, `` `phrase`_ ``), footnote and citation references (`[label]_`) and substitution references (`|name|`);
+- find references: from a reference, a target, a section title, a footnote or a citation, the references to it;
+- links: external URLs can be opened from the document.
 
 Directives such as `include` read files below the first workspace folder, and no others.
 

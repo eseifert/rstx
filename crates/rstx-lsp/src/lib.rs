@@ -6,7 +6,7 @@
 //! [`run`] serves one client over a connection (the `rstx-lsp` binary uses
 //! stdio): it keeps the open documents, parses each one on every change
 //! (whole-document sync), and answers with diagnostics, the outline,
-//! folding ranges, definitions and hovers.
+//! folding ranges, definitions, references, hovers and document links.
 //!
 //! The client may pass initialization options: `languageCode` (the
 //! documents' language, default `en`). Directives such as `include` read
@@ -25,15 +25,17 @@ use lsp_types::notification::{
     PublishDiagnostics,
 };
 use lsp_types::request::{
-    DocumentSymbolRequest, FoldingRangeRequest, GotoDefinition, HoverRequest, Request as _,
+    DocumentLinkRequest, DocumentSymbolRequest, FoldingRangeRequest, GotoDefinition, HoverRequest,
+    References, Request as _,
 };
 use lsp_types::{
     DidChangeTextDocumentParams, DidCloseTextDocumentParams, DidOpenTextDocumentParams,
-    DocumentSymbolParams, DocumentSymbolResponse, FoldingRangeParams,
-    FoldingRangeProviderCapability, GotoDefinitionParams, GotoDefinitionResponse, Hover,
-    HoverContents, HoverParams, HoverProviderCapability, InitializeParams, Location, MarkupContent,
-    MarkupKind, OneOf, PositionEncodingKind, PublishDiagnosticsParams, ServerCapabilities,
-    ServerInfo, TextDocumentSyncCapability, TextDocumentSyncKind, Uri,
+    DocumentLink, DocumentLinkOptions, DocumentLinkParams, DocumentSymbolParams,
+    DocumentSymbolResponse, FoldingRangeParams, FoldingRangeProviderCapability,
+    GotoDefinitionParams, GotoDefinitionResponse, Hover, HoverContents, HoverParams,
+    HoverProviderCapability, InitializeParams, Location, MarkupContent, MarkupKind, OneOf,
+    PositionEncodingKind, PublishDiagnosticsParams, ReferenceParams, ServerCapabilities,
+    ServerInfo, TextDocumentSyncCapability, TextDocumentSyncKind, Uri, WorkDoneProgressOptions,
 };
 
 use analysis::Analysis;
@@ -76,6 +78,11 @@ pub fn run(connection: &Connection) -> Result<(), BoxError> {
         folding_range_provider: Some(FoldingRangeProviderCapability::Simple(true)),
         definition_provider: Some(OneOf::Left(true)),
         hover_provider: Some(HoverProviderCapability::Simple(true)),
+        references_provider: Some(OneOf::Left(true)),
+        document_link_provider: Some(DocumentLinkOptions {
+            resolve_provider: Some(false),
+            work_done_progress_options: WorkDoneProgressOptions::default(),
+        }),
         ..ServerCapabilities::default()
     };
     let result = serde_json::json!({
@@ -241,6 +248,8 @@ impl Server {
             FoldingRangeRequest::METHOD => self.folding_ranges(request.params),
             GotoDefinition::METHOD => self.definition(request.params),
             HoverRequest::METHOD => self.hover(request.params),
+            References::METHOD => self.references(request.params),
+            DocumentLinkRequest::METHOD => self.links(request.params),
             _ => {
                 return Response::new_err(
                     id,
@@ -283,8 +292,7 @@ impl Server {
         let uri = position.text_document.uri;
         let location = self.document(&uri).and_then(|a| {
             let offset = a.index.offset(&a.text, position.position);
-            let (reference, _, _) = a.reference_at(offset)?;
-            let target = analysis::definition(&a.doc, &reference)?;
+            let (target, _, _) = a.definition_at(offset)?;
             Some(Location::new(uri.clone(), a.node_range(target)))
         });
         Ok(serde_json::to_value(
@@ -292,13 +300,44 @@ impl Server {
         )?)
     }
 
+    fn references(&self, params: serde_json::Value) -> Result<serde_json::Value, BoxError> {
+        let params: ReferenceParams = serde_json::from_value(params)?;
+        let position = params.text_document_position;
+        let uri = position.text_document.uri;
+        let locations: Option<Vec<Location>> = self.document(&uri).map(|a| {
+            let offset = a.index.offset(&a.text, position.position);
+            a.references(offset, params.context.include_declaration)
+                .into_iter()
+                .map(|(start, end)| Location::new(uri.clone(), a.index.range(&a.text, start, end)))
+                .collect()
+        });
+        Ok(serde_json::to_value(locations)?)
+    }
+
+    fn links(&self, params: serde_json::Value) -> Result<serde_json::Value, BoxError> {
+        let params: DocumentLinkParams = serde_json::from_value(params)?;
+        let links: Option<Vec<DocumentLink>> = self.document(&params.text_document.uri).map(|a| {
+            a.links()
+                .into_iter()
+                .filter_map(|(start, end, url)| {
+                    Some(DocumentLink {
+                        range: a.index.range(&a.text, start, end),
+                        target: Some(url.parse().ok()?),
+                        tooltip: None,
+                        data: None,
+                    })
+                })
+                .collect()
+        });
+        Ok(serde_json::to_value(links)?)
+    }
+
     fn hover(&self, params: serde_json::Value) -> Result<serde_json::Value, BoxError> {
         let params: HoverParams = serde_json::from_value(params)?;
         let position = params.text_document_position_params;
         let hover = self.document(&position.text_document.uri).and_then(|a| {
             let offset = a.index.offset(&a.text, position.position);
-            let (reference, start, end) = a.reference_at(offset)?;
-            let target = analysis::definition(&a.doc, &reference)?;
+            let (target, start, end) = a.definition_at(offset)?;
             let text = a.describe(target);
             (!text.is_empty()).then(|| Hover {
                 contents: HoverContents::Markup(MarkupContent {

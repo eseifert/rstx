@@ -14,4 +14,4 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - The `rstx` command-line tool: `convert`, `tree` and `check`.
 - The C library `librstx` with `rstx.h`: parsing, navigation, attributes, diagnostics, rendering and file readers; the header-only C++17 API `rstx.hpp`.
 - The Python package `rstx`, pure Python over `librstx` with `ctypes`.
-- The language server `rstx-lsp`: diagnostics, the outline, folding, and go to definition and hover for references (see `docs/editors.md`).
+- The language server `rstx-lsp`: diagnostics, the outline, folding, go to definition, find references, hover and document links (see `docs/editors.md`).
