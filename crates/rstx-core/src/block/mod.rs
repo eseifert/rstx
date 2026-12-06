@@ -869,6 +869,16 @@ impl<'s> Parser<'s, '_> {
         }
     }
 
+    /// [`Parser::add_buffer`] for the lines of a table cell, which are
+    /// parsed on their own: the step budget grows as for as many lines of
+    /// input, so that tables with many cells per line are parsed
+    /// completely.
+    fn add_cell_buffer(&mut self, lines: Vec<Line<'s>>) -> Block {
+        let steps = (lines.len() + 1).saturating_mul(64 + 16 * self.max_depth);
+        self.step_budget = self.step_budget.saturating_add(steps);
+        self.add_buffer(lines)
+    }
+
     /// docutils' `StateMachineWS.get_indented()` (`first_indent` and
     /// `block_indent` select `get_first_known_indented()` and
     /// `get_known_indented()`). Returns the block, its indent, the absolute

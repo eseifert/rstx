@@ -176,6 +176,33 @@ fn text_not_in_the_source_is_linear() {
     }
 }
 
+#[test]
+fn wide_tables_are_parsed_completely() {
+    // Every cell is parsed on its own, so a table has many more parser
+    // steps than lines.
+    let columns = 2_000;
+    let border = vec!["==="; columns].join(" ");
+    let row = vec!["abc"; columns].join(" ");
+    let mut src = border.clone();
+    for _ in 0..50 {
+        src.push('\n');
+        src.push_str(&row);
+    }
+    src.push('\n');
+    src.push_str(&border);
+    let doc = parse(&src, &ParseOptions::default()).unwrap();
+    assert_eq!(doc.diagnostics(), []);
+    let mut paragraphs = 0;
+    let mut stack = vec![doc.root()];
+    while let Some(id) = stack.pop() {
+        if doc.get(id).unwrap().kind() == rstx::NodeKind::Paragraph {
+            paragraphs += 1;
+        }
+        stack.extend(doc.children(id));
+    }
+    assert_eq!(paragraphs, 50 * columns);
+}
+
 /// Files that include the next one many times over: `f0.rst` includes
 /// `f1.rst` 50 times, and so on, which would be 50^8 inclusions.
 struct IncludeBomb;

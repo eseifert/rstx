@@ -397,7 +397,7 @@ impl<'s> Parser<'s, '_> {
                     if lines.iter().all(|l| l.text.is_empty()) {
                         continue;
                     }
-                    let block = self.add_buffer(lines);
+                    let block = self.add_cell_buffer(lines);
                     cells.push((entry, block, call.content_offset - 1));
                 }
             }

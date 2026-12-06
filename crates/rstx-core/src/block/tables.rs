@@ -484,7 +484,7 @@ impl<'s> Parser<'s, '_> {
                     offset: orig.offset,
                 });
             }
-            let buffer = self.add_buffer(lines);
+            let buffer = self.add_cell_buffer(lines);
             let offset = tableline + cell.offset.cast_signed() - 1;
             cells.push((entry, buffer, offset));
         }
