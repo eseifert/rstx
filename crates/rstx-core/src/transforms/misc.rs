@@ -4,6 +4,8 @@
 //! docutils' `transforms/misc.py`: the `class` directive's pending
 //! transform and the post-processing of transitions.
 
+use std::collections::HashMap;
+
 use crate::diagnostics::Level;
 use crate::pending::Detail;
 use crate::tree::{AttrValue, Document, Node, NodeId, NodeKind};
@@ -61,25 +63,18 @@ fn kind(doc: &Document, id: NodeId) -> Option<NodeKind> {
 /// to the next element that is visible (a following sibling of the pending
 /// node or of one of its ancestors); without one, the pending node becomes
 /// an error.
-pub(super) fn class_attribute(doc: &mut Document, pending: NodeId) {
+///
+/// `next` is [`next_elements`] of the document before the first `class`
+/// transform ran; as these only remove pending nodes or replace them by
+/// system messages, which are skipped, it stays right while they run.
+pub(super) fn class_attribute(doc: &mut Document, pending: NodeId, next: &HashMap<NodeId, NodeId>) {
     let classes = match doc.pending(pending).and_then(|p| p.detail("class")) {
         Some(Detail::List(classes)) => classes.clone(),
         _ => Vec::new(),
     };
     let mut cur = pending;
     while let Some(parent) = doc.get(cur).and_then(Node::parent) {
-        let following: Vec<NodeId> = doc
-            .children(parent)
-            .skip_while(|&c| c != cur)
-            .skip(1)
-            .collect();
-        for element in following {
-            let Some(k) = kind(doc, element) else {
-                continue;
-            };
-            if is_invisible(k) || k == NodeKind::SystemMessage {
-                continue;
-            }
+        if let Some(&element) = next.get(&cur) {
             doc.list_attr_mut(element, "classes").extend(classes);
             doc.detach(pending);
             return;
@@ -105,6 +100,28 @@ pub(super) fn class_attribute(doc: &mut Document, pending: NodeId) {
         doc.append_child(error, literal);
     }
     doc.replace_self(pending, &[error]);
+}
+
+/// For each node, the first of its following siblings that the `class`
+/// directive applies to: neither invisible nor a system message. Looking
+/// them up one directive after another took time quadratic in the number
+/// of directives and invisible elements.
+pub(super) fn next_elements(doc: &Document) -> HashMap<NodeId, NodeId> {
+    let mut next_elements = HashMap::new();
+    let root = doc.root();
+    for parent in std::iter::once(root).chain(doc.descendants(root)) {
+        let children: Vec<NodeId> = doc.children(parent).collect();
+        let mut next = None;
+        for &child in children.iter().rev() {
+            if let Some(next) = next {
+                next_elements.insert(child, next);
+            }
+            if kind(doc, child).is_some_and(|k| !is_invisible(k) && k != NodeKind::SystemMessage) {
+                next = Some(child);
+            }
+        }
+    }
+    next_elements
 }
 
 /// One level of docutils' `findall` while it iterates: the children of

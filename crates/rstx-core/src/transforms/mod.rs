@@ -11,6 +11,8 @@
 //! `Decorations` and `ExposeInternals` do nothing yet: their work depends
 //! on settings rstx does not have yet, which are off in docutils' defaults.
 
+use std::collections::HashMap;
+
 use crate::options::ParseOptions;
 use crate::pending::Transform;
 use crate::tree::{Document, NodeId};
@@ -178,12 +180,41 @@ fn pending_priority(transform: Transform) -> u32 {
     }
 }
 
+/// What pending transforms of one kind look up in the document, kept
+/// while only transforms that keep it right run.
+#[derive(Default)]
+struct Lookups {
+    /// The elements `class` directives apply to.
+    next: Option<HashMap<NodeId, NodeId>>,
+    /// The sections `sectnum` and `contents` find.
+    sections: Option<parts::Sections>,
+}
+
 /// Runs the transform of the pending node `node`.
-fn run_pending(doc: &mut Document, node: NodeId, transform: Transform) {
+fn run_pending(doc: &mut Document, node: NodeId, transform: Transform, lookups: &mut Lookups) {
+    if transform != Transform::ClassAttribute {
+        lookups.next = None;
+    }
+    if !matches!(transform, Transform::SectNum | Transform::Contents) {
+        lookups.sections = None;
+    }
     match transform {
-        Transform::ClassAttribute => misc::class_attribute(doc, node),
-        Transform::SectNum => parts::sect_num(doc, node),
-        Transform::Contents => parts::contents(doc, node),
+        Transform::ClassAttribute => {
+            let next = lookups.next.get_or_insert_with(|| misc::next_elements(doc));
+            misc::class_attribute(doc, node, next);
+        }
+        Transform::SectNum => {
+            let sections = lookups
+                .sections
+                .get_or_insert_with(|| parts::Sections::new(doc));
+            parts::sect_num(doc, node, sections);
+        }
+        Transform::Contents => {
+            let sections = lookups
+                .sections
+                .get_or_insert_with(|| parts::Sections::new(doc));
+            parts::contents(doc, node, sections);
+        }
         Transform::TargetNotes => references::target_notes(doc, node),
     }
 }
@@ -228,14 +259,17 @@ impl Transformer {
             let line = doc.end_line();
             doc.language(&opts.language_code, line);
         }
-        while let Some(i) = (0..self.queue.len()).min_by_key(|&i| {
-            self.queue
-                .get(i)
-                .map(|&(priority, serial, _)| (priority, serial))
-        }) {
-            match self.queue.swap_remove(i).2 {
-                Job::Step(step) => step.run(doc, opts),
-                Job::Pending(node, transform) => run_pending(doc, node, transform),
+        // No transform adds others, so the order is known now.
+        self.queue
+            .sort_unstable_by_key(|&(priority, serial, _)| (priority, serial));
+        let mut lookups = Lookups::default();
+        for (_, _, job) in std::mem::take(&mut self.queue) {
+            match job {
+                Job::Step(step) => {
+                    lookups = Lookups::default();
+                    step.run(doc, opts);
+                }
+                Job::Pending(node, transform) => run_pending(doc, node, transform, &mut lookups),
             }
         }
     }

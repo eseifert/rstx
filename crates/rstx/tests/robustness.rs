@@ -257,6 +257,33 @@ fn substitution_nesting_is_bounded() {
     assert_eq!(parse(src, &opts).unwrap().diagnostics(), []);
 }
 
+#[test]
+fn many_pending_transforms_are_linear() {
+    // Directives that leave a pending node for a transform, many times:
+    // each transform must not look at all of the document.
+    let time = |unit: &str, n: usize| {
+        let src = format!("{}\n\npara\n", vec![unit; n].join("\n\n"));
+        let start = std::time::Instant::now();
+        parse(&src, &ParseOptions::default()).unwrap();
+        start.elapsed()
+    };
+    for unit in [
+        ".. class:: c",
+        ".. class:: c\n\npara\n\n.. comment",
+        ".. contents::",
+        ".. sectnum::",
+        ".. target-notes::",
+    ] {
+        let small = time(unit, 2_000);
+        let large = time(unit, 8_000);
+        let bound = small * 10 + std::time::Duration::from_millis(100);
+        assert!(
+            large < bound,
+            "{unit:?}: {small:?} for 2000, {large:?} for 8000"
+        );
+    }
+}
+
 /// Files that include the next one many times over: `f0.rst` includes
 /// `f1.rst` 50 times, and so on, which would be 50^8 inclusions.
 struct IncludeBomb;

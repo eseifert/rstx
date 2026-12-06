@@ -4,6 +4,8 @@
 //! docutils' `transforms/parts.py`: section numbers and tables of
 //! contents, which the `sectnum` and `contents` directives ask for.
 
+use std::collections::HashMap;
+
 use crate::pending::Detail;
 use crate::tree::{AttrValue, Document, Node, NodeId, NodeKind};
 
@@ -11,15 +13,32 @@ fn kind(doc: &Document, id: NodeId) -> Option<NodeKind> {
     doc.get(id).map(Node::kind)
 }
 
-fn sections(doc: &Document, node: NodeId) -> Vec<NodeId> {
-    doc.children(node)
-        .filter(|&c| kind(doc, c) == Some(NodeKind::Section))
-        .collect()
+/// The sections among the children of each element, which `sectnum` and
+/// `contents` look for. Collecting them for each of these directives took
+/// time quadratic in their number; as the transforms do not add or remove
+/// sections, the lists stay right while they run.
+pub(super) struct Sections(HashMap<NodeId, Vec<NodeId>>);
+
+impl Sections {
+    pub(super) fn new(doc: &Document) -> Self {
+        let mut sections: HashMap<NodeId, Vec<NodeId>> = HashMap::new();
+        for section in doc.descendants_of(doc.root(), &[NodeKind::Section]) {
+            if let Some(parent) = doc.get(section).and_then(Node::parent) {
+                sections.entry(parent).or_default().push(section);
+            }
+        }
+        Sections(sections)
+    }
+
+    /// The sections among the children of `node`, in order.
+    fn of(&self, node: NodeId) -> &[NodeId] {
+        self.0.get(&node).map_or(&[], Vec::as_slice)
+    }
 }
 
 /// `SectNum`: numbers the section titles, below `depth` levels, from
 /// `start`, with `prefix` and `suffix`; the pending node goes away.
-pub(super) fn sect_num(doc: &mut Document, pending: NodeId) {
+pub(super) fn sect_num(doc: &mut Document, pending: NodeId, sections: &Sections) {
     let detail =
         |doc: &Document, name: &str| doc.pending(pending).and_then(|p| p.detail(name)).cloned();
     let depth = match detail(doc, "depth") {
@@ -53,7 +72,7 @@ pub(super) fn sect_num(doc: &mut Document, pending: NodeId) {
             1
         };
         let mut children = Vec::new();
-        for (number, section) in (first..).zip(sections(doc, node)) {
+        for (number, &section) in (first..).zip(sections.of(node)) {
             let mut numbers = numbers.clone();
             numbers.push(number.to_string());
             numbering.number(doc, section, &numbers);
@@ -109,7 +128,7 @@ enum Backlinks {
 
 /// `Contents`: the pending node becomes a nested bullet list of the
 /// sections of the document, or of the section that contains it (`local`).
-pub(super) fn contents(doc: &mut Document, pending: NodeId) {
+pub(super) fn contents(doc: &mut Document, pending: NodeId, sections: &Sections) {
     let Some(topic) = doc.get(pending).and_then(Node::parent) else {
         return;
     };
@@ -143,6 +162,7 @@ pub(super) fn contents(doc: &mut Document, pending: NodeId) {
         backlinks,
         depth,
         toc_id,
+        sections,
     };
     match builder.build(doc, start, 1) {
         Some(list) => doc.replace_self(pending, &[list]),
@@ -152,19 +172,20 @@ pub(super) fn contents(doc: &mut Document, pending: NodeId) {
     }
 }
 
-struct Builder {
+struct Builder<'a> {
     backlinks: Backlinks,
     depth: i64,
     toc_id: String,
+    sections: &'a Sections,
 }
 
-impl Builder {
+impl Builder<'_> {
     /// `Contents.build_contents`: the bullet list for the sections of
     /// `node` (recursion is bounded by the depth of the sections).
     fn build(&self, doc: &mut Document, node: NodeId, level: i64) -> Option<NodeId> {
         let mut entries = Vec::new();
         let mut auto = false;
-        for section in sections(doc, node) {
+        for &section in self.sections.of(node) {
             let Some(title) = doc.children(section).next() else {
                 continue;
             };
