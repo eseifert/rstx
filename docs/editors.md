@@ -1,0 +1,69 @@
+# Using rstx-lsp in editors
+
+`rstx-lsp` is a language server for reStructuredText. It speaks the Language Server Protocol over standard input and output, so any editor with an LSP client can use it. Install it with `cargo install rstx-lsp` (or from a release archive) so that `rstx-lsp` is on the `PATH`.
+
+It offers:
+
+- diagnostics: docutils' errors and warnings, and its infos as hints;
+- the outline (document symbols): the document title and the sections;
+- folding of sections, lists, literal blocks, tables, admonitions and other blocks;
+- go to definition and hover for hyperlink references (`name_`, `` `phrase`_ ``), footnote and citation references (`[label]_`) and substitution references (`|name|`).
+
+Directives such as `include` read files below the first workspace folder, and no others.
+
+## Settings
+
+The client may pass initialization options:
+
+| Option | Meaning |
+|---|---|
+| `languageCode` | The documents' language, a BCP 47 tag such as `de` (default `en`): localised directive names and labels. |
+
+## Kate
+
+In *Settings → Configure Kate → LSP Client → User Server Settings*, add:
+
+```json
+{
+    "servers": {
+        "rst": {
+            "command": ["rstx-lsp"],
+            "highlightingModeRegex": "^reStructuredText$",
+            "initializationOptions": {"languageCode": "en"}
+        }
+    }
+}
+```
+
+Open an `.rst` file: diagnostics appear in the *Diagnostics* tab, the outline in the *Symbols* view, and *Go to Definition* (F12 by default) follows references.
+
+## Neovim (0.11 and later)
+
+```lua
+vim.lsp.config('rstx', {
+  cmd = { 'rstx-lsp' },
+  filetypes = { 'rst' },
+  root_markers = { '.git' },
+})
+vim.lsp.enable('rstx')
+```
+
+## Helix
+
+In `languages.toml`:
+
+```toml
+[language-server.rstx-lsp]
+command = "rstx-lsp"
+
+[[language]]
+name = "rst"
+language-servers = ["rstx-lsp"]
+```
+
+## Emacs (Eglot)
+
+```elisp
+(with-eval-after-load 'eglot
+  (add-to-list 'eglot-server-programs '(rst-mode "rstx-lsp")))
+```

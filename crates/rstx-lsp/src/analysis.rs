@@ -1,0 +1,474 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! The language features over a parsed document: diagnostics, the outline,
+//! folding ranges, and definitions and hovers of references.
+
+use lsp_types::{
+    Diagnostic, DiagnosticSeverity, DocumentSymbol, FoldingRange, FoldingRangeKind, Range,
+    SymbolKind,
+};
+use rstx::{AttrValue, Document, Level, Node, NodeId, NodeKind};
+
+use crate::index::LineIndex;
+
+/// A parsed document with its text and line index.
+pub(crate) struct Analysis {
+    pub(crate) text: String,
+    pub(crate) doc: Document,
+    pub(crate) index: LineIndex,
+}
+
+/// The lowest level of the diagnostics that are reported, and how.
+fn severity(level: Level) -> Option<DiagnosticSeverity> {
+    Some(match level {
+        Level::Severe | Level::Error => DiagnosticSeverity::ERROR,
+        Level::Warning => DiagnosticSeverity::WARNING,
+        Level::Info => DiagnosticSeverity::HINT,
+        _ => return None,
+    })
+}
+
+fn kind(doc: &Document, id: NodeId) -> Option<NodeKind> {
+    doc.get(id).map(Node::kind)
+}
+
+fn names(doc: &Document, id: NodeId) -> &[String] {
+    match doc.get(id).and_then(|n| n.attr("names")) {
+        Some(AttrValue::List(names)) => names,
+        _ => &[],
+    }
+}
+
+fn str_attr<'a>(doc: &'a Document, id: NodeId, name: &str) -> Option<&'a str> {
+    match doc.get(id)?.attr(name)? {
+        AttrValue::Str(s) => Some(s),
+        _ => None,
+    }
+}
+
+/// The text of a node and its descendants.
+fn astext(doc: &Document, id: NodeId) -> String {
+    let Some(node) = doc.get(id) else {
+        return String::new();
+    };
+    if let Some(text) = node.text() {
+        return text.to_owned();
+    }
+    doc.children(id).map(|c| astext(doc, c)).collect()
+}
+
+/// docutils' `fully_normalize_name`: lowercase, whitespace collapsed.
+pub(crate) fn normalize_name(name: &str) -> String {
+    name.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+
+/// The nodes of the document in pre-order (with an explicit stack).
+fn nodes(doc: &Document) -> Vec<NodeId> {
+    let mut out = Vec::new();
+    let mut stack = vec![doc.root()];
+    while let Some(id) = stack.pop() {
+        out.push(id);
+        let children: Vec<NodeId> = doc.children(id).collect();
+        stack.extend(children.into_iter().rev());
+    }
+    out
+}
+
+/// What a reference under the cursor refers to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Reference {
+    /// A hyperlink reference (`name_` or `` `phrase`_ ``), by name.
+    Name(String),
+    /// A footnote or citation reference (`[label]_`), by label.
+    Label(String),
+    /// A substitution reference (`|name|`), by name.
+    Substitution(String),
+}
+
+/// Whether `c` may be part of a simple reference name (`word_`).
+fn is_name_char(c: char) -> bool {
+    c.is_alphanumeric() || matches!(c, '-' | '.' | '_' | '+' | ':')
+}
+
+/// The reference that covers byte column `column` of `line`, if any.
+pub(crate) fn reference_at(line: &str, column: usize) -> Option<(Reference, usize, usize)> {
+    let mut found = Vec::new();
+    let bytes = line.as_bytes();
+    // `` `phrase`_ `` and `` `phrase`__ ``, possibly with an embedded
+    // `<alias_>` or URI.
+    let ticks: Vec<usize> = line.match_indices('`').map(|(i, _)| i).collect();
+    for pair in ticks.chunks(2) {
+        if let [open, close] = *pair
+            && bytes.get(close + 1) == Some(&b'_')
+        {
+            let inner = line.get(open + 1..close).unwrap_or_default();
+            let end = close
+                + if bytes.get(close + 2) == Some(&b'_') {
+                    3
+                } else {
+                    2
+                };
+            let name = match (inner.rfind('<'), inner.ends_with('>')) {
+                (Some(lt), true) => {
+                    let target = inner.get(lt + 1..inner.len() - 1).unwrap_or_default();
+                    match target.strip_suffix('_') {
+                        Some(alias) => alias.to_owned(),
+                        None => continue,
+                    }
+                }
+                _ => inner.to_owned(),
+            };
+            found.push((Reference::Name(name), open, end));
+        }
+    }
+    // `[label]_`.
+    for (open, _) in line.match_indices('[') {
+        if let Some(close) = line.get(open..).and_then(|r| r.find("]_")) {
+            let label = line.get(open + 1..open + close).unwrap_or_default();
+            if !label.is_empty() && !label.contains(char::is_whitespace) {
+                found.push((Reference::Label(label.to_owned()), open, open + close + 2));
+            }
+        }
+    }
+    // `|name|`, possibly followed by `_` or `__`.
+    let bars: Vec<usize> = line.match_indices('|').map(|(i, _)| i).collect();
+    for pair in bars.chunks(2) {
+        if let [open, close] = *pair {
+            let name = line.get(open + 1..close).unwrap_or_default();
+            if !name.trim().is_empty() && !name.starts_with(' ') {
+                found.push((Reference::Substitution(name.to_owned()), open, close + 1));
+            }
+        }
+    }
+    // `word_`.
+    let mut start = None;
+    for (i, c) in line
+        .char_indices()
+        .chain(std::iter::once((line.len(), ' ')))
+    {
+        if is_name_char(c) {
+            start.get_or_insert(i);
+            continue;
+        }
+        if let Some(s) = start.take() {
+            let word = line.get(s..i).unwrap_or_default();
+            let prev = line.get(..s).and_then(|p| p.chars().next_back());
+            if let Some(name) = word.strip_suffix('_')
+                && !name.is_empty()
+                && !name.ends_with('_')
+                && !matches!(prev, Some('`' | '|' | ']' | '<'))
+            {
+                found.push((Reference::Name(name.to_owned()), s, i));
+            }
+        }
+    }
+    found
+        .into_iter()
+        .filter(|&(_, s, e)| s <= column && column <= e)
+        .min_by_key(|&(_, s, e)| e - s)
+}
+
+/// Where a reference leads: the defining node.
+pub(crate) fn definition(doc: &Document, reference: &Reference) -> Option<NodeId> {
+    let all = nodes(doc);
+    let named = |wanted: &str, kinds: &[NodeKind]| {
+        all.iter().copied().find(|&id| {
+            kind(doc, id).is_some_and(|k| kinds.contains(&k))
+                && names(doc, id).iter().any(|n| normalize_name(n) == wanted)
+        })
+    };
+    match reference {
+        Reference::Name(name) => {
+            let wanted = normalize_name(name);
+            // An explicit target first, then what has the name implicitly.
+            named(&wanted, &[NodeKind::Target]).or_else(|| {
+                named(
+                    &wanted,
+                    &[NodeKind::Section, NodeKind::Footnote, NodeKind::Citation],
+                )
+            })
+        }
+        Reference::Label(label) => {
+            let wanted = normalize_name(label.trim_start_matches('#'));
+            named(&wanted, &[NodeKind::Footnote, NodeKind::Citation])
+        }
+        Reference::Substitution(name) => {
+            let exact = all.iter().copied().find(|&id| {
+                kind(doc, id) == Some(NodeKind::SubstitutionDefinition)
+                    && names(doc, id).iter().any(|n| n == name.trim())
+            });
+            exact.or_else(|| named(&normalize_name(name), &[NodeKind::SubstitutionDefinition]))
+        }
+    }
+}
+
+impl Analysis {
+    /// The range of a node's span.
+    pub(crate) fn node_range(&self, id: NodeId) -> Range {
+        let span = self.doc.get(id).map(Node::span).unwrap_or_default();
+        self.index.range(&self.text, span.start, span.end)
+    }
+
+    /// The end of a node's source, including its descendants (sections
+    /// span only their title).
+    fn extent_end(&self, id: NodeId) -> usize {
+        let mut end = self.doc.get(id).map_or(0, |n| n.span().end);
+        let mut stack: Vec<NodeId> = self.doc.children(id).collect();
+        while let Some(node) = stack.pop() {
+            if let Some(n) = self.doc.get(node) {
+                end = end.max(n.span().end);
+            }
+            stack.extend(self.doc.children(node));
+        }
+        end
+    }
+
+    /// The diagnostics of the document.
+    pub(crate) fn diagnostics(&self) -> Vec<Diagnostic> {
+        self.doc
+            .diagnostics()
+            .iter()
+            .filter_map(|d| {
+                let severity = severity(d.level)?;
+                let mut range = self.index.range(&self.text, d.span.start, d.span.end);
+                if d.span.start == d.span.end
+                    && d.span.start == 0
+                    && let Some(line) = d.line.and_then(|l| l.checked_sub(1))
+                    && d.source.is_none()
+                {
+                    let (start, end) = self.index.line_range(&self.text, line);
+                    range = self.index.range(&self.text, start, end);
+                }
+                let message = match &d.source {
+                    Some(file) => match d.line {
+                        Some(line) => format!("{file}, line {line}: {}", d.message),
+                        None => format!("{file}: {}", d.message),
+                    },
+                    None => d.message.clone(),
+                };
+                Some(Diagnostic {
+                    range,
+                    severity: Some(severity),
+                    source: Some("rstx".to_owned()),
+                    message,
+                    ..Diagnostic::default()
+                })
+            })
+            .collect()
+    }
+
+    /// The outline: the document title and the sections, nested.
+    pub(crate) fn symbols(&self) -> Vec<DocumentSymbol> {
+        let root = self.doc.root();
+        let sections = self.section_symbols(root);
+        let title = self
+            .doc
+            .children(root)
+            .find(|&c| kind(&self.doc, c) == Some(NodeKind::Title));
+        match title {
+            Some(title) => {
+                let selection = self.node_range(title);
+                let end = self.extent_end(root);
+                let start = self.doc.get(title).map_or(0, |n| n.span().start);
+                vec![symbol(
+                    astext(&self.doc, title),
+                    self.index.range(&self.text, start, end),
+                    selection,
+                    sections,
+                )]
+            }
+            None => sections,
+        }
+    }
+
+    fn section_symbols(&self, parent: NodeId) -> Vec<DocumentSymbol> {
+        let mut out = Vec::new();
+        for section in self.doc.children(parent) {
+            if kind(&self.doc, section) != Some(NodeKind::Section) {
+                continue;
+            }
+            let Some(title) = self
+                .doc
+                .children(section)
+                .find(|&c| kind(&self.doc, c) == Some(NodeKind::Title))
+            else {
+                continue;
+            };
+            let start = self.doc.get(section).map_or(0, |n| n.span().start);
+            let range = self
+                .index
+                .range(&self.text, start, self.extent_end(section));
+            out.push(symbol(
+                astext(&self.doc, title).replace('\n', " "),
+                range,
+                self.node_range(title),
+                self.section_symbols(section),
+            ));
+        }
+        out
+    }
+
+    /// Folding ranges of sections and multi-line blocks.
+    pub(crate) fn folding_ranges(&self) -> Vec<FoldingRange> {
+        use NodeKind as K;
+        let mut out = Vec::new();
+        for id in nodes(&self.doc) {
+            let Some(k) = kind(&self.doc, id) else {
+                continue;
+            };
+            let foldable = matches!(
+                k,
+                K::Section
+                    | K::LiteralBlock
+                    | K::DoctestBlock
+                    | K::MathBlock
+                    | K::Comment
+                    | K::Table
+                    | K::BulletList
+                    | K::EnumeratedList
+                    | K::DefinitionList
+                    | K::FieldList
+                    | K::OptionList
+                    | K::BlockQuote
+                    | K::LineBlock
+                    | K::Topic
+                    | K::Sidebar
+                    | K::Footnote
+                    | K::Citation
+                    | K::Container
+                    | K::Figure
+                    | K::Admonition
+                    | K::Attention
+                    | K::Caution
+                    | K::Danger
+                    | K::Error
+                    | K::Hint
+                    | K::Important
+                    | K::Note
+                    | K::Tip
+                    | K::Warning
+            );
+            if !foldable {
+                continue;
+            }
+            let Some(node) = self.doc.get(id) else {
+                continue;
+            };
+            let start = self.index.line(node.span().start);
+            let end_offset = self.extent_end(id);
+            let end = self
+                .index
+                .line(end_offset.saturating_sub(1).max(node.span().start));
+            if end > start {
+                out.push(FoldingRange {
+                    start_line: u32::try_from(start).unwrap_or(u32::MAX),
+                    end_line: u32::try_from(end).unwrap_or(u32::MAX),
+                    kind: (k == K::Comment).then_some(FoldingRangeKind::Comment),
+                    ..FoldingRange::default()
+                });
+            }
+        }
+        out
+    }
+
+    /// The reference at byte offset `offset`, with its byte range.
+    pub(crate) fn reference_at(&self, offset: usize) -> Option<(Reference, usize, usize)> {
+        let line = self.index.line(offset);
+        let (start, end) = self.index.line_range(&self.text, line);
+        let text = self.text.get(start..end)?;
+        let (reference, s, e) = reference_at(text, offset.saturating_sub(start))?;
+        Some((reference, start + s, start + e))
+    }
+
+    /// A Markdown description of what `node` is, for hovers.
+    pub(crate) fn describe(&self, node: NodeId) -> String {
+        let doc = &self.doc;
+        match kind(doc, node) {
+            Some(NodeKind::Target) => {
+                match (str_attr(doc, node, "refuri"), str_attr(doc, node, "refid")) {
+                    (Some(uri), _) => format!("Link to <{uri}>"),
+                    (None, Some(refid)) => format!("Target of `#{refid}`"),
+                    _ => "Target".to_owned(),
+                }
+            }
+            Some(NodeKind::Section) => {
+                let title = doc
+                    .children(node)
+                    .find(|&c| kind(doc, c) == Some(NodeKind::Title))
+                    .map(|t| astext(doc, t))
+                    .unwrap_or_default();
+                format!("Section **{}**", title.replace('\n', " "))
+            }
+            Some(NodeKind::Footnote | NodeKind::Citation) => {
+                let text: Vec<String> = doc
+                    .children(node)
+                    .filter(|&c| kind(doc, c) != Some(NodeKind::Label))
+                    .map(|c| astext(doc, c))
+                    .collect();
+                text.join("\n\n")
+            }
+            Some(NodeKind::SubstitutionDefinition) => {
+                format!("Substitution: {}", astext(doc, node))
+            }
+            _ => String::new(),
+        }
+    }
+}
+
+#[allow(deprecated)] // `DocumentSymbol::deprecated` must be set.
+fn symbol(
+    name: String,
+    range: Range,
+    selection: Range,
+    children: Vec<DocumentSymbol>,
+) -> DocumentSymbol {
+    DocumentSymbol {
+        name: if name.trim().is_empty() {
+            "(untitled)".to_owned()
+        } else {
+            name
+        },
+        detail: None,
+        kind: SymbolKind::STRING,
+        tags: None,
+        deprecated: None,
+        range,
+        selection_range: selection,
+        children: (!children.is_empty()).then_some(children),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_references() {
+        let at = reference_at;
+        let line = "See `the target`_, word_, [#note]_, [1]_ and |sub| or `x <alias_>`_.";
+        assert_eq!(
+            at(line, 6),
+            Some((Reference::Name("the target".into()), 4, 17))
+        );
+        assert_eq!(at(line, 21), Some((Reference::Name("word".into()), 19, 24)));
+        assert_eq!(
+            at(line, 28),
+            Some((Reference::Label("#note".into()), 26, 34))
+        );
+        assert_eq!(at(line, 37), Some((Reference::Label("1".into()), 36, 40)));
+        assert_eq!(
+            at(line, 46),
+            Some((Reference::Substitution("sub".into()), 45, 50))
+        );
+        assert_eq!(
+            at(line, 57),
+            Some((Reference::Name("alias".into()), 54, 67))
+        );
+        assert_eq!(at(line, 1), None);
+        assert_eq!(at("`x <https://e.org>`_", 3), None);
+    }
+}

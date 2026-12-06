@@ -1,0 +1,333 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! The reStructuredText language server of rstx.
+//!
+//! [`run`] serves one client over a connection (the `rstx-lsp` binary uses
+//! stdio): it keeps the open documents, parses each one on every change
+//! (whole-document sync), and answers with diagnostics, the outline,
+//! folding ranges, definitions and hovers.
+//!
+//! The client may pass initialization options: `languageCode` (the
+//! documents' language, default `en`). Directives such as `include` read
+//! files below the first workspace folder.
+
+mod analysis;
+mod index;
+
+use std::collections::HashMap;
+use std::error::Error;
+use std::path::PathBuf;
+
+use lsp_server::{Connection, Message, Notification, Request, RequestId, Response};
+use lsp_types::notification::{
+    DidChangeTextDocument, DidCloseTextDocument, DidOpenTextDocument, Notification as _,
+    PublishDiagnostics,
+};
+use lsp_types::request::{
+    DocumentSymbolRequest, FoldingRangeRequest, GotoDefinition, HoverRequest, Request as _,
+};
+use lsp_types::{
+    DidChangeTextDocumentParams, DidCloseTextDocumentParams, DidOpenTextDocumentParams,
+    DocumentSymbolParams, DocumentSymbolResponse, FoldingRangeParams,
+    FoldingRangeProviderCapability, GotoDefinitionParams, GotoDefinitionResponse, Hover,
+    HoverContents, HoverParams, HoverProviderCapability, InitializeParams, Location, MarkupContent,
+    MarkupKind, OneOf, PositionEncodingKind, PublishDiagnosticsParams, ServerCapabilities,
+    ServerInfo, TextDocumentSyncCapability, TextDocumentSyncKind, Uri,
+};
+
+use analysis::Analysis;
+use index::{Encoding, LineIndex};
+
+/// The error type of the server loop.
+pub type BoxError = Box<dyn Error + Send + Sync>;
+
+/// Server settings from the client.
+struct Settings {
+    encoding: Encoding,
+    language_code: String,
+    files: Option<rstx::fs::DirResolver>,
+}
+
+/// The open documents and the settings.
+struct Server {
+    settings: Settings,
+    documents: HashMap<String, Analysis>,
+}
+
+/// Serves one client on `connection` until it shuts down.
+///
+/// # Errors
+///
+/// If the connection fails or the client breaks the protocol during
+/// initialization.
+pub fn run(connection: &Connection) -> Result<(), BoxError> {
+    let (id, params) = connection.initialize_start()?;
+    let params: InitializeParams = serde_json::from_value(params)?;
+    let settings = settings(&params);
+    let encoding = match settings.encoding {
+        Encoding::Utf8 => PositionEncodingKind::UTF8,
+        Encoding::Utf16 => PositionEncodingKind::UTF16,
+    };
+    let capabilities = ServerCapabilities {
+        position_encoding: Some(encoding),
+        text_document_sync: Some(TextDocumentSyncCapability::Kind(TextDocumentSyncKind::FULL)),
+        document_symbol_provider: Some(OneOf::Left(true)),
+        folding_range_provider: Some(FoldingRangeProviderCapability::Simple(true)),
+        definition_provider: Some(OneOf::Left(true)),
+        hover_provider: Some(HoverProviderCapability::Simple(true)),
+        ..ServerCapabilities::default()
+    };
+    let result = serde_json::json!({
+        "capabilities": capabilities,
+        "serverInfo": ServerInfo {
+            name: "rstx-lsp".to_owned(),
+            version: Some(env!("CARGO_PKG_VERSION").to_owned()),
+        },
+    });
+    connection.initialize_finish(id, result)?;
+    let mut server = Server {
+        settings,
+        documents: HashMap::new(),
+    };
+    for message in &connection.receiver {
+        match message {
+            Message::Request(request) => {
+                if connection.handle_shutdown(&request)? {
+                    return Ok(());
+                }
+                let response = server.request(request);
+                connection.sender.send(Message::Response(response))?;
+            }
+            Message::Notification(notification) => {
+                for message in server.notification(notification) {
+                    connection.sender.send(message)?;
+                }
+            }
+            Message::Response(_) => {}
+        }
+    }
+    Ok(())
+}
+
+/// The settings from the client's initialization.
+fn settings(params: &InitializeParams) -> Settings {
+    let utf8 = params
+        .capabilities
+        .general
+        .as_ref()
+        .and_then(|g| g.position_encodings.as_ref())
+        .is_some_and(|e| e.contains(&PositionEncodingKind::UTF8));
+    let options = params.initialization_options.as_ref();
+    let language_code = options
+        .and_then(|o| o.get("languageCode"))
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("en")
+        .to_owned();
+    #[allow(deprecated)] // older clients only send `rootUri`
+    let root = params
+        .workspace_folders
+        .as_ref()
+        .and_then(|f| f.first())
+        .map(|f| &f.uri)
+        .or(params.root_uri.as_ref())
+        .and_then(file_path);
+    Settings {
+        encoding: if utf8 {
+            Encoding::Utf8
+        } else {
+            Encoding::Utf16
+        },
+        language_code,
+        files: root.and_then(|r| rstx::fs::DirResolver::new(r).ok()),
+    }
+}
+
+/// The path of a `file:` URI.
+fn file_path(uri: &Uri) -> Option<PathBuf> {
+    let rest = uri.as_str().strip_prefix("file://")?;
+    let bytes = rest.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while let Some(&b) = bytes.get(i) {
+        let hex = |j: usize| bytes.get(j).and_then(|&h| char::from(h).to_digit(16));
+        if b == b'%'
+            && let (Some(hi), Some(lo)) = (hex(i + 1), hex(i + 2))
+        {
+            decoded.push(u8::try_from(hi * 16 + lo).unwrap_or(b'?'));
+            i += 3;
+            continue;
+        }
+        decoded.push(b);
+        i += 1;
+    }
+    let path = String::from_utf8(decoded).ok()?;
+    // `file:///C:/x` on Windows.
+    let path = match path.get(1..3) {
+        Some(drive) if cfg!(windows) && drive.ends_with(':') => path.get(1..)?.to_owned(),
+        _ => path,
+    };
+    Some(PathBuf::from(path))
+}
+
+impl Server {
+    /// Parses a document; `None` if the parser refuses it (larger than
+    /// the input limit).
+    fn analyze(&self, uri: &Uri, text: String) -> Option<Analysis> {
+        let mut opts = rstx::ParseOptions::default();
+        opts.language_code.clone_from(&self.settings.language_code);
+        if let Some(path) = file_path(uri).and_then(|p| p.to_str().map(str::to_owned)) {
+            opts.source_name = path;
+        }
+        let mut host = rstx::Host::default();
+        if let Some(files) = &self.settings.files {
+            host.files = Some(files);
+            opts.file_insertion_enabled = true;
+        }
+        let doc = rstx::parse_with(&text, &opts, &host).ok()?;
+        let index = LineIndex::new(&text, self.settings.encoding);
+        Some(Analysis { text, doc, index })
+    }
+
+    fn notification(&mut self, notification: Notification) -> Vec<Message> {
+        let (uri, text) = match notification.method.as_str() {
+            DidOpenTextDocument::METHOD => {
+                let Ok(params) =
+                    serde_json::from_value::<DidOpenTextDocumentParams>(notification.params)
+                else {
+                    return Vec::new();
+                };
+                (params.text_document.uri, Some(params.text_document.text))
+            }
+            DidChangeTextDocument::METHOD => {
+                let Ok(params) =
+                    serde_json::from_value::<DidChangeTextDocumentParams>(notification.params)
+                else {
+                    return Vec::new();
+                };
+                // Whole-document sync: the last change is the text.
+                (
+                    params.text_document.uri,
+                    params.content_changes.into_iter().last().map(|c| c.text),
+                )
+            }
+            DidCloseTextDocument::METHOD => {
+                let Ok(params) =
+                    serde_json::from_value::<DidCloseTextDocumentParams>(notification.params)
+                else {
+                    return Vec::new();
+                };
+                self.documents.remove(params.text_document.uri.as_str());
+                return vec![publish(params.text_document.uri, Vec::new())];
+            }
+            _ => return Vec::new(),
+        };
+        let Some(text) = text else {
+            return Vec::new();
+        };
+        let Some(analysis) = self.analyze(&uri, text) else {
+            self.documents.remove(uri.as_str());
+            return vec![publish(uri, Vec::new())];
+        };
+        let diagnostics = analysis.diagnostics();
+        self.documents.insert(uri.as_str().to_owned(), analysis);
+        vec![publish(uri, diagnostics)]
+    }
+
+    fn request(&self, request: Request) -> Response {
+        let id = request.id.clone();
+        let result = match request.method.as_str() {
+            DocumentSymbolRequest::METHOD => self.document_symbols(request.params),
+            FoldingRangeRequest::METHOD => self.folding_ranges(request.params),
+            GotoDefinition::METHOD => self.definition(request.params),
+            HoverRequest::METHOD => self.hover(request.params),
+            _ => {
+                return Response::new_err(
+                    id,
+                    lsp_server::ErrorCode::MethodNotFound as i32,
+                    format!("unknown request {}", request.method),
+                );
+            }
+        };
+        match result {
+            Ok(value) => Response::new_ok(id, value),
+            Err(error) => invalid_params(id, &error.to_string()),
+        }
+    }
+
+    fn document(&self, uri: &Uri) -> Option<&Analysis> {
+        self.documents.get(uri.as_str())
+    }
+
+    fn document_symbols(&self, params: serde_json::Value) -> Result<serde_json::Value, BoxError> {
+        let params: DocumentSymbolParams = serde_json::from_value(params)?;
+        let symbols = self
+            .document(&params.text_document.uri)
+            .map(Analysis::symbols);
+        Ok(serde_json::to_value(
+            symbols.map(DocumentSymbolResponse::Nested),
+        )?)
+    }
+
+    fn folding_ranges(&self, params: serde_json::Value) -> Result<serde_json::Value, BoxError> {
+        let params: FoldingRangeParams = serde_json::from_value(params)?;
+        let ranges = self
+            .document(&params.text_document.uri)
+            .map(Analysis::folding_ranges);
+        Ok(serde_json::to_value(ranges)?)
+    }
+
+    fn definition(&self, params: serde_json::Value) -> Result<serde_json::Value, BoxError> {
+        let params: GotoDefinitionParams = serde_json::from_value(params)?;
+        let position = params.text_document_position_params;
+        let uri = position.text_document.uri;
+        let location = self.document(&uri).and_then(|a| {
+            let offset = a.index.offset(&a.text, position.position);
+            let (reference, _, _) = a.reference_at(offset)?;
+            let target = analysis::definition(&a.doc, &reference)?;
+            Some(Location::new(uri.clone(), a.node_range(target)))
+        });
+        Ok(serde_json::to_value(
+            location.map(GotoDefinitionResponse::Scalar),
+        )?)
+    }
+
+    fn hover(&self, params: serde_json::Value) -> Result<serde_json::Value, BoxError> {
+        let params: HoverParams = serde_json::from_value(params)?;
+        let position = params.text_document_position_params;
+        let hover = self.document(&position.text_document.uri).and_then(|a| {
+            let offset = a.index.offset(&a.text, position.position);
+            let (reference, start, end) = a.reference_at(offset)?;
+            let target = analysis::definition(&a.doc, &reference)?;
+            let text = a.describe(target);
+            (!text.is_empty()).then(|| Hover {
+                contents: HoverContents::Markup(MarkupContent {
+                    kind: MarkupKind::Markdown,
+                    value: text,
+                }),
+                range: Some(a.index.range(&a.text, start, end)),
+            })
+        });
+        Ok(serde_json::to_value(hover)?)
+    }
+}
+
+fn publish(uri: Uri, diagnostics: Vec<lsp_types::Diagnostic>) -> Message {
+    let params = PublishDiagnosticsParams {
+        uri,
+        diagnostics,
+        version: None,
+    };
+    Message::Notification(Notification::new(
+        PublishDiagnostics::METHOD.to_owned(),
+        params,
+    ))
+}
+
+fn invalid_params(id: RequestId, message: &str) -> Response {
+    Response::new_err(
+        id,
+        lsp_server::ErrorCode::InvalidParams as i32,
+        message.to_owned(),
+    )
+}

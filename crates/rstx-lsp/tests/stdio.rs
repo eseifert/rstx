@@ -1,0 +1,202 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! A scripted session with the `rstx-lsp` binary over stdio.
+
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+
+use serde_json::{Value, json};
+
+struct Client {
+    child: Child,
+    stdin: ChildStdin,
+    stdout: BufReader<ChildStdout>,
+    next_id: i64,
+}
+
+impl Client {
+    fn start() -> Self {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_rstx-lsp"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("start rstx-lsp");
+        let stdin = child.stdin.take().unwrap();
+        let stdout = BufReader::new(child.stdout.take().unwrap());
+        Client {
+            child,
+            stdin,
+            stdout,
+            next_id: 1,
+        }
+    }
+
+    fn send(&mut self, message: &Value) {
+        let body = message.to_string();
+        write!(self.stdin, "Content-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+        self.stdin.flush().unwrap();
+    }
+
+    fn receive(&mut self) -> Value {
+        let mut length = 0;
+        loop {
+            let mut line = String::new();
+            self.stdout.read_line(&mut line).unwrap();
+            let line = line.trim_end();
+            if line.is_empty() {
+                break;
+            }
+            if let Some(n) = line.strip_prefix("Content-Length: ") {
+                length = n.parse().unwrap();
+            }
+        }
+        let mut body = vec![0; length];
+        self.stdout.read_exact(&mut body).unwrap();
+        serde_json::from_slice(&body).unwrap()
+    }
+
+    fn notify(&mut self, method: &str, params: &Value) {
+        self.send(&json!({"jsonrpc": "2.0", "method": method, "params": params}));
+    }
+
+    /// Sends a request and returns its result, skipping notifications.
+    fn request(&mut self, method: &str, params: &Value) -> Value {
+        let id = self.next_id;
+        self.next_id += 1;
+        self.send(&json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}));
+        loop {
+            let message = self.receive();
+            if message["id"] == json!(id) {
+                assert!(message.get("error").is_none(), "{message}");
+                return message["result"].clone();
+            }
+        }
+    }
+
+    /// The next notification of `method`.
+    fn notification(&mut self, method: &str) -> Value {
+        loop {
+            let message = self.receive();
+            if message["method"] == json!(method) {
+                return message["params"].clone();
+            }
+        }
+    }
+}
+
+const URI: &str = "file:///tmp/rstx-lsp-test/doc.rst";
+
+const TEXT: &str = "\
+Title
+=====
+
+Intro with a link_ to *ünïcödé* text.
+
+.. _link: https://example.org
+
+Section
+-------
+
+See `Section`_, the footnote [#n]_ and |sub|.
+
+.. [#n] The note.
+
+.. |sub| replace:: substituted
+
+.. note::
+
+   A note
+   on two lines.
+
+*oops
+";
+
+#[test]
+fn session() {
+    let mut client = Client::start();
+    let init = client.request(
+        "initialize",
+        &json!({"capabilities": {}, "processId": null, "rootUri": null}),
+    );
+    assert_eq!(init["serverInfo"]["name"], "rstx-lsp");
+    assert_eq!(init["capabilities"]["positionEncoding"], "utf-16");
+    client.notify("initialized", &json!({}));
+
+    client.notify(
+        "textDocument/didOpen",
+        &json!({"textDocument": {"uri": URI, "languageId": "rst", "version": 1, "text": TEXT}}),
+    );
+    let diagnostics = client.notification("textDocument/publishDiagnostics");
+    assert_eq!(diagnostics["uri"], URI);
+    let warnings: Vec<&Value> = diagnostics["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["severity"] == 2)
+        .collect();
+    assert_eq!(warnings.len(), 1, "{diagnostics}");
+    assert_eq!(
+        warnings[0]["message"],
+        "Inline emphasis start-string without end-string."
+    );
+    assert_eq!(warnings[0]["range"]["start"]["line"], 21);
+
+    let doc = json!({"uri": URI});
+    let symbols = client.request("textDocument/documentSymbol", &json!({"textDocument": doc}));
+    assert_eq!(symbols[0]["name"], "Title");
+    assert_eq!(symbols[0]["children"][0]["name"], "Section");
+    assert_eq!(
+        symbols[0]["children"][0]["selectionRange"]["start"]["line"],
+        7
+    );
+
+    let folds = client.request("textDocument/foldingRange", &json!({"textDocument": doc}));
+    let folds: Vec<(u64, u64)> = folds
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| {
+            (
+                f["startLine"].as_u64().unwrap(),
+                f["endLine"].as_u64().unwrap(),
+            )
+        })
+        .collect();
+    assert!(folds.contains(&(7, 21)), "{folds:?}"); // the section
+    assert!(folds.contains(&(16, 19)), "{folds:?}"); // the note
+
+    let at = |line: u32, character: u32| json!({"textDocument": doc, "position": {"line": line, "character": character}});
+    // `link_` on line 3 (after UTF-16 positions of the earlier text).
+    let definition = client.request("textDocument/definition", &at(3, 15));
+    assert_eq!(definition["uri"], URI);
+    assert_eq!(definition["range"]["start"]["line"], 5);
+    // `Section`_ goes to the section title.
+    let definition = client.request("textDocument/definition", &at(10, 6));
+    assert_eq!(definition["range"]["start"]["line"], 7);
+    // The footnote and the substitution.
+    let definition = client.request("textDocument/definition", &at(10, 31));
+    assert_eq!(definition["range"]["start"]["line"], 12);
+    let definition = client.request("textDocument/definition", &at(10, 41));
+    assert_eq!(definition["range"]["start"]["line"], 14);
+    // Nothing to go to on plain text.
+    assert_eq!(
+        client.request("textDocument/definition", &at(3, 2)),
+        Value::Null
+    );
+
+    let hover = client.request("textDocument/hover", &at(3, 15));
+    assert_eq!(hover["contents"]["value"], "Link to <https://example.org>");
+
+    client.notify("textDocument/didChange", &json!({"textDocument": {"uri": URI, "version": 2}, "contentChanges": [{"text": "Fine.\n"}]}),
+    );
+    let diagnostics = client.notification("textDocument/publishDiagnostics");
+    assert_eq!(diagnostics["diagnostics"], json!([]));
+
+    client.request("shutdown", &Value::Null);
+    client.notify("exit", &Value::Null);
+    let status = client.child.wait().unwrap();
+    assert!(status.success());
+}
