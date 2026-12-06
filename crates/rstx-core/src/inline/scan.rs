@@ -96,6 +96,9 @@ pub(super) struct EndMatch {
 /// The characters of a text block and the matchers' caches.
 pub(super) struct Scanner {
     pub(super) s: Vec<char>,
+    /// The text, if it is ASCII: then character offsets are byte offsets,
+    /// and parts of it are copied from it without encoding characters.
+    ascii: Option<String>,
     /// The last name chain scanned: positions `.0..end` all end at `.1`.
     chain: (usize, usize),
     /// Per end pattern: the start of the last search and its result.
@@ -103,9 +106,11 @@ pub(super) struct Scanner {
 }
 
 impl Scanner {
-    pub(super) fn new(text: &str) -> Self {
+    pub(super) fn new(text: impl Into<String>) -> Self {
+        let text = text.into();
         Scanner {
-            s: crate::lines::chars(text),
+            s: crate::lines::chars(&text),
+            ascii: text.is_ascii().then_some(text),
             chain: (0, 0),
             ends: [None; EndKind::COUNT],
         }
@@ -134,6 +139,9 @@ impl Scanner {
     /// The text of `start..end` (clamped).
     pub(super) fn text(&self, start: usize, end: usize) -> String {
         let end = end.min(self.s.len());
+        if let Some(text) = &self.ascii {
+            return text.get(start.min(end)..end).unwrap_or_default().to_owned();
+        }
         self.s
             .get(start.min(end)..end)
             .unwrap_or_default()

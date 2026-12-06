@@ -103,7 +103,7 @@ pub(crate) fn parse(
         span,
         line: lines.line,
         current_line: lines.current,
-        sc: Scanner::new(&escape2null(text)),
+        sc: Scanner::new(escape2null(text)),
         map,
     };
     let (nodes, messages) = inliner.parse();
