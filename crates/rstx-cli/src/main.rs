@@ -3,7 +3,7 @@
 
 //! `rstx`: command-line front end.
 //!
-//! Commands: `convert` (HTML, JSON or pseudo-XML), `tree` (pseudo-XML dump) and
+//! Commands: `convert` (HTML, JSON, Markdown or pseudo-XML), `tree` (pseudo-XML dump) and
 //! `check` (diagnostics only).
 
 use std::io::{self, Read, Write};
@@ -24,7 +24,8 @@ Options:
   --root DIR       Let directives such as include read files below DIR
   --to FORMAT      Output format of convert: html (a whole page, with
                    docutils' stylesheets), html-body (the content of the
-                   page's <body>), json (the document tree) or pseudoxml
+                   page's <body>), json (the document tree), markdown
+                   (GitHub Flavored Markdown), commonmark or pseudoxml
   -h, --help       Show this help
   -V, --version    Show the version
 ";
@@ -35,6 +36,7 @@ enum Format {
     Html,
     HtmlBody,
     Json,
+    Markdown(rstx::markdown::Flavor),
     PseudoXml,
 }
 
@@ -62,6 +64,10 @@ fn main() -> ExitCode {
                             Some("html") => Format::Html,
                             Some("html-body") => Format::HtmlBody,
                             Some("json") => Format::Json,
+                            Some("markdown") => Format::Markdown(rstx::markdown::Flavor::Gfm),
+                            Some("commonmark") => {
+                                Format::Markdown(rstx::markdown::Flavor::CommonMark)
+                            }
                             Some("pseudoxml") => Format::PseudoXml,
                             other => {
                                 let other = other.unwrap_or_default();
@@ -146,6 +152,16 @@ fn run(
                 let mut json = rstx::json::to_string(&doc);
                 json.push('\n');
                 json
+            }
+            Format::Markdown(flavor) => {
+                let mut markdown_opts = rstx::markdown::MarkdownOptions::default();
+                markdown_opts.flavor = flavor;
+                let markdown = rstx::markdown::convert(&doc, &markdown_opts);
+                for loss in &markdown.losses {
+                    let line = doc.line_col(loss.span.start).0;
+                    eprintln!("{}:{line}: (markdown) {}", opts.source_name, loss.message);
+                }
+                markdown.text
             }
             Format::PseudoXml => rstx::pseudoxml::to_string(&doc),
         };

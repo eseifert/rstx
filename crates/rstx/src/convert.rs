@@ -4,11 +4,12 @@
 //! The convenience API: conversions in one call, and a builder for the
 //! options and what the host supplies.
 
+use rstx_core::Level;
 use rstx_core::{
     Diagnostic, Dialect, Document, FileResolver, Host, InputError, Limits, ParseOptions,
     SmartQuotes,
 };
-use rstx_render::{html, json, pseudoxml};
+use rstx_render::{html, json, markdown, pseudoxml};
 
 /// An output format of [`convert`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,6 +22,9 @@ pub enum Format {
     HtmlPage,
     /// The document tree as JSON ([`crate::json`]).
     Json,
+    /// GitHub Flavored Markdown ([`crate::markdown`]). What Markdown cannot
+    /// express is reported in [`Converted::diagnostics`] as warnings.
+    Markdown,
     /// docutils' pseudo-XML ([`crate::pseudoxml`]).
     PseudoXml,
 }
@@ -32,7 +36,8 @@ pub struct Converted {
     /// The document in the requested format.
     pub output: String,
     /// Every problem the parser reported, also those below the report level
-    /// ([`ParseOptions::report_level`]), which the output leaves out.
+    /// ([`ParseOptions::report_level`]), which the output leaves out, and
+    /// then those of the writer.
     pub diagnostics: Vec<Diagnostic>,
 }
 
@@ -63,6 +68,21 @@ pub fn convert(src: &str, format: Format, opts: &ParseOptions) -> Result<Convert
 /// [`InputError::TooLarge`] if `src` exceeds the default input size limit.
 pub fn to_html(src: &str) -> Result<String, InputError> {
     convert(src, Format::Html, &ParseOptions::default()).map(|c| c.output)
+}
+
+/// Converts `src` to GitHub Flavored Markdown ([`crate::markdown`]) with
+/// the secure defaults.
+///
+/// # Errors
+///
+/// [`InputError::TooLarge`] if `src` exceeds the default input size limit.
+///
+/// ```
+/// assert_eq!(rstx::to_markdown("Some *text*.\n")?, "Some *text*.\n");
+/// # Ok::<(), rstx::InputError>(())
+/// ```
+pub fn to_markdown(src: &str) -> Result<String, InputError> {
+    convert(src, Format::Markdown, &ParseOptions::default()).map(|c| c.output)
 }
 
 /// Converts `src` to JSON ([`crate::json`]) with the secure defaults: the
@@ -207,15 +227,24 @@ impl<'h> Parser<'h> {
     /// [`InputError::TooLarge`] if `src` exceeds the input size limit.
     pub fn convert(&self, src: &str, format: Format) -> Result<Converted, InputError> {
         let doc = self.parse(src)?;
+        let mut diagnostics = doc.diagnostics().to_vec();
         let output = match format {
             Format::Html => html::parts(&doc, &self.html).html_body,
             Format::HtmlPage => html::to_string(&doc, &self.html),
             Format::Json => json::to_string(&doc),
+            Format::Markdown => {
+                let converted = markdown::convert(&doc, &markdown::MarkdownOptions::default());
+                diagnostics.extend(converted.losses.into_iter().map(|loss| {
+                    let message = format!("Markdown cannot express this: {}", loss.message);
+                    Diagnostic::new(Level::Warning, message, loss.span)
+                }));
+                converted.text
+            }
             Format::PseudoXml => pseudoxml::to_string(&doc),
         };
         Ok(Converted {
             output,
-            diagnostics: doc.diagnostics().to_vec(),
+            diagnostics,
         })
     }
 
@@ -226,6 +255,15 @@ impl<'h> Parser<'h> {
     /// [`InputError::TooLarge`] if `src` exceeds the input size limit.
     pub fn to_html(&self, src: &str) -> Result<String, InputError> {
         self.convert(src, Format::Html).map(|c| c.output)
+    }
+
+    /// Converts `src` to GitHub Flavored Markdown ([`Format::Markdown`]).
+    ///
+    /// # Errors
+    ///
+    /// [`InputError::TooLarge`] if `src` exceeds the input size limit.
+    pub fn to_markdown(&self, src: &str) -> Result<String, InputError> {
+        self.convert(src, Format::Markdown).map(|c| c.output)
     }
 
     /// Converts `src` to JSON ([`Format::Json`]).

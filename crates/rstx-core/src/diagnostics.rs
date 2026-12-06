@@ -56,3 +56,18 @@ pub struct Diagnostic {
     /// points at the `include` directive.
     pub source: Option<String>,
 }
+
+impl Diagnostic {
+    /// A diagnostic about the source at `span`, without a line number or
+    /// file of its own (for problems found outside the parser, such as by
+    /// a writer).
+    pub fn new(level: Level, message: impl Into<String>, span: Span) -> Self {
+        Diagnostic {
+            level,
+            message: message.into(),
+            span,
+            line: None,
+            source: None,
+        }
+    }
+}

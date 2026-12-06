@@ -6,10 +6,11 @@
 //! Writers only read the document tree; they never change it.
 //!
 //! Available now: [`html`] (HTML5 like docutils' `html5_polyglot` writer),
-//! [`json`] (the document tree) and [`pseudoxml`] (docutils' test format).
-//! Planned: Markdown (CommonMark, GFM, MyST), plain text and a normalising
-//! reStructuredText writer.
+//! [`json`] (the document tree), [`markdown`] (GFM and `CommonMark`) and
+//! [`pseudoxml`] (docutils' test format). Planned: `MyST` Markdown, plain
+//! text and a normalising reStructuredText writer.
 
 pub mod html;
 pub mod json;
+pub mod markdown;
 pub mod pseudoxml;
