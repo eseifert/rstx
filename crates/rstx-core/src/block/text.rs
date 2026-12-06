@@ -247,8 +247,10 @@ impl<'s> Parser<'s, '_> {
             return Outcome::Eof;
         };
         self.doc.set_line(item, self.sm_line(m, term_lineno));
-        self.doc.append_child(list, item);
+        // docutils attaches the item once it is built, so the term and its
+        // classifiers do not get the current line.
         let messages = self.term(m, item, termline, term_lineno);
+        self.doc.append_child(list, item);
         let dd_span = lines_span(self.lines(indented));
         let Some(dd) = self.doc.new_node(NodeKind::Definition, dd_span) else {
             return Outcome::Eof;

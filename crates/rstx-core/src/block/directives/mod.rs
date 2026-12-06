@@ -694,6 +694,9 @@ impl<'s> Parser<'s, '_> {
                 continue;
             }
             let Some(fm) = patterns::field_marker(&line.text) else {
+                // docutils' nested machine stops on the line before.
+                let before = i.checked_sub(1).and_then(|b| lines.get(b)).or(lines.last());
+                self.doc.set_current_line(before.map(|l| l.offset + 1));
                 return Err("invalid option block".into());
             };
             let ind = crate::lines::get_indented(&lines, i, false, true, None, Some(fm.end));
@@ -727,6 +730,9 @@ impl<'s> Parser<'s, '_> {
             }
             fields.push((name, paragraphs, has_messages));
         }
+        // docutils parses the options with a nested state machine, which ends
+        // past its last line, where the current line is unknown.
+        self.doc.set_current_line(None);
         // `utils.extract_options`
         let mut list: Vec<(String, Option<String>)> = Vec::new();
         for (name, paragraphs, has_messages) in fields {
