@@ -1059,3 +1059,123 @@ fn embedding_hint(refname: &str) -> String {
     }
     hint
 }
+
+/// `TargetNotes`: a footnote for each external target that is referred to
+/// (and each anonymous reference with a URI), and a reference to it after
+/// each reference.
+pub(super) fn target_notes(doc: &mut Document, pending: NodeId) {
+    let classes = match doc.pending(pending).and_then(|p| p.detail("class")) {
+        Some(crate::pending::Detail::List(classes)) => classes.clone(),
+        _ => Vec::new(),
+    };
+    let mut notes: Vec<(String, NodeId)> = Vec::new();
+    let mut nodelist = Vec::new();
+    for target in all_of(doc, NodeKind::Target) {
+        let Some(uri) = str_attr(doc, target, "refuri") else {
+            continue;
+        };
+        let mut refs = Vec::new();
+        for name in doc.list_attr(target, "names") {
+            refs.extend(
+                doc.notes()
+                    .refnames
+                    .get(name)
+                    .into_iter()
+                    .flatten()
+                    .copied(),
+            );
+        }
+        if refs.is_empty() {
+            continue;
+        }
+        target_footnote(doc, &uri, &refs, &classes, &mut notes, &mut nodelist);
+    }
+    for reference in all_of(doc, NodeKind::Reference) {
+        let anonymous = matches!(
+            doc.get(reference).and_then(|n| n.attr("anonymous")),
+            Some(AttrValue::Bool(true) | AttrValue::Int(1..))
+        );
+        if let Some(uri) = str_attr(doc, reference, "refuri").filter(|_| anonymous) {
+            target_footnote(doc, &uri, &[reference], &classes, &mut notes, &mut nodelist);
+        }
+    }
+    doc.replace_self(pending, &nodelist);
+}
+
+/// `TargetNotes.make_target_footnote`: the footnote for `uri` (made once)
+/// and references to it after each of `refs`.
+fn target_footnote(
+    doc: &mut Document,
+    uri: &str,
+    refs: &[NodeId],
+    classes: &[String],
+    notes: &mut Vec<(String, NodeId)>,
+    nodelist: &mut Vec<NodeId>,
+) {
+    let span = refs.first().map(|&r| doc.span_of(r)).unwrap_or_default();
+    let existing = notes.iter().find_map(|(u, f)| (u == uri).then_some(*f));
+    let name = if let Some(footnote) = existing {
+        doc.list_attr(footnote, "names")
+            .first()
+            .cloned()
+            .unwrap_or_default()
+    } else {
+        let Some(footnote) = doc.new_node(NodeKind::Footnote, span) else {
+            return;
+        };
+        let id = doc.set_id(footnote, None, None);
+        // Upper case and a colon cannot come from the parser.
+        let name = format!("TARGET_NOTE: {id}");
+        doc.set_attr(footnote, "auto", AttrValue::Int(1));
+        doc.set_attr(footnote, "names", AttrValue::List(vec![name.clone()]));
+        if let Some(paragraph) = doc.append(footnote, NodeKind::Paragraph, span)
+            && let Some(reference) = doc.append(paragraph, NodeKind::Reference, span)
+        {
+            doc.append_text(reference, uri.to_owned(), span);
+            doc.set_attr(reference, "refuri", AttrValue::Str(uri.to_owned()));
+        }
+        // `note_autofootnote`
+        doc.set_id(footnote, None, None);
+        doc.notes_mut().autofootnotes.push(footnote);
+        doc.note_explicit_target(footnote, Some(footnote), None);
+        notes.push((uri.to_owned(), footnote));
+        nodelist.push(footnote);
+        name
+    };
+    for &reference in refs {
+        if node_kind(doc, reference) == Some(NodeKind::Target) {
+            continue;
+        }
+        let Some(parent) = doc.get(reference).and_then(crate::tree::Node::parent) else {
+            continue;
+        };
+        let span = doc.span_of(reference);
+        let Some(refnode) = doc.new_node(NodeKind::FootnoteReference, span) else {
+            return;
+        };
+        doc.set_attr(refnode, "refname", AttrValue::Str(name.clone()));
+        doc.set_attr(refnode, "auto", AttrValue::Int(1));
+        doc.list_attr_mut(refnode, "classes")
+            .extend(classes.iter().cloned());
+        // `note_autofootnote_ref`, `note_footnote_ref`
+        doc.set_id(refnode, None, None);
+        doc.notes_mut().autofootnote_refs.push(refnode);
+        doc.note_footnote_ref(refnode, None);
+        // A space before the reference.
+        let space = if classes.is_empty() {
+            doc.new_text(" ".into(), span)
+        } else {
+            doc.new_node(NodeKind::Inline, span).inspect(|&inline| {
+                doc.append_text(inline, " ".into(), span);
+                doc.set_attr(inline, "classes", AttrValue::List(classes.to_vec()));
+            })
+        };
+        let next = doc.get(reference).and_then(crate::tree::Node::next_sibling);
+        for node in space.into_iter().chain([refnode]) {
+            match next {
+                Some(next) => doc.insert_before(parent, next, node),
+                None => doc.append_child(parent, node),
+            }
+        }
+    }
+}

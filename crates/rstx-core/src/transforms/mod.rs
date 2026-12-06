@@ -178,7 +178,7 @@ fn run_pending(doc: &mut Document, node: NodeId, transform: Transform) -> bool {
         Transform::ClassAttribute => misc::class_attribute(doc, node),
         Transform::SectNum => parts::sect_num(doc, node),
         Transform::Contents => parts::contents(doc, node),
-        _ => return false,
+        Transform::TargetNotes => references::target_notes(doc, node),
     }
     true
 }
