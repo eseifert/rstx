@@ -37,7 +37,7 @@ fn node(doc: &rstx::Document, id: u32) -> Result<&Node, Error> {
 /// # Safety
 ///
 /// `out` must be `NULL` or valid for writing.
-unsafe fn write<T>(out: *mut T, value: T) -> Result<(), Error> {
+pub(crate) unsafe fn write<T>(out: *mut T, value: T) -> Result<(), Error> {
     if out.is_null() {
         return Err(Error::NullPointer);
     }

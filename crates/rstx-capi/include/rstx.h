@@ -352,6 +352,9 @@ typedef struct rstx_options rstx_options;
 // The result of a function that can fail.
 typedef int32_t rstx_status;
 
+// An attribute type, as `rstx_node_attr` reports it.
+typedef int32_t rstx_attr_type;
+
 // An option id, for `rstx_options_set_int` and `rstx_options_set_str`.
 typedef int32_t rstx_option;
 
@@ -375,6 +378,19 @@ typedef int32_t rstx_option;
 
 // An internal error: a bug in rstx. The handles involved remain valid.
 #define RSTX_ERROR_INTERNAL 6
+
+// A string (`rstx_node_attr_string`).
+#define RSTX_ATTR_STRING 0
+
+// A list of strings, such as `ids` or `classes`
+// (`rstx_node_attr_list_len`, `rstx_node_attr_list_item`).
+#define RSTX_ATTR_LIST 1
+
+// An integer (`rstx_node_attr_int`).
+#define RSTX_ATTR_INT 2
+
+// A boolean, 0 or 1 (`rstx_node_attr_int`).
+#define RSTX_ATTR_BOOL 3
 
 // Allow the `raw` directive and role (0 or 1; default 0).
 #define RSTX_OPT_RAW_ENABLED 1
@@ -498,6 +514,126 @@ rstx_status rstx_parse(const char *src,
 // `doc` must be `NULL` or a document from `rstx_parse` that was not freed
 // before; strings borrowed from it become invalid.
 void rstx_document_free(rstx_document *doc);
+
+// Stores the number of attributes of node `id` in `*count`. Empty lists
+// count; the order is the order they were set.
+//
+// # Safety
+//
+// `doc` must be a live document and `count` valid for writing.
+rstx_status rstx_node_attr_count(const rstx_document *doc, uint32_t id, size_t *count);
+
+// Stores the name of the attribute at `index` of node `id` in `*name` and
+// `*name_len`, and its type (`RSTX_ATTR_*`) in `*type`.
+//
+// # Safety
+//
+// `doc` must be a live document and the out-pointers valid for writing.
+rstx_status rstx_node_attr(const rstx_document *doc,
+                           uint32_t id,
+                           size_t index,
+                           const char **name,
+                           size_t *name_len,
+                           rstx_attr_type *type);
+
+// Stores the index of the attribute named `name` (`name_len` bytes) of
+// node `id` in `*index`; fails with `RSTX_ERROR_NOT_FOUND` if the node has
+// no such attribute.
+//
+// # Safety
+//
+// `doc` must be a live document, `name` must point to `name_len` readable
+// bytes, and `index` must be valid for writing.
+rstx_status rstx_node_attr_find(const rstx_document *doc,
+                                uint32_t id,
+                                const char *name,
+                                size_t name_len,
+                                size_t *index);
+
+// Stores the value of the string attribute at `index` of node `id` in
+// `*ptr` and `*len`. Fails with `RSTX_ERROR_INVALID_ARGUMENT` for other
+// types.
+//
+// # Safety
+//
+// `doc` must be a live document and the out-pointers valid for writing.
+rstx_status rstx_node_attr_string(const rstx_document *doc,
+                                  uint32_t id,
+                                  size_t index,
+                                  const char **ptr,
+                                  size_t *len);
+
+// Stores the value of the integer or boolean attribute at `index` of node
+// `id` in `*value`. Fails with `RSTX_ERROR_INVALID_ARGUMENT` for other
+// types.
+//
+// # Safety
+//
+// `doc` must be a live document and `value` valid for writing.
+rstx_status rstx_node_attr_int(const rstx_document *doc, uint32_t id, size_t index, int64_t *value);
+
+// Stores the number of items of the list attribute at `index` of node `id`
+// in `*len`. Fails with `RSTX_ERROR_INVALID_ARGUMENT` for other types.
+//
+// # Safety
+//
+// `doc` must be a live document and `len` valid for writing.
+rstx_status rstx_node_attr_list_len(const rstx_document *doc,
+                                    uint32_t id,
+                                    size_t index,
+                                    size_t *len);
+
+// Stores item `item` of the list attribute at `index` of node `id` in
+// `*ptr` and `*len`.
+//
+// # Safety
+//
+// `doc` must be a live document and the out-pointers valid for writing.
+rstx_status rstx_node_attr_list_item(const rstx_document *doc,
+                                     uint32_t id,
+                                     size_t index,
+                                     size_t item,
+                                     const char **ptr,
+                                     size_t *len);
+
+// Stores the number of diagnostics of the document in `*count`: every
+// problem found, also those below the report level, which the tree leaves
+// out.
+//
+// # Safety
+//
+// `doc` must be a live document and `count` valid for writing.
+rstx_status rstx_document_diagnostic_count(const rstx_document *doc, size_t *count);
+
+// Stores the diagnostic at `index`: its level (0 debug, 1 info, 2
+// warning, 3 error, 4 severe) in `*level`, its message in `*message` and
+// `*message_len`, the byte offsets of the source it is about in `*start`
+// and `*end`, and the line number docutils reports in `*line` (0 if
+// none).
+//
+// # Safety
+//
+// `doc` must be a live document and the out-pointers valid for writing.
+rstx_status rstx_document_diagnostic(const rstx_document *doc,
+                                     size_t index,
+                                     int32_t *level,
+                                     const char **message,
+                                     size_t *message_len,
+                                     size_t *start,
+                                     size_t *end,
+                                     size_t *line);
+
+// Stores the file the line of the diagnostic at `index` is in, if it is
+// not the document itself (a file the `include` directive inserted), in
+// `*ptr` and `*len`; fails with `RSTX_ERROR_NOT_FOUND` otherwise.
+//
+// # Safety
+//
+// `doc` must be a live document and the out-pointers valid for writing.
+rstx_status rstx_document_diagnostic_source(const rstx_document *doc,
+                                            size_t index,
+                                            const char **ptr,
+                                            size_t *len);
 
 // Stores the message of the last error on the calling thread in `*ptr`
 // and `*len` (an empty string if there was none). The message stays valid

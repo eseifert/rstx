@@ -26,11 +26,15 @@
 
 #![allow(non_camel_case_types)]
 
+mod attrs;
+mod diagnostics;
 mod guard;
 mod kinds;
 mod nodes;
 mod options;
 
+pub use attrs::*;
+pub use diagnostics::*;
 pub use guard::rstx_last_error;
 pub use kinds::*;
 pub use nodes::*;
