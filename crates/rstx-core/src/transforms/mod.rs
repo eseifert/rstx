@@ -14,6 +14,7 @@ use crate::options::ParseOptions;
 use crate::pending::Transform;
 use crate::tree::{Document, NodeId};
 
+mod misc;
 mod references;
 mod universal;
 
@@ -137,6 +138,8 @@ impl Step {
     fn run(self, doc: &mut Document, opts: &ParseOptions) -> bool {
         match self {
             Step::Substitutions => references::substitutions(doc, opts),
+            Step::SectionIds => references::section_ids(doc),
+            Step::Transitions => misc::transitions(doc),
             Step::Messages => universal::messages(doc),
             Step::FilterMessages => universal::filter_messages(doc, opts),
             Step::TestMessages => universal::test_messages(doc),
@@ -158,8 +161,12 @@ fn pending_priority(transform: Transform) -> u32 {
 
 /// Runs the transform of the pending node `node`; `false` if rstx does not
 /// implement it yet.
-fn run_pending(_doc: &mut Document, _node: NodeId, _transform: Transform) -> bool {
-    false
+fn run_pending(doc: &mut Document, node: NodeId, transform: Transform) -> bool {
+    match transform {
+        Transform::ClassAttribute => misc::class_attribute(doc, node),
+        _ => return false,
+    }
+    true
 }
 
 /// What the transformer runs.

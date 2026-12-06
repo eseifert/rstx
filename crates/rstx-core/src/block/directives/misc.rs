@@ -943,6 +943,9 @@ impl Parser<'_, '_> {
                 ],
             );
             let node = self.doc.new_pending(pending, call.span);
+            if let Some(node) = node {
+                self.doc.set_rawsource(node, call.block_text.clone());
+            }
             return Ok(Run::Done(node.into_iter().collect()));
         }
         let Some(element) = self.doc.new_node(NodeKind::Generic, call.span) else {

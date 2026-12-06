@@ -385,6 +385,8 @@ pub struct Document {
     /// The parent a node was removed from. docutils' nodes keep their
     /// `parent` when removed, so their line is still found through it.
     former_parents: std::collections::HashMap<NodeId, NodeId>,
+    /// docutils' `legacy_ids` setting.
+    legacy_ids: bool,
 }
 
 impl Document {
@@ -430,6 +432,7 @@ impl Document {
             end_line: None,
             current_line: None,
             former_parents: std::collections::HashMap::new(),
+            legacy_ids: true,
         }
     }
 
@@ -529,6 +532,16 @@ impl Document {
     /// Sets docutils' `rawsource` of `id`.
     pub(crate) fn set_rawsource(&mut self, id: NodeId, raw: String) {
         self.raw_sources.insert(id, raw);
+    }
+
+    /// docutils' `legacy_ids` setting.
+    pub(crate) fn legacy_ids(&self) -> bool {
+        self.legacy_ids
+    }
+
+    /// Sets docutils' `legacy_ids` setting.
+    pub(crate) fn set_legacy_ids(&mut self, legacy_ids: bool) {
+        self.legacy_ids = legacy_ids;
     }
 
     /// Sets docutils' `document.current_line`.

@@ -101,6 +101,7 @@ pub fn parse(src: &str, opts: &ParseOptions) -> Result<Document, InputError> {
 pub fn parse_with(src: &str, opts: &ParseOptions, host: &Host<'_>) -> Result<Document, InputError> {
     check_size(src.len(), opts)?;
     let mut doc = Document::new(src.to_owned(), &opts.source_name, opts.limits.max_nodes);
+    doc.set_legacy_ids(opts.legacy_ids);
     // `lines` borrows from `src`, the caller's copy; the document owns its own.
     let start = if opts.strip_bom && src.starts_with('\u{feff}') {
         '\u{feff}'.len_utf8()
@@ -177,6 +178,7 @@ pub mod __testing {
                         .parse()
                         .map_err(|_| format!("setting {name} {value}"))?;
                 }
+                ("legacy_ids", "True" | "False") => opts.legacy_ids = value == "True",
                 _ => return Err(format!("setting {name} {value}")),
             }
         }

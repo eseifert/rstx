@@ -175,7 +175,9 @@ impl Document {
         fallback_line: Option<usize>,
     ) {
         self.note_names(node, msgnode, false, fallback_line);
-        self.set_id(node, msgnode, fallback_line);
+        if self.legacy_ids() {
+            self.set_id(node, msgnode, fallback_line);
+        }
     }
 
     /// Forgets the registration of id `id` (docutils: `del document.ids[id]`).

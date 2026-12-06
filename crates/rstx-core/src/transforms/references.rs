@@ -160,6 +160,20 @@ fn circular_reference(
     problematic(doc, reference, Level::Error, &msg, line);
 }
 
+/// `SectionIDs`: without `legacy_ids`, sections get their ids now.
+pub(super) fn section_ids(doc: &mut Document) {
+    if doc.legacy_ids() {
+        return;
+    }
+    let root = doc.root();
+    for node in doc.descendants(root) {
+        if doc.get(node).map(crate::tree::Node::kind) == Some(NodeKind::Section) {
+            let line = doc.source_line_of(node);
+            doc.set_id(node, None, line);
+        }
+    }
+}
+
 /// Replaces `reference` by a problematic node (with its raw source) that
 /// refers to a new error `message` about it.
 fn problematic(

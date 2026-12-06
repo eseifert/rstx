@@ -85,6 +85,11 @@ pub struct ParseOptions {
     pub date: Option<i64>,
     /// Value of the document's `source` attribute.
     pub source_name: String,
+    /// docutils' `legacy_ids` (default on): implicit targets such as
+    /// sections get ids while parsing. Without it, explicit targets get the
+    /// ids that match their names first, and sections get theirs from the
+    /// `SectionIDs` transform.
+    pub legacy_ids: bool,
     /// The lowest level of system messages kept in the document: docutils'
     /// `report_level`, 0 to 4 for the [`Level`]s, 5 for none. Default 2
     /// (warnings). The transforms remove lower ones; [`crate::Document::diagnostics`]
@@ -107,6 +112,7 @@ impl Default for ParseOptions {
             lossy_utf8: false,
             strip_bom: false,
             date: None,
+            legacy_ids: true,
             report_level: Level::Warning as u8,
             source_name: String::from("<string>"),
             apply_transforms: true,
