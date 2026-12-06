@@ -11,6 +11,7 @@
 //! parts once they are complete.
 
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
 
 use rstx_core::__private::{is_py_word, length_or_percentage_or_unitless};
 use rstx_core::{AttrValue, Document, Node, NodeId, NodeKind};
@@ -318,16 +319,47 @@ pub(super) struct Translator<'a> {
     in_mailto: bool,
     colspecs: Vec<NodeId>,
     /// The `stub` flags of the columns of each table group.
-    stubs: HashMap<NodeId, Vec<bool>>,
+    stubs: IdMap<Vec<bool>>,
     /// The current column of each table row.
-    columns: HashMap<NodeId, usize>,
+    columns: IdMap<usize>,
     /// The tag of elements whose tag the visit chose (docutils'
     /// `node.html5tagname`).
-    tagnames: HashMap<NodeId, String>,
+    tagnames: IdMap<String>,
     /// Classes docutils' translator changed.
-    classes: HashMap<NodeId, Vec<String>>,
+    classes: IdMap<Vec<String>>,
     /// Ids docutils' translator added (a field's ids go to its name).
-    extra_ids: HashMap<NodeId, Vec<String>>,
+    extra_ids: IdMap<Vec<String>>,
+}
+
+/// A map from node ids, which are looked up for every node.
+type IdMap<V> = HashMap<NodeId, V, BuildHasherDefault<IdHasher>>;
+
+/// A hasher for node ids. They are numbers the parser gives the nodes one
+/// after the other, which the input cannot choose, so they need none of
+/// the protection of the standard hasher against colliding keys, and
+/// multiplying spreads them over the table.
+#[derive(Default)]
+struct IdHasher(u64);
+
+impl Hasher for IdHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.write_u64((self.0 << 8) | u64::from(b));
+        }
+    }
+
+    fn write_u32(&mut self, n: u32) {
+        self.write_u64(u64::from(n));
+    }
+
+    fn write_u64(&mut self, n: u64) {
+        // 2^64 divided by the golden ratio.
+        self.0 = (self.0 ^ n).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    }
 }
 
 impl<'a> Translator<'a> {
@@ -364,11 +396,11 @@ impl<'a> Translator<'a> {
             in_document_title: 0,
             in_mailto: false,
             colspecs: Vec::new(),
-            stubs: HashMap::new(),
-            columns: HashMap::new(),
-            tagnames: HashMap::new(),
-            classes: HashMap::new(),
-            extra_ids: HashMap::new(),
+            stubs: IdMap::default(),
+            columns: IdMap::default(),
+            tagnames: IdMap::default(),
+            classes: IdMap::default(),
+            extra_ids: IdMap::default(),
         }
     }
 
@@ -515,15 +547,20 @@ impl<'a> Translator<'a> {
     }
 
     /// The node's classes, as docutils' translator left them.
+    fn classes_of(&self, id: NodeId) -> &[String] {
+        match self.classes.get(&id) {
+            Some(classes) => classes,
+            None => self.list(id, "classes"),
+        }
+    }
+
+    /// A copy of [`Translator::classes_of`], to change.
     fn node_classes(&self, id: NodeId) -> Vec<String> {
-        self.classes
-            .get(&id)
-            .cloned()
-            .unwrap_or_else(|| self.list(id, "classes").to_vec())
+        self.classes_of(id).to_vec()
     }
 
     fn has_class(&self, id: Option<NodeId>, class: &str) -> bool {
-        id.is_some_and(|id| self.node_classes(id).iter().any(|c| c == class))
+        id.is_some_and(|id| self.classes_of(id).iter().any(|c| c == class))
     }
 
     /// `str()` of an attribute's value, if it has one.
@@ -615,13 +652,13 @@ impl<'a> Translator<'a> {
         let mut atts: Vec<(String, String)> = tag.atts;
         let mut classes = tag.classes;
         let mut languages = Vec::new();
-        let node_classes = node.map(|id| self.node_classes(id)).unwrap_or_default();
-        let extra: Vec<String> = tag.class.split_whitespace().map(str::to_owned).collect();
-        for class in node_classes.into_iter().chain(extra) {
+        let node_classes = node.map_or(&[][..], |id| self.classes_of(id));
+        let extra = tag.class.split_whitespace();
+        for class in node_classes.iter().map(String::as_str).chain(extra) {
             if let Some(language) = class.strip_prefix("language-") {
                 languages.push(language.to_owned());
-            } else if !class.trim().is_empty() && !classes.contains(&class) {
-                classes.push(class);
+            } else if !class.trim().is_empty() && !classes.iter().any(|c| c == class) {
+                classes.push(class.to_owned());
             }
         }
         if let Some(language) = languages.into_iter().next() {
@@ -1326,7 +1363,7 @@ impl<'a> Translator<'a> {
                     } else {
                         "div"
                     };
-                    let classes = !self.node_classes(id).is_empty();
+                    let classes = !self.classes_of(id).is_empty();
                     if classes {
                         let tag = self.start(id, tagname, "", Tag::default());
                         self.push(tag);
@@ -1971,7 +2008,7 @@ impl<'a> Translator<'a> {
                     .unwrap_or_else(|| "span".to_owned());
                 self.push(format!("</{tagname}>"));
                 if tagname == "small"
-                    && self.node_classes(id) == ["ln"]
+                    && self.classes_of(id) == ["ln"]
                     && parent_kind == Some(K::LiteralBlock)
                 {
                     let number = self.astext(id);
