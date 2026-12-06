@@ -545,10 +545,13 @@ pub(super) const LINE_OFFSET_GAP: usize = 16;
 
 impl<'s> Parser<'s, '_> {
     /// Runs `root` and every machine it spawns to completion.
+    ///
+    /// The running machine is kept out of the stack, which holds its
+    /// ancestors, so that it is not moved for each step.
     fn run(&mut self, root: Machine<'s>) {
-        self.stack.push(root);
+        let mut m = root;
         let mut finished: Option<ChildResult> = None;
-        while let Some(mut m) = self.stack.pop() {
+        loop {
             if self.doc.node_limit_hit() {
                 return;
             }
@@ -566,10 +569,10 @@ impl<'s> Parser<'s, '_> {
                 _ => self.step(&mut m),
             };
             match self.apply(&mut m, outcome) {
-                Flow::Continue => self.stack.push(m),
+                Flow::Continue => {}
                 Flow::Push(child) => {
-                    self.stack.push(m);
-                    self.stack.push(*child);
+                    let parent = std::mem::replace(&mut m, *child);
+                    self.stack.push(parent);
                 }
                 Flow::Done => {
                     if self.stack.is_empty() && self.root == NodeId::ROOT {
@@ -582,6 +585,10 @@ impl<'s> Parser<'s, '_> {
                         abs_line_offset: m.abs_line_offset(),
                         blank_finish: m.blank_finish,
                     });
+                    match self.stack.pop() {
+                        Some(parent) => m = parent,
+                        None => return,
+                    }
                 }
             }
         }
