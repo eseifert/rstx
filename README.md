@@ -43,7 +43,9 @@ See [docs/design.md](docs/design.md) for the architecture, security model, API s
 cargo build --workspace
 cargo test --workspace
 
-# Command-line tool
+# Command-line tool: an HTML page, the page's body, or the document tree
+cargo run -p rstx-cli -- convert README.rst > README.html
+cargo run -p rstx-cli -- convert --to html-body README.rst
 cargo run -p rstx-cli -- tree README.rst
 # ... letting include and other directives read files below the current directory
 cargo run -p rstx-cli -- tree --root . README.rst

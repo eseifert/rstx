@@ -3,8 +3,8 @@
 
 //! `rstx`: command-line front end.
 //!
-//! Commands: `tree` (pseudo-XML dump) and `check` (diagnostics only).
-//! `convert` (HTML, Markdown, JSON, ...) is not implemented yet.
+//! Commands: `convert` (HTML or pseudo-XML), `tree` (pseudo-XML dump) and
+//! `check` (diagnostics only).
 
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
@@ -13,17 +13,29 @@ const USAGE: &str = "\
 Usage: rstx <command> [OPTIONS] [FILE]
 
 Commands:
-  tree    Print the document tree in docutils' pseudo-XML format
-  check   Report diagnostics; exit status 1 if any is a warning or worse
+  convert  Convert the document (to an HTML page by default)
+  tree     Print the document tree in docutils' pseudo-XML format
+  check    Report diagnostics; exit status 1 if any is a warning or worse
 
 FILE defaults to standard input ('-'). The date directive formats the time
 in SOURCE_DATE_EPOCH, or else the current time, in UTC.
 
 Options:
   --root DIR       Let directives such as include read files below DIR
+  --to FORMAT      Output format of convert: html (a whole page, with
+                   docutils' stylesheets), html-body (the content of the
+                   page's <body>) or pseudoxml
   -h, --help       Show this help
   -V, --version    Show the version
 ";
+
+/// The output formats of `convert`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Format {
+    Html,
+    HtmlBody,
+    PseudoXml,
+}
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -36,13 +48,26 @@ fn main() -> ExitCode {
             println!("rstx {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
-        Some(cmd @ ("tree" | "check")) => {
+        Some(cmd @ ("convert" | "tree" | "check")) => {
             let mut root = None;
             let mut path = None;
+            let mut format = Format::Html;
             let mut rest = args.iter().skip(1);
             while let Some(arg) = rest.next() {
                 match arg.as_str() {
                     "--root" => root = rest.next().map(String::as_str),
+                    "--to" if cmd == "convert" => {
+                        format = match rest.next().map(String::as_str) {
+                            Some("html") => Format::Html,
+                            Some("html-body") => Format::HtmlBody,
+                            Some("pseudoxml") => Format::PseudoXml,
+                            other => {
+                                let other = other.unwrap_or_default();
+                                eprintln!("rstx: unknown format '{other}'\n\n{USAGE}");
+                                return ExitCode::from(2);
+                            }
+                        };
+                    }
                     _ if path.is_none() => path = Some(arg.as_str()),
                     _ => {
                         eprintln!("rstx: unexpected argument '{arg}'\n\n{USAGE}");
@@ -51,7 +76,12 @@ fn main() -> ExitCode {
                 }
             }
             let path = path.unwrap_or("-");
-            match run(cmd, path, root) {
+            let format = match cmd {
+                "tree" => Some(Format::PseudoXml),
+                "convert" => Some(format),
+                _ => None,
+            };
+            match run(format, path, root) {
                 Ok(code) => code,
                 Err(e) => {
                     eprintln!("rstx: {path}: {e}");
@@ -79,7 +109,13 @@ fn date() -> Result<i64, Box<dyn std::error::Error>> {
     Ok(i64::try_from(now.as_secs())?)
 }
 
-fn run(cmd: &str, path: &str, root: Option<&str>) -> Result<ExitCode, Box<dyn std::error::Error>> {
+/// Parses the file at `path` and writes it in `format`, or with no format
+/// reports its diagnostics.
+fn run(
+    format: Option<Format>,
+    path: &str,
+    root: Option<&str>,
+) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let mut input = Vec::new();
     let mut opts = rstx::ParseOptions::default();
     opts.date = Some(date()?);
@@ -99,8 +135,14 @@ fn run(cmd: &str, path: &str, root: Option<&str>) -> Result<ExitCode, Box<dyn st
         path.clone_into(&mut opts.source_name);
     }
     let doc = rstx::parse_bytes_with(&input, &opts, &host)?;
-    if cmd == "tree" {
-        io::stdout().write_all(rstx::pseudoxml::to_string(&doc).as_bytes())?;
+    if let Some(format) = format {
+        let html = rstx::html::HtmlOptions::default();
+        let out = match format {
+            Format::Html => rstx::html::to_string(&doc, &html),
+            Format::HtmlBody => rstx::html::parts(&doc, &html).html_body,
+            Format::PseudoXml => rstx::pseudoxml::to_string(&doc),
+        };
+        io::stdout().write_all(out.as_bytes())?;
         return Ok(ExitCode::SUCCESS);
     }
     let mut worst = None;
