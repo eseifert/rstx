@@ -18,6 +18,8 @@
 
 mod body;
 mod directives;
+
+pub(crate) use directives::options::length_or_percentage_or_unitless;
 mod explicit;
 mod lists;
 mod patterns;

@@ -77,6 +77,8 @@ fn random_inputs_never_panic() {
         let doc = parse_bytes(&input, &opts).unwrap();
         let out = pseudoxml::to_string(&doc);
         assert!(out.starts_with("<document"));
+        let html = rstx::html::to_string(&doc, &rstx::html::HtmlOptions::default());
+        assert!(html.contains("<main"));
     }
 }
 

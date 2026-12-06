@@ -25,7 +25,8 @@ The corpora differ in what docutils runs:
 
 For the parser and directive corpora, ``FILE.publish.pxml`` is the output of
 the full publisher with the same settings, which checks the parser and the
-standard transforms together.
+standard transforms together, and ``FILE.html`` the body of the HTML5
+writer's output (``publish_parts()["html_body"]``, with math as LaTeX).
 """
 
 import ast
@@ -39,9 +40,12 @@ import sys
 # must not depend on the machine (CI installs docutils only), and rstx does
 # not use Pygments either.
 sys.modules["pygments"] = None  # makes `import pygments` raise ImportError
+# Likewise the Python Imaging Library, which docutils' HTML writer uses to
+# read the size of scaled images.
+sys.modules["PIL"] = None
 
 import docutils  # noqa: E402
-from docutils.core import publish_string  # noqa: E402
+from docutils.core import publish_parts, publish_string  # noqa: E402
 from docutils.parsers.rst import directives, roles  # noqa: E402
 from docutils.frontend import get_default_settings  # noqa: E402
 from docutils.parsers.rst import Parser  # noqa: E402
@@ -74,6 +78,17 @@ def publish(src: bytes, secure: bool = False) -> bytes:
     if secure:
         settings.update(file_insertion_enabled=False, raw_enabled=False)
     return publish_string(src, writer_name="pseudoxml", settings_overrides=settings)
+
+
+def publish_html(src: bytes, secure: bool = False) -> bytes:
+    """The body of the HTML5 writer's output (``html_body``), with math as
+    LaTeX."""
+    fresh_registries()
+    settings = dict(SETTINGS, math_output="latex")
+    if secure:
+        settings.update(file_insertion_enabled=False, raw_enabled=False)
+    parts = publish_parts(src, writer_name="html5", settings_overrides=settings)
+    return parts["html_body"].encode("utf-8")
 
 
 def parse_only(src: bytes, secure: bool = False) -> bytes:
@@ -146,8 +161,9 @@ def main(argv: list[str]) -> int:
             if published is not None:
                 out = src.with_suffix(".publish.pxml")
                 out.write_bytes(publish(src.read_bytes(), secure=published))
-                count += 1
-    print(f"docutils {docutils.__version__}: wrote {count} .pxml file(s)", file=sys.stderr)
+                src.with_suffix(".html").write_bytes(publish_html(src.read_bytes(), secure=published))
+                count += 2
+    print(f"docutils {docutils.__version__}: wrote {count} file(s)", file=sys.stderr)
     return 0
 
 

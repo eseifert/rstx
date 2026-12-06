@@ -1,0 +1,47 @@
+<main>
+<p>Mixed anonymous and labelled auto-numbered footnotes:</p>
+<p><a class="brackets" href="#four" id="footnote-reference-1" role="doc-noteref"><span class="fn-bracket">[</span>4<span class="fn-bracket">]</span></a> should be 4, <a class="brackets" href="#footnote-1" id="footnote-reference-2" role="doc-noteref"><span class="fn-bracket">[</span>1<span class="fn-bracket">]</span></a> should be 1,
+<a class="brackets" href="#footnote-2" id="footnote-reference-3" role="doc-noteref"><span class="fn-bracket">[</span>3<span class="fn-bracket">]</span></a> should be 3, <a href="#system-message-1"><span class="problematic" id="problematic-1"><span id="footnote-reference-4"></span>[#]_</span></a> is one too many,
+<a class="brackets" href="#two" id="footnote-reference-5" role="doc-noteref"><span class="fn-bracket">[</span>2<span class="fn-bracket">]</span></a> should be 2, and <a href="#system-message-2"><span class="problematic" id="footnote-reference-6">[#six]_</span></a> doesn't exist.</p>
+<aside class="footnote-list brackets">
+<aside class="footnote brackets" id="footnote-1" role="doc-footnote">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#footnote-reference-2">1</a><span class="fn-bracket">]</span></span>
+<p>Auto-numbered footnote 1.</p>
+</aside>
+<aside class="footnote brackets" id="two" role="doc-footnote">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#footnote-reference-5">2</a><span class="fn-bracket">]</span></span>
+<p>Auto-numbered footnote 2.</p>
+</aside>
+<aside class="footnote brackets" id="footnote-2" role="doc-footnote">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#footnote-reference-3">3</a><span class="fn-bracket">]</span></span>
+<p>Auto-numbered footnote 3.</p>
+</aside>
+<aside class="footnote brackets" id="four" role="doc-footnote">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#footnote-reference-1">4</a><span class="fn-bracket">]</span></span>
+<p>Auto-numbered footnote 4.</p>
+</aside>
+<aside class="footnote brackets" id="five" role="doc-footnote">
+<span class="label"><span class="fn-bracket">[</span>5<span class="fn-bracket">]</span></span>
+<p>Auto-numbered footnote 5.</p>
+</aside>
+<aside class="footnote brackets" id="five-1" role="doc-footnote">
+<span class="label"><span class="fn-bracket">[</span>6<span class="fn-bracket">]</span></span>
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 12); <em><a href="#five-1">backlink</a></em></p>
+<p>Duplicate explicit target name: &quot;five&quot;.</p>
+</aside>
+<p>Auto-numbered footnote 5 again (duplicate).</p>
+</aside>
+</aside>
+<section class="system-messages">
+<h2>Docutils System Messages</h2>
+<aside class="system-message" id="system-message-1">
+<p class="system-message-title">System Message: ERROR/3 (<span class="docutils literal">&lt;string&gt;</span>, line 3); <em><a href="#problematic-1">backlink</a></em></p>
+<p>Too many autonumbered footnote references: only 2 corresponding footnotes available.</p>
+</aside>
+<aside class="system-message" id="system-message-2">
+<p class="system-message-title">System Message: ERROR/3 (<span class="docutils literal">&lt;string&gt;</span>, line 3); <em><a href="#footnote-reference-6">backlink</a></em></p>
+<p>Unknown target name: &quot;six&quot;.</p>
+</aside>
+</section>
+</main>

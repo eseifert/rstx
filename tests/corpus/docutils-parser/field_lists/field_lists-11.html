@@ -1,0 +1,38 @@
+<main>
+<p>Some edge cases:</p>
+<dl class="field-list simple">
+<dt>Empty<span class="colon">:</span></dt>
+<dd><p></p></dd>
+<dt>Author<span class="colon">:</span></dt>
+<dd><p>Me</p>
+</dd>
+</dl>
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 5)</p>
+<p>Field list ends without a blank line; unexpected unindent.</p>
+</aside>
+<p>No blank line before this paragraph.</p>
+<p>: Field: marker must not begin with whitespace.</p>
+<p>:Field : marker must not end with whitespace.</p>
+<p>Field: marker is missing its open-colon.</p>
+<p>:Field marker is missing its close-colon.</p>
+<dl class="field-list simple">
+<dt>Field: names: with: colons:<span class="colon">:</span></dt>
+<dd><p>are possible.</p>
+</dd>
+<dt>\Field names with backslashes\<span class="colon">:</span></dt>
+<dd><p>are possible, too.</p>
+</dd>
+<dt>\<span class="colon">:</span></dt>
+<dd><p>A backslash.</p>
+</dd>
+</dl>
+<p>:Not a\: field list.</p>
+<p>:Not a : field list either.</p>
+<p>:: Not a field list either.</p>
+<dl class="simple">
+<dt>::</dt>
+<dd><p>A definition list, not a field list.</p>
+</dd>
+</dl>
+</main>

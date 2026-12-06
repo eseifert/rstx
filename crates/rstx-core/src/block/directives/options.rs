@@ -386,6 +386,14 @@ fn parse_measure(measure: &str) -> Option<(String, bool, &str)> {
     Some((crate::py::float_repr(value), value < 0.0, unit))
 }
 
+/// docutils' `directives.length_or_percentage_or_unitless`: a length or
+/// percentage, normalised, or a number with unit `default`.
+pub(crate) fn length_or_percentage_or_unitless(argument: &str, default: &str) -> Option<String> {
+    get_measure(argument, &[CSS3_LENGTH_UNITS, &["%"]].concat())
+        .or_else(|_| get_measure(argument, &[""]).map(|m| m + default))
+        .ok()
+}
+
 /// docutils' `directives.get_measure`: a non-negative measure in one of
 /// `units`, normalised.
 fn get_measure(argument: &str, units: &[&str]) -> Result<String, String> {

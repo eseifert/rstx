@@ -16,7 +16,9 @@
 //!
 //! The parser and directive corpora also have `NAME.publish.pxml`, the
 //! output of docutils' full publisher, which the default pipeline (with the
-//! standard transforms) must match.
+//! standard transforms) must match, and `NAME.html`, the body of docutils'
+//! HTML5 output (`publish_parts()['html_body']`), which rstx's HTML writer
+//! must match.
 //!
 //! Fixtures listed in a corpus' `EXPECTED_FAILURES` must fail; one that starts
 //! passing fails the test too, so the list has to be trimmed as the parser
@@ -68,8 +70,27 @@ const XFAIL_HEADER: &str = "\
 # `RSTX_BLESS=1 cargo test -p rstx --test conformance` rewrites it.
 ";
 
-/// The expected failures with the full publishing pipeline.
-const XFAIL_PUBLISHED_FILE: &str = "EXPECTED_FAILURES.publish";
+/// What a fixture's output is compared with.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Expect {
+    /// `NAME.pxml`.
+    Pxml,
+    /// `NAME.publish.pxml`, the full publisher's pseudo-XML.
+    Published,
+    /// `NAME.html`, the full publisher's HTML body.
+    Html,
+}
+
+impl Expect {
+    /// The extension of the expected output and the expected failures.
+    fn files(self) -> (&'static str, &'static str) {
+        match self {
+            Expect::Pxml => ("pxml", XFAIL_FILE),
+            Expect::Published => ("publish.pxml", "EXPECTED_FAILURES.publish"),
+            Expect::Html => ("html", "EXPECTED_FAILURES.html"),
+        }
+    }
+}
 
 fn expected_failures(dir: &Path, file: &str) -> BTreeSet<String> {
     fs::read_to_string(dir.join(file))
@@ -111,7 +132,7 @@ fn docutils_transforms_pseudoxml() {
     opts.raw_enabled = true;
     opts.file_insertion_enabled = true;
     opts.sectsubtitle_xform = true;
-    check_corpus_with("docutils-transforms", false, |path, input| {
+    check_corpus_with("docutils-transforms", Expect::Pxml, |path, input| {
         let group = path.file_stem().unwrap().to_str().unwrap();
         let group = group.rsplit_once('-').map_or(group, |(g, _)| g);
         let meta = fs::read_to_string(path.with_file_name(format!("{group}.meta"))).unwrap();
@@ -148,8 +169,21 @@ fn docutils_directives_published_pseudoxml() {
     check_published("docutils-directives", &rstx::ParseOptions::default());
 }
 
+#[test]
+fn docutils_parser_html() {
+    let mut opts = rstx::ParseOptions::default();
+    opts.raw_enabled = true;
+    opts.file_insertion_enabled = true;
+    check_html("docutils-parser", &opts);
+}
+
+#[test]
+fn docutils_directives_html() {
+    check_html("docutils-directives", &rstx::ParseOptions::default());
+}
+
 fn check_published(corpus: &str, opts: &rstx::ParseOptions) {
-    check_corpus_with(corpus, true, |_, input| {
+    check_corpus_with(corpus, Expect::Published, |_, input| {
         let mut host = rstx::Host::default();
         host.files = Some(&NoFiles);
         rstx::parse_bytes_with(input, opts, &host).map_or_else(
@@ -159,8 +193,22 @@ fn check_published(corpus: &str, opts: &rstx::ParseOptions) {
     });
 }
 
+/// The HTML body with docutils' default settings, except that math is
+/// written as LaTeX (`math_output: latex`).
+fn check_html(corpus: &str, opts: &rstx::ParseOptions) {
+    let html_opts = rstx::html::HtmlOptions::default();
+    check_corpus_with(corpus, Expect::Html, |_, input| {
+        let mut host = rstx::Host::default();
+        host.files = Some(&NoFiles);
+        rstx::parse_bytes_with(input, opts, &host).map_or_else(
+            |e| format!("<input error: {e}>\n"),
+            |doc| rstx::html::parts(&doc, &html_opts).html_body,
+        )
+    });
+}
+
 fn check_corpus(corpus: &str, opts: &rstx::ParseOptions) {
-    check_corpus_with(corpus, false, |_, input| {
+    check_corpus_with(corpus, Expect::Pxml, |_, input| {
         let mut host = rstx::Host::default();
         host.files = Some(&NoFiles);
         rstx::parse_bytes_with(input, opts, &host).map_or_else(
@@ -171,14 +219,9 @@ fn check_corpus(corpus: &str, opts: &rstx::ParseOptions) {
 }
 
 /// Compares the output of `run` for each fixture of `corpus` with the
-/// expected output: `NAME.pxml`, or with `published` the full publisher's
-/// `NAME.publish.pxml`.
-fn check_corpus_with(corpus: &str, published: bool, run: impl Fn(&Path, &[u8]) -> String) {
-    let (extension, xfail_file) = if published {
-        ("publish.pxml", XFAIL_PUBLISHED_FILE)
-    } else {
-        ("pxml", XFAIL_FILE)
-    };
+/// expected output that `expect` names.
+fn check_corpus_with(corpus: &str, expect: Expect, run: impl Fn(&Path, &[u8]) -> String) {
+    let (extension, xfail_file) = expect.files();
     let dir = corpus_dir(corpus);
     let mut paths = Vec::new();
     fixtures(&dir, &mut paths);
@@ -220,7 +263,11 @@ fn check_corpus_with(corpus: &str, published: bool, run: impl Fn(&Path, &[u8]) -
             "{stale}: listed in {xfail_file} but no such fixture"
         );
     }
-    let label = if published { " published" } else { "" };
+    let label = match expect {
+        Expect::Pxml => "",
+        Expect::Published => " published",
+        Expect::Html => " HTML",
+    };
     eprintln!(
         "docutils conformance ({corpus}{label}): {}/{} fixtures pass ({} expected failures)",
         paths.len() - failing.len(),

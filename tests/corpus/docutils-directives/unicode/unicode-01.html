@@ -1,0 +1,24 @@
+<main>
+<p>Bad input:</p>
+<aside class="system-message">
+<p class="system-message-title">System Message: ERROR/3 (<span class="docutils literal">&lt;string&gt;</span>, line 4)</p>
+<p>Error in &quot;unicode&quot; directive:
+1 argument(s) required, 0 supplied.</p>
+<pre class="literal-block">unicode::</pre>
+</aside>
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 4)</p>
+<p>Substitution definition &quot;empty&quot; empty or invalid.</p>
+<pre class="literal-block">.. |empty| unicode::</pre>
+</aside>
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 5)</p>
+<p>Substitution definition &quot;empty too&quot; empty or invalid.</p>
+<pre class="literal-block">.. |empty too| unicode:: .. comment doesn't count as content</pre>
+</aside>
+<aside class="system-message">
+<p class="system-message-title">System Message: ERROR/3 (<span class="docutils literal">&lt;string&gt;</span>, line 8)</p>
+<p>Invalid context: the &quot;unicode&quot; directive can only be used within a substitution definition.</p>
+<pre class="literal-block">.. unicode:: not in a substitution definition</pre>
+</aside>
+</main>

@@ -15,7 +15,7 @@ mod body;
 mod files;
 mod images;
 mod misc;
-mod options;
+pub(crate) mod options;
 mod parts;
 mod tables;
 

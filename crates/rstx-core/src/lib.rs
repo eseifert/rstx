@@ -152,6 +152,21 @@ pub fn parse_bytes_with(
     }
 }
 
+/// Helpers for the other rstx crates; not part of the API.
+#[doc(hidden)]
+pub mod __private {
+    /// Python's `\w` in regular expressions: `str.isalnum()` or `_`.
+    pub fn is_py_word(c: char) -> bool {
+        c == '_' || crate::unicode::is_alnum(c)
+    }
+
+    /// docutils' `directives.length_or_percentage_or_unitless`: a CSS
+    /// length or percentage, normalised, or a number with unit `default`.
+    pub fn length_or_percentage_or_unitless(argument: &str, default: &str) -> Option<String> {
+        crate::block::length_or_percentage_or_unitless(argument, default)
+    }
+}
+
 /// Hooks for rstx's own tests; not part of the API.
 #[doc(hidden)]
 pub mod __testing {

@@ -1,0 +1,50 @@
+<main>
+<aside class="system-message">
+<p class="system-message-title">System Message: ERROR/3 (<span class="docutils literal">&lt;string&gt;</span>, line 4)</p>
+<p>Malformed table.
+Text in column margin in table line 4.</p>
+<pre class="literal-block">==  ===========  ===========
+1   Span columns 2 &amp; 3
+--  ------------------------
+2   Span columns 2 &amp; 3
+    ------------------------
+3
+==  ===========  ===========</pre>
+</aside>
+<aside class="system-message">
+<p class="system-message-title">System Message: ERROR/3 (<span class="docutils literal">&lt;string&gt;</span>, line 13)</p>
+<p>Malformed table.
+Column span incomplete in table line 5.</p>
+<pre class="literal-block">==  ===========  ===========
+1 Span cols 1&amp;2  but not 3
+---------------  -----------
+2 Span cols 1&amp;2  but not 3
+---------------
+3   no spans     here
+==  ===========  ===========</pre>
+</aside>
+<table>
+<tbody>
+<tr><td><p>1</p></td>
+<td><aside class="system-message">
+<p class="system-message-title">System Message: ERROR/3 (<span class="docutils literal">&lt;string&gt;</span>, line 19)</p>
+<p>Unexpected section title.</p>
+<pre class="literal-block">Not a span
+-----------</pre>
+</aside>
+</td>
+<td><aside class="system-message">
+<p class="system-message-title">System Message: ERROR/3 (<span class="docutils literal">&lt;string&gt;</span>, line 19)</p>
+<p>Unexpected section title.</p>
+<pre class="literal-block">Not a span
+-----------</pre>
+</aside>
+</td>
+</tr>
+<tr><td><p>2</p></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+</main>

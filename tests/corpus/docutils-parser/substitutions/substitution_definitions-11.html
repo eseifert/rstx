@@ -1,0 +1,25 @@
+<main>
+<p>Elements that are prohibited inside of substitution definitions:</p>
+<aside class="system-message">
+<p class="system-message-title">System Message: ERROR/3 (<span class="docutils literal">&lt;string&gt;</span>, line 3)</p>
+<p>Targets (names and identifiers) are not supported in a substitution definition.</p>
+<pre class="literal-block">.. |target| replace:: _`target`</pre>
+</aside>
+<aside class="system-message">
+<p class="system-message-title">System Message: ERROR/3 (<span class="docutils literal">&lt;string&gt;</span>, line 4)</p>
+<p>Anonymous references are not supported in a substitution definition.</p>
+<pre class="literal-block">.. |reference| replace:: anonymous__</pre>
+</aside>
+<aside class="system-message">
+<p class="system-message-title">System Message: ERROR/3 (<span class="docutils literal">&lt;string&gt;</span>, line 5)</p>
+<p>References to auto-numbered and auto-symbol footnotes are not supported in a substitution definition.</p>
+<pre class="literal-block">.. |auto-numbered footnote| replace:: [#]_</pre>
+</aside>
+<section class="system-messages">
+<h2>Docutils System Messages</h2>
+<aside class="system-message" id="system-message-1">
+<p class="system-message-title">System Message: ERROR/3 (<span class="docutils literal">&lt;string&gt;</span>, line 5); <em><a href="#problematic-1">backlink</a></em></p>
+<p>Too many autonumbered footnote references: only 0 corresponding footnote available.</p>
+</aside>
+</section>
+</main>

@@ -1,0 +1,19 @@
+<main>
+<p>some punctuation is allowed around inline markup, e.g.
+/<em>emphasis</em>/, -<em>emphasis</em>-, and :<em>emphasis</em>: (delimiters),
+(<em>emphasis</em>), [<em>emphasis</em>], &lt;<em>emphasis</em>&gt;, {<em>emphasis</em>} (open/close pairs)
+<em>emphasis</em>., <em>emphasis</em>,, <em>emphasis</em>!, and <em>emphasis</em>(closing delimiters),</p>
+<p>With simple-inline-markup also
+)*emphasis*(, ]*emphasis*[, &gt;*emphasis*&gt;, }*emphasis*{ (close/open pairs),
+x*2* or 2*x* (alphanumeric char before),</p>
+<p>but not
+(*), [*], '*' or '&quot;*&quot;' (&quot;quoted&quot; start-string),
+*args or * (escaped; whitespace behind start-string),
+or <em>the* *stars* *inside</em> (escaped; whitespace before end-string).</p>
+<p>However, '<a href="#system-message-1"><span class="problematic" id="problematic-1">*</span></a>args' triggers a warning.</p>
+<aside class="system-message" id="system-message-1">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 15); <em><a href="#problematic-1">backlink</a></em></p>
+<p>Inline emphasis start-string without end-string.</p>
+</aside>
+<p>Also <em>this*</em>.</p>
+</main>

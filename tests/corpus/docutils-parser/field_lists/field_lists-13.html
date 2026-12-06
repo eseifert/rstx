@@ -1,0 +1,29 @@
+<main>
+<p>Edge cases involving embedded colons and interpreted text.</p>
+<p>Recognized as field list items:</p>
+<dl class="field-list simple">
+<dt>field:<cite>name</cite><span class="colon">:</span></dt>
+<dd><p>interpreted text (standard role) requires
+escaping a leading colon in a field name</p>
+</dd>
+<dt>field:name<span class="colon">:</span></dt>
+<dd><p>unambiguous, no need for escapes</p>
+</dd>
+<dt>field::name<span class="colon">:</span></dt>
+<dd><p>double colons are OK, too</p>
+</dd>
+<dt>field:`name`<span class="colon">:</span></dt>
+<dd><p>not interpreted text</p>
+</dd>
+<dt><code>field name</code><span class="colon">:</span></dt>
+<dd><p>interpreted text with role in the field name
+works only when the role follows the text</p>
+</dd>
+<dt>a <code>complex</code> field name<span class="colon">:</span></dt>
+<dd><p>field body</p>
+</dd>
+</dl>
+<p>Not recognized as field list items:</p>
+<p>:<code>not a field name</code>: paragraph with interpreted text</p>
+<p><code>not a field name</code>: paragraph with interpreted text</p>
+</main>

@@ -1,0 +1,158 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-FileCopyrightText: 2016 David Goodger, Günter Milde
+// SPDX-License-Identifier: (MIT OR Apache-2.0) AND BSD-2-Clause
+
+//! HTML5, as docutils' `html5_polyglot` writer produces it.
+//!
+//! The structure and class names are docutils', so stylesheets written for
+//! docutils work unchanged. The writer is a port of docutils'
+//! `writers/_html_base.py` and `writers/html5_polyglot` (both under the
+//! 2-Clause BSD license), and its output is checked against docutils'.
+//!
+//! ```
+//! let doc = rstx_core::parse("Hello, *world*!\n", &Default::default()).unwrap();
+//! let parts = rstx_render::html::parts(&doc, &rstx_render::html::HtmlOptions::default());
+//! assert_eq!(parts.html_body, "<main>\n<p>Hello, <em>world</em>!</p>\n</main>\n");
+//! ```
+
+mod translator;
+
+use rstx_core::Document;
+
+/// How footnote references look (docutils' `footnote_references`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum FootnoteReferences {
+    /// In brackets: `[1]` (docutils' default).
+    #[default]
+    Brackets,
+    /// Superscript.
+    Superscript,
+}
+
+impl FootnoteReferences {
+    /// docutils' name of the style, which is also a class name.
+    fn name(self) -> &'static str {
+        match self {
+            FootnoteReferences::Brackets => "brackets",
+            FootnoteReferences::Superscript => "superscript",
+        }
+    }
+}
+
+/// How block quote attributions are marked (docutils' `attribution`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum Attribution {
+    /// An em dash before the attribution (docutils' default).
+    #[default]
+    Dash,
+    /// Parentheses around the attribution.
+    Parentheses,
+    /// No marks.
+    None,
+}
+
+/// How mathematics is written (docutils' `math_output`).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum MathOutput {
+    /// The LaTeX source, in `<tt class="math">` or `<pre class="math">`.
+    #[default]
+    Latex,
+}
+
+/// Options of the HTML writer: docutils' HTML writer settings.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct HtmlOptions {
+    /// The heading level of top-level sections, 1 to 6 (docutils'
+    /// `initial_header_level`, default 2; the document title is `<h1>`).
+    pub initial_header_level: u8,
+    /// How footnote references look.
+    pub footnote_references: FootnoteReferences,
+    /// How block quote attributions are marked.
+    pub attribution: Attribution,
+    /// Mark simple bullet and enumerated lists as compact (class `simple`;
+    /// default on).
+    pub compact_lists: bool,
+    /// Mark simple field and definition lists as compact (default on).
+    pub compact_field_lists: bool,
+    /// Classes for every table (docutils' `table_style`), such as
+    /// `borderless` or `colwidths-grid`.
+    pub table_style: Vec<String>,
+    /// How mathematics is written.
+    pub math_output: MathOutput,
+    /// Obfuscate email addresses (docutils' `cloak_email_addresses`).
+    pub cloak_email_addresses: bool,
+    /// Link footnote labels back to the references (default on).
+    pub footnote_backlinks: bool,
+    /// Link the title of a table of contents to the top (docutils'
+    /// `toc_backlinks` other than `none`; default on).
+    pub toc_backlinks: bool,
+    /// Append a link to itself to each section heading (docutils'
+    /// `section_self_link`, default off).
+    pub section_self_link: bool,
+    /// Let browsers load images lazily (docutils' `image_loading` `lazy`;
+    /// default off: `link`).
+    pub lazy_images: bool,
+}
+
+impl Default for HtmlOptions {
+    fn default() -> Self {
+        Self {
+            initial_header_level: 2,
+            footnote_references: FootnoteReferences::default(),
+            attribution: Attribution::default(),
+            compact_lists: true,
+            compact_field_lists: true,
+            table_style: Vec::new(),
+            math_output: MathOutput::default(),
+            cloak_email_addresses: false,
+            footnote_backlinks: true,
+            toc_backlinks: true,
+            section_self_link: false,
+            lazy_images: false,
+        }
+    }
+}
+
+/// The parts of an HTML document, as docutils' `publish_parts` returns
+/// them for its HTML5 writer.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Parts {
+    /// Everything inside `<body>`: the header, the `<main>` element with
+    /// the title, the bibliographic information and the body, and the
+    /// footer. This is what an HTML page embeds.
+    pub html_body: String,
+    /// The body without the title, subtitle and bibliographic information
+    /// (docutils' `body` and `fragment`).
+    pub body: String,
+    /// The `<h1>` element of the document title, if any.
+    pub html_title: String,
+    /// The element of the document subtitle, if any.
+    pub html_subtitle: String,
+    /// The content of the document title, if any.
+    pub title: String,
+    /// The content of the document subtitle, if any.
+    pub subtitle: String,
+    /// The bibliographic information (a `<dl class="docinfo">`), if any.
+    pub docinfo: String,
+    /// The page header (a `<header>`), if any.
+    pub header: String,
+    /// The page footer (a `<footer>`), if any.
+    pub footer: String,
+    /// `<meta>` elements for the document's `<head>`.
+    pub meta: String,
+}
+
+/// Renders `doc` as HTML5 and returns its parts.
+pub fn parts(doc: &Document, opts: &HtmlOptions) -> Parts {
+    translator::Translator::new(doc, opts).run()
+}
+
+/// Renders the body of `doc` as HTML5 ([`Parts::html_body`]).
+pub fn to_string(doc: &Document, opts: &HtmlOptions) -> String {
+    parts(doc, opts).html_body
+}

@@ -1,0 +1,2006 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-FileCopyrightText: 2016 David Goodger, Günter Milde
+// SPDX-License-Identifier: (MIT OR Apache-2.0) AND BSD-2-Clause
+
+//! docutils' `HTMLTranslator` of the `html5_polyglot` writer.
+//!
+//! docutils' translator mutates the tree in a few places (it moves the
+//! classes of a field to its name, for example); this one keeps such
+//! changes to itself. It collects the output in the same lists docutils
+//! does, as the title and bibliographic information move to their own
+//! parts once they are complete.
+
+use std::collections::HashMap;
+
+use rstx_core::__private::{is_py_word, length_or_percentage_or_unitless};
+use rstx_core::{AttrValue, Document, Node, NodeId, NodeKind};
+
+use super::{Attribution, HtmlOptions, MathOutput, Parts};
+
+/// What happens after a node is visited (docutils' `SkipNode` and
+/// `SkipChildren` exceptions).
+enum Flow {
+    Continue,
+    SkipChildren,
+    SkipNode,
+}
+
+/// An entry of docutils' heterogeneous `context` stack.
+enum Ctx {
+    Text(String),
+    Index(usize),
+    Compact(bool),
+}
+
+/// The keyword arguments of docutils' `starttag`.
+#[derive(Default)]
+struct Tag {
+    /// `classes`: classes before the node's.
+    classes: Vec<String>,
+    /// `CLASS`: classes after the node's.
+    class: String,
+    /// `ids`: ids after the node's.
+    ids: Vec<String>,
+    /// Other attributes.
+    atts: Vec<(String, String)>,
+}
+
+impl Tag {
+    fn class(class: &str) -> Self {
+        Tag {
+            class: class.to_owned(),
+            ..Tag::default()
+        }
+    }
+
+    fn classes(classes: &[&str]) -> Self {
+        Tag {
+            classes: classes.iter().map(|&c| c.to_owned()).collect(),
+            ..Tag::default()
+        }
+    }
+
+    fn att(mut self, name: &str, value: impl Into<String>) -> Self {
+        self.atts.push((name.to_owned(), value.into()));
+        self
+    }
+}
+
+/// Whether docutils' node class is a `TextElement`.
+fn is_text_element(kind: NodeKind) -> bool {
+    use NodeKind as K;
+    matches!(
+        kind,
+        K::Abbreviation
+            | K::Acronym
+            | K::Address
+            | K::Attribution
+            | K::Author
+            | K::Caption
+            | K::CitationReference
+            | K::Classifier
+            | K::Comment
+            | K::Contact
+            | K::Copyright
+            | K::Date
+            | K::DoctestBlock
+            | K::Emphasis
+            | K::FieldName
+            | K::FootnoteReference
+            | K::Generated
+            | K::Inline
+            | K::Label
+            | K::Line
+            | K::Literal
+            | K::LiteralBlock
+            | K::Math
+            | K::MathBlock
+            | K::OptionArgument
+            | K::OptionString
+            | K::Organization
+            | K::Paragraph
+            | K::Problematic
+            | K::Raw
+            | K::Reference
+            | K::Revision
+            | K::Rubric
+            | K::Status
+            | K::Strong
+            | K::Subscript
+            | K::SubstitutionDefinition
+            | K::SubstitutionReference
+            | K::Subtitle
+            | K::Superscript
+            | K::Target
+            | K::Term
+            | K::Title
+            | K::TitleReference
+            | K::Version
+    )
+}
+
+/// The specific admonitions, which docutils' `Admonitions` transform turns
+/// into generic ones with a title before the HTML writer sees them.
+fn specific_admonition(kind: NodeKind) -> Option<&'static str> {
+    use NodeKind as K;
+    Some(match kind {
+        K::Attention => "attention",
+        K::Caution => "caution",
+        K::Danger => "danger",
+        K::Error => "error",
+        K::Hint => "hint",
+        K::Important => "important",
+        K::Note => "note",
+        K::Tip => "tip",
+        K::Warning => "warning",
+        _ => return None,
+    })
+}
+
+/// docutils' `Invisible` nodes.
+fn is_invisible(kind: NodeKind) -> bool {
+    matches!(
+        kind,
+        NodeKind::Comment | NodeKind::Pending | NodeKind::SubstitutionDefinition | NodeKind::Target
+    )
+}
+
+/// The HTML5 text-level tags a class can select
+/// (`supported_inline_tags`).
+const INLINE_TAGS: &[&str] = &[
+    "code", "kbd", "dfn", "samp", "var", "bdi", "del", "ins", "mark", "small", "b", "i", "q", "s",
+    "u",
+];
+
+/// docutils' `encode`: escapes the characters with a special meaning in
+/// HTML, and `@`.
+pub(super) fn encode(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '"' => out.push_str("&quot;"),
+            '>' => out.push_str("&gt;"),
+            '@' => out.push_str("&#64;"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// Python's `'{:g}'.format(value)`.
+fn format_g(value: f64) -> String {
+    if value == 0.0 {
+        return if value.is_sign_negative() { "-0" } else { "0" }.to_owned();
+    }
+    if !value.is_finite() {
+        return format!("{value}").to_lowercase();
+    }
+    let sci = format!("{value:.5e}");
+    let exp: i32 = sci
+        .split_once('e')
+        .and_then(|(_, e)| e.parse().ok())
+        .unwrap_or(0);
+    let strip = |s: &str| -> String {
+        if s.contains('.') {
+            s.trim_end_matches('0').trim_end_matches('.').to_owned()
+        } else {
+            s.to_owned()
+        }
+    };
+    if (-4..6).contains(&exp) {
+        let decimals = usize::try_from(5 - exp).unwrap_or(0);
+        strip(&format!("{value:.decimals$}"))
+    } else {
+        let (mantissa, _) = sci.split_once('e').unwrap_or((&sci, ""));
+        let sign = if exp < 0 { '-' } else { '+' };
+        format!("{}e{sign}{:02}", strip(mantissa), exp.abs())
+    }
+}
+
+/// docutils' `nodes.parse_measure`: the value and unit of a measure such
+/// as `2.5em`.
+fn parse_measure(measure: &str) -> Option<(f64, &str)> {
+    let len = measure
+        .char_indices()
+        .find(|&(i, c)| !(c.is_ascii_digit() || c == '.' || (i == 0 && c == '-')))
+        .map_or(measure.len(), |(i, _)| i);
+    let (number, rest) = measure.split_at(len);
+    let unit = rest.trim_start_matches(' ');
+    let unit_ok = unit.chars().all(|c| c.is_ascii_alphabetic() || c == 'µ') || unit == "%";
+    if !unit_ok || number.trim_start_matches('-').is_empty() {
+        return None;
+    }
+    Some((number.parse().ok()?, unit))
+}
+
+/// The MIME type Python's `mimetypes.guess_type` gives `uri`, as far as
+/// the writer cares: videos and SVG images.
+fn mime_type(uri: &str) -> Option<&'static str> {
+    let path = uri.split(['?', '#']).next().unwrap_or_default();
+    let ext = path.rsplit_once('.')?.1.to_ascii_lowercase();
+    Some(match ext.as_str() {
+        "mp4" => "video/mp4",
+        "webm" => "video/webm",
+        "ogv" => "video/ogg",
+        "svg" => "image/svg+xml",
+        _ => return None,
+    })
+}
+
+/// docutils' `in_word_wrap_point` (`.+\W\W.+|[-?].+`) searched in a token
+/// of a literal: whether it could break badly.
+fn has_wrap_point(token: &[char]) -> bool {
+    let n = token.len();
+    let non_word = |c: char| !is_py_word(c);
+    let pair = (1..n.saturating_sub(2)).any(|i| {
+        token.get(i).is_some_and(|&c| non_word(c)) && token.get(i + 1).is_some_and(|&c| non_word(c))
+    });
+    pair || token
+        .iter()
+        .take(n.saturating_sub(1))
+        .any(|&c| c == '-' || c == '?')
+}
+
+pub(super) struct Translator<'a> {
+    doc: &'a Document,
+    opts: &'a HtmlOptions,
+    body: Vec<String>,
+    body_prefix: Vec<String>,
+    body_pre_docinfo: Vec<String>,
+    body_suffix: Vec<String>,
+    docinfo: Vec<String>,
+    footer: Vec<String>,
+    header: Vec<String>,
+    html_title: Vec<String>,
+    html_subtitle: Vec<String>,
+    title: Vec<String>,
+    subtitle: Vec<String>,
+    meta: Vec<String>,
+    context: Vec<Ctx>,
+    section_level: usize,
+    compact_simple: bool,
+    in_document_title: usize,
+    in_mailto: bool,
+    colspecs: Vec<NodeId>,
+    /// The `stub` flags of the columns of each table group.
+    stubs: HashMap<NodeId, Vec<bool>>,
+    /// The current column of each table row.
+    columns: HashMap<NodeId, usize>,
+    /// The tag of elements whose tag the visit chose (docutils'
+    /// `node.html5tagname`).
+    tagnames: HashMap<NodeId, String>,
+    /// Classes docutils' translator changed.
+    classes: HashMap<NodeId, Vec<String>>,
+    /// Ids docutils' translator added (a field's ids go to its name).
+    extra_ids: HashMap<NodeId, Vec<String>>,
+}
+
+impl<'a> Translator<'a> {
+    pub(super) fn new(doc: &'a Document, opts: &'a HtmlOptions) -> Self {
+        Translator {
+            doc,
+            opts,
+            body: Vec::new(),
+            body_prefix: vec!["</head>\n<body>\n".to_owned()],
+            body_pre_docinfo: Vec::new(),
+            body_suffix: vec!["</body>\n</html>\n".to_owned()],
+            docinfo: Vec::new(),
+            footer: Vec::new(),
+            header: Vec::new(),
+            html_title: Vec::new(),
+            html_subtitle: Vec::new(),
+            title: Vec::new(),
+            subtitle: Vec::new(),
+            meta: Vec::new(),
+            context: Vec::new(),
+            section_level: 0,
+            compact_simple: false,
+            in_document_title: 0,
+            in_mailto: false,
+            colspecs: Vec::new(),
+            stubs: HashMap::new(),
+            columns: HashMap::new(),
+            tagnames: HashMap::new(),
+            classes: HashMap::new(),
+            extra_ids: HashMap::new(),
+        }
+    }
+
+    /// Walks the tree (docutils' `walkabout`, with an explicit stack) and
+    /// assembles the parts (`depart_document`).
+    pub(super) fn run(mut self) -> Parts {
+        let root = self.doc.root();
+        let mut stack = vec![(root, false)];
+        while let Some((id, leaving)) = stack.pop() {
+            if leaving {
+                self.depart(id);
+                continue;
+            }
+            match self.visit(id) {
+                Flow::Continue => {
+                    stack.push((id, true));
+                    let children: Vec<NodeId> = self.doc.children(id).collect();
+                    stack.extend(children.into_iter().rev().map(|c| (c, false)));
+                }
+                Flow::SkipChildren => stack.push((id, true)),
+                Flow::SkipNode => {}
+            }
+        }
+        let main = self.starttag(Some(root), "main", "\n", false, Tag::default());
+        self.body_prefix.push(main);
+        self.body_suffix.insert(0, "</main>\n".to_owned());
+        let html_body: Vec<&String> = self
+            .body_prefix
+            .iter()
+            .skip(1)
+            .chain(&self.body_pre_docinfo)
+            .chain(&self.docinfo)
+            .chain(&self.body)
+            .chain(
+                self.body_suffix
+                    .iter()
+                    .take(self.body_suffix.len().saturating_sub(1)),
+            )
+            .collect();
+        Parts {
+            html_body: html_body.into_iter().map(String::as_str).collect(),
+            body: self.body.concat(),
+            html_title: self.html_title.concat(),
+            html_subtitle: self.html_subtitle.concat(),
+            title: self.title.concat(),
+            subtitle: self.subtitle.concat(),
+            docinfo: self.docinfo.concat(),
+            header: self.header.concat(),
+            footer: self.footer.concat(),
+            meta: self.meta.concat(),
+        }
+    }
+
+    // ---- tree access ----
+
+    fn node(&self, id: NodeId) -> Option<&'a Node> {
+        self.doc.get(id)
+    }
+
+    fn kind(&self, id: Option<NodeId>) -> Option<NodeKind> {
+        id.and_then(|id| self.doc.get(id)).map(Node::kind)
+    }
+
+    fn parent(&self, id: NodeId) -> Option<NodeId> {
+        self.node(id).and_then(Node::parent)
+    }
+
+    fn list(&self, id: NodeId, name: &str) -> &'a [String] {
+        match self.node(id).and_then(|n| n.attr(name)) {
+            Some(AttrValue::List(items)) => items,
+            _ => &[],
+        }
+    }
+
+    /// The node's classes, as docutils' translator left them.
+    fn node_classes(&self, id: NodeId) -> Vec<String> {
+        self.classes
+            .get(&id)
+            .cloned()
+            .unwrap_or_else(|| self.list(id, "classes").to_vec())
+    }
+
+    fn has_class(&self, id: Option<NodeId>, class: &str) -> bool {
+        id.is_some_and(|id| self.node_classes(id).iter().any(|c| c == class))
+    }
+
+    /// `str()` of an attribute's value, if it has one.
+    fn attr(&self, id: NodeId, name: &str) -> Option<String> {
+        Some(match self.node(id)?.attr(name)? {
+            AttrValue::Str(s) => s.clone(),
+            AttrValue::Int(n) => n.to_string(),
+            AttrValue::Bool(b) => if *b { "True" } else { "False" }.to_owned(),
+            AttrValue::List(items) => format!("{items:?}"),
+            _ => return None,
+        })
+    }
+
+    fn has_attr(&self, id: NodeId, name: &str) -> bool {
+        self.node(id).and_then(|n| n.attr(name)).is_some()
+    }
+
+    fn children(&self, id: NodeId) -> Vec<NodeId> {
+        self.doc.children(id).collect()
+    }
+
+    fn previous_sibling(&self, id: NodeId) -> Option<NodeId> {
+        let parent = self.parent(id)?;
+        let mut prev = None;
+        for child in self.doc.children(parent) {
+            if child == id {
+                return prev;
+            }
+            prev = Some(child);
+        }
+        None
+    }
+
+    fn next_sibling(&self, id: NodeId) -> Option<NodeId> {
+        self.node(id).and_then(Node::next_sibling)
+    }
+
+    /// docutils' `astext()`.
+    fn astext(&self, id: NodeId) -> String {
+        let Some(node) = self.node(id) else {
+            return String::new();
+        };
+        match node.kind() {
+            NodeKind::Text => node.text().unwrap_or_default().to_owned(),
+            NodeKind::Image => self.attr(id, "alt").unwrap_or_default(),
+            kind => {
+                let sep = if is_text_element(kind) { "" } else { "\n\n" };
+                let texts: Vec<String> = self.doc.children(id).map(|c| self.astext(c)).collect();
+                texts.join(sep)
+            }
+        }
+    }
+
+    // ---- output helpers ----
+
+    fn push(&mut self, s: impl Into<String>) {
+        self.body.push(s.into());
+    }
+
+    /// docutils' `attval`.
+    fn attval(&self, text: &str) -> String {
+        let cleaned: String = text
+            .chars()
+            .map(|c| {
+                if matches!(c, '\n' | '\r' | '\t' | '\u{b}' | '\u{c}') {
+                    ' '
+                } else {
+                    c
+                }
+            })
+            .collect();
+        let encoded = encode(&cleaned);
+        if self.in_mailto && self.opts.cloak_email_addresses {
+            encoded
+                .replace("%40", "&#37;&#52;&#48;")
+                .replace('.', "&#46;")
+        } else {
+            encoded
+        }
+    }
+
+    /// docutils' `starttag` (with `empty` for `emptytag`). `node` gives
+    /// the ids and classes; `None` stands for a new node without them.
+    fn starttag(
+        &self,
+        node: Option<NodeId>,
+        tagname: &str,
+        suffix: &str,
+        empty: bool,
+        tag: Tag,
+    ) -> String {
+        let mut suffix = suffix.to_owned();
+        let mut prefix = String::new();
+        let mut atts: Vec<(String, String)> = tag.atts;
+        let mut classes = tag.classes;
+        let mut languages = Vec::new();
+        let node_classes = node.map(|id| self.node_classes(id)).unwrap_or_default();
+        let extra: Vec<String> = tag.class.split_whitespace().map(str::to_owned).collect();
+        for class in node_classes.into_iter().chain(extra) {
+            if let Some(language) = class.strip_prefix("language-") {
+                languages.push(language.to_owned());
+            } else if !class.trim().is_empty() && !classes.contains(&class) {
+                classes.push(class);
+            }
+        }
+        if let Some(language) = languages.into_iter().next() {
+            atts.push(("lang".to_owned(), language));
+        }
+        let kind = self.kind(node);
+        if kind == Some(NodeKind::Table) {
+            classes.retain(|c| {
+                !matches!(
+                    c.as_str(),
+                    "colwidths-auto" | "colwidths-given" | "colwidths-grid"
+                )
+            });
+        }
+        if !classes.is_empty() {
+            atts.push(("class".to_owned(), classes.join(" ")));
+        }
+        let mut ids: Vec<String> = node
+            .map(|id| self.list(id, "ids").to_vec())
+            .unwrap_or_default();
+        if let Some(extra) = node.and_then(|id| self.extra_ids.get(&id)) {
+            ids.extend(extra.iter().cloned());
+        }
+        ids.extend(tag.ids);
+        if let Some((first, rest)) = ids.split_first() {
+            atts.push(("id".to_owned(), first.clone()));
+            let before = empty
+                || matches!(
+                    kind,
+                    Some(
+                        NodeKind::BulletList
+                            | NodeKind::DefinitionList
+                            | NodeKind::EnumeratedList
+                            | NodeKind::FieldList
+                            | NodeKind::OptionList
+                            | NodeKind::Docinfo
+                            | NodeKind::Table
+                    )
+                );
+            for id in rest {
+                let span = format!("<span id=\"{id}\"></span>");
+                if before {
+                    prefix.push_str(&span);
+                } else {
+                    suffix.push_str(&span);
+                }
+            }
+        }
+        atts.sort_by(|a, b| a.0.cmp(&b.0));
+        let mut out = prefix;
+        out.push('<');
+        out.push_str(tagname);
+        for (name, value) in &atts {
+            out.push(' ');
+            out.push_str(name);
+            out.push_str("=\"");
+            out.push_str(&self.attval(value));
+            out.push('"');
+        }
+        if empty {
+            out.push_str(" /");
+        }
+        out.push('>');
+        out.push_str(&suffix);
+        out
+    }
+
+    fn start(&self, id: NodeId, tagname: &str, suffix: &str, tag: Tag) -> String {
+        self.starttag(Some(id), tagname, suffix, false, tag)
+    }
+
+    fn label(&self, key: &str) -> String {
+        self.doc.label(key).unwrap_or(key).to_owned()
+    }
+
+    // ---- compact lists ----
+
+    /// docutils' `is_compactable`.
+    fn is_compactable(&self, id: NodeId) -> bool {
+        if self.has_class(Some(id), "compact") {
+            return true;
+        }
+        if self.has_class(Some(id), "open") {
+            return false;
+        }
+        let kind = self.kind(Some(id));
+        if matches!(kind, Some(NodeKind::FieldList | NodeKind::DefinitionList))
+            && !self.opts.compact_field_lists
+        {
+            return false;
+        }
+        if matches!(kind, Some(NodeKind::EnumeratedList | NodeKind::BulletList))
+            && !self.opts.compact_lists
+        {
+            return false;
+        }
+        if self.has_class(self.parent(id), "contents") {
+            return true;
+        }
+        self.is_simple_list(id)
+    }
+
+    /// docutils' `SimpleListChecker`: whether the list's items contain
+    /// nothing but a paragraph, a simple list, or a paragraph and a
+    /// simple list.
+    fn is_simple_list(&self, id: NodeId) -> bool {
+        use NodeKind as K;
+        let mut stack = vec![id];
+        while let Some(node) = stack.pop() {
+            let Some(kind) = self.kind(Some(node)) else {
+                continue;
+            };
+            let descend = match kind {
+                K::Text
+                | K::Paragraph
+                | K::Author
+                | K::Copyright
+                | K::Date
+                | K::Organization
+                | K::Status
+                | K::Term
+                | K::FieldName
+                | K::Comment
+                | K::SubstitutionDefinition
+                | K::Target
+                | K::Pending => false,
+                K::BulletList
+                | K::EnumeratedList
+                | K::Docinfo
+                | K::Contact
+                | K::DefinitionList
+                | K::DefinitionListItem
+                | K::Classifier
+                | K::FieldList
+                | K::Field => true,
+                K::ListItem
+                | K::Authors
+                | K::Address
+                | K::Version
+                | K::Definition
+                | K::FieldBody => {
+                    let mut children: Vec<NodeId> = self
+                        .children(node)
+                        .into_iter()
+                        .filter(|&c| !self.kind(Some(c)).is_some_and(is_invisible))
+                        .collect();
+                    let first_paragraph =
+                        self.kind(children.first().copied()) == Some(K::Paragraph);
+                    let last_list = matches!(
+                        self.kind(children.last().copied()),
+                        Some(K::BulletList | K::EnumeratedList | K::FieldList)
+                    );
+                    if first_paragraph && last_list {
+                        children.pop();
+                    }
+                    if children.len() > 1 {
+                        return false;
+                    }
+                    true
+                }
+                _ => return false,
+            };
+            if descend {
+                let children = self.children(node);
+                stack.extend(children.into_iter().rev());
+            }
+        }
+        true
+    }
+
+    // ---- docinfo ----
+
+    /// docutils' `visit_docinfo_item`.
+    fn docinfo_item(&mut self, id: NodeId, name: &str, meta: bool) {
+        if meta {
+            let content = self.attval(&self.astext(id));
+            self.meta
+                .push(format!("<meta name=\"{name}\" content=\"{content}\" />\n"));
+        }
+        let label = self.label(name);
+        self.push(format!(
+            "<dt class=\"{name}\">{label}<span class=\"colon\">:</span></dt>\n"
+        ));
+        let tag = self.start(id, "dd", "", Tag::class(name));
+        self.push(tag);
+    }
+
+    // ---- visitor ----
+
+    #[allow(clippy::too_many_lines)]
+    fn visit(&mut self, id: NodeId) -> Flow {
+        use NodeKind as K;
+        let Some(kind) = self.kind(Some(id)) else {
+            return Flow::SkipNode;
+        };
+        let parent = self.parent(id);
+        let parent_kind = self.kind(parent);
+        if let Some(name) = specific_admonition(kind) {
+            // As after docutils' `Admonitions` transform: a generic
+            // admonition with the name as class and the label as title.
+            let mut classes = self.node_classes(id);
+            classes.push(name.to_owned());
+            self.classes.insert(id, classes);
+            let tag = self.start(id, "aside", "\n", Tag::classes(&["admonition"]));
+            let label = encode(&self.label(name));
+            self.push(tag);
+            self.push(format!("<p class=\"admonition-title\">{label}</p>\n"));
+            return Flow::Continue;
+        }
+        match kind {
+            K::Text => {
+                let mut encoded = encode(self.node(id).and_then(Node::text).unwrap_or_default());
+                if self.in_mailto && self.opts.cloak_email_addresses {
+                    encoded = encoded
+                        .replace("&#64;", "<span>&#64;</span>")
+                        .replace('.', "<span>&#46;</span>");
+                }
+                self.push(encoded);
+            }
+            K::Abbreviation | K::Acronym => {
+                let tag = self.start(id, "abbr", "", Tag::default());
+                self.push(tag);
+            }
+            K::Address => {
+                self.docinfo_item(id, "address", false);
+                let tag = self.start(id, "pre", "", Tag::class("address"));
+                self.push(tag);
+            }
+            K::Admonition => {
+                let tag = self.start(id, "aside", "\n", Tag::classes(&["admonition"]));
+                self.push(tag);
+            }
+            K::Attribution => {
+                let (prefix, suffix) = match self.opts.attribution {
+                    Attribution::Dash => ("\u{2014}", ""),
+                    Attribution::Parentheses => ("(", ")"),
+                    Attribution::None => ("", ""),
+                };
+                self.context.push(Ctx::Text(suffix.to_owned()));
+                let tag = self.start(id, "p", prefix, Tag::class("attribution"));
+                self.push(tag);
+            }
+            K::Author => {
+                if parent_kind != Some(K::Authors) {
+                    self.docinfo_item(id, "author", true);
+                }
+                self.push("<p>");
+            }
+            K::Authors => {
+                self.docinfo_item(id, "authors", false);
+                for author in self.children(id) {
+                    let content = self.attval(&self.astext(author));
+                    self.meta
+                        .push(format!("<meta name=\"author\" content=\"{content}\" />\n"));
+                }
+            }
+            K::BlockQuote => {
+                let tag = self.start(id, "blockquote", "\n", Tag::default());
+                self.push(tag);
+            }
+            K::BulletList => {
+                let old = self.compact_simple;
+                self.context.push(Ctx::Compact(old));
+                self.compact_simple = self.is_compactable(id);
+                let class = if self.compact_simple && !old {
+                    "simple"
+                } else {
+                    ""
+                };
+                let tag = self.start(id, "ul", "\n", Tag::class(class));
+                self.push(tag);
+            }
+            K::Caption => {
+                if parent_kind == Some(K::Figure) {
+                    let tag = self.start(id, "figcaption", "\n", Tag::default());
+                    self.push(tag);
+                }
+                self.push("<p>");
+            }
+            K::Citation => {
+                if self.kind(self.previous_sibling(id)) != Some(K::Citation) {
+                    self.push("<div role=\"list\" class=\"citation-list\">\n");
+                }
+                let tag = self.start(
+                    id,
+                    "div",
+                    "\n",
+                    Tag::classes(&["citation"]).att("role", "doc-biblioentry"),
+                );
+                self.push(tag);
+            }
+            K::CitationReference => {
+                let href = format!("#{}", self.attr(id, "refid").unwrap_or_default());
+                let tag = Tag::classes(&["citation-reference"])
+                    .att("href", href)
+                    .att("role", "doc-biblioref");
+                let tag = self.start(id, "a", "[", tag);
+                self.push(tag);
+            }
+            K::Classifier => {
+                let tag = self.start(id, "span", "", Tag::class("classifier"));
+                self.push(tag);
+            }
+            K::Colspec => {
+                self.colspecs.push(id);
+                let stub = self
+                    .node(id)
+                    .and_then(|n| n.attr("stub"))
+                    .is_some_and(|v| match v {
+                        AttrValue::Int(n) => *n != 0,
+                        AttrValue::Bool(b) => *b,
+                        AttrValue::Str(s) => !s.is_empty(),
+                        _ => false,
+                    });
+                if let Some(tgroup) = parent {
+                    self.stubs.entry(tgroup).or_default().push(stub);
+                }
+            }
+            K::Comment => {
+                let text = self.astext(id);
+                let mut escaped = String::with_capacity(text.len());
+                let mut chars = text.chars().peekable();
+                while let Some(c) = chars.next() {
+                    escaped.push(c);
+                    if c == '-' && chars.peek() == Some(&'-') {
+                        escaped.push(' ');
+                    }
+                }
+                self.push(format!("<!-- {escaped} -->\n"));
+                return Flow::SkipNode;
+            }
+            K::Compound => {
+                let tag = self.start(id, "div", "\n", Tag::class("compound"));
+                self.push(tag);
+            }
+            K::Container => {
+                let mut classes = self.node_classes(id);
+                let tags: Vec<String> = classes
+                    .iter()
+                    .filter(|c| *c == "ins" || *c == "del")
+                    .cloned()
+                    .collect();
+                let tagname = if let [tagname] = tags.as_slice() {
+                    if let Some(i) = classes.iter().position(|c| c == tagname) {
+                        classes.remove(i);
+                    }
+                    self.classes.insert(id, classes);
+                    tagname.clone()
+                } else {
+                    "div".to_owned()
+                };
+                let tag = self.start(id, &tagname, "\n", Tag::class("docutils container"));
+                self.push(tag);
+                self.tagnames.insert(id, tagname);
+            }
+            K::Contact => self.docinfo_item(id, "contact", false),
+            K::Copyright | K::Date => {
+                let (name, meta) = if kind == K::Copyright {
+                    ("copyright", "dcterms.rights")
+                } else {
+                    ("date", "dcterms.date")
+                };
+                self.docinfo_item(id, name, false);
+                let content = self.attval(&self.astext(id));
+                self.meta
+                    .push(format!("<meta name=\"{meta}\" content=\"{content}\" />\n"));
+            }
+            K::Definition => {
+                if !self.has_class(parent.and_then(|p| self.parent(p)), "details") {
+                    let tag = self.start(id, "dd", "", Tag::default());
+                    self.push(tag);
+                }
+            }
+            K::DefinitionList => {
+                let tag = if self.has_class(Some(id), "details") {
+                    self.start(id, "div", "\n", Tag::default())
+                } else {
+                    let classes: &[&str] = if self.is_compactable(id) {
+                        &["simple"]
+                    } else {
+                        &[]
+                    };
+                    self.start(id, "dl", "\n", Tag::classes(classes))
+                };
+                self.push(tag);
+            }
+            K::DefinitionListItem => {
+                if self.has_class(parent, "details") {
+                    let mut tag = Tag::default();
+                    if self.has_class(parent, "open") {
+                        tag = tag.att("open", "open");
+                    }
+                    let tag = self.start(id, "details", "\n", tag);
+                    self.push(tag);
+                }
+            }
+            K::Description => {
+                let tag = self.start(id, "dd", "", Tag::default());
+                self.push(tag);
+            }
+            K::Docinfo => {
+                self.context.push(Ctx::Index(self.body.len()));
+                let mut classes = vec!["docinfo"];
+                if self.is_compactable(id) {
+                    classes.push("simple");
+                }
+                let tag = self.start(id, "dl", "\n", Tag::classes(&classes));
+                self.push(tag);
+            }
+            K::DoctestBlock => {
+                let tag = self.start(id, "pre", "", Tag::classes(&["code", "python", "doctest"]));
+                self.push(tag);
+            }
+            K::Emphasis => {
+                let tag = self.start(id, "em", "", Tag::default());
+                self.push(tag);
+            }
+            K::Entry => {
+                let row = parent;
+                let section = row.and_then(|r| self.parent(r));
+                let tgroup = section.and_then(|s| self.parent(s));
+                let mut classes = Vec::new();
+                if self.kind(section) == Some(K::Thead) {
+                    classes.push("head");
+                }
+                let column = row.and_then(|r| self.columns.get(&r).copied()).unwrap_or(0);
+                let stub = tgroup
+                    .and_then(|t| self.stubs.get(&t))
+                    .and_then(|s| s.get(column).copied())
+                    .unwrap_or(false);
+                if stub {
+                    classes.push("stub");
+                }
+                let tagname = if classes.is_empty() { "td" } else { "th" };
+                let mut tag = Tag::classes(&classes);
+                let mut next_column = column + 1;
+                if let Some(rows) = self.int(id, "morerows") {
+                    tag = tag.att("rowspan", (rows + 1).to_string());
+                }
+                if let Some(cols) = self.int(id, "morecols") {
+                    tag = tag.att("colspan", (cols + 1).to_string());
+                    next_column += usize::try_from(cols).unwrap_or(0);
+                }
+                if let Some(row) = row {
+                    self.columns.insert(row, next_column);
+                }
+                let tag = self.start(id, tagname, "", tag);
+                self.push(tag);
+                self.context.push(Ctx::Text(format!("</{tagname}>\n")));
+            }
+            K::EnumeratedList => {
+                let mut tag = Tag::default();
+                if let Some(enumtype) = self.attr(id, "enumtype") {
+                    tag.classes.push(enumtype);
+                }
+                if self.is_compactable(id) {
+                    tag.classes.push("simple".to_owned());
+                }
+                if let Some(start) = self.attr(id, "start") {
+                    tag = tag.att("start", start);
+                }
+                let tag = self.start(id, "ol", "\n", tag);
+                self.push(tag);
+            }
+            K::FieldList => {
+                let mut classes = self.node_classes(id);
+                let mut tag = Tag::default();
+                if let Some(i) = classes.iter().position(|c| c.starts_with("field-indent-")) {
+                    let value = classes
+                        .get(i)
+                        .and_then(|c| c.strip_prefix("field-indent-"))
+                        .unwrap_or_default();
+                    if let Some(indent) = length_or_percentage_or_unitless(value, "px") {
+                        tag = tag.att("style", format!("--field-indent: {indent};"));
+                        classes.remove(i);
+                    }
+                }
+                classes.push("field-list".to_owned());
+                self.classes.insert(id, classes);
+                if self.is_compactable(id)
+                    && let Some(classes) = self.classes.get_mut(&id)
+                {
+                    classes.push("simple".to_owned());
+                }
+                let tag = self.start(id, "dl", "\n", tag);
+                self.push(tag);
+            }
+            K::Field => {
+                let ids = self.list(id, "ids").to_vec();
+                for child in self.children(id) {
+                    if self.kind(Some(child)) == Some(K::FieldName) {
+                        self.extra_ids
+                            .entry(child)
+                            .or_default()
+                            .extend(ids.iter().cloned());
+                    }
+                }
+            }
+            K::FieldName | K::FieldBody => {
+                // docutils passes the field's classes, which `starttag`
+                // extends with the element's own.
+                let mut field_classes = parent.map(|p| self.node_classes(p)).unwrap_or_default();
+                for class in self.node_classes(id) {
+                    if class.starts_with("language-")
+                        || class.trim().is_empty()
+                        || field_classes.contains(&class)
+                    {
+                        continue;
+                    }
+                    field_classes.push(class);
+                }
+                let tag = Tag {
+                    classes: field_classes.clone(),
+                    ..Tag::default()
+                };
+                let tagname = if kind == K::FieldName { "dt" } else { "dd" };
+                let tag = self.start(id, tagname, "", tag);
+                if let Some(p) = parent {
+                    self.classes.insert(p, field_classes);
+                }
+                self.push(tag);
+                if kind == K::FieldBody && self.doc.children(id).next().is_none() {
+                    self.push("<p></p>");
+                }
+            }
+            K::Figure => {
+                let mut tag = Tag::default();
+                if let Some(width) = self.attr(id, "width") {
+                    tag = tag.att("style", format!("width: {width}"));
+                }
+                if let Some(align) = self.attr(id, "align").filter(|a| !a.is_empty()) {
+                    tag.class = format!("align-{align}");
+                }
+                let tag = self.start(id, "figure", "\n", tag);
+                self.push(tag);
+            }
+            K::Footer | K::Header => self.context.push(Ctx::Index(self.body.len())),
+            K::Footnote => {
+                let style = self.opts.footnote_references.name();
+                if self.kind(self.previous_sibling(id)) != Some(K::Footnote) {
+                    self.push(format!("<aside class=\"footnote-list {style}\">\n"));
+                }
+                let tag = Tag::classes(&["footnote", style]).att("role", "doc-footnote");
+                let tag = self.start(id, "aside", "\n", tag);
+                self.push(tag);
+            }
+            K::FootnoteReference => {
+                let href = format!("#{}", self.attr(id, "refid").unwrap_or_default());
+                let style = self.opts.footnote_references.name();
+                let tag = Tag::classes(&[style])
+                    .att("role", "doc-noteref")
+                    .att("href", href);
+                let tag = self.start(id, "a", "", tag);
+                self.push(tag);
+                self.push("<span class=\"fn-bracket\">[</span>");
+            }
+            K::Generated => {
+                if self.has_class(Some(id), "sectnum") {
+                    let text = self.astext(id);
+                    let sectnum = encode(text.trim_end_matches('\u{a0}'));
+                    self.push(format!("<span class=\"sectnum\">{sectnum} </span>"));
+                    return Flow::SkipNode;
+                }
+            }
+            K::Image => self.visit_image(id, parent),
+            K::Inline => self.visit_inline(id, parent),
+            K::Label => {
+                self.push("<span class=\"label\">");
+                self.push("<span class=\"fn-bracket\">[</span>");
+                let backrefs = self.backrefs(parent);
+                if let [backref] = backrefs.as_slice() {
+                    self.push(format!("<a role=\"doc-backlink\" href=\"#{backref}\">"));
+                }
+            }
+            K::Legend => {
+                if self.kind(self.previous_sibling(id)) != Some(K::Caption) {
+                    self.push("<figcaption>\n");
+                }
+                let tag = self.start(id, "div", "\n", Tag::class("legend"));
+                self.push(tag);
+            }
+            K::Line => {
+                let tag = self.start(id, "div", "", Tag::class("line"));
+                self.push(tag);
+                if self.doc.children(id).next().is_none() {
+                    self.push("<br />");
+                }
+            }
+            K::LineBlock => {
+                let tag = self.start(id, "div", "\n", Tag::class("line-block"));
+                self.push(tag);
+            }
+            K::ListItem => {
+                let tag = self.start(id, "li", "", Tag::default());
+                self.push(tag);
+            }
+            K::Literal => return self.visit_literal(id, parent_kind),
+            K::LiteralBlock => {
+                let tag = self.start(id, "pre", "", Tag::class("literal-block"));
+                self.push(tag);
+                if self.has_class(Some(id), "code") {
+                    self.push("<code>");
+                }
+            }
+            K::Math | K::MathBlock => {
+                let block = kind == K::MathBlock;
+                let code = encode(&self.astext(id));
+                let MathOutput::Latex = self.opts.math_output;
+                let (tagname, suffix) = if block { ("pre", "\n") } else { ("tt", "") };
+                let tag = self.start(id, tagname, suffix, Tag::classes(&["math"]));
+                self.push(tag);
+                self.push(code);
+                self.push(suffix);
+                self.push(format!("</{tagname}>{suffix}"));
+                return Flow::SkipChildren;
+            }
+            K::Meta => {
+                let mut atts: Vec<(String, String)> = Vec::new();
+                if let Some(node) = self.node(id) {
+                    for attr in node.attrs() {
+                        if matches!(
+                            attr.name.as_str(),
+                            "ids" | "classes" | "names" | "dupnames" | "backrefs"
+                        ) {
+                            continue;
+                        }
+                        if let Some(value) = self.attr(id, &attr.name) {
+                            atts.push((attr.name.clone(), value));
+                        }
+                    }
+                }
+                if let Some(lang) = self.attr(id, "lang") {
+                    atts.push(("xml:lang".to_owned(), lang));
+                }
+                let tag = Tag {
+                    atts,
+                    ..Tag::default()
+                };
+                let tag = self.starttag(Some(id), "meta", "\n", true, tag);
+                self.meta.push(tag);
+            }
+            K::Option => {
+                let tag = self.start(id, "span", "", Tag::class("option"));
+                self.push(tag);
+            }
+            K::OptionArgument => {
+                let delimiter = self.attr(id, "delimiter").unwrap_or_else(|| " ".to_owned());
+                self.push(delimiter);
+                let tag = self.start(id, "var", "", Tag::default());
+                self.push(tag);
+            }
+            K::OptionGroup => {
+                let tag = self.start(id, "dt", "", Tag::default());
+                self.push(tag);
+                self.push("<kbd>");
+            }
+            K::OptionList => {
+                let tag = self.start(id, "dl", "\n", Tag::class("option-list"));
+                self.push(tag);
+            }
+            K::Organization => self.docinfo_item(id, "organization", false),
+            K::Revision => self.docinfo_item(id, "revision", false),
+            K::Status => self.docinfo_item(id, "status", false),
+            K::Version => self.docinfo_item(id, "version", false),
+            K::Paragraph => {
+                let tag = self.start(id, "p", "", Tag::default());
+                self.push(tag);
+            }
+            K::Problematic => {
+                if let Some(refid) = self.attr(id, "refid") {
+                    self.push(format!("<a href=\"#{refid}\">"));
+                    self.context.push(Ctx::Text("</a>".to_owned()));
+                } else {
+                    self.context.push(Ctx::Text(String::new()));
+                }
+                let tag = self.start(id, "span", "", Tag::class("problematic"));
+                self.push(tag);
+            }
+            K::Raw => {
+                let format = self.attr(id, "format").unwrap_or_default();
+                if format.split_whitespace().any(|f| f == "html") {
+                    let tagname = if parent_kind.is_some_and(is_text_element) {
+                        "span"
+                    } else {
+                        "div"
+                    };
+                    let classes = !self.node_classes(id).is_empty();
+                    if classes {
+                        let tag = self.start(id, tagname, "", Tag::default());
+                        self.push(tag);
+                    }
+                    let text = self.astext(id);
+                    self.push(text);
+                    if classes {
+                        self.push(format!("</{tagname}>"));
+                    }
+                }
+                return Flow::SkipNode;
+            }
+            K::Reference => {
+                let mut tag = Tag::classes(&["reference"]);
+                if let Some(mut uri) = self.attr(id, "refuri") {
+                    if self.opts.cloak_email_addresses && uri.starts_with("mailto:") {
+                        uri = uri.replace('@', "%40");
+                        self.in_mailto = true;
+                    }
+                    tag = tag.att("href", uri);
+                    tag.classes.push("external".to_owned());
+                } else {
+                    let href = format!("#{}", self.attr(id, "refid").unwrap_or_default());
+                    tag = tag.att("href", href);
+                    tag.classes.push("internal".to_owned());
+                }
+                let children = self.children(id);
+                if let [only] = children.as_slice()
+                    && self.kind(Some(*only)) == Some(K::Image)
+                {
+                    tag.classes.push("image-reference".to_owned());
+                }
+                let suffix = if parent_kind.is_some_and(is_text_element) {
+                    ""
+                } else {
+                    "\n"
+                };
+                let tag = self.start(id, "a", suffix, tag);
+                self.push(tag);
+            }
+            K::Row => {
+                let tag = self.start(id, "tr", "", Tag::default());
+                self.push(tag);
+                self.columns.insert(id, 0);
+            }
+            K::Rubric => {
+                let tag = self.start(id, "p", "", Tag::class("rubric"));
+                self.push(tag);
+            }
+            K::Section => {
+                self.section_level += 1;
+                let tag = self.start(id, "section", "\n", Tag::default());
+                self.push(tag);
+            }
+            K::Sidebar => {
+                let tag = self.start(id, "aside", "\n", Tag::class("sidebar"));
+                self.push(tag);
+            }
+            K::Strong => {
+                let tag = self.start(id, "strong", "", Tag::default());
+                self.push(tag);
+            }
+            K::Subscript => {
+                let tag = self.start(id, "sub", "", Tag::default());
+                self.push(tag);
+            }
+            K::Superscript => {
+                let tag = self.start(id, "sup", "", Tag::default());
+                self.push(tag);
+            }
+            K::SubstitutionDefinition | K::Pending => return Flow::SkipNode,
+            K::Subtitle => {
+                let class = match parent_kind {
+                    Some(K::Sidebar) => "sidebar-subtitle",
+                    Some(K::Document) => {
+                        self.in_document_title = self.body.len() + 1;
+                        "subtitle"
+                    }
+                    _ => "section-subtitle",
+                };
+                let tag = self.start(id, "p", "", Tag::classes(&[class]));
+                self.push(tag);
+            }
+            K::SystemMessage => self.visit_system_message(id),
+            K::Table => {
+                let classes = self
+                    .opts
+                    .table_style
+                    .iter()
+                    .flat_map(|s| {
+                        s.replace(',', " ")
+                            .split_whitespace()
+                            .map(str::to_owned)
+                            .collect::<Vec<_>>()
+                    })
+                    .collect();
+                let mut tag = Tag {
+                    classes,
+                    ..Tag::default()
+                };
+                if let Some(align) = self.attr(id, "align") {
+                    tag.classes.push(format!("align-{align}"));
+                }
+                if let Some(mut width) = self.attr(id, "width") {
+                    if width
+                        .chars()
+                        .last()
+                        .is_some_and(|c| c.is_ascii_digit() || c == '.')
+                    {
+                        width.push_str("px");
+                    }
+                    tag = tag.att("style", format!("width: {width};"));
+                }
+                let tag = self.start(id, "table", "\n", tag);
+                self.push(tag);
+            }
+            K::Target => {
+                if ["refuri", "refid", "refname"]
+                    .iter()
+                    .all(|a| !self.has_attr(id, a))
+                {
+                    let tag = self.start(id, "span", "", Tag::class("target"));
+                    self.push(tag);
+                    self.context.push(Ctx::Text("</span>".to_owned()));
+                } else {
+                    self.context.push(Ctx::Text(String::new()));
+                }
+            }
+            K::Tbody | K::Thead => {
+                let tagname = if kind == K::Tbody { "tbody" } else { "thead" };
+                let tag = self.start(id, tagname, "\n", Tag::default());
+                self.push(tag);
+            }
+            K::Term => {
+                let dli = parent;
+                let tag = if self.has_class(dli.and_then(|d| self.parent(d)), "details") {
+                    self.start(id, "summary", "", Tag::default())
+                } else {
+                    let tag = Tag {
+                        classes: dli.map(|d| self.node_classes(d)).unwrap_or_default(),
+                        ids: dli
+                            .map(|d| self.list(d, "ids").to_vec())
+                            .unwrap_or_default(),
+                        ..Tag::default()
+                    };
+                    self.start(id, "dt", "", tag)
+                };
+                self.push(tag);
+            }
+            K::Tgroup => {
+                self.colspecs.clear();
+                self.stubs.insert(id, Vec::new());
+            }
+            K::Title => self.visit_title(id, parent, parent_kind),
+            K::TitleReference => {
+                let tag = self.start(id, "cite", "", Tag::default());
+                self.push(tag);
+            }
+            K::Topic => {
+                let mut tag = Tag::classes(&["topic"]);
+                let tagname = if self.has_class(Some(id), "contents") {
+                    tag.classes.clear();
+                    if parent_kind == Some(K::Document) {
+                        tag = tag.att("role", "doc-toc");
+                        if let Some(first) = self.body_prefix.first_mut() {
+                            "</head>\n<body class=\"with-toc\">\n".clone_into(first);
+                        }
+                    }
+                    "nav"
+                } else if self.has_class(Some(id), "abstract") {
+                    tag = tag.att("role", "doc-abstract");
+                    "div"
+                } else if self.has_class(Some(id), "dedication") {
+                    tag = tag.att("role", "doc-dedication");
+                    "div"
+                } else {
+                    "aside"
+                };
+                let tag = self.start(id, tagname, "\n", tag);
+                self.push(tag);
+                self.tagnames.insert(id, tagname.to_owned());
+            }
+            K::Transition => {
+                let tag = self.starttag(Some(id), "hr", "\n", true, Tag::class("docutils"));
+                self.push(tag);
+            }
+            // Elements without markup of their own (the document, its
+            // decoration, option list items and strings, generic nodes)
+            // show their content, as do substitution references, which are
+            // gone after the transforms.
+            _ => {}
+        }
+        Flow::Continue
+    }
+
+    fn int(&self, id: NodeId, name: &str) -> Option<i64> {
+        match self.node(id)?.attr(name)? {
+            AttrValue::Int(n) => Some(*n),
+            AttrValue::Str(s) => s.parse().ok(),
+            _ => None,
+        }
+    }
+
+    /// The backrefs of a footnote or citation, if backlinks are on.
+    fn backrefs(&self, id: Option<NodeId>) -> Vec<String> {
+        if !self.opts.footnote_backlinks {
+            return Vec::new();
+        }
+        id.map(|id| self.list(id, "backrefs").to_vec())
+            .unwrap_or_default()
+    }
+
+    fn visit_image(&mut self, id: NodeId, parent: Option<NodeId>) {
+        let uri = self.attr(id, "uri").unwrap_or_default();
+        let alt = self.attr(id, "alt").unwrap_or_else(|| uri.clone());
+        let mime = mime_type(&uri);
+        let mut tag = Tag::default();
+        let mut declarations = Vec::new();
+        let scale = self.int(id, "scale").map_or(1.0, |s| {
+            f64::from(i32::try_from(s).unwrap_or(i32::MAX)) / 100.0
+        });
+        for dimension in ["width", "height"] {
+            let Some(measure) = self.attr(id, dimension) else {
+                continue;
+            };
+            let Some((value, unit)) = parse_measure(&measure) else {
+                continue;
+            };
+            let value = value * scale;
+            if unit.is_empty() {
+                tag = tag.att(dimension, format!("{}", py_round(value)));
+            } else {
+                declarations.push(format!("{dimension}: {}{unit};", format_g(value)));
+            }
+        }
+        if !declarations.is_empty() {
+            tag = tag.att("style", declarations.join(" "));
+        }
+        if let Some(align) = self.attr(id, "align") {
+            tag.classes.push(format!("align-{align}"));
+        }
+        let video = mime.is_some_and(|m| m.starts_with("video/"));
+        let loading = if video {
+            "link".to_owned()
+        } else if self.opts.lazy_images {
+            "lazy".to_owned()
+        } else {
+            "link".to_owned()
+        };
+        let loading = self.attr(id, "loading").unwrap_or(loading);
+        if loading == "lazy" {
+            tag = tag.att("loading", "lazy");
+        }
+        let parent_kind = self.kind(parent);
+        let grandparent_kind = self.kind(parent.and_then(|p| self.parent(p)));
+        let block = !parent_kind.is_some_and(is_text_element)
+            || (parent_kind == Some(NodeKind::Reference)
+                && !grandparent_kind.is_some_and(is_text_element));
+        let suffix = if block { "\n" } else { "" };
+        let element = if video {
+            tag = tag.att("title", alt.clone());
+            let mut classes = self.node_classes(id);
+            if let Some(i) = classes.iter().position(|c| c == "controls") {
+                classes.remove(i);
+                self.classes.insert(id, classes);
+                tag = tag.att("controls", "controls");
+            }
+            let start = self.start(id, "video", suffix, tag.att("src", uri.clone()));
+            format!("{start}<a href=\"{uri}\">{alt}</a>{suffix}</video>{suffix}")
+        } else {
+            let tag = tag.att("alt", alt).att("src", uri);
+            self.starttag(Some(id), "img", suffix, true, tag)
+        };
+        self.push(element);
+    }
+
+    fn visit_inline(&mut self, id: NodeId, parent: Option<NodeId>) {
+        let mut classes = self.node_classes(id);
+        let parent_kind = self.kind(parent);
+        let in_code = (parent_kind == Some(NodeKind::LiteralBlock)
+            && self.has_class(parent, "code"))
+            || (parent_kind == Some(NodeKind::Literal)
+                && parent
+                    .and_then(|p| self.tagnames.get(&p))
+                    .is_some_and(|t| t == "code"));
+        let mut tagname = "span".to_owned();
+        if in_code {
+            if classes == ["ln"] {
+                // Line numbers are not part of the code.
+                if self.body.last().is_some_and(|l| l == "<code>") {
+                    self.body.pop();
+                } else {
+                    self.push("</code>");
+                }
+                "small".clone_into(&mut tagname);
+            }
+        } else if let Some(i) = classes
+            .iter()
+            .position(|c| INLINE_TAGS.contains(&c.as_str()))
+        {
+            tagname = classes.remove(i);
+            self.classes.insert(id, classes);
+        }
+        let tag = self.start(id, &tagname, "", Tag::default());
+        self.push(tag);
+        self.tagnames.insert(id, tagname);
+    }
+
+    fn visit_literal(&mut self, id: NodeId, parent_kind: Option<NodeKind>) -> Flow {
+        let mut classes = self.node_classes(id);
+        let mut tagname = "span".to_owned();
+        if let Some(i) = classes
+            .iter()
+            .position(|c| INLINE_TAGS.contains(&c.as_str()))
+        {
+            tagname = classes.remove(i);
+            self.classes.insert(id, classes);
+        }
+        if tagname == "code" {
+            let tag = self.start(id, "code", "", Tag::default());
+            self.push(tag);
+            self.tagnames.insert(id, tagname);
+            return Flow::Continue;
+        }
+        let tag = self.start(id, &tagname, "", Tag::class("docutils literal"));
+        self.push(tag);
+        let mut text = self.astext(id);
+        if parent_kind != Some(NodeKind::LiteralBlock) {
+            text = text.replace('\n', " ");
+        }
+        // `words_and_spaces`: runs of non-space characters, runs of spaces,
+        // and newlines.
+        let chars: Vec<char> = text.chars().collect();
+        let mut i = 0;
+        while let Some(&c) = chars.get(i) {
+            let len = if c == '\n' {
+                1
+            } else if c == ' ' {
+                chars.iter().skip(i).take_while(|&&c| c == ' ').count()
+            } else {
+                chars
+                    .iter()
+                    .skip(i)
+                    .take_while(|&&c| c != ' ' && c != '\n')
+                    .count()
+            };
+            let token = chars.get(i..i + len).unwrap_or_default();
+            let word: String = token.iter().collect();
+            if !word.trim().is_empty() && has_wrap_point(token) {
+                self.push(format!("<span class=\"pre\">{}</span>", encode(&word)));
+            } else {
+                self.push(encode(&word));
+            }
+            i += len;
+        }
+        self.push(format!("</{tagname}>"));
+        Flow::SkipNode
+    }
+
+    fn visit_system_message(&mut self, id: NodeId) {
+        let tag = self.start(id, "aside", "\n", Tag::class("system-message"));
+        self.push(tag);
+        self.push("<p class=\"system-message-title\">");
+        let backrefs = self.list(id, "backrefs");
+        let backref_text = match backrefs {
+            [] => String::new(),
+            [one] => format!("; <em><a href=\"#{one}\">backlink</a></em>"),
+            many => {
+                let links: Vec<String> = many
+                    .iter()
+                    .enumerate()
+                    .map(|(i, b)| format!("<a href=\"#{b}\">{}</a>", i + 1))
+                    .collect();
+                format!("; <em>backlinks: {}</em>", links.join(", "))
+            }
+        };
+        let line = self
+            .attr(id, "line")
+            .map(|l| format!(", line {l}"))
+            .unwrap_or_default();
+        let kind = self.attr(id, "type").unwrap_or_default();
+        let level = self.attr(id, "level").unwrap_or_default();
+        let source = encode(&self.attr(id, "source").unwrap_or_default());
+        self.push(format!(
+            "System Message: {kind}/{level} (<span class=\"docutils literal\">{source}</span>{line}){backref_text}</p>\n"
+        ));
+    }
+
+    fn visit_title(&mut self, id: NodeId, parent: Option<NodeId>, parent_kind: Option<NodeKind>) {
+        let mut close = "</p>\n".to_owned();
+        match parent_kind {
+            Some(NodeKind::Topic) => {
+                let tag = self.start(id, "p", "", Tag::class("topic-title"));
+                self.push(tag);
+                if self.opts.toc_backlinks && self.has_class(parent, "contents") {
+                    self.push("<a class=\"reference internal\" href=\"#top\">");
+                    "</a></p>\n".clone_into(&mut close);
+                }
+            }
+            Some(NodeKind::Sidebar) => {
+                let tag = self.start(id, "p", "", Tag::class("sidebar-title"));
+                self.push(tag);
+            }
+            Some(NodeKind::Admonition) => {
+                let tag = self.start(id, "p", "", Tag::class("admonition-title"));
+                self.push(tag);
+            }
+            Some(NodeKind::Table) => {
+                let tag = self.start(id, "caption", "", Tag::default());
+                self.push(tag);
+                "</caption>\n".clone_into(&mut close);
+            }
+            Some(NodeKind::Document) => {
+                let tag = self.start(id, "h1", "", Tag::class("title"));
+                self.push(tag);
+                "</h1>\n".clone_into(&mut close);
+                self.in_document_title = self.body.len();
+            }
+            _ => {
+                let (start, end) = self.section_title_tags(id, parent);
+                self.push(start);
+                close = end;
+            }
+        }
+        self.context.push(Ctx::Text(close));
+    }
+
+    /// docutils' `section_title_tags`: the start and end tags of a
+    /// section title.
+    fn section_title_tags(&self, id: NodeId, section: Option<NodeId>) -> (String, String) {
+        let level = self.section_level + usize::from(self.opts.initial_header_level);
+        let level = level.saturating_sub(1);
+        let tagname = format!("h{}", level.min(6));
+        let mut tag = Tag::default();
+        if level > 6 {
+            tag = tag.att("aria-level", level.to_string());
+        }
+        let mut start = self.start(id, &tagname, "", tag);
+        let mut close = if let Some(refid) = self.attr(id, "refid") {
+            let link = Tag::default()
+                .att("class", "toc-backref")
+                .att("role", "doc-backlink")
+                .att("href", format!("#{refid}"));
+            start.push_str(&self.starttag(None, "a", "", false, link));
+            format!("</a></{tagname}>\n")
+        } else {
+            format!("</{tagname}>\n")
+        };
+        let ids = section.map(|s| self.list(s, "ids")).unwrap_or_default();
+        if let Some(last) = ids.last()
+            && self.opts.section_self_link
+            && self.kind(section) != Some(NodeKind::Document)
+        {
+            let link = format!(
+                "<a class=\"self-link\" title=\"link to this section\" href=\"#{last}\"></a>"
+            );
+            close = close.replace("</h", &format!("{link}</h"));
+        }
+        (start, close)
+    }
+
+    fn pop_text(&mut self) -> String {
+        match self.context.pop() {
+            Some(Ctx::Text(s)) => s,
+            _ => String::new(),
+        }
+    }
+
+    fn pop_index(&mut self) -> usize {
+        match self.context.pop() {
+            Some(Ctx::Index(i)) => i,
+            _ => self.body.len(),
+        }
+    }
+
+    #[allow(clippy::too_many_lines)]
+    fn depart(&mut self, id: NodeId) {
+        use NodeKind as K;
+        let Some(kind) = self.kind(Some(id)) else {
+            return;
+        };
+        let parent = self.parent(id);
+        let parent_kind = self.kind(parent);
+        if specific_admonition(kind).is_some() {
+            self.push("</aside>\n");
+            return;
+        }
+        match kind {
+            K::Abbreviation | K::Acronym => self.push("</abbr>"),
+            K::Address => {
+                self.push("\n</pre>\n");
+                self.push("</dd>\n");
+            }
+            K::Attribution => {
+                let suffix = self.pop_text();
+                self.push(format!("{suffix}</p>\n"));
+            }
+            K::Author => {
+                self.push("</p>");
+                if parent_kind == Some(K::Authors) {
+                    self.push("\n");
+                } else {
+                    self.push("</dd>\n");
+                }
+            }
+            K::Authors
+            | K::Contact
+            | K::Copyright
+            | K::Date
+            | K::Organization
+            | K::Revision
+            | K::Status
+            | K::Version
+            | K::Description
+            | K::FieldBody => self.push("</dd>\n"),
+            K::BlockQuote => self.push("</blockquote>\n"),
+            K::BulletList => {
+                if let Some(Ctx::Compact(old)) = self.context.pop() {
+                    self.compact_simple = old;
+                }
+                self.push("</ul>\n");
+            }
+            K::Citation => {
+                self.push("</div>\n");
+                if self.kind(self.next_sibling(id)) != Some(K::Citation) {
+                    self.push("</div>\n");
+                }
+            }
+            K::CitationReference => self.push("]</a>"),
+            K::Classifier => {
+                self.push("</span>");
+                self.depart_term(id, parent);
+            }
+            K::Colspec => self.depart_colspec(id, parent),
+            K::Container | K::Topic => {
+                let tagname = self
+                    .tagnames
+                    .remove(&id)
+                    .unwrap_or_else(|| "div".to_owned());
+                self.push(format!("</{tagname}>\n"));
+            }
+            K::Definition => {
+                if !self.has_class(parent.and_then(|p| self.parent(p)), "details") {
+                    self.push("</dd>\n");
+                }
+            }
+            K::DefinitionList => {
+                if self.has_class(Some(id), "details") {
+                    self.push("</div>\n");
+                } else {
+                    self.push("</dl>\n");
+                }
+            }
+            K::DefinitionListItem => {
+                if self.has_class(parent, "details") {
+                    self.push("</details>\n");
+                }
+            }
+            K::Docinfo => {
+                self.push("</dl>\n");
+                let start = self.pop_index();
+                self.docinfo = self.body.split_off(start.min(self.body.len()));
+                self.body.clear();
+            }
+            K::DoctestBlock => self.push("\n</pre>\n"),
+            K::Emphasis => self.push("</em>"),
+            K::EnumeratedList => self.push("</ol>\n"),
+            K::FieldList | K::OptionList => self.push("</dl>\n"),
+            K::FieldName => self.push("<span class=\"colon\">:</span></dt>\n"),
+            K::Figure => {
+                if self.doc.children(id).nth(1).is_some() {
+                    self.push("</figcaption>\n");
+                }
+                self.push("</figure>\n");
+            }
+            K::Footer => {
+                let start = self.pop_index();
+                let mut footer = vec![self.start(id, "footer", "\n", Tag::default())];
+                footer.extend(self.body.split_off(start.min(self.body.len())));
+                footer.push("</footer>\n".to_owned());
+                self.footer.extend(footer.iter().cloned());
+                self.body_suffix.splice(0..0, footer);
+            }
+            K::Header => {
+                let start = self.pop_index();
+                let mut header = vec![self.start(id, "header", "\n", Tag::default())];
+                header.extend(self.body.split_off(start.min(self.body.len())));
+                header.push("</header>\n".to_owned());
+                self.header.extend(header.iter().cloned());
+                self.body_prefix.extend(header);
+            }
+            K::Footnote => {
+                self.push("</aside>\n");
+                if self.kind(self.next_sibling(id)) != Some(K::Footnote) {
+                    self.push("</aside>\n");
+                }
+            }
+            K::FootnoteReference => {
+                self.push("<span class=\"fn-bracket\">]</span>");
+                self.push("</a>");
+            }
+            K::Inline | K::Literal => {
+                let tagname = self
+                    .tagnames
+                    .remove(&id)
+                    .unwrap_or_else(|| "span".to_owned());
+                self.push(format!("</{tagname}>"));
+                if tagname == "small"
+                    && self.node_classes(id) == ["ln"]
+                    && parent_kind == Some(K::LiteralBlock)
+                {
+                    let number = self.astext(id);
+                    self.push(format!("<code data-lineno=\"{number}\">"));
+                }
+            }
+            K::Label => {
+                let backrefs = self.backrefs(parent);
+                if backrefs.len() == 1 {
+                    self.push("</a>");
+                }
+                self.push("<span class=\"fn-bracket\">]</span></span>\n");
+                if backrefs.len() > 1 {
+                    let links: Vec<String> = backrefs
+                        .iter()
+                        .enumerate()
+                        .map(|(i, r)| {
+                            format!("<a role=\"doc-backlink\" href=\"#{r}\">{}</a>", i + 1)
+                        })
+                        .collect();
+                    self.push(format!(
+                        "<span class=\"backrefs\">({})</span>\n",
+                        links.join(",")
+                    ));
+                }
+            }
+            K::Compound | K::Legend | K::Line | K::LineBlock => self.push("</div>\n"),
+            K::ListItem => self.push("</li>\n"),
+            K::LiteralBlock => {
+                if self.has_class(Some(id), "code") {
+                    self.push("</code>");
+                }
+                self.push("</pre>\n");
+            }
+            K::Option => {
+                self.push("</span>");
+                if self.kind(self.next_sibling(id)) == Some(K::Option) {
+                    self.push(", ");
+                }
+            }
+            K::OptionArgument => self.push("</var>"),
+            K::OptionGroup => self.push("</kbd></dt>\n"),
+            K::Paragraph => {
+                self.push("</p>");
+                let only_child = parent.is_some_and(|p| self.doc.children(p).nth(1).is_none());
+                if !(matches!(parent_kind, Some(K::ListItem | K::Entry)) && only_child) {
+                    self.push("\n");
+                }
+            }
+            K::Problematic => {
+                self.push("</span>");
+                let close = self.pop_text();
+                self.push(close);
+            }
+            K::Reference => {
+                self.push("</a>");
+                if !parent_kind.is_some_and(is_text_element) {
+                    self.push("\n");
+                }
+                self.in_mailto = false;
+            }
+            K::Row => self.push("</tr>\n"),
+            K::Caption | K::Rubric => self.push("</p>\n"),
+            K::Section => {
+                self.section_level = self.section_level.saturating_sub(1);
+                self.push("</section>\n");
+            }
+            K::Admonition | K::Sidebar | K::SystemMessage => self.push("</aside>\n"),
+            K::Strong => self.push("</strong>"),
+            K::Subscript => self.push("</sub>"),
+            K::Superscript => self.push("</sup>"),
+            K::Subtitle => {
+                self.push("</p>\n");
+                if parent_kind == Some(K::Document) {
+                    self.subtitle = self.document_title_content();
+                    self.html_subtitle.extend(self.body.iter().cloned());
+                    let body = std::mem::take(&mut self.body);
+                    self.body_pre_docinfo.extend(body);
+                }
+            }
+            K::Table => self.push("</table>\n"),
+            K::Entry | K::Target => {
+                let close = self.pop_text();
+                self.push(close);
+            }
+            K::Tbody => self.push("</tbody>\n"),
+            K::Thead => self.push("</thead>\n"),
+            K::Term => self.depart_term(id, parent),
+            K::Title => {
+                let close = self.pop_text();
+                self.push(close);
+                if self.in_document_title > 0 {
+                    self.title = self.document_title_content();
+                    self.html_title.extend(self.body.iter().cloned());
+                    let body = std::mem::take(&mut self.body);
+                    self.body_pre_docinfo.extend(body);
+                }
+            }
+            K::TitleReference => self.push("</cite>"),
+            _ => {}
+        }
+    }
+
+    /// `body[in_document_title:-1]`, the content of the document title or
+    /// subtitle; resets `in_document_title`.
+    fn document_title_content(&mut self) -> Vec<String> {
+        let start = std::mem::take(&mut self.in_document_title);
+        let end = self.body.len().saturating_sub(1);
+        self.body
+            .get(start..end)
+            .map(<[String]>::to_vec)
+            .unwrap_or_default()
+    }
+
+    /// docutils' `depart_term` (also called after the last classifier).
+    fn depart_term(&mut self, id: NodeId, dli: Option<NodeId>) {
+        let mut next = self.next_sibling(id);
+        while let Some(sibling) = next {
+            if self.kind(Some(sibling)) == Some(NodeKind::Classifier) {
+                return;
+            }
+            next = self.next_sibling(sibling);
+        }
+        if self.has_class(dli.and_then(|d| self.parent(d)), "details") {
+            self.push("</summary>\n");
+        } else {
+            self.push("</dt>\n");
+        }
+    }
+
+    /// docutils' `depart_colspec`: after the last column, a `<colgroup>`
+    /// with the column widths, if the table has them.
+    fn depart_colspec(&mut self, id: NodeId, tgroup: Option<NodeId>) {
+        if self.kind(self.next_sibling(id)) == Some(NodeKind::Colspec) {
+            return;
+        }
+        let table = tgroup.and_then(|t| self.parent(t));
+        let grid = self.opts.table_style.join(",").contains("colwidths-grid");
+        if self.has_class(table, "colwidths-auto")
+            || (!grid && !self.has_class(table, "colwidths-given"))
+        {
+            return;
+        }
+        let tag = self.start(id, "colgroup", "\n", Tag::default());
+        self.push(tag);
+        let widths: Vec<f64> = self.colspecs.iter().map(|&c| self.propwidth(c)).collect();
+        let total: f64 = widths.iter().sum();
+        for (&colspec, width) in self.colspecs.clone().iter().zip(widths) {
+            let percent = width / total * 100.0;
+            let tag = Tag::default().att("style", format!("width: {percent:.1}%"));
+            let tag = self.starttag(Some(colspec), "col", "\n", true, tag);
+            self.push(tag);
+        }
+        self.push("</colgroup>\n");
+    }
+
+    /// docutils' `colspec.propwidth()`.
+    fn propwidth(&self, colspec: NodeId) -> f64 {
+        match self.node(colspec).and_then(|n| n.attr("colwidth")) {
+            Some(AttrValue::Int(n)) => f64::from(i32::try_from(*n).unwrap_or(i32::MAX)),
+            Some(AttrValue::Str(s)) => {
+                let s = s.strip_suffix('*').unwrap_or(s);
+                if s.is_empty() {
+                    1.0
+                } else {
+                    s.parse().unwrap_or(1.0)
+                }
+            }
+            _ => 1.0,
+        }
+    }
+}
+
+/// Python's `round()` of a float to an integer (half to even).
+fn py_round(value: f64) -> i64 {
+    let rounded = value.round();
+    // Exactly halfway: round to the even neighbour.
+    #[allow(clippy::float_cmp)]
+    let result = if (value - value.trunc()).abs() == 0.5 {
+        2.0 * (value / 2.0).round()
+    } else {
+        rounded
+    };
+    #[allow(clippy::cast_possible_truncation)]
+    {
+        result as i64
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn formats_like_python() {
+        assert_eq!(format_g(200.0), "200");
+        assert_eq!(format_g(2.5), "2.5");
+        assert_eq!(format_g(0.0001), "0.0001");
+        assert_eq!(format_g(1_234_567.0), "1.23457e+06");
+        assert_eq!(format_g(0.000_012_5), "1.25e-05");
+        assert_eq!(py_round(2.5), 2);
+        assert_eq!(py_round(3.5), 4);
+        assert_eq!(py_round(-2.5), -2);
+    }
+
+    #[test]
+    fn wrap_points() {
+        let t = |s: &str| has_wrap_point(&s.chars().collect::<Vec<_>>());
+        assert!(t("--an-option"));
+        assert!(t("[+]?(\\d+"));
+        assert!(!t("plain"));
+        assert!(!t("a-"));
+        assert!(t("a.,b"));
+        assert!(!t("a.,"));
+    }
+}

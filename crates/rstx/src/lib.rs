@@ -26,7 +26,7 @@ pub use rstx_core::{
     parse_with,
 };
 
-pub use rstx_render::pseudoxml;
+pub use rstx_render::{html, pseudoxml};
 
 #[doc(hidden)]
 pub use rstx_core::__testing;

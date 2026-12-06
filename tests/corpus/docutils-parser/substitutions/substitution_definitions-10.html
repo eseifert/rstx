@@ -1,0 +1,46 @@
+<main>
+<p>Here are some bad cases:</p>
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 4)</p>
+<p>Explicit markup ends without a blank line; unexpected unindent.</p>
+</aside>
+<p>No blank line after.</p>
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 6)</p>
+<p>Substitution definition &quot;empty&quot; missing contents.</p>
+<pre class="literal-block">.. |empty|
+</pre>
+</aside>
+<aside class="system-message">
+<p class="system-message-title">System Message: ERROR/3 (<span class="docutils literal">&lt;string&gt;</span>, line 8)</p>
+<p>Unknown directive type &quot;directive&quot;.</p>
+<pre class="literal-block">directive:: symbol.png</pre>
+</aside>
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 8)</p>
+<p>Substitution definition &quot;unknown&quot; empty or invalid.</p>
+<pre class="literal-block">.. |unknown| directive:: symbol.png
+</pre>
+</aside>
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 10)</p>
+<p>Substitution definition &quot;invalid 1&quot; empty or invalid.</p>
+<pre class="literal-block">.. |invalid 1| there's no directive here</pre>
+</aside>
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 11)</p>
+<p>Substitution definition &quot;invalid 2&quot; empty or invalid.</p>
+<pre class="literal-block">.. |invalid 2| there's no directive here
+   With some block quote text, line 1.
+   And some more, line 2.
+</pre>
+</aside>
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 15)</p>
+<p>Substitution definition &quot;invalid 3&quot; empty or invalid.</p>
+<pre class="literal-block">.. |invalid 3| there's no directive here
+</pre>
+</aside>
+<!-- | bad name | bad data -->
+<!-- | -->
+</main>
