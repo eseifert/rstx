@@ -583,15 +583,7 @@ impl<'a> Translator<'a> {
     }
 
     fn previous_sibling(&self, id: NodeId) -> Option<NodeId> {
-        let parent = self.parent(id)?;
-        let mut prev = None;
-        for child in self.doc.children(parent) {
-            if child == id {
-                return prev;
-            }
-            prev = Some(child);
-        }
-        None
+        self.node(id).and_then(Node::prev_sibling)
     }
 
     fn next_sibling(&self, id: NodeId) -> Option<NodeId> {

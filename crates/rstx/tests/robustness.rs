@@ -330,6 +330,28 @@ fn many_tables_are_linear() {
     }
 }
 
+#[test]
+fn many_footnotes_render_linearly() {
+    // The HTML writer groups consecutive footnotes, which needs the
+    // previous sibling of each.
+    let time = |unit: &str, n: usize| {
+        let doc = parse(&unit.repeat(n), &ParseOptions::default()).unwrap();
+        let start = std::time::Instant::now();
+        let _ = rstx::html::parts(&doc, &rstx::html::HtmlOptions::default());
+        start.elapsed()
+    };
+    for unit in [".. [#] note\n", ".. [CIT] cite\n"] {
+        let small = time(unit, 1_000);
+        let large = time(unit, 8_000);
+        // Eight times the input; quadratic time would be 64 times.
+        let bound = small * 20 + std::time::Duration::from_millis(100);
+        assert!(
+            large < bound,
+            "{unit:?}: {small:?} for 1000, {large:?} for 8000"
+        );
+    }
+}
+
 /// Files that include the next one many times over: `f0.rst` includes
 /// `f1.rst` 50 times, and so on, which would be 50^8 inclusions.
 struct IncludeBomb;

@@ -4,6 +4,10 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- `Node::prev_sibling`, the previous sibling of a node.
+
 ### Fixed
 
 - The limit `max_substitution_depth` is enforced; it was ignored. Substitution definitions that refer to each other and are given more than once, which docutils' check for circular definitions misses, expanded until the node limit was reached: 12 seconds and over a gigabyte of memory for a document of 120 bytes. Such expansions now end at the limit with an error.
@@ -14,6 +18,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - The transforms of the `class`, `contents` and `sectnum` directives, and the order in which the transforms of such directives run, no longer take time quadratic in the number of these directives.
 - A chain of targets, each giving its names and ids to the next, no longer takes time quadratic in its length: 8,000 targets took a minute.
 - Checking where transitions are no longer takes time quadratic in their number.
+- The HTML writer no longer takes time quadratic in the number of consecutive footnotes or citations.
 - Simple tables no longer take time quadratic in their number: each copied the rest of the document's lines.
 - Tables with many cells per line, such as 50 rows of 2,000 columns, are no longer cut off by the parser's step limit.
 

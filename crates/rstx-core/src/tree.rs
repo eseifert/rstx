@@ -320,7 +320,7 @@ impl Node {
         self.next_sibling
     }
     /// The previous sibling.
-    pub(crate) fn prev_sibling(&self) -> Option<NodeId> {
+    pub fn prev_sibling(&self) -> Option<NodeId> {
         self.prev_sibling
     }
     /// Where the node came from in the source.
