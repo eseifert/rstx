@@ -27,6 +27,9 @@ pub use rstx_core::{
 
 pub use rstx_render::pseudoxml;
 
+#[doc(hidden)]
+pub use rstx_core::__testing;
+
 pub mod fs;
 
 // Linked but not exposed: the Sphinx subset is not wired into parsing yet.

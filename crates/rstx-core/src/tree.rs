@@ -368,6 +368,11 @@ pub struct Document {
     /// inserted), sorted by offset. Lines before the first entry are the
     /// document's.
     line_sources: Vec<LineSource>,
+    /// Every system message, in the order they were made (docutils'
+    /// `parse_messages` and `transform_messages`).
+    messages: Vec<NodeId>,
+    /// How many of `messages` were made while parsing, once transforms run.
+    parse_message_count: Option<usize>,
 }
 
 impl Document {
@@ -407,6 +412,8 @@ impl Document {
             scratch: Vec::new(),
             pending: BTreeMap::new(),
             line_sources: Vec::new(),
+            messages: Vec::new(),
+            parse_message_count: None,
         }
     }
 
@@ -461,6 +468,76 @@ impl Document {
     /// The operation of a [`NodeKind::Pending`] node.
     pub fn pending(&self, id: NodeId) -> Option<&Pending> {
         self.pending.get(&id)
+    }
+
+    /// The pending nodes and their operations, in the order they were made.
+    pub(crate) fn pending_nodes(&self) -> Vec<(NodeId, Pending)> {
+        self.pending
+            .iter()
+            .map(|(&id, pending)| (id, pending.clone()))
+            .collect()
+    }
+
+    /// Marks the end of parsing: messages made from now on are transform
+    /// messages.
+    pub(crate) fn start_transforms(&mut self) {
+        if self.parse_message_count.is_none() {
+            self.parse_message_count = Some(self.messages.len());
+        }
+    }
+
+    /// docutils' `parse_messages` (before transforms ran: all messages).
+    pub(crate) fn parse_messages(&self) -> &[NodeId] {
+        let count = self.parse_message_count.unwrap_or(self.messages.len());
+        self.messages.get(..count).unwrap_or_default()
+    }
+
+    /// docutils' `transform_messages`.
+    pub(crate) fn transform_messages(&self) -> &[NodeId] {
+        let count = self.parse_message_count.unwrap_or(self.messages.len());
+        self.messages.get(count..).unwrap_or_default()
+    }
+
+    /// Forgets the transform messages (docutils: `transform_messages[:] = []`).
+    pub(crate) fn clear_transform_messages(&mut self) {
+        if let Some(count) = self.parse_message_count {
+            self.messages.truncate(count);
+        }
+    }
+
+    /// Removes `id` from its parent; it stays in the arena, detached.
+    pub(crate) fn detach(&mut self, id: NodeId) {
+        let Some(parent) = self.get(id).and_then(Node::parent) else {
+            return;
+        };
+        let next = self.get(id).and_then(Node::next_sibling);
+        let prev = self.children(parent).take_while(|&c| c != id).last();
+        match prev.and_then(|p| self.nodes.get_mut(p.index())) {
+            Some(prev) => prev.next_sibling = next,
+            None => {
+                if let Some(p) = self.nodes.get_mut(parent.index()) {
+                    p.first_child = next;
+                }
+            }
+        }
+        if let Some(p) = self.nodes.get_mut(parent.index())
+            && p.last_child == Some(id)
+        {
+            p.last_child = prev;
+        }
+        if let Some(n) = self.nodes.get_mut(id.index()) {
+            n.parent = None;
+            n.next_sibling = None;
+        }
+    }
+
+    /// Puts the detached `new` where `old` is, and detaches `old`.
+    pub(crate) fn replace(&mut self, old: NodeId, new: NodeId) {
+        let Some(parent) = self.get(old).and_then(Node::parent) else {
+            return;
+        };
+        self.insert_before(parent, old, new);
+        self.detach(old);
     }
 
     /// The diagnostics collected while parsing, in source order.
@@ -680,6 +757,7 @@ impl Document {
                 AttrValue::Int(i64::try_from(line).unwrap_or(i64::MAX)),
             );
         }
+        self.messages.push(msg);
         let para = self.append(msg, NodeKind::Paragraph, span)?;
         self.append_text(para, message.into(), span)?;
         self.diagnostics.push(Diagnostic {
@@ -909,6 +987,25 @@ mod tests {
         assert_eq!(doc.locate_line(101), (Some("padding"), 0));
         assert_eq!(doc.locate_line(102), (Some("a.rst"), 1));
         assert_eq!(doc.locate_line(110), (Some("a.rst"), 9));
+    }
+
+    #[test]
+    fn detach_and_replace() {
+        let mut doc = Document::new("abc".into(), "<string>", 10);
+        let span = Span::new(0, 1);
+        let a = doc.append(NodeId::ROOT, NodeKind::Paragraph, span).unwrap();
+        let b = doc.append(NodeId::ROOT, NodeKind::Paragraph, span).unwrap();
+        let c = doc.append(NodeId::ROOT, NodeKind::Paragraph, span).unwrap();
+        doc.detach(c);
+        assert_eq!(doc.children(NodeId::ROOT).collect::<Vec<_>>(), [a, b]);
+        assert_eq!(doc.get(NodeId::ROOT).unwrap().last_child(), Some(b));
+        doc.detach(a);
+        assert_eq!(doc.children(NodeId::ROOT).collect::<Vec<_>>(), [b]);
+        let t = doc.new_text("t".into(), span).unwrap();
+        doc.replace(b, t);
+        assert_eq!(doc.children(NodeId::ROOT).collect::<Vec<_>>(), [t]);
+        assert_eq!(doc.get(NodeId::ROOT).unwrap().last_child(), Some(t));
+        assert!(doc.get(b).unwrap().parent().is_none());
     }
 
     #[test]

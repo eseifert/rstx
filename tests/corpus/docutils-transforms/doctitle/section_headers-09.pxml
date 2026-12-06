@@ -1,0 +1,15 @@
+<document names="title" source="<string>" title="Title">
+    <title>
+        Title
+    <paragraph>
+        This is a document, it flows nicely, so the attributes of it are at the
+        bottom.
+    <system_message level="1" line="8" source="<string>" type="INFO">
+        <paragraph>
+            No directive entry for "add-name-to-title" in module "docutils.parsers.rst.languages.en".
+            Trying "add-name-to-title" as canonical directive name.
+    <system_message level="3" line="8" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown directive type "add-name-to-title".
+        <literal_block xml:space="preserve">
+            .. add-name-to-title::

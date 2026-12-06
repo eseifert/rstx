@@ -1,0 +1,10 @@
+<document source="<string>">
+    <target refid="chained">
+    <target anonymous="1" ids="target-1 chained" names="chained" refuri="http://anonymous">
+    <paragraph>
+        <reference anonymous="1" name="Anonymous" refuri="http://anonymous">
+            Anonymous
+         and 
+        <reference name="chained" refuri="http://anonymous">
+            chained
+         both refer to the same URI.

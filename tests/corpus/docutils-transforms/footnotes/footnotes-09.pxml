@@ -1,0 +1,99 @@
+<document source="<string>">
+    <paragraph>
+        A sequence of symbol footnote references:
+        <footnote_reference auto="*" ids="footnote-reference-1" refid="footnote-1">
+            *
+         
+        <footnote_reference auto="*" ids="footnote-reference-2" refid="footnote-2">
+            †
+         
+        <footnote_reference auto="*" ids="footnote-reference-3" refid="footnote-3">
+            ‡
+         
+        <footnote_reference auto="*" ids="footnote-reference-4" refid="footnote-4">
+            §
+         
+        <footnote_reference auto="*" ids="footnote-reference-5" refid="footnote-5">
+            ¶
+         
+        <footnote_reference auto="*" ids="footnote-reference-6" refid="footnote-6">
+            #
+         
+        <footnote_reference auto="*" ids="footnote-reference-7" refid="footnote-7">
+            ♠
+         
+        <footnote_reference auto="*" ids="footnote-reference-8" refid="footnote-8">
+            ♥
+         
+        <footnote_reference auto="*" ids="footnote-reference-9" refid="footnote-9">
+            ♦
+         
+        <footnote_reference auto="*" ids="footnote-reference-10" refid="footnote-10">
+            ♣
+         
+        <footnote_reference auto="*" ids="footnote-reference-11" refid="footnote-11">
+            **
+         
+        <footnote_reference auto="*" ids="footnote-reference-12" refid="footnote-12">
+            ††
+        .
+    <footnote auto="*" backrefs="footnote-reference-1" ids="footnote-1">
+        <label>
+            *
+        <paragraph>
+            Auto-symbol footnote 1.
+    <footnote auto="*" backrefs="footnote-reference-2" ids="footnote-2">
+        <label>
+            †
+        <paragraph>
+            Auto-symbol footnote 2.
+    <footnote auto="*" backrefs="footnote-reference-3" ids="footnote-3">
+        <label>
+            ‡
+        <paragraph>
+            Auto-symbol footnote 3.
+    <footnote auto="*" backrefs="footnote-reference-4" ids="footnote-4">
+        <label>
+            §
+        <paragraph>
+            Auto-symbol footnote 4.
+    <footnote auto="*" backrefs="footnote-reference-5" ids="footnote-5">
+        <label>
+            ¶
+        <paragraph>
+            Auto-symbol footnote 5.
+    <footnote auto="*" backrefs="footnote-reference-6" ids="footnote-6">
+        <label>
+            #
+        <paragraph>
+            Auto-symbol footnote 6.
+    <footnote auto="*" backrefs="footnote-reference-7" ids="footnote-7">
+        <label>
+            ♠
+        <paragraph>
+            Auto-symbol footnote 7.
+    <footnote auto="*" backrefs="footnote-reference-8" ids="footnote-8">
+        <label>
+            ♥
+        <paragraph>
+            Auto-symbol footnote 8.
+    <footnote auto="*" backrefs="footnote-reference-9" ids="footnote-9">
+        <label>
+            ♦
+        <paragraph>
+            Auto-symbol footnote 9.
+    <footnote auto="*" backrefs="footnote-reference-10" ids="footnote-10">
+        <label>
+            ♣
+        <paragraph>
+            Auto-symbol footnote 10.
+    <footnote auto="*" backrefs="footnote-reference-11" ids="footnote-11">
+        <label>
+            **
+        <paragraph>
+            Auto-symbol footnote 11.
+    <footnote auto="*" backrefs="footnote-reference-12" ids="footnote-12">
+        <label>
+            ††
+        <paragraph>
+            Auto-symbol footnote 12.

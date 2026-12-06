@@ -9,7 +9,10 @@
 //! * `docutils-parser`: the parser alone (docutils' own parser test cases),
 //!   with docutils' default settings, which enable `raw` and file
 //!   insertion (no file exists);
-//! * `docutils-directives`: the parser alone (docutils' directive test cases).
+//! * `docutils-directives`: the parser alone (docutils' directive test cases);
+//! * `docutils-transforms`: the parser, then the transforms and with the
+//!   settings that the fixture's `GROUP.meta` lists (docutils' transform
+//!   test cases).
 //!
 //! Fixtures listed in a corpus' `EXPECTED_FAILURES` must fail; one that starts
 //! passing fails the test too, so the list has to be trimmed as the parser
@@ -93,7 +96,49 @@ fn docutils_directives_pseudoxml() {
     check_corpus("docutils-directives", &opts);
 }
 
+#[test]
+fn docutils_transforms_pseudoxml() {
+    // docutils' default settings, which generated this corpus.
+    let mut opts = rstx::ParseOptions::default();
+    opts.raw_enabled = true;
+    opts.file_insertion_enabled = true;
+    check_corpus_with("docutils-transforms", |path, input| {
+        let group = path.file_stem().unwrap().to_str().unwrap();
+        let group = group.rsplit_once('-').map_or(group, |(g, _)| g);
+        let meta = fs::read_to_string(path.with_file_name(format!("{group}.meta"))).unwrap();
+        let (mut names, mut settings) = (Vec::new(), Vec::new());
+        for line in meta.lines() {
+            let mut parts = line.splitn(3, ' ');
+            let (kind, name, rest) = (parts.next(), parts.next().unwrap(), parts.next());
+            if kind == Some("setting") {
+                settings.push((name, rest.unwrap_or_default()));
+            } else {
+                names.push((name, rest.map(|p| p.parse().unwrap())));
+            }
+        }
+        let mut host = rstx::Host::default();
+        host.files = Some(&NoFiles);
+        rstx::__testing::parse_with_transforms(input, &opts, &host, &names, &settings).map_or_else(
+            |e| format!("<not supported: {e}>\n"),
+            |doc| rstx::pseudoxml::to_string(&doc),
+        )
+    });
+}
+
 fn check_corpus(corpus: &str, opts: &rstx::ParseOptions) {
+    check_corpus_with(corpus, |_, input| {
+        let mut host = rstx::Host::default();
+        host.files = Some(&NoFiles);
+        rstx::parse_bytes_with(input, opts, &host).map_or_else(
+            |e| format!("<input error: {e}>\n"),
+            |doc| rstx::pseudoxml::to_string(&doc),
+        )
+    });
+}
+
+/// Compares the output of `run` for each fixture of `corpus` with the
+/// expected output.
+fn check_corpus_with(corpus: &str, run: impl Fn(&Path, &[u8]) -> String) {
     let dir = corpus_dir(corpus);
     let mut paths = Vec::new();
     fixtures(&dir, &mut paths);
@@ -107,12 +152,7 @@ fn check_corpus(corpus: &str, opts: &rstx::ParseOptions) {
         let name = name.to_string_lossy().replace('\\', "/");
         let input = fs::read(path).unwrap();
         let expected = String::from_utf8(fs::read(path.with_extension("pxml")).unwrap()).unwrap();
-        let mut host = rstx::Host::default();
-        host.files = Some(&NoFiles);
-        let actual = rstx::parse_bytes_with(&input, opts, &host).map_or_else(
-            |e| format!("<input error: {e}>\n"),
-            |doc| rstx::pseudoxml::to_string(&doc),
-        );
+        let actual = run(path, &input);
         let ok = actual == expected;
         match (ok, xfail.contains(&name)) {
             (true, false) | (false, true) => {}

@@ -1,0 +1,17 @@
+<document source="<string>">
+    <paragraph>
+        Hyperlinks with angle-bracketed text need escaping.
+    <paragraph>
+        See 
+        <reference name="Element <a>" refuri="elements.rst">
+            Element <a>
+        , 
+        <reference name="Element <b>" refuri="elements.rst">
+            Element <b>
+        , and 
+        <reference name="Element <c>" refuri="elements.rst">
+            Element <c>
+        .
+    <target refid="element-a">
+    <target refid="element-b">
+    <target ids="element-c element-b element-a" names="element\ <c> element\ <b> element\ <a>" refuri="elements.rst">

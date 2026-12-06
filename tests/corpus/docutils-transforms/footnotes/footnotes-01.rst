@@ -1,0 +1,3 @@
+autonumber: [#]_
+
+.. [#] text

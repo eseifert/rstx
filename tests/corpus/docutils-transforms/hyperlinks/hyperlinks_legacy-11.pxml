@@ -1,0 +1,11 @@
+<document source="<string>">
+    <target ids="external-hyperlink" names="external\ hyperlink" refuri="http://uri">
+    <target refuri="http://uri">
+    <target ids="indirect-hyperlink chained" names="indirect\ hyperlink chained" refuri="http://uri">
+    <paragraph>
+        <reference name="Chained" refuri="http://uri">
+            Chained
+         
+        <reference name="indirect hyperlink" refuri="http://uri">
+            indirect hyperlink
+         reference.

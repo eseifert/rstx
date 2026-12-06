@@ -1,0 +1,5 @@
+<document source="<string>">
+    <target anonymous="1" refid="target-1">
+    <paragraph ids="target-1">
+        <reference anonymous="1" name="direct internal" refid="target-1">
+            direct internal

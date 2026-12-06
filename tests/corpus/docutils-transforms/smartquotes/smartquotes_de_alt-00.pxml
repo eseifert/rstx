@@ -1,0 +1,14 @@
+<document source="<string>">
+    <paragraph>
+        Alternative German »smart quotes« and ›secondary smart quotes‹.
+    <paragraph>
+        In this case, the apostrophe isn’t a closing secondary quote!
+    <system_message level="1" line="5" source="<string>" type="INFO">
+        <paragraph>
+            No directive entry for "class" in module "docutils.parsers.rst.languages.de".
+            Using English fallback for directive "class".
+    <paragraph classes="language-en-uk">
+        British ‘quotes’ use single and “secondary quotes” double quote signs
+        (there are no alternative quotes defined).
+    <paragraph classes="language-ro">
+        Romanian „smart quotes” and «secondary» smart quotes.

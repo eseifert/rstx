@@ -1,0 +1,23 @@
+<document source="<string>">
+    <paragraph>
+        Do not “educate” quotes 
+        <literal>
+            inside "literal" text
+         and
+    <literal_block xml:space="preserve">
+        "literal" blocks.
+    <paragraph>
+        Keep quotes straight in code and math:
+        <literal classes="code">
+            print "hello"
+         
+        <literal classes="code python">
+            print("hello")
+         
+        <math>
+            1' 12"
+        .
+    <literal_block classes="code" xml:space="preserve">
+        print("hello")
+    <math_block xml:space="preserve">
+        f'(x) = df(x)/dx

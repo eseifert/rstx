@@ -1,0 +1,8 @@
+transform references.PropagateTargets
+transform references.AnonymousHyperlinks
+transform references.IndirectHyperlinks
+transform references.ExternalTargets
+transform references.InternalTargets
+transform references.DanglingReferences
+transform references.SectionIDs
+transform universal.TestMessages

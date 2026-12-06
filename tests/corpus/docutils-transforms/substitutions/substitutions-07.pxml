@@ -1,0 +1,42 @@
+<document source="<string>">
+    <system_message level="3" line="1" names="indirect1" source="<string>" type="ERROR">
+        <paragraph>
+            Circular substitution definition detected:
+        <literal_block xml:space="preserve">
+            .. |indirect1| replace:: |indirect2|
+    <system_message level="3" line="2" names="indirect2" source="<string>" type="ERROR">
+        <paragraph>
+            Circular substitution definition detected:
+        <literal_block xml:space="preserve">
+            .. |indirect2| replace:: |Sub|
+    <system_message level="3" line="3" names="sub" source="<string>" type="ERROR">
+        <paragraph>
+            Circular substitution definition detected:
+        <literal_block xml:space="preserve">
+            .. |sub| replace:: |indirect1|
+    <paragraph>
+        Use 
+        <problematic ids="problematic-4" refid="system-message-4">
+            |Sub|
+         and 
+        <problematic ids="problematic-1" refid="system-message-1">
+            |indirect1|
+         and 
+        <problematic ids="problematic-2" refid="system-message-2">
+            |sub|
+         again (and 
+        <problematic ids="problematic-3" refid="system-message-3">
+            |sub|
+         one more time).
+    <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="5" source="<string>" type="ERROR">
+        <paragraph>
+            Circular substitution definition referenced: "indirect1".
+    <system_message backrefs="problematic-2" ids="system-message-2" level="3" line="5" source="<string>" type="ERROR">
+        <paragraph>
+            Circular substitution definition referenced: "sub".
+    <system_message backrefs="problematic-3" ids="system-message-3" level="3" line="5" source="<string>" type="ERROR">
+        <paragraph>
+            Circular substitution definition referenced: "sub".
+    <system_message backrefs="problematic-4" ids="system-message-4" level="3" line="5" source="<string>" type="ERROR">
+        <paragraph>
+            Circular substitution definition referenced: "Sub".

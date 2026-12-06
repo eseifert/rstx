@@ -1,0 +1,3 @@
+<document source="<string>">
+    <paragraph classes="one two">
+        multiple class values may be assigned to one element

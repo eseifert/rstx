@@ -1,0 +1,14 @@
+<document source="<string>">
+    <topic classes="contents" ids="contents" names="contents">
+        <title>
+            Contents
+        <bullet_list>
+            <list_item>
+                <paragraph>
+                    <reference ids="toc-entry-1" refid="section">
+                        Section
+    <section ids="section" names="section">
+        <title refid="contents">
+            Section
+        <paragraph>
+            Paragraph.

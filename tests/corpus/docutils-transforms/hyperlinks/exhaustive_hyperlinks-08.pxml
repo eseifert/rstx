@@ -1,0 +1,5 @@
+<document source="<string>">
+    <paragraph>
+        <reference anonymous="1" name="direct external" refuri="http://direct">
+            direct external
+    <target anonymous="1" ids="target-1" refuri="http://direct">

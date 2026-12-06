@@ -1,0 +1,13 @@
+<document source="<string>">
+    <paragraph>
+        (Because of this paragraph, the following is not a doc title.)
+    <section names="section\ title">
+        <title>
+            Section Title
+        <subtitle names="subtitle">
+            Subtitle
+        <section names="another\ section">
+            <title>
+                Another Section
+            <subtitle names="another\ subtitle">
+                Another Subtitle

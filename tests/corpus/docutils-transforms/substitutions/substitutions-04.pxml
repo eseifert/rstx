@@ -1,0 +1,30 @@
+<document source="<string>">
+    <substitution_definition names="l">
+        «
+    <substitution_definition names="r">
+        »
+    <substitution_definition names=".">
+        «
+        <literal>
+            .
+        »
+    <comment xml:space="preserve">
+        Delete either of the following lines, and there is no error.
+    <paragraph>
+        Regular expression 
+        «
+        <literal>
+            .
+        »
+         will match any character
+    <note>
+        <paragraph>
+            Note that 
+            «
+            <literal>
+                .
+            »
+             matches 
+            <emphasis>
+                exactly
+             one character

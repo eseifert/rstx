@@ -1,0 +1,8 @@
+transform references.PropagateTargets
+transform references.AnonymousHyperlinks
+transform references.IndirectHyperlinks
+transform references.ExternalTargets
+transform references.InternalTargets
+transform references.DanglingReferences
+transform universal.TestMessages
+setting language_code 'de'

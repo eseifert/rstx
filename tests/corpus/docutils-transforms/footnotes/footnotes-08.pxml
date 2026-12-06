@@ -1,0 +1,11 @@
+<document source="<string>">
+    <paragraph>
+        Referencing a footnote by symbol 
+        <footnote_reference auto="*" ids="footnote-reference-1" refid="footnote-1">
+            *
+        .
+    <footnote auto="*" backrefs="footnote-reference-1" ids="footnote-1">
+        <label>
+            *
+        <paragraph>
+            This is an auto-symbol footnote.

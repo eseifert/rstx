@@ -1,0 +1,17 @@
+<document source="<string>">
+    <paragraph>
+        An explicit target 
+        <target ids="foo" names="foo">
+            foo
+         overrides a homonymous implicit target.
+    <section dupnames="foo" ids="foo-1">
+        <title>
+            foo
+        <system_message backrefs="foo-1" level="1" line="4" source="<string>" type="INFO">
+            <paragraph>
+                Duplicate implicit target name: "foo".
+        <paragraph>
+            The reference 
+            <reference name="foo" refid="foo">
+                foo
+             points to the explicit target.

@@ -1,0 +1,9 @@
+<document source="<string>">
+    <target ids="target" names="target">
+    <footnote ids="footnote-1" names="1">
+        <label>
+            1
+        <paragraph>
+            Footnote; 
+            <reference name="target" refid="target">
+                target

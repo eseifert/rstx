@@ -1,0 +1,5 @@
+transform universal.SmartQuotes
+transform universal.TestMessages
+setting smart_quotes True
+setting syntax_highlight 'none'
+setting trim_footnote_ref_space True

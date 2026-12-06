@@ -1,0 +1,7 @@
+transform universal.SmartQuotes
+transform universal.TestMessages
+transform universal.FilterMessages 890
+setting language_code 'de'
+setting smart_quotes True
+setting syntax_highlight 'none'
+setting trim_footnote_ref_space True

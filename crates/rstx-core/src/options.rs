@@ -6,6 +6,8 @@
 //! All defaults are chosen to be safe for untrusted input: file insertion and
 //! `raw` are disabled, and every resource has an upper bound.
 
+use crate::diagnostics::Level;
+
 /// Which directive and role set is active.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
@@ -83,6 +85,11 @@ pub struct ParseOptions {
     pub date: Option<i64>,
     /// Value of the document's `source` attribute.
     pub source_name: String,
+    /// The lowest level of system messages kept in the document: docutils'
+    /// `report_level`, 0 to 4 for the [`Level`]s, 5 for none. Default 2
+    /// (warnings). The transforms remove lower ones; [`crate::Document::diagnostics`]
+    /// keeps them all.
+    pub report_level: u8,
     /// Run the standard transforms after parsing (on by default). Turning
     /// this off gives the raw parser output, like docutils' `Parser.parse()`
     /// without a publisher, which is mainly useful for testing and debugging.
@@ -100,6 +107,7 @@ impl Default for ParseOptions {
             lossy_utf8: false,
             strip_bom: false,
             date: None,
+            report_level: Level::Warning as u8,
             source_name: String::from("<string>"),
             apply_transforms: true,
         }

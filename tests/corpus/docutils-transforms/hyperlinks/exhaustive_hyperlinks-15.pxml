@@ -1,0 +1,6 @@
+<document source="<string>">
+    <paragraph>
+        An 
+        <reference name="anonymous embedded uri" refuri="http://direct">
+            anonymous embedded uri
+        .

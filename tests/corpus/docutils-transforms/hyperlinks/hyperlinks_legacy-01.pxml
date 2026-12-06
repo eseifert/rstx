@@ -1,0 +1,16 @@
+<document source="<string>">
+    <target refid="chained">
+    <target refid="internal-hyperlink">
+    <paragraph ids="internal-hyperlink chained" names="internal\ hyperlink chained">
+        This paragraph referenced.
+    <paragraph>
+        By this 
+        <reference name="internal hyperlink" refid="internal-hyperlink">
+            internal hyperlink
+         reference
+        as well as by this 
+        <reference name="chained" refid="chained">
+            chained
+         reference.
+    <paragraph>
+        The results of the transform are not visible at the XML level.

@@ -1,0 +1,8 @@
+<document source="<string>">
+    <target refid="ztarget">
+    <paragraph ids="ztarget" names="ztarget">
+        <reference name="indirect" refid="ztarget">
+            indirect
+         internal
+    <target ids="indirect2" names="indirect2" refid="ztarget">
+    <target ids="indirect" names="indirect" refid="ztarget">

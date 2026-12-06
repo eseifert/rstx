@@ -1,0 +1,16 @@
+<document source="<string>">
+    <paragraph>
+        An 
+        <problematic ids="problematic-1" refid="system-message-2">
+            `embedded alias <alias_>`_
+        <target ids="embedded-alias" names="embedded\ alias" refname="alias">
+         with unknown reference.
+    <system_message ids="system-message-1" level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Indirect hyperlink target "embedded alias" (id="embedded-alias") refers to target "alias", which does not exist.
+    <system_message backrefs="problematic-1" ids="system-message-2" level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown target name: "alias".
+    <system_message level="1" line="1" source="<string>" type="INFO">
+        <paragraph>
+            Hyperlink target "embedded alias" is not referenced.

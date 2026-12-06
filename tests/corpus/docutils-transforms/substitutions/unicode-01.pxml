@@ -1,0 +1,15 @@
+<document source="<string>">
+    <paragraph>
+        Testing comments and extra text.
+    <paragraph>
+        Copyright 
+        ©
+         2003, 
+        BogusMegaCorp
+        ™
+        .
+    <substitution_definition names="copy">
+        ©
+    <substitution_definition names="BogusMegaCorp\ (TM)">
+        BogusMegaCorp
+        ™

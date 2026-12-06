@@ -1,0 +1,7 @@
+<document source="<string>">
+    <target ids="external-hyperlink" names="external\ hyperlink" refuri="http://uri">
+    <target ids="indirect-hyperlink" names="indirect\ hyperlink" refuri="http://uri">
+    <paragraph>
+        <reference name="Indirect hyperlink" refuri="http://uri">
+            Indirect hyperlink
+         reference.

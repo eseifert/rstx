@@ -1,0 +1,27 @@
+<document source="<string>">
+    <section ids="title-1" names="title\ 1">
+        <title auto="1">
+            <generated classes="sectnum">
+                1   
+            Title 1
+        <paragraph>
+            Paragraph 1.
+        <section ids="title-2" names="title\ 2">
+            <title auto="1">
+                <generated classes="sectnum">
+                    1.1   
+                Title 2
+            <paragraph>
+                Paragraph 2.
+            <section ids="title-3" names="title\ 3">
+                <title>
+                    Title 3
+                <paragraph>
+                    Paragraph 3.
+        <section ids="title-4" names="title\ 4">
+            <title auto="1">
+                <generated classes="sectnum">
+                    1.2   
+                Title 4
+            <paragraph>
+                Paragraph 4.

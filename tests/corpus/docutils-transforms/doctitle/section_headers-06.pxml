@@ -1,0 +1,17 @@
+<document names="title\ 1" source="<string>" title="Title 1">
+    <title>
+        Title 1
+    <comment xml:space="preserve">
+        Test multiple second-level titles.
+    <paragraph>
+        Paragraph 1.
+    <section names="title\ 2">
+        <title>
+            Title 2
+        <paragraph>
+            Paragraph 2.
+    <section names="title\ 3">
+        <title>
+            Title 3
+        <paragraph>
+            Paragraph 3.

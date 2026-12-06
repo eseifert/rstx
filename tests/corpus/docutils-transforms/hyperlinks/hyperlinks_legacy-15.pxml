@@ -1,0 +1,16 @@
+<document source="<string>">
+    <paragraph>
+        <problematic ids="problematic-1" refid="system-message-1">
+            Several__
+         
+        <problematic ids="problematic-2" refid="system-message-1">
+            anonymous__
+         
+        <problematic ids="problematic-3" refid="system-message-1">
+            hyperlinks__
+        , but not enough targets.
+    <target anonymous="1" ids="target-1" refuri="http://example.org">
+    <system_message backrefs="problematic-1 problematic-2 problematic-3" ids="system-message-1" level="3" source="<string>" type="ERROR">
+        <paragraph>
+            Anonymous hyperlink mismatch: 3 references but 1 targets.
+            See "backrefs" attribute for IDs.

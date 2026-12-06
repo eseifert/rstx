@@ -1,0 +1,9 @@
+<document source="<string>">
+    <section ids="implicit" names="implicit">
+        <title>
+            Implicit
+        <paragraph>
+            <reference name="indirect" refid="implicit">
+                indirect
+             internal
+        <target ids="indirect" names="indirect" refid="implicit">

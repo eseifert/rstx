@@ -1,0 +1,14 @@
+<document names="long\ title" source="<string>" title="Long    Title">
+    <title>
+        Long    Title
+    <system_message level="2" line="1" source="<string>" type="WARNING">
+        <paragraph>
+            Title overline too short.
+        <literal_block xml:space="preserve">
+            =======
+             Long    Title
+            =======
+    <paragraph>
+        Test long title and space normalization.
+        The system_message should move after the document title
+        (it was before the beginning of the section).

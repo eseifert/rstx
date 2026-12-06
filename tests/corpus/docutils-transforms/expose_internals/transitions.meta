@@ -1,0 +1,3 @@
+transform universal.ExposeInternals
+transform universal.TestMessages
+setting expose_internals ['rawsource', 'source']

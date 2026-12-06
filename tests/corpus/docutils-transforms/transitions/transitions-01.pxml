@@ -1,0 +1,9 @@
+<document source="<string>">
+    <paragraph>
+        A paragraph.
+    <transition>
+    <section names="section\ 1">
+        <title>
+            Section 1
+        <paragraph>
+            Paragraph.

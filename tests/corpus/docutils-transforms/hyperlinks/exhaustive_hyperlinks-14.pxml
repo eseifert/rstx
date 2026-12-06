@@ -1,0 +1,12 @@
+<document source="<string>">
+    <paragraph>
+        An 
+        <reference name="embedded uri" refuri="http://direct">
+            embedded uri
+        <target ids="embedded-uri" names="embedded\ uri" refuri="http://direct">
+        .
+    <paragraph>
+        Another reference to the same 
+        <reference name="embedded URI" refuri="http://direct">
+            embedded URI
+        .

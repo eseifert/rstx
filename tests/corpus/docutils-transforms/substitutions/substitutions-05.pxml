@@ -1,0 +1,6 @@
+<document source="<string>">
+    <system_message level="3" line="1" names="sub" source="<string>" type="ERROR">
+        <paragraph>
+            Circular substitution definition detected:
+        <literal_block xml:space="preserve">
+            .. |sub| replace:: |sub|

@@ -1,0 +1,15 @@
+<document source="<string>">
+    <paragraph>
+        Substitution definition with an illegal element:
+    <system_message level="3" line="3" source="<string>" type="ERROR">
+        <paragraph>
+            Targets (names and identifiers) are not supported in a substitution definition.
+        <literal_block xml:space="preserve">
+            .. |target| replace:: _`target`
+    <paragraph>
+        Make sure this substitution definition is not registered: 
+        <problematic ids="problematic-1" refid="system-message-1">
+            |target|
+    <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="5" source="<string>" type="ERROR">
+        <paragraph>
+            Undefined substitution referenced: "target".

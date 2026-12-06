@@ -18,9 +18,14 @@ The corpora differ in what docutils runs:
 * tests/corpus/docutils-parser: the parser only, without transforms, like
   docutils' own parser tests (``Parser.parse`` then ``document.pformat``);
 * tests/corpus/docutils-directives: the parser only, with file insertion and
-  the ``raw`` directive disabled, which are rstx's secure defaults.
+  the ``raw`` directive disabled, which are rstx's secure defaults;
+* tests/corpus/docutils-transforms: the parser, then the transforms and with
+  the settings that ``GROUP.meta`` next to ``GROUP-NN.rst`` lists, like
+  docutils' own transform tests.
 """
 
+import ast
+import importlib
 import io
 import pathlib
 import sys
@@ -79,10 +84,36 @@ def parse_only(src: bytes, secure: bool = False) -> bytes:
     return document.pformat().encode("utf-8")
 
 
+def with_transforms(path: pathlib.Path) -> bytes:
+    """The parser, then the transforms of the fixture's group, with its
+    settings (``GROUP.meta``)."""
+    fresh_registries()
+    group = path.stem.rsplit("-", 1)[0]
+    settings = get_default_settings(Parser)  # reads no configuration files
+    settings.halt_level = 5
+    settings.warning_stream = io.StringIO()
+    transforms = []
+    for line in (path.parent / f"{group}.meta").read_text(encoding="utf-8").splitlines():
+        kind, name, *rest = line.split(" ", 2)
+        if kind == "setting":
+            setattr(settings, name, ast.literal_eval(rest[0]))
+        else:
+            module, _, cls = name.rpartition(".")
+            transform = getattr(importlib.import_module(f"docutils.transforms.{module}"), cls)
+            transforms.append((transform, int(rest[0]) if rest else None))
+    document = new_document("<string>", settings)
+    Parser().parse(path.read_bytes().decode("utf-8"), document)
+    for transform, priority in transforms:
+        document.transformer.add_transform(transform, priority)
+    document.transformer.apply_transforms()
+    return document.pformat().encode("utf-8")
+
+
 CORPORA = {
-    "tests/corpus/docutils": publish,
-    "tests/corpus/docutils-parser": parse_only,
-    "tests/corpus/docutils-directives": lambda src: parse_only(src, secure=True),
+    "tests/corpus/docutils": lambda path: publish(path.read_bytes()),
+    "tests/corpus/docutils-parser": lambda path: parse_only(path.read_bytes()),
+    "tests/corpus/docutils-directives": lambda path: parse_only(path.read_bytes(), secure=True),
+    "tests/corpus/docutils-transforms": with_transforms,
 }
 
 
@@ -95,7 +126,7 @@ def main(argv: list[str]) -> int:
             print(f"unknown corpus {name!r}; known: {', '.join(CORPORA)}", file=sys.stderr)
             return 2
         for src in sorted(pathlib.Path(name).rglob("*.rst")):
-            src.with_suffix(".pxml").write_bytes(convert(src.read_bytes()))
+            src.with_suffix(".pxml").write_bytes(convert(src))
             count += 1
     print(f"docutils {docutils.__version__}: wrote {count} .pxml file(s)", file=sys.stderr)
     return 0

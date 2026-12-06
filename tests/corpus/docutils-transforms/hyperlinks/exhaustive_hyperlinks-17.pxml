@@ -1,0 +1,7 @@
+<document source="<string>">
+    <paragraph>
+        An 
+        <reference name="anonymous embedded alias" refuri="spam.py">
+            anonymous embedded alias
+        .
+    <target ids="redirect" names="redirect" refuri="spam.py">

@@ -1,0 +1,248 @@
+<document source="<string>">
+    <paragraph>
+        The billion laughs attack for ReStructuredText:
+    <substitution_definition names="a">
+        lol
+    <substitution_definition names="b">
+        10^1 
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+    <substitution_definition names="c">
+        10^2 
+        10^1 
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        10^1 
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        10^1 
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        10^1 
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        10^1 
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        10^1 
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        10^1 
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        10^1 
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        10^1 
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        10^1 
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+         
+        lol
+    <comment xml:space="preserve">
+        ...
+    <paragraph>
+        lol
+         
+        <problematic ids="problematic-1" refid="system-message-1">
+            |c|
+         continuation text
+    <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="9" source="<string>" type="ERROR">
+        <paragraph>
+            Substitution definition "c" exceeds the line-length-limit.

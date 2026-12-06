@@ -1,0 +1,6 @@
+<document source="<string>">
+    <target refid="direct">
+    <paragraph ids="direct" names="direct">
+        <reference name="direct" refid="direct">
+            direct
+         internal

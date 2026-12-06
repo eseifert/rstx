@@ -1,0 +1,27 @@
+<document source="<string>">
+    <section dupnames="implicit" ids="implicit">
+        <title>
+            Implicit
+        <paragraph>
+            Duplicate implicit targets.
+    <section dupnames="implicit" ids="implicit-1">
+        <title>
+            Implicit
+        <system_message backrefs="implicit-1" level="1" line="7" source="<string>" type="INFO">
+            <paragraph>
+                Duplicate implicit target name: "implicit".
+        <paragraph>
+            <problematic ids="problematic-1" refid="system-message-1">
+                indirect_
+             internal
+        <target ids="indirect" names="indirect" refname="implicit">
+        <paragraph>
+            Direct internal reference: 
+            <problematic ids="problematic-2" refid="system-message-2">
+                Implicit_
+    <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="11" source="<string>" type="ERROR">
+        <paragraph>
+            Indirect hyperlink target "indirect" (id="indirect") refers to target "implicit", which is a duplicate, and cannot be used as a unique reference.
+    <system_message backrefs="problematic-2" ids="system-message-2" level="3" line="13" source="<string>" type="ERROR">
+        <paragraph>
+            Duplicate target name, cannot be used as a unique reference: "implicit".

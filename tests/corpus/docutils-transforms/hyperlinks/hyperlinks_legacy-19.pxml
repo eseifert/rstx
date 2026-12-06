@@ -1,0 +1,13 @@
+<document source="<string>">
+    <paragraph>
+        <reference name="target1" refuri="URI">
+            target1
+         should refer to 
+        <reference name="target2" refuri="URI">
+            target2
+        , not the Title.
+    <target refid="target1">
+    <target ids="target2 target1" names="target2 target1" refuri="URI">
+    <section ids="title" names="title">
+        <title>
+            Title

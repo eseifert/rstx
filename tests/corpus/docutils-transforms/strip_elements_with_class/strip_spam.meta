@@ -1,0 +1,4 @@
+transform universal.StripClassesAndElements
+transform universal.TestMessages
+setting strip_classes ['spam', 'noise']
+setting strip_elements_with_classes ['spam', 'no-ham']

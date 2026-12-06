@@ -1,0 +1,16 @@
+<document source="<string>">
+    <meta content="transition test" name="keywords">
+    <decoration>
+        <footer>
+            <paragraph>
+                will move away
+    <target ids="anchor" names="anchor">
+    <substitution_definition names="substitution\ reference">
+        is invisible
+    <transition classes="classy">
+    <system_message level="2" line="7" source="<string>" type="WARNING">
+        <paragraph>
+            Transition at the start of the document.
+    <paragraph>
+        Document beginning with a transition (title, moving elements,
+        and invisible elements don't count).

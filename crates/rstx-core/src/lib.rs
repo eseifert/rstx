@@ -147,6 +147,46 @@ pub fn parse_bytes_with(
     }
 }
 
+/// Hooks for rstx's own tests; not part of the API.
+#[doc(hidden)]
+pub mod __testing {
+    use super::{Document, Host, InputError, ParseOptions, transforms};
+
+    /// Parses `src` and applies the transforms named like docutils' classes
+    /// (`references.Substitutions`, with an optional priority) and those of
+    /// the pending nodes, with the docutils settings `settings` (values as
+    /// Python literals), as docutils' transform tests do. `Err` names what
+    /// rstx does not support.
+    ///
+    /// # Errors
+    ///
+    /// An unsupported transform or setting, or unparsable input.
+    pub fn parse_with_transforms(
+        src: &[u8],
+        opts: &ParseOptions,
+        host: &Host<'_>,
+        names: &[(&str, Option<u32>)],
+        settings: &[(&str, &str)],
+    ) -> Result<Document, String> {
+        let mut opts = opts.clone();
+        opts.apply_transforms = false;
+        for &(name, value) in settings {
+            match (name, value) {
+                ("report_level", level) => {
+                    opts.report_level = level
+                        .parse()
+                        .map_err(|_| format!("setting {name} {value}"))?;
+                }
+                _ => return Err(format!("setting {name} {value}")),
+            }
+        }
+        let mut doc =
+            super::parse_bytes_with(src, &opts, host).map_err(|e: InputError| e.to_string())?;
+        transforms::apply_named(&mut doc, &opts, names)?;
+        Ok(doc)
+    }
+}
+
 fn check_size(size: usize, opts: &ParseOptions) -> Result<(), InputError> {
     let limit = opts.limits.max_input_bytes;
     if size > limit {

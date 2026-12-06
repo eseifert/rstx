@@ -1,0 +1,14 @@
+<document source="<string>">
+    <target ids="target" names="target" refuri="http://example.org">
+    <paragraph>
+        A reference to a 
+        <reference name="target" refuri="http://example.org">
+            target
+        <inline classes="custom">
+             
+        <footnote_reference auto="1" classes="custom" ids="footnote-reference-1" refid="footnote-1">
+        .
+    <footnote auto="1" ids="footnote-1" names="TARGET_NOTE:\ footnote-1">
+        <paragraph>
+            <reference refuri="http://example.org">
+                http://example.org

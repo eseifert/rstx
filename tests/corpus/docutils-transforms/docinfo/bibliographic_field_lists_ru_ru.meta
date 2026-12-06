@@ -1,0 +1,4 @@
+transform frontmatter.DocInfo
+transform universal.TestMessages
+transform universal.FilterMessages 890
+setting language_code 'ru'

@@ -1,0 +1,25 @@
+<document source="<string>">
+    <docinfo>
+        <author>
+            E. 
+            <emphasis>
+                Xample
+        <version>
+            1
+        <date>
+            2001-08-11
+        <field classes="parameter-i">
+            <field_name>
+                Parameter i
+            <field_body>
+                <paragraph>
+                    integer
+    <topic classes="abstract">
+        <title>
+            Abstract
+        <paragraph>
+            There can only be one abstract.
+        <paragraph>
+            It is automatically moved to the end of the other bibliographic elements.
+    <comment xml:space="preserve">
+        Bibliographic element extraction.

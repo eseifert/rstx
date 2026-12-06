@@ -1,0 +1,250 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! Document transforms: docutils' `Transformer` and the standard transforms.
+//!
+//! After parsing, docutils applies the transforms of the reader, parser and
+//! writer, and those that `pending` nodes ask for, in the order of their
+//! priorities (transforms of equal priority in the order they were added;
+//! pending ones first, in the order the parser noted them). rstx does the
+//! same, so the result can be compared with docutils' byte for byte.
+//! Transforms not implemented yet are skipped by [`apply`].
+
+use crate::options::ParseOptions;
+use crate::pending::Transform;
+use crate::tree::{Document, NodeId};
+
+mod universal;
+
+/// A transform docutils adds by name (not through a `pending` node).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Step {
+    Substitutions,
+    SectionIds,
+    PropagateTargets,
+    DocTitle,
+    SectionSubTitle,
+    DocInfo,
+    AnonymousHyperlinks,
+    IndirectHyperlinks,
+    Footnotes,
+    ExternalTargets,
+    InternalTargets,
+    DanglingReferences,
+    Transitions,
+    Decorations,
+    ExposeInternals,
+    StripComments,
+    SmartQuotes,
+    Messages,
+    FilterMessages,
+    StripClassesAndElements,
+    TestMessages,
+    Admonitions,
+}
+
+/// The transforms of docutils' standalone reader, the reStructuredText
+/// parser and the writers, which [`apply`] runs.
+const STANDARD: &[Step] = &[
+    Step::Decorations,
+    Step::ExposeInternals,
+    Step::StripComments,
+    Step::Substitutions,
+    Step::SectionIds,
+    Step::PropagateTargets,
+    Step::DocTitle,
+    Step::SectionSubTitle,
+    Step::DocInfo,
+    Step::AnonymousHyperlinks,
+    Step::IndirectHyperlinks,
+    Step::Footnotes,
+    Step::ExternalTargets,
+    Step::InternalTargets,
+    Step::DanglingReferences,
+    Step::Transitions,
+    Step::SmartQuotes,
+    Step::Messages,
+    Step::FilterMessages,
+    Step::StripClassesAndElements,
+];
+
+impl Step {
+    /// docutils' module (below `docutils.transforms`) and class name.
+    const NAMES: &[(Step, &'static str)] = &[
+        (Step::Substitutions, "references.Substitutions"),
+        (Step::SectionIds, "references.SectionIDs"),
+        (Step::PropagateTargets, "references.PropagateTargets"),
+        (Step::DocTitle, "frontmatter.DocTitle"),
+        (Step::SectionSubTitle, "frontmatter.SectionSubTitle"),
+        (Step::DocInfo, "frontmatter.DocInfo"),
+        (Step::AnonymousHyperlinks, "references.AnonymousHyperlinks"),
+        (Step::IndirectHyperlinks, "references.IndirectHyperlinks"),
+        (Step::Footnotes, "references.Footnotes"),
+        (Step::ExternalTargets, "references.ExternalTargets"),
+        (Step::InternalTargets, "references.InternalTargets"),
+        (Step::DanglingReferences, "references.DanglingReferences"),
+        (Step::Transitions, "misc.Transitions"),
+        (Step::Decorations, "universal.Decorations"),
+        (Step::ExposeInternals, "universal.ExposeInternals"),
+        (Step::StripComments, "universal.StripComments"),
+        (Step::SmartQuotes, "universal.SmartQuotes"),
+        (Step::Messages, "universal.Messages"),
+        (Step::FilterMessages, "universal.FilterMessages"),
+        (
+            Step::StripClassesAndElements,
+            "universal.StripClassesAndElements",
+        ),
+        (Step::TestMessages, "universal.TestMessages"),
+        (Step::Admonitions, "writer_aux.Admonitions"),
+    ];
+
+    fn from_name(name: &str) -> Option<Step> {
+        Self::NAMES
+            .iter()
+            .find_map(|&(step, n)| (n == name).then_some(step))
+    }
+
+    /// docutils' `default_priority`.
+    fn priority(self) -> u32 {
+        match self {
+            Step::Substitutions => 220,
+            Step::SectionIds => 240,
+            Step::PropagateTargets => 260,
+            Step::DocTitle => 320,
+            Step::DocInfo => 340,
+            Step::SectionSubTitle => 350,
+            Step::StripClassesAndElements => 420,
+            Step::AnonymousHyperlinks => 440,
+            Step::IndirectHyperlinks => 460,
+            Step::Footnotes => 620,
+            Step::ExternalTargets => 640,
+            Step::InternalTargets => 660,
+            Step::StripComments => 740,
+            Step::Decorations => 820,
+            Step::Transitions => 830,
+            Step::ExposeInternals => 840,
+            Step::DanglingReferences => 850,
+            Step::SmartQuotes => 855,
+            Step::Messages => 860,
+            Step::FilterMessages => 870,
+            Step::TestMessages => 880,
+            Step::Admonitions => 920,
+        }
+    }
+
+    /// Runs the transform; `false` if rstx does not implement it yet.
+    fn run(self, doc: &mut Document, opts: &ParseOptions) -> bool {
+        match self {
+            Step::Messages => universal::messages(doc),
+            Step::FilterMessages => universal::filter_messages(doc, opts),
+            Step::TestMessages => universal::test_messages(doc),
+            _ => return false,
+        }
+        true
+    }
+}
+
+/// docutils' default priority of the transform of a pending node.
+fn pending_priority(transform: Transform) -> u32 {
+    match transform {
+        Transform::ClassAttribute => 210,
+        Transform::TargetNotes => 540,
+        Transform::SectNum => 710,
+        Transform::Contents => 720,
+    }
+}
+
+/// Runs the transform of the pending node `node`; `false` if rstx does not
+/// implement it yet.
+fn run_pending(_doc: &mut Document, _node: NodeId, _transform: Transform) -> bool {
+    false
+}
+
+/// What the transformer runs.
+#[derive(Debug, Clone, Copy)]
+enum Job {
+    Step(Step),
+    Pending(NodeId, Transform),
+}
+
+/// docutils' `Transformer`: transforms waiting to be applied, by priority
+/// and then in the order they were added.
+#[derive(Debug, Default)]
+struct Transformer {
+    queue: Vec<(u32, u32, Job)>,
+    serial: u32,
+}
+
+impl Transformer {
+    /// A transformer with the transforms of the pending nodes of `doc`
+    /// (docutils adds them while parsing, so before any other).
+    fn new(doc: &Document) -> Self {
+        let mut transformer = Transformer::default();
+        for (node, pending) in doc.pending_nodes() {
+            let priority = pending_priority(pending.transform);
+            transformer.add(priority, Job::Pending(node, pending.transform));
+        }
+        transformer
+    }
+
+    fn add(&mut self, priority: u32, job: Job) {
+        self.serial += 1;
+        self.queue.push((priority, self.serial, job));
+    }
+
+    /// Applies the transforms in order. `Err` names the first one rstx does
+    /// not implement, if `strict`; otherwise those are skipped.
+    fn run(&mut self, doc: &mut Document, opts: &ParseOptions, strict: bool) -> Result<(), String> {
+        doc.start_transforms();
+        while let Some(i) = (0..self.queue.len()).min_by_key(|&i| {
+            self.queue
+                .get(i)
+                .map(|&(priority, serial, _)| (priority, serial))
+        }) {
+            let (_, _, job) = self.queue.swap_remove(i);
+            let done = match job {
+                Job::Step(step) => step.run(doc, opts),
+                Job::Pending(node, transform) => run_pending(doc, node, transform),
+            };
+            if !done && strict {
+                return Err(match job {
+                    Job::Step(step) => Step::NAMES
+                        .iter()
+                        .find_map(|&(s, n)| (s == step).then_some(n))
+                        .unwrap_or_default()
+                        .to_owned(),
+                    Job::Pending(_, transform) => transform.docutils_name().to_owned(),
+                });
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Applies the standard transforms, and those of the pending nodes, to
+/// `doc`, as docutils' publisher does.
+pub(crate) fn apply(doc: &mut Document, opts: &ParseOptions) {
+    let mut transformer = Transformer::new(doc);
+    for &step in STANDARD {
+        transformer.add(step.priority(), Job::Step(step));
+    }
+    // Not strict: transforms rstx lacks are skipped.
+    let _ = transformer.run(doc, opts, false);
+}
+
+/// Applies the transforms named like docutils' classes (for example
+/// `references.Substitutions`), each with its default priority or the given
+/// one, and those of the pending nodes, as docutils' transform tests do.
+/// `Err` names a transform that is unknown or not implemented.
+pub(crate) fn apply_named(
+    doc: &mut Document,
+    opts: &ParseOptions,
+    names: &[(&str, Option<u32>)],
+) -> Result<(), String> {
+    let mut transformer = Transformer::new(doc);
+    for &(name, priority) in names {
+        let step = Step::from_name(name).ok_or_else(|| name.to_owned())?;
+        transformer.add(priority.unwrap_or(step.priority()), Job::Step(step));
+    }
+    transformer.run(doc, opts, true)
+}

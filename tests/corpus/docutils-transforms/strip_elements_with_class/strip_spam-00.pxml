@@ -1,0 +1,7 @@
+<document source="<string>">
+    <paragraph>
+        not classy
+    <paragraph classes="ham">
+        this is ham
+    <paragraph>
+        this is not ham

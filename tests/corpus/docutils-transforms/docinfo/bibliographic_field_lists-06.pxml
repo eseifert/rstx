@@ -1,0 +1,79 @@
+<document source="<string>">
+    <docinfo>
+        <field classes="authors">
+            <field_name>
+                Authors
+            <field_body>
+                <system_message level="2" line="1" source="<string>" type="WARNING">
+                    <paragraph>
+                        Cannot extract empty bibliographic field "Authors".
+        <field classes="authors">
+            <field_name>
+                Authors
+            <field_body>
+                <enumerated_list enumtype="upperalpha" prefix="" suffix=".">
+                    <list_item>
+                        <paragraph>
+                            Einstein
+                    <list_item>
+                        <paragraph>
+                            Shaw
+                <system_message level="2" line="3" source="<string>" type="WARNING">
+                    <paragraph>
+                        Cannot extract "Authors" from bibliographic field:
+                        Bibliographic field "Authors" must contain either
+                         a single paragraph (with author names separated by a character from the set ";,"),
+                         multiple paragraphs (one per author),
+                         or a bullet list with one author name per item.
+                        Note: Leading initials can cause (mis)recognizing names as enumerated list.
+        <field classes="authors">
+            <field_name>
+                Authors
+            <field_body>
+                <bullet_list bullet="-">
+                    <list_item>
+                    <list_item>
+                <system_message level="2" line="6" source="<string>" type="WARNING">
+                    <paragraph>
+                        Cannot extract "Authors" from bibliographic field:
+                        Bibliographic field "Authors" must contain either
+                         a single paragraph (with author names separated by a character from the set ";,"),
+                         multiple paragraphs (one per author),
+                         or a bullet list with one author name per item.
+                        Note: Leading initials can cause (mis)recognizing names as enumerated list.
+        <field classes="authors">
+            <field_name>
+                Authors
+            <field_body>
+                <bullet_list bullet="-">
+                    <list_item>
+                        <paragraph>
+                            One
+                <paragraph>
+                    Two
+                <system_message level="2" line="10" source="<string>" type="WARNING">
+                    <paragraph>
+                        Cannot extract "Authors" from bibliographic field:
+                        Bibliographic field "Authors" must contain either
+                         a single paragraph (with author names separated by a character from the set ";,"),
+                         multiple paragraphs (one per author),
+                         or a bullet list with one author name per item.
+                        Note: Leading initials can cause (mis)recognizing names as enumerated list.
+        <field classes="authors">
+            <field_name>
+                Authors
+            <field_body>
+                <bullet_list bullet="-">
+                    <list_item>
+                        <paragraph>
+                            One
+                        <paragraph>
+                            Two
+                <system_message level="2" line="15" source="<string>" type="WARNING">
+                    <paragraph>
+                        Cannot extract "Authors" from bibliographic field:
+                        Bibliographic field "Authors" must contain either
+                         a single paragraph (with author names separated by a character from the set ";,"),
+                         multiple paragraphs (one per author),
+                         or a bullet list with one author name per item.
+                        Note: Leading initials can cause (mis)recognizing names as enumerated list.

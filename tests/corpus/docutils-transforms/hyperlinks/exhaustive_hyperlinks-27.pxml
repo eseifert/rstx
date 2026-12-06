@@ -1,0 +1,9 @@
+<document source="<string>">
+    <target ids="target" names="target">
+    <citation ids="cit" names="cit">
+        <label>
+            cit
+        <paragraph>
+            Citation; 
+            <reference name="target" refid="target">
+                target

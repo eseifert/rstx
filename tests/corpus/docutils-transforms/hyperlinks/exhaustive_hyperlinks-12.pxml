@@ -1,0 +1,17 @@
+<document source="<string>">
+    <target dupnames="ztarget" refid="ztarget">
+    <paragraph ids="ztarget">
+        First
+    <system_message level="2" line="5" source="<string>" type="WARNING">
+        <paragraph>
+            Duplicate explicit target name: "ztarget".
+    <target dupnames="ztarget" refid="ztarget-1">
+    <paragraph ids="ztarget-1">
+        Second
+    <paragraph>
+        <problematic ids="problematic-1" refid="system-message-1">
+            `indirect internal`__
+    <target anonymous="1" ids="target-1" refname="ztarget">
+    <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="11" source="<string>" type="ERROR">
+        <paragraph>
+            Indirect hyperlink target (id="target-1") refers to target "ztarget", which is a duplicate, and cannot be used as a unique reference.

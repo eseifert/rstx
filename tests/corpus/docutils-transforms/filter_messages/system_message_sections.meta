@@ -1,0 +1,5 @@
+transform references.Substitutions
+transform universal.Messages
+transform universal.FilterMessages
+transform universal.TestMessages
+setting report_level 5

@@ -178,6 +178,11 @@ impl Document {
         self.set_id(node, msgnode, fallback_line);
     }
 
+    /// Forgets the registration of id `id` (docutils: `del document.ids[id]`).
+    pub(crate) fn unregister_id(&mut self, id: &str) {
+        self.names_mut().ids.remove(id);
+    }
+
     /// docutils' `has_name`: whether `name` is the name of a target.
     pub(crate) fn has_name(&self, name: &str) -> bool {
         self.names().nameids.contains_key(name)

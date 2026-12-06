@@ -1,0 +1,9 @@
+<document source="<string>">
+    <target refid="internal-hyperlink">
+    <paragraph ids="internal-hyperlink" names="internal\ hyperlink">
+        This paragraph referenced.
+    <paragraph>
+        By this 
+        <reference name="internal hyperlink" refid="internal-hyperlink">
+            internal hyperlink
+         reference.

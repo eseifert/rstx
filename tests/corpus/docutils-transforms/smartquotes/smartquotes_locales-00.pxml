@@ -1,0 +1,9 @@
+<document source="<string>">
+    <paragraph>
+        German «smart quotes» and (secondary smart quotes).
+    <system_message level="1" line="3" source="<string>" type="INFO">
+        <paragraph>
+            No directive entry for "class" in module "docutils.parsers.rst.languages.de".
+            Using English fallback for directive "class".
+    <paragraph classes="language-nl">
+        Dutch „smart quotes” and ’s Gravenhage (leading apostrophe).

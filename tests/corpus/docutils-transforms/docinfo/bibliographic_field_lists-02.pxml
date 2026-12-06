@@ -1,0 +1,40 @@
+<document source="<string>">
+    <docinfo>
+        <field classes="author">
+            <field_name>
+                Author
+            <field_body>
+                <bullet_list bullet="-">
+                    <list_item>
+                        <paragraph>
+                            must be a paragraph
+                <system_message level="2" line="1" source="<string>" type="WARNING">
+                    <paragraph>
+                        Bibliographic field "Author"
+                        must contain a single <paragraph>, not a <bullet_list>.
+        <status>
+            a 
+            <emphasis>
+                simple
+             paragraph
+        <field classes="date">
+            <field_name>
+                Date
+            <field_body>
+                <paragraph>
+                    But only one
+                <paragraph>
+                    paragraph.
+                <system_message level="2" line="3" source="<string>" type="WARNING">
+                    <paragraph>
+                        Bibliographic field "Date"
+                        must contain a single <paragraph>, not [<paragraph>, <paragraph>].
+        <field classes="version">
+            <field_name>
+                Version
+            <field_body>
+                <system_message level="2" line="6" source="<string>" type="WARNING">
+                    <paragraph>
+                        Cannot extract empty bibliographic field "Version".
+    <comment xml:space="preserve">
+        and not empty either

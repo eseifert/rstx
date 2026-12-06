@@ -1,0 +1,10 @@
+<document source="<string>">
+    <target refid="explicit-target">
+    <section ids="title explicit-target" names="title explicit\ target">
+        <title>
+            Title
+        <paragraph>
+            Let's reference it (
+            <reference name="explicit target" refid="explicit-target">
+                explicit target
+            ) to avoid an irrelevant error.

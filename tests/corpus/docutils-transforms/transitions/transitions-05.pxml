@@ -1,0 +1,15 @@
+<document source="<string>">
+    <meta content="transition test" name="keywords">
+    <decoration>
+        <footer>
+            <paragraph>
+                will move away
+    <paragraph>
+        Moving and invisible elements don't count.
+    <transition>
+    <system_message level="2" line="3" source="<string>" type="WARNING">
+        <paragraph>
+            Transition at the end of the document.
+    <target ids="anchor" names="anchor">
+    <substitution_definition names="substitution\ reference">
+        is invisible

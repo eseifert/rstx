@@ -1,0 +1,11 @@
+<document source="<string>">
+    <paragraph>
+        Substitution reference with 
+        text and 
+        <reference name="hyperlink-reference" refname="hyperlink-reference">
+            hyperlink-reference
+        .
+    <substitution_definition names="reference-in-content">
+        text and 
+        <reference name="hyperlink-reference" refname="hyperlink-reference">
+            hyperlink-reference

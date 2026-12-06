@@ -1,0 +1,23 @@
+<document source="<string>">
+    <paragraph>
+        A labeled autonumbered footnote referece: 
+        <footnote_reference auto="1" ids="footnote-reference-1" refid="footnote">
+            2
+        .
+    <paragraph>
+        An unlabeled autonumbered footnote referece: 
+        <footnote_reference auto="1" ids="footnote-reference-2" refid="footnote-1">
+            1
+        .
+    <footnote auto="1" backrefs="footnote-reference-2" ids="footnote-1" names="1">
+        <label>
+            1
+        <paragraph>
+            Unlabeled autonumbered footnote.
+    <footnote auto="1" backrefs="footnote-reference-1" ids="footnote" names="footnote">
+        <label>
+            2
+        <paragraph>
+            Labeled autonumbered footnote.
+            Note that the footnotes are not in the same
+            order as the references.

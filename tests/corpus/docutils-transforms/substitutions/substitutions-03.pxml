@@ -1,0 +1,13 @@
+<document source="<string>">
+    <paragraph>
+        Indirect substitution definitions with multiple references:
+    <paragraph>
+        swap
+         my coke for gin
+        swap
+         you for my mum
+        at least I'll get my washing done
+    <substitution_definition names="substitute">
+        swap
+    <substitution_definition names="replace">
+        swap

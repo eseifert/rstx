@@ -1,0 +1,3 @@
+[#autolabel]_
+
+.. [#autolabel] text

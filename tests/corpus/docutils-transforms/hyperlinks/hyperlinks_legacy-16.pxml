@@ -1,0 +1,10 @@
+<document source="<string>">
+    <target ids="external" names="external" refuri="http://uri">
+    <target ids="indirect" names="indirect" refuri="http://uri">
+    <target refid="internal">
+    <reference ids="internal" name="external" names="internal" refuri="http://uri">
+        <image uri="picture.png">
+    <reference name="indirect" refuri="http://uri">
+        <image uri="picture.png">
+    <reference name="internal" refid="internal">
+        <image uri="picture.png">

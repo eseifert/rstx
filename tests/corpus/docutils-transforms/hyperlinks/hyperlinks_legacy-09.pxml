@@ -1,0 +1,11 @@
+<document source="<string>">
+    <target refid="chained">
+    <target ids="external-hyperlink chained" names="external\ hyperlink chained" refuri="http://uri">
+    <paragraph>
+        <reference name="External hyperlink" refuri="http://uri">
+            External hyperlink
+         reference
+        and a 
+        <reference name="chained" refuri="http://uri">
+            chained
+         reference too.

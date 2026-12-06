@@ -1,0 +1,3 @@
+transform frontmatter.DocInfo
+transform universal.TestMessages
+transform universal.FilterMessages 890

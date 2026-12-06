@@ -1,0 +1,3 @@
+.. admonition:: Generic
+
+   Admonitions contents...

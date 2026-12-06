@@ -1,0 +1,13 @@
+<document source="<string>">
+    <paragraph>
+        <reference name="Target" refid="target">
+            Target
+         should propagate past the system_message to set "id" on note.
+    <target refid="target">
+    <system_message level="1" line="4" source="<string>" type="INFO">
+        <paragraph>
+            No directive entry for "note" in module "docutils.parsers.rst.languages.de".
+            Using English fallback for directive "note".
+    <note ids="mynote target" names="mynote target">
+        <paragraph>
+            Kurznotiz

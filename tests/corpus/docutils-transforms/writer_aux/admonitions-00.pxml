@@ -1,0 +1,8 @@
+<document source="<string>">
+    <admonition classes="note">
+        <title>
+            Note
+        <paragraph>
+            These are the note contents.
+        <paragraph>
+            Another paragraph.

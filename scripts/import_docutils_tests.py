@@ -11,7 +11,15 @@ list in ``test_MODULE.py`` of a test directory becomes
 ``DEST/MODULE/GROUP-NN.rst``, where DEST is the corpus for that directory:
 
 * test/test_parsers/test_rst: tests/corpus/docutils-parser;
-* test/test_parsers/test_rst/test_directives: tests/corpus/docutils-directives.
+* test/test_parsers/test_rst/test_directives: tests/corpus/docutils-directives;
+* test/test_transforms: tests/corpus/docutils-transforms.
+
+The transform tests apply some transforms after parsing, with some settings,
+which differ from module to module (see TRANSFORM_TESTS). For them, each
+group also gets ``DEST/MODULE/GROUP.meta``, one ``transform NAME [PRIORITY]``
+or ``setting NAME VALUE`` per line: the transforms to apply (as modules of
+``docutils.transforms`` and class names, in no particular order) and the
+settings that differ from the defaults (Python literals).
 
 Only the inputs are imported. Run scripts/gen_expected.py afterwards: it
 produces the expected output with the docutils version CI pins, using
@@ -71,6 +79,55 @@ CORPORA = {
     "test/test_parsers/test_rst/test_directives": "tests/corpus/docutils-directives",
 }
 
+TRANSFORMS_TESTS_DIR = "test/test_transforms"
+TRANSFORMS_CORPUS = "tests/corpus/docutils-transforms"
+
+# How the harness of each transform test module runs the cases of each of
+# its dictionaries: the settings that differ from the defaults, and the
+# transforms it adds to those of the group ("NAME" or "NAME@PRIORITY").
+# With "replace" instead of a list, the harness applies these transforms
+# and the group's first element is a dictionary of settings.
+TM = "TestMessages"
+FM890 = "FilterMessages@890"
+SQ = {"smart_quotes": True, "syntax_highlight": "none", "trim_footnote_ref_space": True}
+TRANSFORM_TESTS = {
+    "test_class": {"totest": ({}, [TM])},
+    "test_contents": {"totest": ({}, [TM])},
+    "test_docinfo": {
+        "totest": ({}, [TM, FM890]),
+        "totest_de": ({"language_code": "de"}, [TM, FM890]),
+        "totest_ru": ({"language_code": "ru"}, [TM, FM890]),
+    },
+    "test_doctitle": {"totest": ({"legacy_ids": False}, [TM])},
+    "test_expose_internals": {"totest": ({"expose_internals": ["rawsource", "source"]}, [TM])},
+    "test_filter_messages": {"totest": ({"report_level": 5}, [TM])},
+    "test_filter": {"totest": ({}, [TM])},
+    "test_footnotes": {"totest": ({}, [TM])},
+    "test_hyperlinks_de": {"totest": ({"language_code": "de"}, [TM])},
+    "test_hyperlinks": {"totest": ({}, ("replace", [
+        "PropagateTargets", "AnonymousHyperlinks", "IndirectHyperlinks", "ExternalTargets",
+        "InternalTargets", "DanglingReferences", "SectionIDs", TM]))},
+    "test_messages": {"totest": ({}, [TM])},
+    "test_peps": {"totest": ({}, [TM])},
+    "test_sectnum": {"totest": ({}, [TM])},
+    "test_smartquotes": {
+        "totest": (SQ, [TM]),
+        "totest_de": ({**SQ, "language_code": "de"}, [TM, FM890]),
+        "totest_de_alt": ({**SQ, "language_code": "de", "smart_quotes": "alternative"}, [TM]),
+        "totest_locales": ({**SQ, "language_code": "de",
+                            "smartquotes_locales": [("de", "«»()"), ("nl", "„”’’")]}, [TM]),
+    },
+    "test_strip_comments": {"totest": ({"strip_comments": True}, [TM])},
+    "test_strip_elements_with_class": {"totest": ({
+        "strip_elements_with_classes": ["spam", "no-ham"],
+        "strip_classes": ["spam", "noise"]}, [TM])},
+    "test_substitution_expansion_length_limit": {"totest": ({"line_length_limit": 80}, [TM])},
+    "test_substitutions": {"totest": ({}, [TM])},
+    "test_target_notes": {"totest": ({}, [TM])},
+    "test_transitions": {"totest": ({"legacy_ids": False}, [TM])},
+    "test_writer_aux": {"totest": ({}, [TM])},
+}
+
 
 def main(argv: list[str]) -> int:
     if len(argv) != 1:
@@ -78,7 +135,96 @@ def main(argv: list[str]) -> int:
         return 2
     for tests, dest in CORPORA.items():
         import_dir(pathlib.Path(argv[0]) / tests, pathlib.Path(dest))
+    import_transform_tests(pathlib.Path(argv[0]) / TRANSFORMS_TESTS_DIR, pathlib.Path(TRANSFORMS_CORPUS))
     return 0
+
+
+def transform_names(tree: ast.Module) -> dict:
+    """The names a module imports from docutils.transforms, qualified."""
+    names = {}
+    for node in tree.body:
+        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("docutils.transforms"):
+            module = node.module.removeprefix("docutils.transforms").lstrip(".")
+            for alias in node.names:
+                names[alias.asname or alias.name] = f"{module}.{alias.name}" if module else alias.name
+    return names
+
+
+def qualify(expr: ast.expr, names: dict) -> str:
+    """The qualified name of a transform class in a group's tuple."""
+    if isinstance(expr, ast.Name):
+        return names.get(expr.id, "universal." + expr.id if expr.id == TM else expr.id)
+    if isinstance(expr, ast.Attribute) and isinstance(expr.value, ast.Name):
+        return f"{expr.value.id}.{expr.attr}"
+    raise ValueError(ast.dump(expr))
+
+
+def list_items(expr: ast.expr) -> list:
+    """The items of a list literal, or of a sum of list literals."""
+    if isinstance(expr, ast.List):
+        return expr.elts
+    if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Add):
+        return list_items(expr.left) + list_items(expr.right)
+    return []
+
+
+def import_transform_tests(tests: pathlib.Path, dest: pathlib.Path) -> None:
+    count = 0
+    for stem, dicts in TRANSFORM_TESTS.items():
+        module = tests / f"{stem}.py"
+        tree = ast.parse(module.read_text(encoding="utf-8"), str(module))
+        names = transform_names(tree)
+        names.setdefault(TM, "universal.TestMessages")
+        names.setdefault("FilterMessages", "universal.FilterMessages")
+        header = module.read_text(encoding="utf-8")[:1000]
+        if "public domain" not in header:
+            print(f"warning: {module.name} is not public domain; annotate it in REUSE.toml",
+                  file=sys.stderr)
+        out = dest / stem.removeprefix("test_")
+        shutil.rmtree(out, ignore_errors=True)
+        out.mkdir(parents=True)
+        for node in tree.body:
+            if not (
+                isinstance(node, ast.Assign)
+                and len(node.targets) == 1
+                and isinstance(target := node.targets[0], ast.Subscript)
+                and isinstance(target.value, ast.Name)
+                and target.value.id in dicts
+                and isinstance(target.slice, ast.Constant)
+                and isinstance(node.value, ast.Tuple)
+                and len(node.value.elts) == 2
+            ):
+                continue
+            settings, extra = dicts[target.value.id]
+            settings = dict(settings)
+            first, cases_list = node.value.elts
+            if isinstance(extra, tuple):  # ("replace", transforms)
+                settings.update(ast.literal_eval(first))
+                transforms = list(extra[1])
+            else:
+                transforms = [qualify(e, names) for e in first.elts] + list(extra)
+            suffix = target.value.id.removeprefix("totest")
+            group = re.sub(r"[^A-Za-z0-9_]+", "_", str(target.slice.value) + suffix)
+            meta = []
+            for t in transforms:
+                name, _, priority = t.partition("@")
+                name = names.get(name, name)
+                meta.append(f"transform {name} {priority}".rstrip())
+            meta += [f"setting {k} {v!r}" for k, v in sorted(settings.items())]
+            (out / f"{group}.meta").write_text("\n".join(meta) + "\n", encoding="utf-8")
+            for i, case in enumerate(list_items(cases_list)):
+                # Only the input matters; the expected output may be an
+                # f-string.
+                if not isinstance(case, (ast.List, ast.Tuple)) or not case.elts:
+                    continue
+                try:
+                    text = ast.literal_eval(case.elts[0])
+                except ValueError:
+                    continue
+                if isinstance(text, str):
+                    (out / f"{group}-{i:02}.rst").write_bytes(text.encode("utf-8"))
+                    count += 1
+    print(f"imported {count} case(s) into {dest}", file=sys.stderr)
 
 
 def import_dir(tests: pathlib.Path, dest: pathlib.Path) -> None:

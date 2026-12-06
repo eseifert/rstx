@@ -1,0 +1,14 @@
+<document source="<string>">
+    <paragraph>
+        Duplicate external 
+        <problematic ids="problematic-1" refid="system-message-1">
+            target_
+        's (different URIs):
+    <target dupnames="target" ids="target" refuri="first">
+    <system_message level="2" line="5" source="<string>" type="WARNING">
+        <paragraph>
+            Duplicate explicit target name: "target".
+    <target dupnames="target" ids="target-1" refuri="second">
+    <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Duplicate target name, cannot be used as a unique reference: "target".

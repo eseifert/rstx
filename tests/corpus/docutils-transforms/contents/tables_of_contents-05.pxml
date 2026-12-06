@@ -1,0 +1,14 @@
+<document source="<string>">
+    <topic classes="contents local" ids="contents" names="contents">
+        <bullet_list>
+            <list_item>
+                <paragraph>
+                    <reference ids="toc-entry-1" refid="section">
+                        Section
+    <paragraph>
+        Test duplicate name "Contents".
+    <section ids="section" names="section">
+        <title refid="toc-entry-1">
+            Section
+        <paragraph>
+            Paragraph.

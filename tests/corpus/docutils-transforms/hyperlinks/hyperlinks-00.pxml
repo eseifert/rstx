@@ -1,0 +1,20 @@
+<document source="<string>">
+    <section dupnames="foo" ids="foo-1">
+        <title>
+            foo
+        <system_message backrefs="foo" level="1" line="5" source="<string>" type="INFO">
+            <paragraph>
+                Target name overrides implicit target name "foo".
+        <paragraph>
+            With legacy_ids = False, an explicit target 
+            <target ids="foo" names="foo">
+                foo
+             takes over the
+            reference name and identifier of a homonymous implicit target.
+        <paragraph>
+            The reference 
+            <reference name="foo" refid="foo">
+                foo
+             points to the explicit target.
+            Referencing from an external document can be done
+            using the matching fragment identifier "#foo".

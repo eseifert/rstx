@@ -1,0 +1,11 @@
+<document source="<string>">
+    <paragraph>
+        <problematic ids="problematic-1" refid="system-message-1">
+            circular_
+         indirect reference
+    <target ids="circular" names="circular" refid="circular">
+    <problematic ids="problematic-2 indirect" names="indirect" refid="system-message-1">
+        .. _indirect: circular_
+    <system_message backrefs="problematic-1 problematic-2" ids="system-message-1" level="3" line="3" source="<string>" type="ERROR">
+        <paragraph>
+            Indirect hyperlink target "circular" (id="circular") refers to target "indirect", forming a circular reference.

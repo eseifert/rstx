@@ -1,0 +1,6 @@
+<document source="<string>">
+    <target ids="external-hyperlink" names="external\ hyperlink" refuri="http://uri">
+    <target ids="indirect-target" names="indirect\ target" refuri="http://uri">
+    <system_message level="1" line="2" source="<string>" type="INFO">
+        <paragraph>
+            Hyperlink target "indirect target" is not referenced.

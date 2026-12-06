@@ -1,0 +1,7 @@
+<document names="title" source="<string>" title="Another Title">
+    <title>
+        Title
+    <subtitle names="subtitle">
+        Subtitle
+    <paragraph>
+        Test title, subtitle, and title metadata.

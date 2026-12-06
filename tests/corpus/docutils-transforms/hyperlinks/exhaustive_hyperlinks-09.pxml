@@ -1,0 +1,6 @@
+<document source="<string>">
+    <paragraph>
+        <reference anonymous="1" name="indirect external" refuri="http://indirect">
+            indirect external
+    <target anonymous="1" ids="target-1" refuri="http://indirect">
+    <target ids="xtarget" names="xtarget" refuri="http://indirect">

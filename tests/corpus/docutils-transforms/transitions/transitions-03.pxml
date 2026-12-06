@@ -1,0 +1,10 @@
+<document source="<string>">
+    <paragraph>
+        rST and Doctree specifications say ...
+    <transition>
+    <transition>
+    <system_message level="2" line="5" source="<string>" type="WARNING">
+        <paragraph>
+            At least one body element should separate transitions.
+    <paragraph>
+        ... that two transitions should not be adjacent.

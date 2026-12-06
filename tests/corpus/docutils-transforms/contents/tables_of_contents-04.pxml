@@ -1,0 +1,36 @@
+<document source="<string>">
+    <section ids="title-1" names="title\ 1">
+        <title>
+            Title 1
+        <topic classes="contents local" ids="contents" names="contents">
+            <bullet_list>
+                <list_item>
+                    <paragraph>
+                        <reference ids="toc-entry-1" refid="title-2">
+                            Title 2
+                    <bullet_list>
+                        <list_item>
+                            <paragraph>
+                                <reference ids="toc-entry-2" refid="title-3">
+                                    Title 3
+                <list_item>
+                    <paragraph>
+                        <reference ids="toc-entry-3" refid="title-4">
+                            Title 4
+        <paragraph>
+            Paragraph 1.
+        <section ids="title-2" names="title\ 2">
+            <title refid="toc-entry-1">
+                Title 2
+            <paragraph>
+                Paragraph 2.
+            <section ids="title-3" names="title\ 3">
+                <title refid="toc-entry-2">
+                    Title 3
+                <paragraph>
+                    Paragraph 3.
+        <section ids="title-4" names="title\ 4">
+            <title refid="toc-entry-3">
+                Title 4
+            <paragraph>
+                Paragraph 4.

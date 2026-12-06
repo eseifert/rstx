@@ -1,0 +1,49 @@
+<document source="<string>">
+    <paragraph>
+        Do not convert context-character at inline-tag boundaries
+        (in French, smart quotes expand to two characters).
+    <paragraph classes="language-fr-ch-x-altquot">
+        Around « 
+        <target ids="targets" names="targets">
+            targets
+         », « 
+        <emphasis>
+            emphasized
+         » or « 
+        <literal>
+            literal
+         » text
+        and links to « 
+        <reference name="targets" refname="targets">
+            targets
+         ».
+    <paragraph classes="language-fr-ch-x-altquot">
+        Inside 
+        <emphasis>
+            « emphasized »
+         or other 
+        <title_reference>
+            inline « roles »
+        :
+        (
+        <literal>
+            "string"
+        ), (
+        <literal>
+            'string'
+        ), 
+        <emphasis>
+            « betont »
+        , « 
+        <emphasis>
+            betont
+         ».
+    <paragraph classes="language-fr-ch-x-altquot">
+        Do not drop characters from intra-word inline markup like
+        <emphasis>
+            re
+        <literal>
+            Structured
+        <emphasis>
+            Text
+        .

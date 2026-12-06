@@ -1,0 +1,13 @@
+<document source="<string>">
+    <paragraph>
+        An 
+        <reference name="embedded alias" refuri="ham.py">
+            embedded alias
+        <target ids="embedded-alias" names="embedded\ alias" refuri="ham.py">
+        .
+    <paragraph>
+        Another reference to the same 
+        <reference name="embedded alias" refuri="ham.py">
+            embedded alias
+        .
+    <target ids="alias" names="alias" refuri="ham.py">

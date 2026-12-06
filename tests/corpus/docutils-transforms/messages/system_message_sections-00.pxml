@@ -1,0 +1,23 @@
+<document source="<string>">
+    <paragraph>
+        This 
+        <problematic ids="problematic-1" refid="system-message-1">
+            |unknown substitution|
+         will generate a system message, thanks to
+        the 
+        <literal>
+            Substitutions
+         transform. The 
+        <literal>
+            Messages
+         transform will
+        generate a "System Messages" section.
+    <paragraph>
+        (A second copy of the system message is tacked on to the end of the
+        document by the test framework.)
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="1" source="<string>" type="ERROR">
+            <paragraph>
+                Undefined substitution referenced: "unknown substitution".

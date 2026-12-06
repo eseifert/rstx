@@ -1,0 +1,4 @@
+.. class:: two
+..
+
+    Block quote

@@ -1,0 +1,9 @@
+<document source="<string>">
+    <paragraph>
+        Here's an 
+        <problematic ids="problematic-1" refid="system-message-1">
+            |unknown|
+         substitution.
+    <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Undefined substitution referenced: "unknown".

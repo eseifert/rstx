@@ -1,0 +1,7 @@
+<document source="<string>">
+    <transition>
+    <system_message level="2" line="1" source="<string>" type="WARNING">
+        <paragraph>
+            Transition at the start of the document.
+    <paragraph>
+        A system message warns about invalid placement of transitions.

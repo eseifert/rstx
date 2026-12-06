@@ -1,0 +1,9 @@
+<document source="<string>">
+    <section ids="bold-title" names="bold\ title">
+        <title auto="1">
+            <generated classes="sectnum">
+                1   
+            <strong>
+                Bold Title
+        <paragraph>
+            Paragraph 1.

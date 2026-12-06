@@ -1,0 +1,21 @@
+<document source="<string>">
+    <paragraph>
+        Sections with transitions at beginning and end.
+    <section names="section\ 1">
+        <title>
+            Section 1
+        <transition>
+        <system_message level="2" line="6" source="<string>" type="WARNING">
+            <paragraph>
+                Transition at the start of the section.
+        <comment xml:space="preserve">
+            Comment after transition.
+    <section names="section\ 2">
+        <title>
+            Section 2
+        <paragraph>
+            Some text before the transition.
+        <transition>
+        <system_message level="2" line="15" source="<string>" type="WARNING">
+            <paragraph>
+                Transition at the end of the document.

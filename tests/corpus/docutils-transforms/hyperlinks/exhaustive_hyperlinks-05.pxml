@@ -1,0 +1,10 @@
+<document source="<string>">
+    <section ids="implicit" names="implicit">
+        <title>
+            Implicit
+        <paragraph>
+            <reference name="multiply-indirect" refid="implicit">
+                multiply-indirect
+             internal
+        <target ids="multiply-indirect" names="multiply-indirect" refid="implicit">
+        <target ids="indirect" names="indirect" refid="implicit">

@@ -1,0 +1,18 @@
+<document source="<string>">
+    <paragraph>
+        Mixed auto-numbered and manual footnotes:
+    <footnote ids="footnote-1" names="1">
+        <label>
+            1
+        <paragraph>
+            manually numbered
+    <footnote auto="1" ids="footnote-2" names="2">
+        <label>
+            2
+        <paragraph>
+            auto-numbered
+    <footnote auto="1" ids="label" names="label">
+        <label>
+            3
+        <paragraph>
+            autonumber-labeled

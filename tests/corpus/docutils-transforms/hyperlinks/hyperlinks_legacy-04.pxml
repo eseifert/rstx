@@ -1,0 +1,9 @@
+<document source="<string>">
+    <target refid="a">
+    <target refid="b">
+    <paragraph ids="b a" names="b a">
+        <reference name="a" refid="a">
+            a
+    <system_message level="1" line="2" source="<string>" type="INFO">
+        <paragraph>
+            Hyperlink target "b" is not referenced.

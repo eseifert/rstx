@@ -1,0 +1,37 @@
+<document source="<string>">
+    <paragraph>
+        Quotes and inline-elements:
+    <bullet_list bullet="*">
+        <list_item>
+            <paragraph>
+                Around “
+                <target ids="targets" names="targets">
+                    targets
+                ”, “
+                <emphasis>
+                    emphasized
+                ” or “
+                <literal>
+                    literal
+                ” text
+                and links to “
+                <reference name="targets" refname="targets">
+                    targets
+                ”.
+        <list_item>
+            <paragraph>
+                Inside 
+                <emphasis>
+                    “emphasized”
+                 or other 
+                <title_reference>
+                    inline “roles”
+    <paragraph>
+        Do not drop characters from intra-word inline markup like
+        <emphasis>
+            re
+        <literal>
+            Structured
+        <emphasis>
+            Text
+        .

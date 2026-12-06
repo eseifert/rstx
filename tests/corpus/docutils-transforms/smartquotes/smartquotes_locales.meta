@@ -1,0 +1,7 @@
+transform universal.SmartQuotes
+transform universal.TestMessages
+setting language_code 'de'
+setting smart_quotes True
+setting smartquotes_locales [('de', '«»()'), ('nl', '„”’’')]
+setting syntax_highlight 'none'
+setting trim_footnote_ref_space True

@@ -1,0 +1,8 @@
+<document source="<string>">
+    <paragraph>
+        The specs also say that a section or document
+        may not end with a transition.
+    <transition>
+    <system_message level="2" line="4" source="<string>" type="WARNING">
+        <paragraph>
+            Transition at the end of the document.

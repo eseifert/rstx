@@ -1,0 +1,16 @@
+<document source="<string>">
+    <paragraph>
+        Insert an em-dash
+        —
+        automatically trimming whitespace.
+        Some substitutions
+        ™
+         only need 
+        →
+        trimming on one side.
+    <substitution_definition ltrim="1" names="---" rtrim="1">
+        —
+    <substitution_definition ltrim="1" names="TM">
+        ™
+    <substitution_definition names="rarrow" rtrim="1">
+        →

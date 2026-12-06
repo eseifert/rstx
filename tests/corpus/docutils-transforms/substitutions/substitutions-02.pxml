@@ -1,0 +1,14 @@
+<document source="<string>">
+    <paragraph>
+        Substitutions support case differences:
+    <substitution_definition names="eacute">
+        é
+    <substitution_definition names="Eacute">
+        É
+    <paragraph>
+        É
+        t
+        é
+        , and even 
+        É
+        .

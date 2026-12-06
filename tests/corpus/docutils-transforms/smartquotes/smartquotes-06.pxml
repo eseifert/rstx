@@ -1,0 +1,50 @@
+<document source="<string>">
+    <paragraph>
+        Docutils escape mechanism uses the backslash:
+    <paragraph>
+        Remove non-escaped backslashes:
+        item newline tab " ' *.
+    <paragraph>
+        Remove-escaped-whitespace-including-newlines.
+    <paragraph>
+        \Keep\escaped\backslashes\
+        (but\only\one).
+    <paragraph>
+        \ Keep \ space\ around  \ backslashes.
+    <paragraph>
+        Keep backslashes 
+        <literal>
+            \in\ literal
+        , 
+        <math>
+            in \mathrm{math}
+        ,
+        and 
+        <literal classes="code">
+            in\ code
+        .
+    <paragraph>
+        Test around inline elements:
+        <footnote_reference auto="*" ids="footnote-reference-1">
+    <paragraph>
+        <emphasis>
+            emphasized
+        , H
+        <subscript>
+            2
+        O and 
+        <math>
+            x^2
+    <section ids="emphasized-h2o-and-x-2" names="emphasized,\ h2o\ and\ x^2">
+        <title>
+            <emphasis>
+                emphasized
+            , H
+            <subscript>
+                2
+            O and 
+            <math>
+                x^2
+        <footnote auto="*" ids="footnote-1">
+            <paragraph>
+                and footnotes

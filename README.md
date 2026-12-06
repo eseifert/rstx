@@ -32,6 +32,8 @@ See [docs/design.md](docs/design.md) for the architecture, security model, API s
 | `crates/rstx-lsp` | `rstx-lsp` language server |
 | `tests/corpus/docutils` | Conformance fixtures; expected output comes from docutils |
 | `tests/corpus/docutils-parser` | docutils' parser test cases, checked against docutils' parser output |
+| `tests/corpus/docutils-directives` | docutils' directive test cases, checked the same way |
+| `tests/corpus/docutils-transforms` | docutils' transform test cases, checked against docutils' output after the same transforms |
 | `fuzz` | cargo-fuzz targets |
 | `examples/c` | C examples, built against the installed library in CI |
 

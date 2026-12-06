@@ -1,0 +1,10 @@
+<document source="<string>">
+    <paragraph>
+        autonumber: 
+        <footnote_reference auto="1" ids="footnote-reference-1" refid="footnote-1">
+            1
+    <footnote auto="1" backrefs="footnote-reference-1" ids="footnote-1" names="1">
+        <label>
+            1
+        <paragraph>
+            text

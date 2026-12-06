@@ -1,0 +1,3 @@
+transform universal.StripComments
+transform universal.TestMessages
+setting strip_comments True

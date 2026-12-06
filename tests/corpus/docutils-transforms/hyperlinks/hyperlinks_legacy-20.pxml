@@ -1,0 +1,9 @@
+<document source="<string>">
+    <paragraph>
+        Unknown 
+        <problematic ids="problematic-1" refid="system-message-1">
+            reference_
+        .
+    <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Unknown target name: "reference".

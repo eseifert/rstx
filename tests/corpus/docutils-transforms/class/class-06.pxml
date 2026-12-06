@@ -1,0 +1,12 @@
+<document source="<string>">
+    <system_message level="3" line="1" source="<string>" type="ERROR">
+        <paragraph>
+            Error in "class" directive:
+            1 argument(s) required, 0 supplied.
+        <literal_block xml:space="preserve">
+            .. class::
+    <system_message level="3" line="3" source="<string>" type="ERROR">
+        <paragraph>
+            Invalid class attribute value for "class" directive: "99".
+        <literal_block xml:space="preserve">
+            .. class:: 99
