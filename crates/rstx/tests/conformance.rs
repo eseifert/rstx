@@ -104,7 +104,7 @@ fn expected_failures(dir: &Path, file: &str) -> BTreeSet<String> {
 
 #[test]
 fn docutils_pseudoxml() {
-    check_corpus("docutils", &rstx::ParseOptions::default());
+    check_corpus("docutils", &docutils_options());
 }
 
 /// Whole HTML pages with links to docutils' stylesheets.
@@ -116,16 +116,24 @@ fn docutils_html() {
         .map(|s| rstx::html::Stylesheet::Link(s.to_owned()))
         .to_vec();
     check_corpus_with("docutils", Expect::Html, |_, input| {
-        rstx::parse_bytes(input, &rstx::ParseOptions::default()).map_or_else(
+        rstx::parse_bytes(input, &docutils_options()).map_or_else(
             |e| format!("<input error: {e}>\n"),
             |doc| rstx::html::to_string(&doc, &html_opts),
         )
     });
 }
 
+/// docutils' default settings, which generated the corpora: unlike
+/// rstx, docutils (without Pygments) warns about code in a language.
+fn docutils_options() -> rstx::ParseOptions {
+    let mut opts = rstx::ParseOptions::default();
+    opts.syntax_highlight = rstx::SyntaxHighlight::Long;
+    opts
+}
+
 #[test]
 fn docutils_parser_pseudoxml() {
-    let mut opts = rstx::ParseOptions::default();
+    let mut opts = docutils_options();
     opts.apply_transforms = false;
     // docutils' default settings, which generated this corpus.
     opts.raw_enabled = true;
@@ -135,7 +143,7 @@ fn docutils_parser_pseudoxml() {
 
 #[test]
 fn docutils_directives_pseudoxml() {
-    let mut opts = rstx::ParseOptions::default();
+    let mut opts = docutils_options();
     opts.apply_transforms = false;
     check_corpus("docutils-directives", &opts);
 }
@@ -144,7 +152,7 @@ fn docutils_directives_pseudoxml() {
 fn docutils_transforms_pseudoxml() {
     // docutils' default settings, which generated this corpus. The tests
     // have only the parser's settings, so `SectionSubTitle` defaults to on.
-    let mut opts = rstx::ParseOptions::default();
+    let mut opts = docutils_options();
     opts.raw_enabled = true;
     opts.file_insertion_enabled = true;
     opts.sectsubtitle_xform = true;
@@ -174,7 +182,7 @@ fn docutils_transforms_pseudoxml() {
 #[test]
 fn docutils_parser_published_pseudoxml() {
     // docutils' default settings, with the full pipeline.
-    let mut opts = rstx::ParseOptions::default();
+    let mut opts = docutils_options();
     opts.raw_enabled = true;
     opts.file_insertion_enabled = true;
     check_published("docutils-parser", &opts);
@@ -182,12 +190,12 @@ fn docutils_parser_published_pseudoxml() {
 
 #[test]
 fn docutils_directives_published_pseudoxml() {
-    check_published("docutils-directives", &rstx::ParseOptions::default());
+    check_published("docutils-directives", &docutils_options());
 }
 
 #[test]
 fn docutils_parser_html() {
-    let mut opts = rstx::ParseOptions::default();
+    let mut opts = docutils_options();
     opts.raw_enabled = true;
     opts.file_insertion_enabled = true;
     check_html("docutils-parser", &opts);
@@ -195,7 +203,7 @@ fn docutils_parser_html() {
 
 #[test]
 fn docutils_directives_html() {
-    check_html("docutils-directives", &rstx::ParseOptions::default());
+    check_html("docutils-directives", &docutils_options());
 }
 
 fn check_published(corpus: &str, opts: &rstx::ParseOptions) {

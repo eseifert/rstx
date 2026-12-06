@@ -110,6 +110,10 @@ Everything in the reST spec and docutils' standard directives, roles and transfo
 
 **Exit bar**: docutils' parser and functional test suites pass, after porting. Documented deviations are allowed only for security defaults.
 
+Default settings that differ from docutils' (the conformance tests set docutils' values):
+- `file_insertion_enabled` and `raw_enabled` are off (security).
+- `syntax_highlight` is `none`. rstx does not highlight code; with docutils' default (`long`) and without Pygments, docutils warns about every code block in a language, which only makes sense where a highlighter could be installed.
+
 ### Sphinx: a reasonable subset, strictly per document
 Constraints:
 - the library **never reads `conf.py`** or any other project/config file;

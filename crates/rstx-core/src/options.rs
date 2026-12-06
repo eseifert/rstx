@@ -21,19 +21,21 @@ pub enum Dialect {
 
 /// docutils' `syntax_highlight` setting: how code is highlighted.
 ///
-/// rstx does not highlight code, like docutils without Pygments, so `Long`
-/// and `Short` behave alike: code in a language other than `text` gets a
-/// warning that it cannot be analysed. `None` turns highlighting off
-/// without a warning.
+/// rstx does not highlight code. docutils without Pygments warns about
+/// every code block in a language other than `text` that it cannot analyse
+/// it; rstx does so only with `Long` or `Short` (docutils' default is
+/// `Long`). Its default is `None`, which turns highlighting off without a
+/// warning.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum SyntaxHighlight {
-    /// Long token class names (docutils' default).
-    #[default]
+    /// Long token class names (docutils' default): a warning per code
+    /// block.
     Long,
-    /// Short token class names.
+    /// Short token class names: a warning per code block.
     Short,
-    /// No highlighting.
+    /// No highlighting (rstx's default).
+    #[default]
     None,
 }
 
