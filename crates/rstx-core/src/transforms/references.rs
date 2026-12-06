@@ -19,14 +19,7 @@ use crate::tree::{AttrValue, Document, NodeId, NodeKind};
 /// nodes with an error.
 pub(super) fn substitutions(doc: &mut Document, opts: &ParseOptions) {
     let root = doc.root();
-    let mut refs: Vec<NodeId> = doc
-        .descendants(root)
-        .into_iter()
-        .filter(|&n| {
-            doc.get(n)
-                .is_some_and(|n| n.kind() == NodeKind::SubstitutionReference)
-        })
-        .collect();
+    let mut refs = doc.descendants_of(root, &[NodeKind::SubstitutionReference]);
     // Definitions a definition's references were expanded from.
     let mut nested: HashMap<String, Vec<String>> = HashMap::new();
     // The reference a nested reference was copied for (`ref-origin`).
@@ -175,11 +168,9 @@ pub(super) fn section_ids(doc: &mut Document) {
         return;
     }
     let root = doc.root();
-    for node in doc.descendants(root) {
-        if doc.get(node).map(crate::tree::Node::kind) == Some(NodeKind::Section) {
-            let line = doc.source_line_of(node);
-            doc.set_id(node, None, line);
-        }
+    for node in doc.descendants_of(root, &[NodeKind::Section]) {
+        let line = doc.source_line_of(node);
+        doc.set_id(node, None, line);
     }
 }
 
@@ -461,10 +452,7 @@ fn str_attr(doc: &Document, node: NodeId, name: &str) -> Option<String> {
 
 /// The nodes of the document of `kind`, in document order.
 fn all_of(doc: &Document, kind: NodeKind) -> Vec<NodeId> {
-    doc.descendants(doc.root())
-        .into_iter()
-        .filter(|&n| node_kind(doc, n) == Some(kind))
-        .collect()
+    doc.descendants_of(doc.root(), &[kind])
 }
 
 /// docutils' `TextElement` classes, whose targets are inline.
@@ -947,12 +935,13 @@ pub(super) fn internal_targets(doc: &mut Document) {
 /// unreferenced targets get an info message.
 pub(super) fn dangling_references(doc: &mut Document) {
     let root = doc.root();
-    for node in doc.descendants(root) {
-        if matches!(
-            node_kind(doc, node),
-            Some(NodeKind::Reference | NodeKind::FootnoteReference | NodeKind::CitationReference)
-        ) && doc.get(node).is_some_and(|n| n.parent().is_some())
-        {
+    let kinds = [
+        NodeKind::Reference,
+        NodeKind::FootnoteReference,
+        NodeKind::CitationReference,
+    ];
+    for node in doc.descendants_of(root, &kinds) {
+        if doc.get(node).is_some_and(|n| n.parent().is_some()) {
             visit_reference(doc, node);
         }
     }

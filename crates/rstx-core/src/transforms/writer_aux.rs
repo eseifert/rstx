@@ -31,7 +31,12 @@ pub(super) fn admonitions(doc: &mut Document, opts: &ParseOptions) {
     let line = doc.end_line();
     let language = doc.language(&opts.language_code, line);
     let root = doc.root();
-    for node in doc.descendants(root) {
+    let kinds = NodeKind::ALL
+        .iter()
+        .copied()
+        .filter(|&k| admonition(k).is_some())
+        .collect::<Vec<_>>();
+    for node in doc.descendants_of(root, &kinds) {
         let Some(name) = doc.get(node).map(Node::kind).and_then(admonition) else {
             continue;
         };

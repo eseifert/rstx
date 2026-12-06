@@ -398,6 +398,8 @@ pub struct Document {
     language_code: String,
     /// The diagnostic of each system message node.
     message_diagnostics: std::collections::HashMap<NodeId, usize>,
+    /// For each kind (by its number), whether a node of the kind was made.
+    kinds_made: Vec<bool>,
 }
 
 impl Document {
@@ -448,6 +450,10 @@ impl Document {
             language: None,
             language_code: String::from("en"),
             message_diagnostics: std::collections::HashMap::new(),
+            kinds_made: NodeKind::ALL
+                .iter()
+                .map(|&k| k == NodeKind::Document)
+                .collect(),
         }
     }
 
@@ -509,6 +515,20 @@ impl Document {
             }
         }
         out
+    }
+
+    /// The descendants of `id` of any of `kinds`, in document order.
+    ///
+    /// The tree is not walked if the document never had a node of these
+    /// kinds, which is common for the kinds transforms look for.
+    pub(crate) fn descendants_of(&self, id: NodeId, kinds: &[NodeKind]) -> Vec<NodeId> {
+        let made = |k: &NodeKind| self.kinds_made.get(*k as usize) == Some(&true);
+        if !kinds.iter().any(made) {
+            return Vec::new();
+        }
+        let mut nodes = self.descendants(id);
+        nodes.retain(|&n| self.get(n).is_some_and(|n| kinds.contains(&n.kind)));
+        nodes
     }
 
     /// The operation of a [`NodeKind::Pending`] node.
@@ -880,6 +900,9 @@ impl Document {
             return None;
         }
         let id = NodeId(u32::try_from(self.nodes.len()).ok()?);
+        if let Some(made) = self.kinds_made.get_mut(kind as usize) {
+            *made = true;
+        }
         self.nodes.push(Node {
             kind,
             parent: None,

@@ -45,11 +45,8 @@ pub(super) fn messages(doc: &mut Document) {
 pub(super) fn filter_messages(doc: &mut Document, opts: &ParseOptions) {
     let root = doc.root();
     let mut removed: Vec<String> = Vec::new();
-    for node in doc.descendants(root) {
-        let Some(n) = doc
-            .get(node)
-            .filter(|n| n.kind() == NodeKind::SystemMessage)
-        else {
+    for node in doc.descendants_of(root, &[NodeKind::SystemMessage]) {
+        let Some(n) = doc.get(node) else {
             continue;
         };
         let level = match n.attr("level") {
@@ -66,11 +63,14 @@ pub(super) fn filter_messages(doc: &mut Document, opts: &ParseOptions) {
             removed.push(id);
         }
     }
-    for node in doc.descendants(root) {
+    let problematic = if removed.is_empty() {
+        Vec::new()
+    } else {
+        doc.descendants_of(root, &[NodeKind::Problematic])
+    };
+    for node in problematic {
         let is_removed_ref = doc
-            .get(node)
-            .filter(|n| n.kind() == NodeKind::Problematic)
-            .and_then(|_| doc.str_attr(node, "refid"))
+            .str_attr(node, "refid")
             .is_some_and(|refid| removed.iter().any(|id| id == refid));
         if is_removed_ref {
             let text = doc.astext(node);
@@ -80,12 +80,11 @@ pub(super) fn filter_messages(doc: &mut Document, opts: &ParseOptions) {
             }
         }
     }
-    for node in doc.descendants(root) {
-        let empty_messages_section = doc.get(node).is_some_and(|n| n.kind() == NodeKind::Section)
-            && doc
-                .list_attr(node, "classes")
-                .iter()
-                .any(|c| c == "system-messages")
+    for node in doc.descendants_of(root, &[NodeKind::Section]) {
+        let empty_messages_section = doc
+            .list_attr(node, "classes")
+            .iter()
+            .any(|c| c == "system-messages")
             && doc.children(node).count() == 1;
         if empty_messages_section {
             doc.detach(node);
@@ -110,10 +109,8 @@ pub(super) fn strip_comments(doc: &mut Document, opts: &ParseOptions) {
         return;
     }
     let root = doc.root();
-    for node in doc.descendants(root) {
-        if doc.get(node).is_some_and(|n| n.kind() == NodeKind::Comment) {
-            doc.detach(node);
-        }
+    for node in doc.descendants_of(root, &[NodeKind::Comment]) {
+        doc.detach(node);
     }
 }
 
