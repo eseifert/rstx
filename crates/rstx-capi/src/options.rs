@@ -1,0 +1,302 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! Parser options, set one by one through option ids, so that new options
+//! never change the ABI.
+
+use std::ffi::c_char;
+
+use crate::guard::{Error, guard};
+use crate::rstx_status;
+
+/// Parser options. Create them with `rstx_options_new` (which gives the
+/// defaults, safe for untrusted input), free them with
+/// `rstx_options_free`.
+pub struct rstx_options {
+    pub(crate) opts: rstx::ParseOptions,
+}
+
+/// An option id, for `rstx_options_set_int` and `rstx_options_set_str`.
+pub type rstx_option = i32;
+
+/// Allow the `raw` directive and role (0 or 1; default 0).
+pub const RSTX_OPT_RAW_ENABLED: rstx_option = 1;
+/// Allow directives that read files (0 or 1; default 0).
+pub const RSTX_OPT_FILE_INSERTION_ENABLED: rstx_option = 2;
+/// Replace invalid UTF-8 with U+FFFD instead of refusing the input (0 or
+/// 1; default 0).
+pub const RSTX_OPT_LOSSY_UTF8: rstx_option = 3;
+/// Ignore a byte order mark at the start of the input (0 or 1; default 0).
+pub const RSTX_OPT_STRIP_BOM: rstx_option = 4;
+/// The lowest level of system messages kept in the document: 0 (debug) to
+/// 4 (severe), 5 for none (default 2, warnings).
+pub const RSTX_OPT_REPORT_LEVEL: rstx_option = 5;
+/// The column width of a tab stop (default 8).
+pub const RSTX_OPT_TAB_WIDTH: rstx_option = 6;
+/// The time the `date` directive formats, in seconds since the Unix epoch
+/// (UTC). Without it, the directive reports an error.
+pub const RSTX_OPT_DATE: rstx_option = 7;
+/// The longest line, in characters, of a document that is parsed (default
+/// 10000).
+pub const RSTX_OPT_LINE_LENGTH_LIMIT: rstx_option = 8;
+/// The title of a lone top-level section becomes the document title (0 or
+/// 1; default 1).
+pub const RSTX_OPT_DOCTITLE_XFORM: rstx_option = 9;
+/// A field list at the start becomes the bibliographic information (0 or
+/// 1; default 1).
+pub const RSTX_OPT_DOCINFO_XFORM: rstx_option = 10;
+/// The title of a section's lone subsection becomes its subtitle (0 or 1;
+/// default 0).
+pub const RSTX_OPT_SECTSUBTITLE_XFORM: rstx_option = 11;
+/// Run the standard transforms after parsing (0 or 1; default 1).
+pub const RSTX_OPT_APPLY_TRANSFORMS: rstx_option = 12;
+/// Typographic quotes and dashes: one of the `RSTX_SMART_QUOTES_*` values
+/// (default off).
+pub const RSTX_OPT_SMART_QUOTES: rstx_option = 13;
+/// Code highlighting: one of the `RSTX_SYNTAX_HIGHLIGHT_*` values (default
+/// none).
+pub const RSTX_OPT_SYNTAX_HIGHLIGHT: rstx_option = 14;
+/// Implicit targets such as sections get ids while parsing, as docutils'
+/// `legacy_ids` setting does (0 or 1; default 1).
+pub const RSTX_OPT_LEGACY_IDS: rstx_option = 15;
+/// Remove comments (0 or 1; default 0).
+pub const RSTX_OPT_STRIP_COMMENTS: rstx_option = 16;
+/// The largest input, in bytes, the parser accepts.
+pub const RSTX_OPT_MAX_INPUT_BYTES: rstx_option = 17;
+/// The deepest nesting of body elements.
+pub const RSTX_OPT_MAX_NESTING_DEPTH: rstx_option = 18;
+/// The most nodes of one document.
+pub const RSTX_OPT_MAX_NODES: rstx_option = 19;
+/// The deepest nesting of substitution references.
+pub const RSTX_OPT_MAX_SUBSTITUTION_DEPTH: rstx_option = 20;
+/// The most bytes substitution expansion may produce.
+pub const RSTX_OPT_MAX_SUBSTITUTION_BYTES: rstx_option = 21;
+/// The deepest nesting of `include` directives.
+pub const RSTX_OPT_MAX_INCLUDE_DEPTH: rstx_option = 22;
+/// The most cells of one table.
+pub const RSTX_OPT_MAX_TABLE_CELLS: rstx_option = 23;
+/// The document's language, a BCP 47 tag such as `de` (a string option;
+/// default `en`).
+pub const RSTX_OPT_LANGUAGE_CODE: rstx_option = 24;
+/// The name of the source in messages (a string option; default
+/// `<string>`).
+pub const RSTX_OPT_SOURCE_NAME: rstx_option = 25;
+
+/// `RSTX_OPT_SMART_QUOTES`: ASCII quotes and dashes stay.
+pub const RSTX_SMART_QUOTES_OFF: i64 = 0;
+/// `RSTX_OPT_SMART_QUOTES`: the quotes of the text's language.
+pub const RSTX_SMART_QUOTES_ON: i64 = 1;
+/// `RSTX_OPT_SMART_QUOTES`: the language's alternative quotes.
+pub const RSTX_SMART_QUOTES_ALTERNATIVE: i64 = 2;
+
+/// `RSTX_OPT_SYNTAX_HIGHLIGHT`: no highlighting and no warning (rstx does
+/// not highlight code).
+pub const RSTX_SYNTAX_HIGHLIGHT_NONE: i64 = 0;
+/// `RSTX_OPT_SYNTAX_HIGHLIGHT`: docutils' default `long`, which warns about
+/// every code block in a language, as docutils without Pygments does.
+pub const RSTX_SYNTAX_HIGHLIGHT_LONG: i64 = 1;
+/// `RSTX_OPT_SYNTAX_HIGHLIGHT`: docutils' `short`, which warns likewise.
+pub const RSTX_SYNTAX_HIGHLIGHT_SHORT: i64 = 2;
+
+/// Creates options with the defaults and stores them in `*out`.
+///
+/// # Safety
+///
+/// `out` must be valid for writing a pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rstx_options_new(out: *mut *mut rstx_options) -> rstx_status {
+    guard(|| {
+        if out.is_null() {
+            return Err(Error::NullPointer);
+        }
+        let handle = Box::into_raw(Box::new(rstx_options {
+            opts: rstx::ParseOptions::default(),
+        }));
+        // SAFETY: `out` is non-NULL and the caller guarantees it is
+        // writable.
+        unsafe { out.write(handle) };
+        Ok(())
+    })
+}
+
+/// Frees options. `NULL` is ignored.
+///
+/// # Safety
+///
+/// `options` must be `NULL` or options from `rstx_options_new` that were
+/// not freed before.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rstx_options_free(options: *mut rstx_options) {
+    if !options.is_null() {
+        // SAFETY: the caller guarantees the handle came from
+        // `Box::into_raw` in `rstx_options_new` and is freed only once.
+        drop(unsafe { Box::from_raw(options) });
+    }
+}
+
+/// Sets the integer (or flag) option `option` to `value`. Fails with
+/// `RSTX_ERROR_INVALID_ARGUMENT` for an unknown or string option, or a
+/// value out of range.
+///
+/// # Safety
+///
+/// `options` must be a live options handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rstx_options_set_int(
+    options: *mut rstx_options,
+    option: rstx_option,
+    value: i64,
+) -> rstx_status {
+    guard(|| {
+        // SAFETY: the caller guarantees a live handle (or NULL).
+        let opts = &mut unsafe { options.as_mut() }.ok_or(Error::NullPointer)?.opts;
+        set_int(opts, option, value)
+    })
+}
+
+fn set_int(opts: &mut rstx::ParseOptions, option: rstx_option, value: i64) -> Result<(), Error> {
+    let invalid =
+        || Error::InvalidArgument(format!("value {value} out of range for option {option}"));
+    let flag = || match value {
+        0 => Ok(false),
+        1 => Ok(true),
+        _ => Err(invalid()),
+    };
+    let count = || usize::try_from(value).map_err(|_| invalid());
+    let count32 = || u32::try_from(value).map_err(|_| invalid());
+    match option {
+        RSTX_OPT_RAW_ENABLED => opts.raw_enabled = flag()?,
+        RSTX_OPT_FILE_INSERTION_ENABLED => opts.file_insertion_enabled = flag()?,
+        RSTX_OPT_LOSSY_UTF8 => opts.lossy_utf8 = flag()?,
+        RSTX_OPT_STRIP_BOM => opts.strip_bom = flag()?,
+        RSTX_OPT_REPORT_LEVEL => {
+            opts.report_level = u8::try_from(value)
+                .ok()
+                .filter(|&l| l <= 5)
+                .ok_or_else(invalid)?;
+        }
+        RSTX_OPT_TAB_WIDTH => {
+            opts.tab_width = count32().ok().filter(|&w| w <= 64).ok_or_else(invalid)?
+        }
+        RSTX_OPT_DATE => opts.date = Some(value),
+        RSTX_OPT_LINE_LENGTH_LIMIT => opts.line_length_limit = count()?,
+        RSTX_OPT_DOCTITLE_XFORM => opts.doctitle_xform = flag()?,
+        RSTX_OPT_DOCINFO_XFORM => opts.docinfo_xform = flag()?,
+        RSTX_OPT_SECTSUBTITLE_XFORM => opts.sectsubtitle_xform = flag()?,
+        RSTX_OPT_APPLY_TRANSFORMS => opts.apply_transforms = flag()?,
+        RSTX_OPT_SMART_QUOTES => {
+            opts.smart_quotes = match value {
+                RSTX_SMART_QUOTES_OFF => rstx::SmartQuotes::Off,
+                RSTX_SMART_QUOTES_ON => rstx::SmartQuotes::On,
+                RSTX_SMART_QUOTES_ALTERNATIVE => rstx::SmartQuotes::Alternative,
+                _ => return Err(invalid()),
+            };
+        }
+        RSTX_OPT_SYNTAX_HIGHLIGHT => {
+            opts.syntax_highlight = match value {
+                RSTX_SYNTAX_HIGHLIGHT_NONE => rstx::SyntaxHighlight::None,
+                RSTX_SYNTAX_HIGHLIGHT_LONG => rstx::SyntaxHighlight::Long,
+                RSTX_SYNTAX_HIGHLIGHT_SHORT => rstx::SyntaxHighlight::Short,
+                _ => return Err(invalid()),
+            };
+        }
+        RSTX_OPT_LEGACY_IDS => opts.legacy_ids = flag()?,
+        RSTX_OPT_STRIP_COMMENTS => opts.strip_comments = flag()?,
+        RSTX_OPT_MAX_INPUT_BYTES => opts.limits.max_input_bytes = count()?,
+        RSTX_OPT_MAX_NESTING_DEPTH => opts.limits.max_nesting_depth = count32()?,
+        RSTX_OPT_MAX_NODES => opts.limits.max_nodes = count32()?,
+        RSTX_OPT_MAX_SUBSTITUTION_DEPTH => opts.limits.max_substitution_depth = count32()?,
+        RSTX_OPT_MAX_SUBSTITUTION_BYTES => opts.limits.max_substitution_bytes = count()?,
+        RSTX_OPT_MAX_INCLUDE_DEPTH => opts.limits.max_include_depth = count32()?,
+        RSTX_OPT_MAX_TABLE_CELLS => opts.limits.max_table_cells = count32()?,
+        _ => {
+            return Err(Error::InvalidArgument(format!(
+                "{option} is not an integer option"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Sets the string option `option` to the `len` bytes of UTF-8 at `value`.
+/// Fails with `RSTX_ERROR_INVALID_ARGUMENT` for an unknown or integer
+/// option, and `RSTX_ERROR_INVALID_UTF8` for a value that is not UTF-8.
+///
+/// # Safety
+///
+/// `options` must be a live options handle and `value` must point to `len`
+/// readable bytes (it may be `NULL` if `len` is 0).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rstx_options_set_str(
+    options: *mut rstx_options,
+    option: rstx_option,
+    value: *const c_char,
+    len: usize,
+) -> rstx_status {
+    guard(|| {
+        // SAFETY: the caller guarantees a live handle (or NULL).
+        let opts = &mut unsafe { options.as_mut() }.ok_or(Error::NullPointer)?.opts;
+        // SAFETY: the caller guarantees `len` readable bytes at `value`.
+        let value = unsafe { crate::str_arg(value, len) }?;
+        match option {
+            RSTX_OPT_LANGUAGE_CODE => value.clone_into(&mut opts.language_code),
+            RSTX_OPT_SOURCE_NAME => value.clone_into(&mut opts.source_name),
+            _ => {
+                return Err(Error::InvalidArgument(format!(
+                    "{option} is not a string option"
+                )));
+            }
+        }
+        Ok(())
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{RSTX_ERROR_INVALID_ARGUMENT, RSTX_OK};
+    use std::ptr;
+
+    #[test]
+    fn options() {
+        let mut options = ptr::null_mut();
+        // SAFETY: valid out-pointer; the handle is used while live and
+        // freed once.
+        unsafe {
+            assert_eq!(rstx_options_new(&raw mut options), RSTX_OK);
+            assert_eq!(
+                rstx_options_set_int(options, RSTX_OPT_RAW_ENABLED, 1),
+                RSTX_OK
+            );
+            assert_eq!(
+                rstx_options_set_int(options, RSTX_OPT_RAW_ENABLED, 2),
+                RSTX_ERROR_INVALID_ARGUMENT
+            );
+            assert_eq!(
+                rstx_options_set_int(options, RSTX_OPT_REPORT_LEVEL, 6),
+                RSTX_ERROR_INVALID_ARGUMENT
+            );
+            assert_eq!(
+                rstx_options_set_int(options, RSTX_OPT_LANGUAGE_CODE, 1),
+                RSTX_ERROR_INVALID_ARGUMENT
+            );
+            assert_eq!(
+                rstx_options_set_int(options, 999, 1),
+                RSTX_ERROR_INVALID_ARGUMENT
+            );
+            let de = "de";
+            assert_eq!(
+                rstx_options_set_str(
+                    options,
+                    RSTX_OPT_LANGUAGE_CODE,
+                    de.as_ptr().cast(),
+                    de.len()
+                ),
+                RSTX_OK
+            );
+            assert!((*options).opts.raw_enabled);
+            assert_eq!((*options).opts.language_code, "de");
+            rstx_options_free(options);
+        }
+    }
+}

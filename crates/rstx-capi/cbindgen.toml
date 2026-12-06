@@ -1,9 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
 # SPDX-License-Identifier: MIT OR Apache-2.0
 
-# Header generation for librstx (used by cargo-c). The generated rstx.h is the
-# ABI contract: it will be committed and reviewed once the API grows beyond
-# version queries.
+# Header generation for librstx. The generated header is the ABI contract:
+# it is committed as include/rstx.h, reviewed, and installed as it is. CI
+# checks that it is up to date; regenerate it with
+#   cbindgen --config crates/rstx-capi/cbindgen.toml --crate rstx-capi \
+#     --output crates/rstx-capi/include/rstx.h
 language = "C"
 header = """/* SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
  * SPDX-License-Identifier: MIT OR Apache-2.0

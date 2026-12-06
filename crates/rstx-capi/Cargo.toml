@@ -18,7 +18,7 @@ categories.workspace = true
 capi = []
 
 [dependencies]
-# rstx is added with the first functions that use it.
+rstx.workspace = true
 
 # Build and install with: cargo cinstall -p rstx-capi --profile release-capi
 [package.metadata.capi]
@@ -27,10 +27,15 @@ min_version = "0.10.0"
 [package.metadata.capi.library]
 name = "rstx"
 
+# The header is the reviewed contract: generated with cbindgen (see
+# cbindgen.toml), committed as include/rstx.h, and installed as it is.
 [package.metadata.capi.header]
 name = "rstx"
 subdirectory = false
-generation = true
+generation = false
+
+[package.metadata.capi.install.include]
+asset = [{ from = "include/rstx.h" }]
 
 [package.metadata.capi.pkg_config]
 name = "rstx"
