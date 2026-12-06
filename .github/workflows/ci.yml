@@ -101,6 +101,14 @@ jobs:
               $(pkg-config --cflags --libs rstx) -Wl,-rpath,"$PWD/prefix/lib" -o "${f%.c}"
             "./${f%.c}"
           done
+      - name: Build and run the C++ examples with ASan/UBSan
+        run: |
+          export PKG_CONFIG_PATH="$PWD/prefix/lib/pkgconfig"
+          for f in examples/cpp/*.cpp; do
+            c++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined "$f" \
+              $(pkg-config --cflags --libs rstx) -Wl,-rpath,"$PWD/prefix/lib" -o "${f%.cpp}"
+            "./${f%.cpp}"
+          done
 
   conformance-fixtures:
     name: fixtures match docutils

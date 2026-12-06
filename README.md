@@ -27,7 +27,7 @@ See [docs/design.md](docs/design.md) for the architecture, security model, API s
 | `crates/rstx-core` | Parser, document tree, transforms (`#![forbid(unsafe_code)]`, no I/O) |
 | `crates/rstx-render` | Output writers |
 | `crates/rstx-sphinx` | Single-document Sphinx subset |
-| `crates/rstx-capi` | C ABI: `librstx`, `rstx.h` (built with cargo-c) |
+| `crates/rstx-capi` | C ABI: `librstx`, `include/rstx.h` and the header-only C++17 API `include/rstx.hpp` (built and installed with cargo-c) |
 | `crates/rstx-cli` | `rstx` command-line tool |
 | `crates/rstx-lsp` | `rstx-lsp` language server |
 | `tests/corpus/docutils` | Conformance fixtures; expected output comes from docutils |
@@ -35,7 +35,7 @@ See [docs/design.md](docs/design.md) for the architecture, security model, API s
 | `tests/corpus/docutils-directives` | docutils' directive test cases, checked the same way |
 | `tests/corpus/docutils-transforms` | docutils' transform test cases, checked against docutils' output after the same transforms |
 | `fuzz` | cargo-fuzz targets |
-| `examples/c` | C examples, built against the installed library in CI |
+| `examples/c`, `examples/cpp` | C and C++ examples, built against the installed library and run with sanitizers in CI |
 
 ## Building
 

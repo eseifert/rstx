@@ -35,7 +35,7 @@ subdirectory = false
 generation = false
 
 [package.metadata.capi.install.include]
-asset = [{ from = "include/rstx.h" }]
+asset = [{ from = "include/rstx.h" }, { from = "include/rstx.hpp" }]
 
 [package.metadata.capi.pkg_config]
 name = "rstx"
