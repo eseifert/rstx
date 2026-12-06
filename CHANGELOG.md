@@ -6,6 +6,8 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
+- The limit `max_substitution_depth` is enforced; it was ignored. Substitution definitions that refer to each other and are given more than once, which docutils' check for circular definitions misses, expanded until the node limit was reached: 12 seconds and over a gigabyte of memory for a document of 120 bytes. Such expansions now end at the limit with an error.
+
 - The contents of table cells have the spans of their columns instead of whole table lines, and those of CSV tables the spans of their fields instead of the whole directive.
 - Finding the spans of inline nodes no longer takes time quadratic in the length of a paragraph, line block or parsed literal whose lines had tabs, or in the number of cells of a CSV table. Inline nodes in such blocks, and in the last column of tables, no longer get the span of an earlier occurrence of their text.
 - Replacing substitution references no longer takes time quadratic in their number: a paragraph that used a nested substitution 8,000 times took 35 seconds.

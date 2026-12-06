@@ -24,6 +24,9 @@ pub(super) fn substitutions(doc: &mut Document, opts: &ParseOptions) {
     let mut nested: HashMap<String, HashSet<String>> = HashMap::new();
     // The reference a nested reference was copied for (`ref-origin`).
     let mut origin: HashMap<NodeId, NodeId> = HashMap::new();
+    // How deep nested references are in the expansion of the reference
+    // they were copied for.
+    let mut depths: HashMap<NodeId, u32> = HashMap::new();
     let mut expanded = 0usize;
     let mut i = 0;
     while let Some(&reference) = refs.get(i) {
@@ -43,18 +46,13 @@ pub(super) fn substitutions(doc: &mut Document, opts: &ParseOptions) {
             problematic(doc, reference, Level::Error, &msg, line);
             continue;
         };
-        let size = doc.astext(def).chars().count();
-        if size > opts.line_length_limit {
-            let msg = format!("Substitution definition \"{key}\" exceeds the line-length-limit.");
-            let line = doc.end_line();
-            problematic(doc, reference, Level::Error, &msg, line);
-            continue;
-        }
-        // rstx's guard against substitutions that expand exponentially.
-        expanded = expanded.saturating_add(size);
-        if expanded > opts.limits.max_substitution_bytes {
-            let msg = format!("Substitution \"{key}\" exceeds the expansion size limit.");
-            let line = doc.source_line_of(reference);
+        let depth = depths.get(&reference).copied().unwrap_or(0);
+        if let Some((msg, at_end)) = expansion_error(doc, opts, (&key, def), depth, &mut expanded) {
+            let line = if at_end {
+                doc.end_line()
+            } else {
+                doc.source_line_of(reference)
+            };
             problematic(doc, reference, Level::Error, &msg, line);
             continue;
         }
@@ -97,6 +95,7 @@ pub(super) fn substitutions(doc: &mut Document, opts: &ParseOptions) {
                 keys.insert(key.clone());
             }
             origin.insert(nested_ref, reference);
+            depths.insert(nested_ref, depth + 1);
             refs.push(nested_ref);
         }
         if circular {
@@ -117,6 +116,40 @@ pub(super) fn substitutions(doc: &mut Document, opts: &ParseOptions) {
             }
         }
     }
+}
+
+/// The error, and whether it is reported at the end of the document
+/// instead of the reference's line, if expanding the substitution `key` defined by `def` for a reference nested
+/// `depth` levels deep breaks a limit; `expanded` is the size of the
+/// expansions so far.
+fn expansion_error(
+    doc: &Document,
+    opts: &ParseOptions,
+    (key, def): (&str, NodeId),
+    depth: u32,
+    expanded: &mut usize,
+) -> Option<(String, bool)> {
+    let size = doc.astext(def).chars().count();
+    if size > opts.line_length_limit {
+        let msg = format!("Substitution definition \"{key}\" exceeds the line-length-limit.");
+        return Some((msg, true));
+    }
+    // rstx's guard against substitutions that expand exponentially.
+    *expanded = expanded.saturating_add(size);
+    if *expanded > opts.limits.max_substitution_bytes {
+        let msg = format!("Substitution \"{key}\" exceeds the expansion size limit.");
+        return Some((msg, false));
+    }
+    // rstx's guard against nesting, which also ends circular expansions
+    // that docutils does not detect.
+    if depth > opts.limits.max_substitution_depth {
+        let msg = format!(
+            "Substitution \"{key}\" is nested too deeply (the limit is {}).",
+            opts.limits.max_substitution_depth
+        );
+        return Some((msg, false));
+    }
+    None
 }
 
 /// The error about a circular substitution: replaces the definition that

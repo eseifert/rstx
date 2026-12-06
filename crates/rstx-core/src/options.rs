@@ -68,7 +68,9 @@ pub struct Limits {
     pub max_nesting_depth: u32,
     /// Maximum number of nodes in one document.
     pub max_nodes: u32,
-    /// Maximum depth of substitution references inside substitution definitions.
+    /// Maximum depth of substitution references in the expansions of other
+    /// substitution references; deeper ones become errors. This also ends
+    /// expansions that go round in circles.
     pub max_substitution_depth: u32,
     /// Maximum total number of bytes produced by substitution expansion.
     pub max_substitution_bytes: usize,

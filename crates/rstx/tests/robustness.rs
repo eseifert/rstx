@@ -224,6 +224,39 @@ fn many_substitutions_are_linear() {
     assert!(large < bound, "{small:?} for 2000, {large:?} for 8000");
 }
 
+#[test]
+fn substitution_nesting_is_bounded() {
+    // Definitions that refer to each other, given twice in nested blocks:
+    // docutils' check for circular definitions does not see the cycle,
+    // which expanded until the node limit was reached.
+    let src = "   .. |t| replace:: |s|\n\n    .. |t| replace:: |s|\n\
+               .. |s| replace:: *sub* |t|\n.. table:: T\n\n    .. |s| replace:: *sub* |t|\n";
+    let start = std::time::Instant::now();
+    let doc = parse(src, &ParseOptions::default()).unwrap();
+    assert!(start.elapsed().as_secs() < 5, "took {:?}", start.elapsed());
+    assert!(doc.len() < 1_000, "{} nodes", doc.len());
+    let nested = |d: &rstx::Diagnostic| d.message.contains("nested too deeply (the limit is 16)");
+    assert!(doc.diagnostics().iter().any(nested));
+
+    // The limit applies to any nesting: the reference in the copy of `c`
+    // is nested one level deep.
+    let src = "|c|\n\n.. |c| replace:: |b|\n.. |b| replace:: x\n";
+    let mut opts = ParseOptions::default();
+    opts.limits.max_substitution_depth = 0;
+    let doc = parse(src, &opts).unwrap();
+    let messages: Vec<&str> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.message.as_str())
+        .collect();
+    assert_eq!(
+        messages,
+        ["Substitution \"b\" is nested too deeply (the limit is 0)."]
+    );
+    opts.limits.max_substitution_depth = 1;
+    assert_eq!(parse(src, &opts).unwrap().diagnostics(), []);
+}
+
 /// Files that include the next one many times over: `f0.rst` includes
 /// `f1.rst` 50 times, and so on, which would be 50^8 inclusions.
 struct IncludeBomb;
