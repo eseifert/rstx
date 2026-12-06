@@ -95,6 +95,14 @@ pub struct ParseOptions {
     /// standalone reader): the title of a section's lone subsection becomes
     /// its subtitle.
     pub sectsubtitle_xform: bool,
+    /// docutils' `strip_comments` (default off): the transforms remove
+    /// comments.
+    pub strip_comments: bool,
+    /// docutils' `strip_elements_with_classes`: the transforms remove
+    /// elements with any of these classes.
+    pub strip_elements_with_classes: Vec<String>,
+    /// docutils' `strip_classes`: the transforms remove these classes.
+    pub strip_classes: Vec<String>,
     /// docutils' `legacy_ids` (default on): implicit targets such as
     /// sections get ids while parsing. Without it, explicit targets get the
     /// ids that match their names first, and sections get theirs from the
@@ -123,6 +131,9 @@ impl Default for ParseOptions {
             strip_bom: false,
             date: None,
             legacy_ids: true,
+            strip_comments: false,
+            strip_elements_with_classes: Vec::new(),
+            strip_classes: Vec::new(),
             doctitle_xform: true,
             sectsubtitle_xform: false,
             docinfo_xform: true,

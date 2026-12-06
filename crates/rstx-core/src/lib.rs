@@ -151,6 +151,19 @@ pub fn parse_bytes_with(
 /// Hooks for rstx's own tests; not part of the API.
 #[doc(hidden)]
 pub mod __testing {
+    /// A Python list of simple strings (`['a', 'b']`).
+    fn py_str_list(value: &str) -> Result<Vec<String>, String> {
+        let inner = value
+            .strip_prefix('[')
+            .and_then(|v| v.strip_suffix(']'))
+            .ok_or_else(|| format!("setting value {value}"))?;
+        Ok(inner
+            .split(',')
+            .map(|item| item.trim().trim_matches('\'').to_owned())
+            .filter(|item| !item.is_empty())
+            .collect())
+    }
+
     use super::{Document, Host, InputError, ParseOptions, transforms};
 
     /// Parses `src` and applies the transforms named like docutils' classes
@@ -180,6 +193,11 @@ pub mod __testing {
                 }
                 ("legacy_ids", "True" | "False") => opts.legacy_ids = value == "True",
                 ("doctitle_xform", "True" | "False") => opts.doctitle_xform = value == "True",
+                ("strip_comments", "True" | "False") => opts.strip_comments = value == "True",
+                ("strip_elements_with_classes", list) => {
+                    opts.strip_elements_with_classes = py_str_list(list)?;
+                }
+                ("strip_classes", list) => opts.strip_classes = py_str_list(list)?,
                 ("sectsubtitle_xform", "True" | "False") => {
                     opts.sectsubtitle_xform = value == "True";
                 }

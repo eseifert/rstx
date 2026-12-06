@@ -100,3 +100,49 @@ pub(super) fn test_messages(doc: &mut Document) {
         }
     }
 }
+
+/// `StripComments`: removes comments, if the option asks for it.
+pub(super) fn strip_comments(doc: &mut Document, opts: &ParseOptions) {
+    if !opts.strip_comments {
+        return;
+    }
+    let root = doc.root();
+    for node in doc.descendants(root) {
+        if doc.get(node).is_some_and(|n| n.kind() == NodeKind::Comment) {
+            doc.detach(node);
+        }
+    }
+}
+
+/// `StripClassesAndElements`: removes the elements with any of the classes
+/// `strip_elements_with_classes`, then the classes `strip_classes`.
+pub(super) fn strip_classes_and_elements(doc: &mut Document, opts: &ParseOptions) {
+    let root = doc.root();
+    if !opts.strip_elements_with_classes.is_empty() {
+        let strip: Vec<NodeId> = doc
+            .descendants(root)
+            .into_iter()
+            .filter(|&n| {
+                doc.list_attr(n, "classes")
+                    .iter()
+                    .any(|c| opts.strip_elements_with_classes.contains(c))
+            })
+            .collect();
+        for node in strip {
+            doc.detach(node);
+        }
+    }
+    if opts.strip_classes.is_empty() {
+        return;
+    }
+    for node in std::iter::once(root).chain(doc.descendants(root)) {
+        if doc.get(node).is_some_and(|n| n.kind() != NodeKind::Text) {
+            for class in &opts.strip_classes {
+                let classes = doc.list_attr_mut(node, "classes");
+                if let Some(i) = classes.iter().position(|c| c == class) {
+                    classes.remove(i);
+                }
+            }
+        }
+    }
+}

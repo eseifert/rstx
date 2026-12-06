@@ -8,7 +8,9 @@
 //! priorities (transforms of equal priority in the order they were added;
 //! pending ones first, in the order the parser noted them). rstx does the
 //! same, so the result can be compared with docutils' byte for byte.
-//! Transforms not implemented yet are skipped by [`apply`].
+//! `Decorations`, `ExposeInternals` and `SmartQuotes` do nothing yet: their
+//! work depends on settings rstx does not have yet, which are off in
+//! docutils' defaults.
 
 use crate::options::ParseOptions;
 use crate::pending::Transform;
@@ -19,6 +21,7 @@ mod misc;
 mod parts;
 mod references;
 mod universal;
+mod writer_aux;
 
 /// A transform docutils adds by name (not through a `pending` node).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -136,8 +139,8 @@ impl Step {
         }
     }
 
-    /// Runs the transform; `false` if rstx does not implement it yet.
-    fn run(self, doc: &mut Document, opts: &ParseOptions) -> bool {
+    /// Runs the transform.
+    fn run(self, doc: &mut Document, opts: &ParseOptions) {
         match self {
             Step::Substitutions => references::substitutions(doc, opts),
             Step::SectionIds => references::section_ids(doc),
@@ -152,12 +155,16 @@ impl Step {
             Step::SectionSubTitle => frontmatter::section_sub_title(doc, opts),
             Step::DocInfo => frontmatter::doc_info(doc, opts),
             Step::Transitions => misc::transitions(doc),
+            // Without the options docutils' default settings lack, these
+            // change nothing.
+            Step::Decorations | Step::ExposeInternals | Step::SmartQuotes => {}
+            Step::StripComments => universal::strip_comments(doc, opts),
+            Step::StripClassesAndElements => universal::strip_classes_and_elements(doc, opts),
+            Step::Admonitions => writer_aux::admonitions(doc),
             Step::Messages => universal::messages(doc),
             Step::FilterMessages => universal::filter_messages(doc, opts),
             Step::TestMessages => universal::test_messages(doc),
-            _ => return false,
         }
-        true
     }
 }
 
@@ -171,16 +178,14 @@ fn pending_priority(transform: Transform) -> u32 {
     }
 }
 
-/// Runs the transform of the pending node `node`; `false` if rstx does not
-/// implement it yet.
-fn run_pending(doc: &mut Document, node: NodeId, transform: Transform) -> bool {
+/// Runs the transform of the pending node `node`.
+fn run_pending(doc: &mut Document, node: NodeId, transform: Transform) {
     match transform {
         Transform::ClassAttribute => misc::class_attribute(doc, node),
         Transform::SectNum => parts::sect_num(doc, node),
         Transform::Contents => parts::contents(doc, node),
         Transform::TargetNotes => references::target_notes(doc, node),
     }
-    true
 }
 
 /// What the transformer runs.
@@ -215,32 +220,19 @@ impl Transformer {
         self.queue.push((priority, self.serial, job));
     }
 
-    /// Applies the transforms in order. `Err` names the first one rstx does
-    /// not implement, if `strict`; otherwise those are skipped.
-    fn run(&mut self, doc: &mut Document, opts: &ParseOptions, strict: bool) -> Result<(), String> {
+    /// Applies the transforms in order.
+    fn run(&mut self, doc: &mut Document, opts: &ParseOptions) {
         doc.start_transforms();
         while let Some(i) = (0..self.queue.len()).min_by_key(|&i| {
             self.queue
                 .get(i)
                 .map(|&(priority, serial, _)| (priority, serial))
         }) {
-            let (_, _, job) = self.queue.swap_remove(i);
-            let done = match job {
+            match self.queue.swap_remove(i).2 {
                 Job::Step(step) => step.run(doc, opts),
                 Job::Pending(node, transform) => run_pending(doc, node, transform),
-            };
-            if !done && strict {
-                return Err(match job {
-                    Job::Step(step) => Step::NAMES
-                        .iter()
-                        .find_map(|&(s, n)| (s == step).then_some(n))
-                        .unwrap_or_default()
-                        .to_owned(),
-                    Job::Pending(_, transform) => transform.docutils_name().to_owned(),
-                });
             }
         }
-        Ok(())
     }
 }
 
@@ -251,14 +243,13 @@ pub(crate) fn apply(doc: &mut Document, opts: &ParseOptions) {
     for &step in STANDARD {
         transformer.add(step.priority(), Job::Step(step));
     }
-    // Not strict: transforms rstx lacks are skipped.
-    let _ = transformer.run(doc, opts, false);
+    transformer.run(doc, opts);
 }
 
 /// Applies the transforms named like docutils' classes (for example
 /// `references.Substitutions`), each with its default priority or the given
 /// one, and those of the pending nodes, as docutils' transform tests do.
-/// `Err` names a transform that is unknown or not implemented.
+/// `Err` names a transform rstx does not know.
 pub(crate) fn apply_named(
     doc: &mut Document,
     opts: &ParseOptions,
@@ -269,5 +260,6 @@ pub(crate) fn apply_named(
         let step = Step::from_name(name).ok_or_else(|| name.to_owned())?;
         transformer.add(priority.unwrap_or(step.priority()), Job::Step(step));
     }
-    transformer.run(doc, opts, true)
+    transformer.run(doc, opts);
+    Ok(())
 }
