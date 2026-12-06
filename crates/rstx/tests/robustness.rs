@@ -259,8 +259,8 @@ fn substitution_nesting_is_bounded() {
 
 #[test]
 fn many_pending_transforms_are_linear() {
-    // Directives that leave a pending node for a transform, many times:
-    // each transform must not look at all of the document.
+    // Transitions and directives that leave a pending node for a
+    // transform, many times: each must not look at all of the document.
     let time = |unit: &str, n: usize| {
         let src = format!("{}\n\npara\n", vec![unit; n].join("\n\n"));
         let start = std::time::Instant::now();
@@ -268,6 +268,7 @@ fn many_pending_transforms_are_linear() {
         start.elapsed()
     };
     for unit in [
+        "----",
         ".. class:: c",
         ".. class:: c\n\npara\n\n.. comment",
         ".. contents::",

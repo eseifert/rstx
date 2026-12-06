@@ -4,7 +4,7 @@
 //! docutils' `transforms/misc.py`: the `class` directive's pending
 //! transform and the post-processing of transitions.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
 use crate::diagnostics::Level;
 use crate::pending::Detail;
@@ -124,12 +124,24 @@ pub(super) fn next_elements(doc: &Document) -> HashMap<NodeId, NodeId> {
     next_elements
 }
 
-/// One level of docutils' `findall` while it iterates: the children of
-/// `parent` as Python's list iteration sees them, and the next index.
+/// One level of docutils' `findall` while it iterates: Python's iteration
+/// over the children of `parent`, which is at `current` and goes on with
+/// `rest`. Changes to the list during the iteration are next to its
+/// position, so they take constant time in a deque.
 struct Frame {
     parent: NodeId,
-    children: Vec<NodeId>,
-    next: usize,
+    current: Option<NodeId>,
+    rest: VecDeque<NodeId>,
+}
+
+impl Frame {
+    fn new(doc: &Document, parent: NodeId) -> Self {
+        Frame {
+            parent,
+            current: None,
+            rest: doc.children(parent).collect(),
+        }
+    }
 }
 
 /// docutils' iteration over the document's nodes, emulated: changes to a
@@ -146,8 +158,15 @@ impl Walk {
             return;
         };
         for frame in self.stack.iter_mut().filter(|f| f.parent == parent) {
-            if let Some(i) = frame.children.iter().position(|&c| c == node) {
-                frame.children.remove(i);
+            if let Some(i) = frame.rest.iter().position(|&c| c == node) {
+                frame.rest.remove(i);
+            } else {
+                // Removing the current element or one before it shifts the
+                // rest, so the next one is skipped.
+                if frame.current == Some(node) {
+                    frame.current = None;
+                }
+                frame.rest.pop_front();
             }
         }
         doc.detach(node);
@@ -160,8 +179,12 @@ impl Walk {
             None => doc.append_child(parent, node),
         }
         for frame in self.stack.iter_mut().filter(|f| f.parent == parent) {
-            if let Some(i) = frame.children.iter().position(|&c| c == after) {
-                frame.children.insert(i + 1, node);
+            // The transform inserts only after the current element or the
+            // one after it (a transition it moved there).
+            if frame.current == Some(after) {
+                frame.rest.push_front(node);
+            } else if let Some(i) = frame.rest.iter().position(|&c| c == after) {
+                frame.rest.insert(i + 1, node);
             }
         }
     }
@@ -187,30 +210,24 @@ fn ignored_sibling(kind: Option<NodeKind>) -> bool {
 /// at the start or end of the document or a section, after another one, or
 /// outside the document or a section get a warning.
 pub(super) fn transitions(doc: &mut Document) {
+    if !doc.made(NodeKind::Transition) {
+        return;
+    }
     let root = doc.root();
     let mut walk = Walk {
-        stack: vec![Frame {
-            parent: root,
-            children: doc.children(root).collect(),
-            next: 0,
-        }],
+        stack: vec![Frame::new(doc, root)],
     };
     while let Some(frame) = walk.stack.last_mut() {
-        let Some(&node) = frame.children.get(frame.next) else {
+        let Some(node) = frame.rest.pop_front() else {
             walk.stack.pop();
             continue;
         };
-        frame.next += 1;
+        frame.current = Some(node);
         if kind(doc, node) == Some(NodeKind::Transition) {
             visit_transition(doc, &mut walk, node);
         }
-        let children: Vec<NodeId> = doc.children(node).collect();
-        if !children.is_empty() {
-            walk.stack.push(Frame {
-                parent: node,
-                children,
-                next: 0,
-            });
+        if doc.children(node).next().is_some() {
+            walk.stack.push(Frame::new(doc, node));
         }
     }
 }
@@ -225,16 +242,28 @@ fn visit_transition(doc: &mut Document, walk: &mut Walk, node: NodeId) {
         kind(doc, parent),
         Some(NodeKind::Document | NodeKind::Section)
     ) {
-        // `transition.validate_position`
-        let siblings: Vec<NodeId> = doc.children(parent).collect();
-        let i = siblings.iter().position(|&c| c == node).unwrap_or(0);
-        let before = siblings.get(..i).unwrap_or_default();
-        let after = siblings.get(i + 1..).unwrap_or_default();
-        follow = before
-            .last()
-            .is_some_and(|&p| kind(doc, p) == Some(NodeKind::Transition));
-        begin = before.iter().all(|&s| ignored_sibling(kind(doc, s)));
-        end = after.iter().all(|&s| ignored_sibling(kind(doc, s)));
+        // `transition.validate_position`, through the links: the siblings
+        // are looked at up to the next one that is not ignored, which keeps
+        // the work for all transitions linear.
+        let prev = doc.get(node).and_then(Node::prev_sibling);
+        follow = prev.is_some_and(|p| kind(doc, p) == Some(NodeKind::Transition));
+        let only_ignored = |mut sibling: Option<NodeId>, forward: bool| loop {
+            let Some(s) = sibling else {
+                return true;
+            };
+            if !ignored_sibling(kind(doc, s)) {
+                return false;
+            }
+            sibling = doc.get(s).and_then(|n| {
+                if forward {
+                    n.next_sibling()
+                } else {
+                    n.prev_sibling()
+                }
+            });
+        };
+        begin = only_ignored(prev, false);
+        end = only_ignored(doc.get(node).and_then(Node::next_sibling), true);
     } else {
         warn(
             doc,

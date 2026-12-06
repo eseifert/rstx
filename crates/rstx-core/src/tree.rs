@@ -525,13 +525,17 @@ impl Document {
         out
     }
 
+    /// Whether a node of `kind` was ever made (it may have been removed).
+    pub(crate) fn made(&self, kind: NodeKind) -> bool {
+        self.kinds_made.get(kind as usize) == Some(&true)
+    }
+
     /// The descendants of `id` of any of `kinds`, in document order.
     ///
     /// The tree is not walked if the document never had a node of these
     /// kinds, which is common for the kinds transforms look for.
     pub(crate) fn descendants_of(&self, id: NodeId, kinds: &[NodeKind]) -> Vec<NodeId> {
-        let made = |k: &NodeKind| self.kinds_made.get(*k as usize) == Some(&true);
-        if !kinds.iter().any(made) {
+        if !kinds.iter().any(|&k| self.made(k)) {
             return Vec::new();
         }
         let mut nodes = self.descendants(id);
