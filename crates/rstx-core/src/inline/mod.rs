@@ -346,7 +346,7 @@ impl Inliner<'_> {
     /// Whether `text` starts with a standalone hyperlink
     /// (`patterns.uri.match`).
     fn uri_matches(text: &str) -> bool {
-        let chars: Vec<char> = text.chars().collect();
+        let chars: Vec<char> = crate::lines::chars(text);
         uri::UriScanner::new(&chars)
             .match_start(0, chars.len())
             .is_some()
@@ -785,6 +785,16 @@ impl Inliner<'_> {
             if lo >= hi {
                 continue;
             }
+            // Every URI has a `:`, every email address an `@`.
+            let candidate = self
+                .sc
+                .s
+                .get(lo..hi)
+                .is_some_and(|s| s.iter().any(|&c| c == ':' || c == '@'));
+            if !candidate {
+                pieces.push(Piece::Text(lo, hi));
+                continue;
+            }
             match uris.search(lo, hi) {
                 // An unknown scheme makes the whole part text (docutils'
                 // `MarkupMismatch`).
@@ -867,7 +877,7 @@ impl Inliner<'_> {
 /// without unescaped angle brackets inside. Returns where the whitespace
 /// before `<` starts and where the alias after `<` starts, in characters.
 fn embedded_link(escaped: &str) -> Option<(usize, usize)> {
-    let s: Vec<char> = escaped.chars().collect();
+    let s: Vec<char> = crate::lines::chars(escaped);
     let last = s.len().checked_sub(1)?;
     if s.get(last) != Some(&'>') {
         return None;

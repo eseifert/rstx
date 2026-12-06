@@ -166,17 +166,63 @@ pub(super) struct UriMatch {
 
 /// docutils' `uric`: characters of a URI (NUL: an escaped character).
 fn is_uric(c: char) -> bool {
-    c.is_ascii_alphanumeric() || "-_.!~*'()[];/:@&=+$,%\0".contains(c)
+    c.is_ascii_alphanumeric()
+        || matches!(
+            c,
+            '-' | '_'
+                | '.'
+                | '!'
+                | '~'
+                | '*'
+                | '\''
+                | '('
+                | ')'
+                | '['
+                | ']'
+                | ';'
+                | '/'
+                | ':'
+                | '@'
+                | '&'
+                | '='
+                | '+'
+                | '$'
+                | ','
+                | '%'
+                | '\0'
+        )
 }
 
 /// docutils' `urilast`: characters a URI may end with.
 fn is_urilast(c: char) -> bool {
-    c.is_ascii_alphanumeric() || "_~*/=+".contains(c)
+    c.is_ascii_alphanumeric() || matches!(c, '_' | '~' | '*' | '/' | '=' | '+')
 }
 
 /// docutils' `emailc`: characters of an email address.
 fn is_emailc(c: char) -> bool {
-    c.is_ascii_alphanumeric() || "-_!~*'{|}/#?^`&=+$%\0".contains(c)
+    c.is_ascii_alphanumeric()
+        || matches!(
+            c,
+            '-' | '_'
+                | '!'
+                | '~'
+                | '*'
+                | '\''
+                | '{'
+                | '|'
+                | '}'
+                | '/'
+                | '#'
+                | '?'
+                | '^'
+                | '`'
+                | '&'
+                | '='
+                | '+'
+                | '$'
+                | '%'
+                | '\0'
+        )
 }
 
 /// A cached run: every query starting inside `from..end` has the same run
@@ -457,7 +503,7 @@ mod tests {
     use super::*;
 
     fn search(text: &str) -> Option<(String, bool)> {
-        let s: Vec<char> = text.chars().collect();
+        let s: Vec<char> = crate::lines::chars(text);
         let m = UriScanner::new(&s).search(0, s.len())?;
         let found: String = s.get(m.start..m.end).unwrap().iter().collect();
         Some((found, m.scheme.is_some()))

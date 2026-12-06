@@ -1180,7 +1180,7 @@ fn matches(t: Trans, line: &str, quote: Option<char>) -> bool {
         Trans::OptionMarker => patterns::option_marker(line).is_some(),
         Trans::Doctest => patterns::doctest(line),
         Trans::LineBlock => patterns::line_block(line).is_some(),
-        Trans::GridTableTop => tables::is_grid_border(&line.chars().collect::<Vec<_>>()),
+        Trans::GridTableTop => tables::is_grid_border(line),
         Trans::SimpleTableTop => tables::is_simple_top(line),
         Trans::ExplicitMarkup => explicit::explicit_markup(line).is_some(),
         Trans::Anonymous => explicit::anonymous(line).is_some(),

@@ -181,6 +181,15 @@ pub(crate) fn get_text_block(
     Ok(end.saturating_sub(start))
 }
 
+/// The characters of `text`, allocated once: `text.len()` bytes are at
+/// least as many characters (collecting `chars()` grows the vector several
+/// times).
+pub(crate) fn chars(text: &str) -> Vec<char> {
+    let mut chars = Vec::with_capacity(text.len());
+    chars.extend(text.chars());
+    chars
+}
+
 /// Python's `str.isspace()` for a single character.
 pub(crate) const fn py_isspace(c: char) -> bool {
     matches!(
@@ -208,6 +217,21 @@ pub(crate) const fn py_isspace(c: char) -> bool {
 /// Python's `splitlines()` breaks on `\n`, `\r`, `\r\n`, `\x0b`, `\x0c`,
 /// `\x1c`, `\x1d`, `\x1e`, U+0085, U+2028 and U+2029. Vertical tab and form
 /// feed are not listed here because docutils turns them into spaces first.
+/// The bytes a line terminator can start with (see [`terminator_len`]).
+// The indexes are constants below 256, evaluated at compile time.
+#[allow(clippy::indexing_slicing)]
+static TERMINATOR_START: [bool; 256] = {
+    let mut table = [false; 256];
+    table[b'\n' as usize] = true;
+    table[b'\r' as usize] = true;
+    table[0x1c] = true;
+    table[0x1d] = true;
+    table[0x1e] = true;
+    table[0xc2] = true;
+    table[0xe2] = true;
+    table
+};
+
 fn terminator_len(bytes: &[u8], i: usize) -> usize {
     match bytes.get(i) {
         Some(b'\n' | 0x1c..=0x1e) => 1,
@@ -236,6 +260,14 @@ pub(crate) fn split_lines(src: &str, start: usize, tab_width: u32) -> Vec<Line<'
     let mut start = start.min(bytes.len());
     let mut i = start;
     while i < bytes.len() {
+        // Skip to the next byte a terminator can start with.
+        match bytes.get(i..).and_then(|rest| {
+            rest.iter()
+                .position(|&b| TERMINATOR_START.get(usize::from(b)) == Some(&true))
+        }) {
+            Some(skip) => i += skip,
+            None => break,
+        }
         let t = terminator_len(bytes, i);
         if t == 0 {
             i += 1;

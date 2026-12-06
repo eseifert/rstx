@@ -41,7 +41,7 @@ impl<'s> Parser<'s, '_> {
         let block: Vec<Vec<char>> = self
             .lines(block)
             .iter()
-            .map(|l| escape2null(&l.text).chars().collect())
+            .map(|l| crate::lines::chars(&escape2null(&l.text)))
             .collect();
         let mut escaped: Vec<char> = Vec::new();
         let mut index = 0;
@@ -259,7 +259,7 @@ mod tests {
     use super::*;
 
     fn target(s: &str) -> Option<(Option<String>, usize)> {
-        let chars: Vec<char> = s.chars().collect();
+        let chars: Vec<char> = crate::lines::chars(s);
         match_target(&chars).map(|m| (m.name, m.end))
     }
 

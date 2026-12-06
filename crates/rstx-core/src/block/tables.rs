@@ -196,11 +196,11 @@ impl<'s> Parser<'s, '_> {
         } else {
             i = block.len().saturating_sub(1);
         }
-        if !block.last().is_some_and(|l| is_grid_border(l)) {
+        if !block.last().is_some_and(|l| is_grid_border_chars(l)) {
             let mut found = false;
             for k in (2..block.len().saturating_sub(1)).rev() {
                 i = k;
-                if block.get(k).is_some_and(|l| is_grid_border(l)) {
+                if block.get(k).is_some_and(|l| is_grid_border_chars(l)) {
                     self.previous_line(m, (block.len() - k + 1).cast_signed());
                     block.truncate(k + 1);
                     lines.truncate(k + 1);
@@ -243,7 +243,7 @@ impl<'s> Parser<'s, '_> {
         let start = usize::try_from(m.line_offset).unwrap_or(0);
         let input: Vec<Line<'s>> = self.lines(m.input).to_vec();
         let limit = input.len().saturating_sub(1);
-        let chars = |l: &Line<'_>| l.text.chars().collect::<Vec<char>>();
+        let chars = |l: &Line<'_>| crate::lines::chars(&l.text);
         let toplen = input.get(start).map_or(0, |l| strip(&chars(l)).len());
         let blank_after = |i: usize| i == limit || input.get(i + 1).is_none_or(Line::is_blank);
         let (mut found, mut found_at) = (0, None);
@@ -441,8 +441,8 @@ fn strip(line: &[char]) -> &[char] {
     line.get(start..end.max(start)).unwrap_or_default()
 }
 
-/// docutils' `grid_table_top_pat`, `\+-[-+]+-\+ *$`.
-pub(super) fn is_grid_border(line: &[char]) -> bool {
+/// [`is_grid_border`] for a line as characters.
+fn is_grid_border_chars(line: &[char]) -> bool {
     let n = line.iter().rev().take_while(|&&c| c == ' ').count();
     let line = line.get(..line.len() - n).unwrap_or_default();
     line.len() >= 5
@@ -451,6 +451,18 @@ pub(super) fn is_grid_border(line: &[char]) -> bool {
         && line
             .get(2..line.len() - 2)
             .is_some_and(|mid| mid.iter().all(|&c| c == '-' || c == '+'))
+}
+
+/// docutils' `grid_table_top_pat`, `\+-[-+]+-\+ *$`.
+pub(super) fn is_grid_border(line: &str) -> bool {
+    // All characters of a border are ASCII, so bytes are characters.
+    let line = line.trim_end_matches(' ').as_bytes();
+    line.len() >= 5
+        && line.starts_with(b"+-")
+        && line.ends_with(b"-+")
+        && line
+            .get(2..line.len() - 2)
+            .is_some_and(|mid| mid.iter().all(|&b| b == b'-' || b == b'+'))
 }
 
 /// docutils' `simple_table_top_pat`, `=+( +=+)+ *$`.
@@ -470,7 +482,7 @@ mod tests {
 
     #[test]
     fn border_patterns() {
-        let grid = |s: &str| is_grid_border(&s.chars().collect::<Vec<_>>());
+        let grid = is_grid_border;
         assert!(grid("+---+--+  "));
         assert!(grid("+-+-+"));
         assert!(!grid("+---"));

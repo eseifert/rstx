@@ -49,7 +49,7 @@ impl<'s> Parser<'s, '_> {
         let blocktext = format!("{marker}{}", join_lines(&block));
         let span = Span::new(line.start, lines_span(&block).end.max(line.end));
         // Find the end of the name, which may continue on the next lines.
-        let mut escaped: Vec<char> = escape2null(&block.first()?.text).chars().collect();
+        let mut escaped: Vec<char> = crate::lines::chars(&escape2null(&block.first()?.text));
         let mut index = 0;
         let (name, match_end) = loop {
             if let Some(found) = match_substitution(&escaped) {
@@ -64,7 +64,7 @@ impl<'s> Parser<'s, '_> {
         if let Some(first) = block.first_mut() {
             // The rest of the line after the name (docutils computes this
             // from the end of the line, with Python's slice clamping).
-            let stripped: Vec<char> = py_strip(&first.text).chars().collect();
+            let stripped: Vec<char> = crate::lines::chars(py_strip(&first.text));
             let from_end = escaped.len() - match_end;
             let start = stripped.len().saturating_sub(from_end);
             let rest: String = stripped.get(start..).unwrap_or_default().iter().collect();
@@ -252,7 +252,7 @@ mod tests {
     use super::*;
 
     fn subst(text: &str) -> Option<(String, usize)> {
-        match_substitution(&text.chars().collect::<Vec<_>>())
+        match_substitution(&crate::lines::chars(text))
     }
 
     #[test]

@@ -105,7 +105,7 @@ pub(super) struct Scanner {
 impl Scanner {
     pub(super) fn new(text: &str) -> Self {
         Scanner {
-            s: text.chars().collect(),
+            s: crate::lines::chars(text),
             chain: (0, 0),
             ends: [None; EndKind::COUNT],
         }
