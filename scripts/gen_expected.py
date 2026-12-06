@@ -14,7 +14,8 @@ The corpora differ in what docutils runs:
 
 * tests/corpus/docutils: the full publisher with its standard transforms,
   like ``rst2pseudoxml`` (configuration files ignored, warnings kept in the
-  tree but not printed);
+  tree but not printed), and ``FILE.html``, the HTML5 writer's whole page
+  (with links to the stylesheets ``minimal.css`` and ``plain.css``);
 * tests/corpus/docutils-parser: the parser only, without transforms, like
   docutils' own parser tests (``Parser.parse`` then ``document.pformat``);
 * tests/corpus/docutils-directives: the parser only, with file insertion and
@@ -91,6 +92,14 @@ def publish_html(src: bytes, secure: bool = False) -> bytes:
     return parts["html_body"].encode("utf-8")
 
 
+def publish_page(src: bytes) -> bytes:
+    """The HTML5 writer's whole page, with links to its stylesheets."""
+    fresh_registries()
+    settings = dict(SETTINGS, math_output="latex", embed_stylesheet=False,
+                    stylesheet_path="", stylesheet="minimal.css,plain.css")
+    return publish_string(src, writer_name="html5", settings_overrides=settings)
+
+
 def parse_only(src: bytes, secure: bool = False) -> bytes:
     fresh_registries()
     parser = Parser()
@@ -158,6 +167,9 @@ def main(argv: list[str]) -> int:
         for src in sorted(pathlib.Path(name).rglob("*.rst")):
             src.with_suffix(".pxml").write_bytes(convert(src))
             count += 1
+            if name.rstrip("/") == "tests/corpus/docutils":
+                src.with_suffix(".html").write_bytes(publish_page(src.read_bytes()))
+                count += 1
             if published is not None:
                 out = src.with_suffix(".publish.pxml")
                 out.write_bytes(publish(src.read_bytes(), secure=published))

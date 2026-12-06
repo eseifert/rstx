@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use rstx_core::__private::{is_py_word, length_or_percentage_or_unitless};
 use rstx_core::{AttrValue, Document, Node, NodeId, NodeKind};
 
-use super::{Attribution, HtmlOptions, MathOutput, Parts};
+use super::{Attribution, HtmlOptions, MathOutput, Parts, Stylesheet};
 
 /// What happens after a node is visited (docutils' `SkipNode` and
 /// `SkipChildren` exceptions).
@@ -258,6 +258,7 @@ pub(super) struct Translator<'a> {
     title: Vec<String>,
     subtitle: Vec<String>,
     meta: Vec<String>,
+    head: Vec<String>,
     context: Vec<Ctx>,
     section_level: usize,
     compact_simple: bool,
@@ -293,7 +294,17 @@ impl<'a> Translator<'a> {
             html_subtitle: Vec::new(),
             title: Vec::new(),
             subtitle: Vec::new(),
-            meta: Vec::new(),
+            meta: vec![
+                "<meta charset=\"utf-8\" />\n".to_owned(),
+                format!(
+                    "<meta name=\"generator\" content=\"rstx {}: {}\" />\n",
+                    env!("CARGO_PKG_VERSION"),
+                    env!("CARGO_PKG_REPOSITORY")
+                ),
+                "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n"
+                    .to_owned(),
+            ],
+            head: Vec::new(),
             context: Vec::new(),
             section_level: 0,
             compact_simple: false,
@@ -331,6 +342,52 @@ impl<'a> Translator<'a> {
         let main = self.starttag(Some(root), "main", "\n", false, Tag::default());
         self.body_prefix.push(main);
         self.body_suffix.insert(0, "</main>\n".to_owned());
+        // `depart_document` and the template.
+        let mut head_prefix = Vec::new();
+        if self.opts.xml_declaration {
+            head_prefix.push("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n".to_owned());
+        }
+        let lang = self.doc.language_code();
+        head_prefix.push("<!DOCTYPE html>\n".to_owned());
+        head_prefix.push(format!(
+            "<html xmlns=\"http://www.w3.org/1999/xhtml\" xml:lang=\"{lang}\" lang=\"{lang}\">\n<head>\n"
+        ));
+        let mut head = self.meta.clone();
+        head.append(&mut self.head);
+        if self.meta.iter().any(|m| m.contains("name=\"dcterms.")) {
+            head.push(
+                "<link rel=\"schema.dcterms\" href=\"http://purl.org/dc/terms/\"/>".to_owned(),
+            );
+        }
+        let stylesheet: Vec<String> = self
+            .opts
+            .stylesheets
+            .iter()
+            .map(|s| match s {
+                Stylesheet::Link(url) => {
+                    format!(
+                        "<link rel=\"stylesheet\" href=\"{}\" type=\"text/css\" />\n",
+                        encode(url)
+                    )
+                }
+                Stylesheet::Embed(css) => format!("<style type=\"text/css\">\n\n{css}\n</style>\n"),
+            })
+            .collect();
+        let template = [
+            &head_prefix,
+            &head,
+            &stylesheet,
+            &self.body_prefix,
+            &self.body_pre_docinfo,
+            &self.docinfo,
+            &self.body,
+            &self.body_suffix,
+        ];
+        let mut whole = String::new();
+        for part in template {
+            whole.push_str(part.concat().trim_end_matches('\n'));
+            whole.push('\n');
+        }
         let html_body: Vec<&String> = self
             .body_prefix
             .iter()
@@ -345,6 +402,13 @@ impl<'a> Translator<'a> {
             )
             .collect();
         Parts {
+            whole,
+            head_prefix: head_prefix.concat(),
+            head: head.concat(),
+            stylesheet: stylesheet.concat(),
+            body_prefix: self.body_prefix.concat(),
+            body_pre_docinfo: self.body_pre_docinfo.concat(),
+            body_suffix: self.body_suffix.concat(),
             html_body: html_body.into_iter().map(String::as_str).collect(),
             body: self.body.concat(),
             html_title: self.html_title.concat(),
@@ -687,6 +751,18 @@ impl<'a> Translator<'a> {
         let Some(kind) = self.kind(Some(id)) else {
             return Flow::SkipNode;
         };
+        if kind == K::Document {
+            let source = self.attr(id, "source").unwrap_or_default();
+            let basename = source.rsplit('/').next().unwrap_or_default().to_owned();
+            let title = self
+                .attr(id, "title")
+                .filter(|t| !t.is_empty())
+                .or(Some(basename).filter(|b| !b.is_empty()))
+                .unwrap_or_else(|| "untitled Docutils document".to_owned());
+            self.head
+                .push(format!("<title>{}</title>\n", encode(&title)));
+            return Flow::Continue;
+        }
         let parent = self.parent(id);
         let parent_kind = self.kind(parent);
         if let Some(name) = specific_admonition(kind) {

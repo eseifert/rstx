@@ -107,6 +107,21 @@ fn docutils_pseudoxml() {
     check_corpus("docutils", &rstx::ParseOptions::default());
 }
 
+/// Whole HTML pages with links to docutils' stylesheets.
+#[test]
+fn docutils_html() {
+    let mut html_opts = rstx::html::HtmlOptions::default();
+    html_opts.stylesheets = ["minimal.css", "plain.css"]
+        .map(|s| rstx::html::Stylesheet::Link(s.to_owned()))
+        .to_vec();
+    check_corpus_with("docutils", Expect::Html, |_, input| {
+        rstx::parse_bytes(input, &rstx::ParseOptions::default()).map_or_else(
+            |e| format!("<input error: {e}>\n"),
+            |doc| rstx::html::to_string(&doc, &html_opts),
+        )
+    });
+}
+
 #[test]
 fn docutils_parser_pseudoxml() {
     let mut opts = rstx::ParseOptions::default();
@@ -236,7 +251,23 @@ fn check_corpus_with(corpus: &str, expect: Expect, run: impl Fn(&Path, &[u8]) ->
         let input = fs::read(path).unwrap();
         let expected =
             String::from_utf8(fs::read(path.with_extension(extension)).unwrap()).unwrap();
-        let actual = run(path, &input);
+        let mut actual = run(path, &input);
+        let mut expected = expected;
+        if expect == Expect::Html {
+            // The generator differs, of course.
+            let generator = |html: &str| -> String {
+                let mut out = String::new();
+                for line in html.lines() {
+                    if !line.starts_with("<meta name=\"generator\"") {
+                        out.push_str(line);
+                        out.push('\n');
+                    }
+                }
+                out
+            };
+            expected = generator(&expected);
+            actual = generator(&actual);
+        }
         let ok = actual == expected;
         match (ok, xfail.contains(&name)) {
             (true, false) | (false, true) => {}

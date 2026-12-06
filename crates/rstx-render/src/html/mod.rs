@@ -9,10 +9,16 @@
 //! `writers/_html_base.py` and `writers/html5_polyglot` (both under the
 //! 2-Clause BSD license), and its output is checked against docutils'.
 //!
+//! [`to_string`] returns a whole HTML page; [`parts`] returns its parts,
+//! such as the body to embed in a page of one's own.
+//!
 //! ```
+//! use rstx_render::html::{HtmlOptions, parts, to_string};
+//!
 //! let doc = rstx_core::parse("Hello, *world*!\n", &Default::default()).unwrap();
-//! let parts = rstx_render::html::parts(&doc, &rstx_render::html::HtmlOptions::default());
-//! assert_eq!(parts.html_body, "<main>\n<p>Hello, <em>world</em>!</p>\n</main>\n");
+//! let html = parts(&doc, &HtmlOptions::default());
+//! assert_eq!(html.html_body, "<main>\n<p>Hello, <em>world</em>!</p>\n</main>\n");
+//! assert!(to_string(&doc, &HtmlOptions::default()).starts_with("<!DOCTYPE html>"));
 //! ```
 
 mod translator;
@@ -62,6 +68,24 @@ pub enum MathOutput {
     Latex,
 }
 
+/// docutils' `minimal.css`: the rules that make the structure of a document
+/// visible (2-Clause BSD license, by Günter Milde).
+pub const MINIMAL_CSS: &str = include_str!("../../data/minimal.css");
+
+/// docutils' `plain.css`: rules for a pleasant reading experience
+/// (2-Clause BSD license, by Günter Milde).
+pub const PLAIN_CSS: &str = include_str!("../../data/plain.css");
+
+/// A stylesheet of a whole HTML page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Stylesheet {
+    /// A link to the stylesheet at this URL.
+    Link(String),
+    /// The stylesheet itself, embedded in the page.
+    Embed(String),
+}
+
 /// Options of the HTML writer: docutils' HTML writer settings.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -96,6 +120,11 @@ pub struct HtmlOptions {
     /// Let browsers load images lazily (docutils' `image_loading` `lazy`;
     /// default off: `link`).
     pub lazy_images: bool,
+    /// The stylesheets of a whole page. By default docutils' own,
+    /// [`MINIMAL_CSS`] and [`PLAIN_CSS`], embedded (as docutils does).
+    pub stylesheets: Vec<Stylesheet>,
+    /// Start a whole page with an XML declaration (default off).
+    pub xml_declaration: bool,
 }
 
 impl Default for HtmlOptions {
@@ -113,6 +142,11 @@ impl Default for HtmlOptions {
             toc_backlinks: true,
             section_self_link: false,
             lazy_images: false,
+            stylesheets: vec![
+                Stylesheet::Embed(MINIMAL_CSS.to_owned()),
+                Stylesheet::Embed(PLAIN_CSS.to_owned()),
+            ],
+            xml_declaration: false,
         }
     }
 }
@@ -122,6 +156,23 @@ impl Default for HtmlOptions {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Parts {
+    /// The whole page.
+    pub whole: String,
+    /// The start of the page up to `<head>`.
+    pub head_prefix: String,
+    /// The content of `<head>` except the stylesheets: `<meta>` elements
+    /// and the `<title>`.
+    pub head: String,
+    /// The stylesheets (`<link>` or `<style>` elements).
+    pub stylesheet: String,
+    /// From `</head>` to the start of the `<main>` element (with the
+    /// header).
+    pub body_prefix: String,
+    /// The title and subtitle elements.
+    pub body_pre_docinfo: String,
+    /// From the end of the `<main>` element to the end of the page (with
+    /// the footer).
+    pub body_suffix: String,
     /// Everything inside `<body>`: the header, the `<main>` element with
     /// the title, the bibliographic information and the body, and the
     /// footer. This is what an HTML page embeds.
@@ -143,7 +194,7 @@ pub struct Parts {
     pub header: String,
     /// The page footer (a `<footer>`), if any.
     pub footer: String,
-    /// `<meta>` elements for the document's `<head>`.
+    /// The `<meta>` elements of `<head>`.
     pub meta: String,
 }
 
@@ -152,7 +203,7 @@ pub fn parts(doc: &Document, opts: &HtmlOptions) -> Parts {
     translator::Translator::new(doc, opts).run()
 }
 
-/// Renders the body of `doc` as HTML5 ([`Parts::html_body`]).
+/// Renders `doc` as a whole HTML5 page ([`Parts::whole`]).
 pub fn to_string(doc: &Document, opts: &HtmlOptions) -> String {
-    parts(doc, opts).html_body
+    parts(doc, opts).whole
 }
