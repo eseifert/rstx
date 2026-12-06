@@ -1129,8 +1129,9 @@ impl<'a> Writer<'a> {
         if text.trim().is_empty() {
             return None;
         }
+        // The 0-based byte column; the indentation before it is spaces.
         let (_, column) = self.doc.line_col(span.start);
-        let indent = column.saturating_sub(1);
+        let indent = column;
         let lines = text
             .trim_end()
             .split('\n')

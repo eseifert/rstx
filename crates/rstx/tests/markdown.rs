@@ -440,3 +440,32 @@ Custom text.
     assert_eq!(markdown.text, expected);
     assert!(markdown.losses.is_empty(), "{:?}", markdown.losses);
 }
+
+/// A table with spanning cells keeps its source in MyST, dedented.
+#[test]
+fn myst_eval_rst() {
+    let src = "\
+- item
+
+  +---+---+
+  | spans |
+  +---+---+
+  | a | b |
+  +---+---+
+";
+    let doc = parse(src, &ParseOptions::default()).unwrap();
+    let mut opts = MarkdownOptions::default();
+    opts.flavor = Flavor::Myst;
+    let expected = "\
+- item
+
+  ```{eval-rst}
+  +---+---+
+  | spans |
+  +---+---+
+  | a | b |
+  +---+---+
+  ```
+";
+    assert_eq!(convert(&doc, &opts).text, expected);
+}
