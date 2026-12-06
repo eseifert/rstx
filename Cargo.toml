@@ -24,6 +24,7 @@ rstx-sphinx = { path = "crates/rstx-sphinx", version = "0.0.0" }
 rstx = { path = "crates/rstx", version = "0.0.0" }
 serde = "1.0"
 serde_json = "1.0"
+criterion = { version = "0.8", default-features = false }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
