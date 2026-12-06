@@ -98,10 +98,12 @@ fn docutils_directives_pseudoxml() {
 
 #[test]
 fn docutils_transforms_pseudoxml() {
-    // docutils' default settings, which generated this corpus.
+    // docutils' default settings, which generated this corpus. The tests
+    // have only the parser's settings, so `SectionSubTitle` defaults to on.
     let mut opts = rstx::ParseOptions::default();
     opts.raw_enabled = true;
     opts.file_insertion_enabled = true;
+    opts.sectsubtitle_xform = true;
     check_corpus_with("docutils-transforms", |path, input| {
         let group = path.file_stem().unwrap().to_str().unwrap();
         let group = group.rsplit_once('-').map_or(group, |(g, _)| g);

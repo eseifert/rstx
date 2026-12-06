@@ -179,6 +179,10 @@ pub mod __testing {
                         .map_err(|_| format!("setting {name} {value}"))?;
                 }
                 ("legacy_ids", "True" | "False") => opts.legacy_ids = value == "True",
+                ("doctitle_xform", "True" | "False") => opts.doctitle_xform = value == "True",
+                ("sectsubtitle_xform", "True" | "False") => {
+                    opts.sectsubtitle_xform = value == "True";
+                }
                 _ => return Err(format!("setting {name} {value}")),
             }
         }

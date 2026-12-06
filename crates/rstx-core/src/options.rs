@@ -85,6 +85,13 @@ pub struct ParseOptions {
     pub date: Option<i64>,
     /// Value of the document's `source` attribute.
     pub source_name: String,
+    /// docutils' `doctitle_xform` (default on): the title of a lone
+    /// top-level section becomes the document title.
+    pub doctitle_xform: bool,
+    /// docutils' `sectsubtitle_xform` (default off, as in docutils'
+    /// standalone reader): the title of a section's lone subsection becomes
+    /// its subtitle.
+    pub sectsubtitle_xform: bool,
     /// docutils' `legacy_ids` (default on): implicit targets such as
     /// sections get ids while parsing. Without it, explicit targets get the
     /// ids that match their names first, and sections get theirs from the
@@ -113,6 +120,8 @@ impl Default for ParseOptions {
             strip_bom: false,
             date: None,
             legacy_ids: true,
+            doctitle_xform: true,
+            sectsubtitle_xform: false,
             report_level: Level::Warning as u8,
             source_name: String::from("<string>"),
             apply_transforms: true,

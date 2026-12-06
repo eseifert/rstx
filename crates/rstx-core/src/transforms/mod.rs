@@ -14,6 +14,7 @@ use crate::options::ParseOptions;
 use crate::pending::Transform;
 use crate::tree::{Document, NodeId};
 
+mod frontmatter;
 mod misc;
 mod references;
 mod universal;
@@ -139,6 +140,8 @@ impl Step {
         match self {
             Step::Substitutions => references::substitutions(doc, opts),
             Step::SectionIds => references::section_ids(doc),
+            Step::DocTitle => frontmatter::doc_title(doc, opts),
+            Step::SectionSubTitle => frontmatter::section_sub_title(doc, opts),
             Step::Transitions => misc::transitions(doc),
             Step::Messages => universal::messages(doc),
             Step::FilterMessages => universal::filter_messages(doc, opts),
