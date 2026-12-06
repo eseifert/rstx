@@ -4,6 +4,10 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-06
+
+The first release.
+
 ### Added
 
 - A reStructuredText parser that builds docutils' document tree: all body elements, all inline markup, all of docutils' standard directives and roles, and its standard transforms. Its output matches docutils' on docutils' own parser, directive and transform tests.
@@ -13,5 +17,8 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - The convenience API: `rstx::to_html`, `to_markdown`, `to_text`, `to_json`, `convert` and the `Parser` builder; `serde` support behind a feature.
 - The `rstx` command-line tool: `convert`, `tree` and `check`.
 - The C library `librstx` with `rstx.h`: parsing, navigation, attributes, diagnostics, rendering and file readers; the header-only C++17 API `rstx.hpp`.
-- The Python package `rstx`, pure Python over `librstx` with `ctypes`.
+- The Python package `rstx` for Python 3.11 and later, pure Python over `librstx` with `ctypes`.
 - The language server `rstx-lsp`: diagnostics, the outline, folding, go to definition, find references, hover and document links (see `docs/editors.md`).
+
+[Unreleased]: https://github.com/eseifert/rstx/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/eseifert/rstx/releases/tag/v0.1.0

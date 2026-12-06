@@ -7,7 +7,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "rstx"
-version = "0.0.0"
+version = "0.1.0"
 description = "Fast, safe reStructuredText parsing and conversion (docutils-compatible)"
 readme = "README.md"
 license = "MIT OR Apache-2.0"
