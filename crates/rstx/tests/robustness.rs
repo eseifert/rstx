@@ -158,10 +158,12 @@ fn text_not_in_the_source_is_linear() {
         parse(src, &ParseOptions::default()).unwrap();
         start.elapsed()
     };
-    let blocks: [(&str, &str); 3] = [
+    let blocks: [(&str, &str); 5] = [
         ("", "a\tb *c*\n"),
         (".. parsed-literal::\n\n", "   a\tb *c*\n"),
         ("", "| a\tb *c*\n"),
+        (".. csv-table::\n\n", "   a\tb, *c*\n"),
+        (".. csv-table::\n\n", "   a, *c*\n"),
     ];
     for (head, line) in blocks {
         let small = time(&format!("{head}{}", line.repeat(4_000)));

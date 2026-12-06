@@ -11,10 +11,10 @@ use std::borrow::Cow;
 use super::{CLASS, Call, Conv, NAME, OptValue, Run, Spec};
 use crate::block::explicit::After;
 use crate::block::{Block, Machine, Parser};
-use crate::csv::Dialect;
+use crate::csv::{Dialect, Field};
 use crate::diagnostics::Level;
 use crate::lines::Line;
-use crate::tree::{AttrValue, NodeId, NodeKind};
+use crate::tree::{AttrValue, NodeId, NodeKind, Span};
 
 const ALIGN: Conv = Conv::Choice(&["left", "center", "right"]);
 const WIDTH: Conv = Conv::LengthOrPercentageOrUnitless;
@@ -94,6 +94,56 @@ pub(in crate::block) struct PendingTable {
 /// docutils' `SystemMessagePropagation`: the message replaces the table.
 type Propagate = Option<NodeId>;
 
+/// Where the cells of a CSV table are in the source.
+struct CsvSource {
+    /// The start, the end and whether the text is the source's, of each
+    /// line of the directive's content, if the data is its content.
+    lines: Option<Vec<(usize, usize, bool)>>,
+    /// Where the next cell of the `header` option is looked for, until one
+    /// is not found.
+    header: std::cell::Cell<Option<usize>>,
+    /// The directive.
+    directive: Span,
+}
+
+impl CsvSource {
+    /// The source range of line `i` of `cell`, which is `text`: within the
+    /// line of the content it is from (the whole line if the line's
+    /// whitespace was normalised), or after the previous cell of the
+    /// header. Unknown sources are empty ranges at the start of the
+    /// directive.
+    fn range(&self, source: &str, cell: &Field, i: usize, text: &str) -> (usize, usize) {
+        let unknown = (self.directive.start, self.directive.start);
+        let end = self.directive.end;
+        let Some(((first, from), (last, to))) = cell.source else {
+            let Some(from) = self.header.get() else {
+                return unknown;
+            };
+            let found = source
+                .get(from..end.max(from))
+                .and_then(|rest| rest.find(text))
+                .map(|k| (from + k, from + k + text.len()));
+            self.header.set(found.map(|(_, end)| end));
+            return found.unwrap_or(unknown);
+        };
+        let n = first + i;
+        let Some(&(line_start, line_end, exact)) =
+            self.lines.as_ref().and_then(|l| l.get(n.min(last)))
+        else {
+            return unknown;
+        };
+        if !exact || n > last {
+            return (line_start, line_end);
+        }
+        let from = if n == first { from } else { 0 };
+        let to = if n == last { to } else { line_end - line_start };
+        (
+            (line_start + from).min(line_end),
+            (line_start + to).min(line_end),
+        )
+    }
+}
+
 impl<'s> Parser<'s, '_> {
     /// `RSTTable.run` and `ListTable.run` up to the nested parse.
     pub(super) fn table_directive(&mut self, m: &Machine<'s>, call: &Call, list: bool) -> Run {
@@ -159,10 +209,14 @@ impl<'s> Parser<'s, '_> {
         let data = self.csv_data(m, call)?;
         let dialect = csv_dialect(call);
         let parsed = dialect.validate().and_then(|()| {
-            let head = match call.option("header") {
+            let mut head = match call.option("header") {
                 Some(OptValue::Str(header)) => crate::csv::read(header.split('\n'), &dialect)?,
                 _ => Vec::new(),
             };
+            // The header's fields are not in the lines the data is from.
+            for field in head.iter_mut().flatten() {
+                field.source = None;
+            }
             let rows = crate::csv::read(data.iter().map(String::as_str), &dialect)?;
             Ok((head, rows))
         });
@@ -185,7 +239,7 @@ impl<'s> Parser<'s, '_> {
         head.append(&mut body);
         let widths = self.column_widths(m, call, max_cols)?;
         for row in head.iter_mut().chain(&mut rest) {
-            row.resize(max_cols.max(row.len()), String::new());
+            row.resize_with(max_cols.max(row.len()), Field::default);
         }
         let table = self.doc.new_node(NodeKind::Table, call.span).ok_or(None)?;
         self.doc
@@ -202,6 +256,27 @@ impl<'s> Parser<'s, '_> {
             cells,
             after: After::CsvTable(Box::new(pending)),
         })
+    }
+
+    /// Where the cells of `call`'s table are in the source.
+    fn csv_source(&self, call: &Call) -> CsvSource {
+        let lines = (call.option("file").is_none() && call.option("url").is_none()).then(|| {
+            self.lines(call.content)
+                .iter()
+                .map(|l| (l.start, l.end, matches!(l.text, Cow::Borrowed(_))))
+                .collect()
+        });
+        // The header cells are looked for after the option's name.
+        let source = self.doc.source();
+        let header = call.option("header").and_then(|_| {
+            let options = source.get(call.span.start..call.span.end)?;
+            options.find(":header:").map(|i| call.span.start + i)
+        });
+        CsvSource {
+            lines,
+            header: std::cell::Cell::new(header),
+            directive: call.span,
+        }
     }
 
     /// `CSVTable.get_csv_data`: the lines of CSV data.
@@ -268,11 +343,12 @@ impl<'s> Parser<'s, '_> {
         table: NodeId,
         widths: &[i64],
         stub_columns: usize,
-        [head, body]: [Vec<Vec<String>>; 2],
+        [head, body]: [Vec<Vec<Field>>; 2],
         call: &Call,
         cells: &mut Vec<(NodeId, Block, isize)>,
     ) -> Result<(), Propagate> {
         let span = call.span;
+        let source = self.csv_source(call);
         match call.option("widths") {
             Some(OptValue::Str(w)) if w == "auto" => self.push_class(table, "colwidths-auto"),
             Some(_) => self.push_class(table, "colwidths-given"),
@@ -304,15 +380,18 @@ impl<'s> Parser<'s, '_> {
                         .doc
                         .append(row_node, NodeKind::Entry, span)
                         .ok_or(None)?;
-                    let lines: Vec<Line<'s>> = crate::py::splitlines(&cell)
+                    let lines: Vec<Line<'s>> = crate::py::splitlines(&cell.text)
                         .into_iter()
                         .enumerate()
-                        .map(|(i, text)| Line {
-                            text: Cow::Owned(text.to_owned()),
-                            start: span.start,
-                            end: span.end,
-                            // The cell's lines are numbered from its start.
-                            offset: i,
+                        .map(|(i, text)| {
+                            let (start, end) = source.range(self.doc.source(), &cell, i, text);
+                            Line {
+                                text: Cow::Owned(text.to_owned()),
+                                start,
+                                end,
+                                // The cell's lines are numbered from its start.
+                                offset: i,
+                            }
                         })
                         .collect();
                     if lines.iter().all(|l| l.text.is_empty()) {

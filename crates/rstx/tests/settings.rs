@@ -608,3 +608,44 @@ fn table_cell_spans() {
         ]
     );
 }
+
+/// The cells of CSV tables have the spans of their fields, also those of
+/// the `header` option.
+#[test]
+fn csv_cell_spans() {
+    let src = "\
+.. csv-table::
+   :header: \"One\", Two
+
+   \"a, b\", c
+   d, *e*
+";
+    let doc = parse(src, &ParseOptions::default()).unwrap();
+    let mut texts = Vec::new();
+    let mut stack = vec![doc.root()];
+    while let Some(id) = stack.pop() {
+        let node = doc.get(id).unwrap();
+        if let Some(text) = node.text() {
+            texts.push((
+                node.span().start,
+                text,
+                &src[node.span().start..node.span().end],
+            ));
+        }
+        stack.extend(doc.children(id));
+    }
+    texts.sort_unstable();
+    let texts: Vec<(&str, &str)> = texts.into_iter().map(|(_, t, s)| (t, s)).collect();
+    assert_eq!(
+        texts,
+        [
+            ("One", "One"),
+            ("Two", "Two"),
+            ("a, b", "a, b"),
+            ("c", "c"),
+            ("d", "d"),
+            // The text of an inline element has its span.
+            ("e", "*e*"),
+        ]
+    );
+}

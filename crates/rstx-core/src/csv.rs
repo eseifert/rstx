@@ -49,6 +49,15 @@ impl Dialect {
     }
 }
 
+/// A field of a row.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Field {
+    pub(crate) text: String,
+    /// Where the field is in the lines read: the index of a line and a
+    /// byte offset in it for its start and its end (quotes included).
+    pub(crate) source: Option<((usize, usize), (usize, usize))>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum State {
     StartRecord,
@@ -67,12 +76,20 @@ struct Reader<'d> {
     state: State,
     field: String,
     field_len: usize,
-    fields: Vec<String>,
+    fields: Vec<Field>,
+    /// The line and byte offset of the character being read.
+    pos: (usize, usize),
+    /// Where the current field started.
+    field_start: Option<(usize, usize)>,
 }
 
 impl Reader<'_> {
     fn save_field(&mut self) {
-        self.fields.push(std::mem::take(&mut self.field));
+        let start = self.field_start.take().unwrap_or(self.pos);
+        self.fields.push(Field {
+            text: std::mem::take(&mut self.field),
+            source: Some((start, self.pos)),
+        });
         self.field_len = 0;
     }
 
@@ -135,6 +152,9 @@ impl Reader<'_> {
 
     fn start_field(&mut self, c: Option<char>) -> Result<(), String> {
         let d = self.dialect;
+        if c.is_some_and(|c| c != d.delimiter && !(c == ' ' && d.skipinitialspace)) {
+            self.field_start = Some(self.pos);
+        }
         match c {
             None | Some('\n' | '\r') => self.end_line(c),
             Some(c) if c == d.quotechar => self.state = State::InQuotedField,
@@ -219,19 +239,26 @@ impl Reader<'_> {
 pub(crate) fn read<'a>(
     lines: impl IntoIterator<Item = &'a str>,
     dialect: &Dialect,
-) -> Result<Vec<Vec<String>>, String> {
+) -> Result<Vec<Vec<Field>>, String> {
     let mut reader = Reader {
         dialect,
         state: State::StartRecord,
         field: String::new(),
         field_len: 0,
         fields: Vec::new(),
+        pos: (0, 0),
+        field_start: None,
     };
     let mut rows = Vec::new();
-    for line in lines {
-        for c in line.chars().chain(std::iter::once('\n')) {
+    for (i, line) in lines.into_iter().enumerate() {
+        for (offset, c) in line
+            .char_indices()
+            .chain(std::iter::once((line.len(), '\n')))
+        {
+            reader.pos = (i, offset);
             reader.process(Some(c))?;
         }
+        reader.pos = (i, line.len());
         reader.process(None)?;
         if reader.state == State::StartRecord {
             rows.push(std::mem::take(&mut reader.fields));
@@ -261,7 +288,27 @@ mod tests {
     };
 
     fn rows(lines: &[&str], dialect: &Dialect) -> Result<Vec<Vec<String>>, String> {
-        read(lines.iter().copied(), dialect)
+        read(lines.iter().copied(), dialect).map(|rows| {
+            rows.into_iter()
+                .map(|row| row.into_iter().map(|f| f.text).collect())
+                .collect()
+        })
+    }
+
+    #[test]
+    fn sources() {
+        let lines = ["a, b,\"c, d\"", "", "\"multi", "line\",,\u{e4}"];
+        let got: Vec<Vec<_>> = read(lines, &DOCUTILS)
+            .unwrap()
+            .into_iter()
+            .map(|row| row.into_iter().map(|f| f.source.unwrap()).collect())
+            .collect();
+        let expected = vec![
+            vec![((0, 0), (0, 1)), ((0, 3), (0, 4)), ((0, 5), (0, 11))],
+            Vec::new(),
+            vec![((2, 0), (3, 5)), ((3, 6), (3, 6)), ((3, 7), (3, 9))],
+        ];
+        assert_eq!(got, expected);
     }
 
     #[test]

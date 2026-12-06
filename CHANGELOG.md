@@ -6,8 +6,8 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
-- The contents of table cells have the spans of their columns instead of whole table lines.
-- Finding the spans of inline nodes no longer takes time quadratic in the length of a paragraph, line block or parsed literal whose lines had tabs. Inline nodes in such blocks, and in the last column of tables, no longer get the span of an earlier occurrence of their text.
+- The contents of table cells have the spans of their columns instead of whole table lines, and those of CSV tables the spans of their fields instead of the whole directive.
+- Finding the spans of inline nodes no longer takes time quadratic in the length of a paragraph, line block or parsed literal whose lines had tabs, or in the number of cells of a CSV table. Inline nodes in such blocks, and in the last column of tables, no longer get the span of an earlier occurrence of their text.
 
 ## [0.1.0] - 2026-12-06
 
