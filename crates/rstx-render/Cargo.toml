@@ -7,7 +7,9 @@ description = "Output writers of rstx: HTML, Markdown, JSON, pseudo-XML and more
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+# Parts are ported or generated from docutils and Unicode data (see
+# COPYRIGHT.md); docutils' public-domain data needs no license term.
+license = "(MIT OR Apache-2.0) AND BSD-2-Clause"
 repository.workspace = true
 readme.workspace = true
 authors.workspace = true

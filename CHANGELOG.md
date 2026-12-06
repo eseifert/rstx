@@ -6,7 +6,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [0.1.0] - 2026-12-06
 
-The first release.
+The first release. rstx is licensed under MIT OR Apache-2.0; code ported from docutils and tables generated from Unicode data are also under BSD-2-Clause and Unicode-3.0 (see `COPYRIGHT.md`).
 
 ### Added
 

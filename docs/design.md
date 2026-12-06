@@ -258,12 +258,13 @@ Through the C ABI and documented examples: Go (cgo), Node (N-API wrapper), Ruby 
 ---
 
 ## License and governance
-- **MIT OR Apache-2.0**: `LICENSE-MIT`, `LICENSE-APACHE`, and SPDX `MIT OR Apache-2.0` in every file. The repo is REUSE-compliant (`reuse lint` in CI).
+- **MIT OR Apache-2.0**: `LICENSE-MIT`, `LICENSE-APACHE`, and SPDX `MIT OR Apache-2.0` in every file; files ported or generated from third-party material add its license to the expression. The repo is REUSE-compliant (`reuse lint` in CI).
   - The MIT option makes it GPL-2.0-compatible for KDE. Apache-2.0 adds a patent grant.
 - Third-party material:
   - docutils is mostly public domain with some BSD-2 parts, and Sphinx is BSD-2-Clause. Both allow porting behaviour and test fixtures.
   - Keep a `LICENSES/` attribution for any copied fixtures or data (docutils' footnote symbols, language/label tables, and similar data).
   - Check each fixture's file header before importing it.
+  - `COPYRIGHT.md` lists the third-party code and data that is shipped, with its holders and licenses. Every package carries it with the license texts (`LICENSE-*`, `LICENSES/`), and the `license` fields of `rstx-core`, `rstx-render` and the Python package name the additional licenses.
 - Contributions: **DCO** (`Signed-off-by`), not a CLA. Also CONTRIBUTING.md, CODE_OF_CONDUCT.md, SECURITY.md, issue/PR templates, and Dependabot/Renovate.
 - Supply chain: `cargo-deny` (with an allowed-licenses list), releases only from signed tags through the release workflow (see "Releases"), with build provenance and an SBOM (`cargo-cyclonedx`), and the OpenSSF Scorecard.
 - MSRV: latest stable minus about 6 months, declared in `rust-version`.

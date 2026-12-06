@@ -1,0 +1,17 @@
+# Copyright and licenses
+
+rstx is Copyright 2026 Erich Seifert and licensed under either the Apache License, Version 2.0 (`LICENSE-APACHE`) or the MIT license (`LICENSE-MIT`), at your option.
+
+Some of its code and data are ported or generated from docutils and from the Unicode Character Database, and keep their licenses besides. Each source file names its licenses in its SPDX header (or in `REUSE.toml`), and the license texts are in `LICENSES/`. The C library, the binaries and the Python package's wheels contain all of the code below.
+
+| Files | Derived from | Copyright | License |
+|---|---|---|---|
+| `crates/rstx-core/src/smartquotes.rs` | docutils' `utils/smartquotes.py` | 2010-2023 Günter Milde; 2003 John Gruber; 2004, 2007 Chad Miller | BSD-2-Clause |
+| `crates/rstx-core/src/inline/chars.rs` | docutils' `utils/punctuation_chars.py` | 2011, 2017 Günter Milde | BSD-2-Clause |
+| `crates/rstx-core/data/include/html-roles.txt` | docutils' standard include files | 2025 Günter Milde | BSD-2-Clause |
+| `crates/rstx-render/src/html/mod.rs`, `translator.rs` | docutils' `writers/_html_base.py` and `writers/html5_polyglot` | 2016 David Goodger, Günter Milde | BSD-2-Clause |
+| `crates/rstx-render/data/*.css` | docutils' stylesheets | 2015, 2021 Günter Milde | BSD-2-Clause |
+| `crates/rstx-core/src/unicode_tables.rs` | the Unicode Character Database | 1991-2026 Unicode, Inc. | Unicode-3.0 |
+| `crates/rstx-core/src/language_tables.rs`, the other files of `crates/rstx-core/data/include`, `crates/rstx-render/src/html/uni2tex.rs` | docutils' language modules, standard include files and `utils/math/unichar2tex.py` | David Goodger and the Docutils contributors | public domain (`LicenseRef-Docutils-Public-Domain`) |
+
+The binaries and the C library also contain Rust crates that rstx depends on, under their own licenses; each release's SBOM (`rstx-VERSION-sbom.tar.gz`) lists them.

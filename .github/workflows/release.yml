@@ -143,7 +143,7 @@ jobs:
             cp "target/${{ matrix.target }}/release/$bin"* "$stage/bin/" 2>/dev/null || true
           done
           rm -f "$stage"/bin/*.d "$stage"/bin/*.pdb
-          cp README.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE "$stage/"
+          cp -r README.md CHANGELOG.md COPYRIGHT.md LICENSE-MIT LICENSE-APACHE LICENSES "$stage/"
           mkdir -p dist
           if [ "${{ runner.os }}" = Windows ]; then
             7z a "dist/$stage.zip" "$stage" > /dev/null

@@ -93,4 +93,6 @@ Licensed under either of
 
 at your option.
 
+Code ported from docutils and tables generated from Unicode data keep their licenses besides (BSD-2-Clause, Unicode-3.0 and docutils' public domain dedication): [COPYRIGHT.md](COPYRIGHT.md) lists them, and every crate, archive and Python package includes it with the license texts.
+
 Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this project by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
