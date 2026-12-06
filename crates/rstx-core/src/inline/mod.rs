@@ -21,6 +21,7 @@ mod uri;
 
 use crate::diagnostics::Level;
 use crate::escape::{escape2null, split_escaped_whitespace, unescape};
+use crate::languages::RstLanguage;
 use crate::names::{fully_normalize_name, whitespace_normalize_name};
 use crate::tree::{AttrValue, Document, NodeId, NodeKind, Span};
 pub(crate) use roles::{CustomRole, Role, RoleOptions, Roles};
@@ -31,6 +32,14 @@ use scan::{EndKind, Initial, Scanner, StartKind};
 pub(crate) struct Context {
     /// The roles looked up or defined so far.
     pub(crate) roles: Roles,
+    /// The reStructuredText language module of the document's language
+    /// (docutils' `memo.language`), if there is one.
+    pub(crate) language: Option<&'static RstLanguage>,
+    /// Whether `language` was looked up (by the first parse).
+    pub(crate) language_loaded: bool,
+    /// docutils' `directives._directives`: the canonical names of the
+    /// directives looked up so far, by lowercased name.
+    pub(crate) directives: std::collections::HashMap<String, String>,
     /// docutils' `raw_enabled`.
     pub(crate) raw_enabled: bool,
     /// Keep the escapes (NUL characters, see `escape2null`) in the text
@@ -347,7 +356,7 @@ impl Inliner<'_> {
         text: &str,
         role: &str,
     ) -> (Vec<NodeId>, Vec<NodeId>) {
-        let (found, info) = self.ctx.roles.lookup(role);
+        let (found, info) = self.ctx.roles.lookup(role, self.ctx.language);
         let mut messages: Vec<NodeId> = Vec::new();
         if let Some(info) = info {
             messages.extend(

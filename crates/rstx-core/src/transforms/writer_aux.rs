@@ -3,38 +3,43 @@
 
 //! docutils' `transforms/writer_aux.py`: transforms some writers ask for.
 
+use crate::options::ParseOptions;
 use crate::tree::{Document, Node, NodeKind};
 
-/// The class name of an admonition element and docutils' English label of
-/// a specific one.
-fn admonition(kind: NodeKind) -> Option<(&'static str, Option<&'static str>)> {
+/// The class name of an admonition element, which is also the key of the
+/// label of a specific one.
+fn admonition(kind: NodeKind) -> Option<&'static str> {
     Some(match kind {
-        NodeKind::Admonition => ("admonition", None),
-        NodeKind::Attention => ("attention", Some("Attention!")),
-        NodeKind::Caution => ("caution", Some("Caution!")),
-        NodeKind::Danger => ("danger", Some("!DANGER!")),
-        NodeKind::Error => ("error", Some("Error")),
-        NodeKind::Hint => ("hint", Some("Hint")),
-        NodeKind::Important => ("important", Some("Important")),
-        NodeKind::Note => ("note", Some("Note")),
-        NodeKind::Tip => ("tip", Some("Tip")),
-        NodeKind::Warning => ("warning", Some("Warning")),
+        NodeKind::Admonition => "admonition",
+        NodeKind::Attention => "attention",
+        NodeKind::Caution => "caution",
+        NodeKind::Danger => "danger",
+        NodeKind::Error => "error",
+        NodeKind::Hint => "hint",
+        NodeKind::Important => "important",
+        NodeKind::Note => "note",
+        NodeKind::Tip => "tip",
+        NodeKind::Warning => "warning",
         _ => return None,
     })
 }
 
 /// `Admonitions`: specific admonitions (`note`, ...) become generic ones
-/// with a title; every admonition gets its element name as a class.
-pub(super) fn admonitions(doc: &mut Document) {
+/// with the label of the document's language as title; every admonition
+/// gets its element name as a class.
+pub(super) fn admonitions(doc: &mut Document, opts: &ParseOptions) {
+    let line = doc.end_line();
+    let language = doc.language(&opts.language_code, line);
     let root = doc.root();
     for node in doc.descendants(root) {
-        let Some((name, label)) = doc.get(node).map(Node::kind).and_then(admonition) else {
+        let Some(name) = doc.get(node).map(Node::kind).and_then(admonition) else {
             continue;
         };
         doc.list_attr_mut(node, "classes").push(name.to_owned());
-        let Some(label) = label else {
+        if name == "admonition" {
             continue;
-        };
+        }
+        let label = language.label(name);
         let span = doc.span_of(node);
         let Some(generic) = doc.new_node(NodeKind::Admonition, span) else {
             return;

@@ -134,6 +134,16 @@ impl<'s, 'd> Parser<'s, 'd> {
             }
             return;
         }
+        if !self.inline.language_loaded {
+            // `RSTStateMachine.run`: docutils caches the module, so a
+            // separately parsed file gets no messages.
+            let (language, messages) = crate::languages::get_rst_language(&self.opts.language_code);
+            for (level, message) in messages {
+                self.report_detached(level, &message, None);
+            }
+            self.inline.language = language;
+            self.inline.language_loaded = true;
+        }
         let len = self.bufs.first().map_or(0, Vec::len);
         let block = Block {
             buf: 0,

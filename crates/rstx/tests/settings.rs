@@ -372,3 +372,119 @@ fn file_insertion() {
         ]
     );
 }
+
+/// The localised names and labels of `language_code`; the expected output
+/// is docutils' full publisher's for the same settings.
+#[test]
+fn language_code() {
+    let mut opts = ParseOptions::default();
+    opts.language_code = "de".into();
+    let src = "\
+:Autor: Ich
+:Autoren: A; B, C
+:Datum: heute
+:Zusammenfassung: Kurz.
+
+.. contents::
+
+Abschnitt
+=========
+
+.. notiz:: Eine *Notiz* mit :sub:`tief` und :hochgestellt:`hoch`.
+
+.. warning:: x
+";
+    let expected = "\
+<document source=\"<string>\">
+    <docinfo>
+        <author>
+            Ich
+        <authors>
+            <author>
+                A
+            <author>
+                B, C
+        <date>
+            heute
+    <topic classes=\"abstract\">
+        <title>
+            Zusammenfassung
+        <paragraph>
+            Kurz.
+    <topic classes=\"contents\" ids=\"inhalt\" names=\"inhalt\">
+        <title>
+            Inhalt
+        <bullet_list>
+            <list_item>
+                <paragraph>
+                    <reference ids=\"toc-entry-1\" refid=\"abschnitt\">
+                        Abschnitt
+    <section ids=\"abschnitt\" names=\"abschnitt\">
+        <title refid=\"toc-entry-1\">
+            Abschnitt
+        <note>
+            <paragraph>
+                Eine 
+                <emphasis>
+                    Notiz
+                 mit 
+                <subscript>
+                    tief
+                 und 
+                <superscript>
+                    hoch
+                .
+        <warning>
+            <paragraph>
+                x
+";
+    assert_eq!(tree(src, &opts), expected);
+
+    // An unsupported language: English, with warnings.
+    opts.language_code = "xx".into();
+    let src = "\
+:Author: Me
+
+.. note:: x
+
+.. contents::
+
+Section
+=======
+
+:sub:`x`
+";
+    let expected = "\
+<document source=\"<string>\">
+    <docinfo>
+        <author>
+            Me
+    <note>
+        <paragraph>
+            x
+    <topic classes=\"contents\" ids=\"contents\" names=\"contents\">
+        <title>
+            Contents
+        <bullet_list>
+            <list_item>
+                <paragraph>
+                    <reference ids=\"toc-entry-1\" refid=\"section\">
+                        Section
+    <section ids=\"section\" names=\"section\">
+        <title refid=\"toc-entry-1\">
+            Section
+        <paragraph>
+            <subscript>
+                x
+    <section classes=\"system-messages\">
+        <title>
+            Docutils System Messages
+        <system_message level=\"2\" source=\"<string>\" type=\"WARNING\">
+            <paragraph>
+                rST localisation for language \"xx\" not found.
+        <system_message level=\"2\" line=\"4\" source=\"<string>\" type=\"WARNING\">
+            <paragraph>
+                Language \"xx\" not supported: Docutils-generated text will be in English.
+";
+    assert_eq!(tree(src, &opts), expected);
+}

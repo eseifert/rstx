@@ -85,6 +85,12 @@ pub struct ParseOptions {
     pub date: Option<i64>,
     /// Value of the document's `source` attribute.
     pub source_name: String,
+    /// docutils' `language_code` (default `en`): the BCP 47 tag of the
+    /// document's language, which selects the localised directive and role
+    /// names, bibliographic field names and generated labels (such as the
+    /// title of a table of contents). An unsupported language falls back
+    /// to English, with a warning.
+    pub language_code: String,
     /// docutils' `line_length_limit` (default 10 000): a document with a
     /// longer line (in characters, tabs expanded) is not parsed, only an
     /// error reported; the limit also applies to included files and the
@@ -145,6 +151,7 @@ impl Default for ParseOptions {
             docinfo_xform: true,
             report_level: Level::Warning as u8,
             source_name: String::from("<string>"),
+            language_code: String::from("en"),
             apply_transforms: true,
         }
     }

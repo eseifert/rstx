@@ -22,6 +22,7 @@ mod tables;
 use super::explicit::{After, Construct};
 use super::{Block, Indented, Machine, Parser, State, join_lines, lines_span, patterns};
 use crate::diagnostics::Level;
+use crate::languages::{Names, canonical_name};
 use crate::lines::{Line, py_strip};
 use crate::names::{fully_normalize_name, simplename};
 use crate::tree::{NodeId, NodeKind, Span};
@@ -288,61 +289,6 @@ impl Kind {
     }
 }
 
-/// docutils' `languages.en.directives`: English directive names and the
-/// canonical names they stand for.
-const EN_DIRECTIVES: &[(&str, &str)] = &[
-    ("attention", "attention"),
-    ("caution", "caution"),
-    ("danger", "danger"),
-    ("error", "error"),
-    ("hint", "hint"),
-    ("important", "important"),
-    ("note", "note"),
-    ("tip", "tip"),
-    ("warning", "warning"),
-    ("admonition", "admonition"),
-    ("sidebar", "sidebar"),
-    ("topic", "topic"),
-    ("line-block", "line-block"),
-    ("parsed-literal", "parsed-literal"),
-    ("code", "code"),
-    ("code-block", "code"),
-    ("sourcecode", "code"),
-    ("math", "math"),
-    ("rubric", "rubric"),
-    ("epigraph", "epigraph"),
-    ("highlights", "highlights"),
-    ("pull-quote", "pull-quote"),
-    ("compound", "compound"),
-    ("container", "container"),
-    ("table", "table"),
-    ("csv-table", "csv-table"),
-    ("list-table", "list-table"),
-    ("meta", "meta"),
-    ("image", "image"),
-    ("figure", "figure"),
-    ("include", "include"),
-    ("raw", "raw"),
-    ("replace", "replace"),
-    ("unicode", "unicode"),
-    ("date", "date"),
-    ("class", "class"),
-    ("rst-class", "class"),
-    ("role", "role"),
-    ("default-role", "default-role"),
-    ("title", "title"),
-    ("contents", "contents"),
-    ("sectnum", "sectnum"),
-    ("section-numbering", "sectnum"),
-    ("header", "header"),
-    ("footer", "footer"),
-    ("target-notes", "target-notes"),
-    (
-        "restructuredtext-test-directive",
-        "restructuredtext-test-directive",
-    ),
-];
-
 /// docutils' directive pattern, `\.\.[ ]+(simplename)[ ]?::([ ]+|$)`: the
 /// directive name and the end of the match, in characters.
 pub(super) fn directive_start(line: &str) -> Option<(&str, usize)> {
@@ -397,24 +343,26 @@ impl<'s> Parser<'s, '_> {
         end: usize,
         substitution: Option<String>,
     ) -> Construct<'s> {
-        // `directives.directive()`
+        // `directives.directive()`, which caches what it finds.
         let normname = type_name.to_lowercase();
-        let canonical = EN_DIRECTIVES
-            .iter()
-            .find_map(|&(name, canonical)| (name == normname).then_some(canonical));
-        if canonical.is_none() {
-            let msg = format!(
-                "No directive entry for \"{type_name}\" in module \
-                 \"docutils.parsers.rst.languages.en\".\n\
-                 Trying \"{type_name}\" as canonical directive name."
-            );
-            let line = self.current_line(m).map(usize::cast_signed);
-            if let Some(id) = self.report(m, Level::Info, &msg, line) {
-                self.doc.append_child(m.node, id);
+        let canonical = if let Some(canonical) = self.inline.directives.get(&normname) {
+            canonical.clone()
+        } else {
+            let (canonical, message) =
+                canonical_name(self.inline.language, Names::Directives, type_name);
+            if let Some(msg) = message {
+                let line = self.current_line(m).map(usize::cast_signed);
+                if let Some(id) = self.report(m, Level::Info, &msg, line) {
+                    self.doc.append_child(m.node, id);
+                }
             }
-        }
-        match Kind::from_canonical(canonical.unwrap_or(&normname)) {
-            Some(kind) => self.run_directive(m, kind, type_name, end, substitution),
+            canonical
+        };
+        match Kind::from_canonical(&canonical) {
+            Some(kind) => {
+                self.inline.directives.insert(normname, canonical);
+                self.run_directive(m, kind, type_name, end, substitution)
+            }
             None => self.unknown_directive(m, type_name),
         }
     }

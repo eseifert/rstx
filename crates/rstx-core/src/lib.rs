@@ -27,6 +27,8 @@ mod csv;
 mod encodings;
 mod escape;
 mod inline;
+mod language_tables;
+mod languages;
 mod lines;
 mod names;
 mod py;
@@ -205,6 +207,13 @@ pub mod __testing {
                 ("strip_classes", list) => opts.strip_classes = py_str_list(list)?,
                 ("sectsubtitle_xform", "True" | "False") => {
                     opts.sectsubtitle_xform = value == "True";
+                }
+                ("language_code", code) => {
+                    let code = code
+                        .strip_prefix('\'')
+                        .and_then(|c| c.strip_suffix('\''))
+                        .ok_or_else(|| format!("setting {name} {value}"))?;
+                    code.clone_into(&mut opts.language_code);
                 }
                 _ => return Err(format!("setting {name} {value}")),
             }

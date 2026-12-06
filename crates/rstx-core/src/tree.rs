@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 
 use crate::diagnostics::{Diagnostic, Level};
+use crate::languages::Language;
 use crate::names::Registry;
 use crate::pending::Pending;
 
@@ -390,6 +391,9 @@ pub struct Document {
     /// docutils' `str()` of text nodes whose text had escapes: the text with
     /// a NUL before each escaped character (see `escape2null`).
     escaped_texts: std::collections::HashMap<NodeId, String>,
+    /// The language module of the document's language, once looked up
+    /// (docutils' `languages.get_language`, which caches it).
+    language: Option<&'static Language>,
 }
 
 impl Document {
@@ -437,6 +441,7 @@ impl Document {
             former_parents: std::collections::HashMap::new(),
             legacy_ids: true,
             escaped_texts: std::collections::HashMap::new(),
+            language: None,
         }
     }
 
@@ -596,6 +601,26 @@ impl Document {
     /// Keeps the text with escapes of text node `id`.
     pub(crate) fn set_escaped_text(&mut self, id: NodeId, escaped: String) {
         self.escaped_texts.insert(id, escaped);
+    }
+
+    /// docutils' `languages.get_language(language_code, reporter)`: the
+    /// language module for `language_code`. The first call reports the
+    /// lookup in detached system messages at `line` (docutils caches the
+    /// module, so it reports only once).
+    pub(crate) fn language(
+        &mut self,
+        language_code: &str,
+        line: Option<usize>,
+    ) -> &'static Language {
+        if let Some(language) = self.language {
+            return language;
+        }
+        let (language, messages) = crate::languages::get_language(language_code);
+        for (level, message) in messages {
+            let _ = self.system_message(level, &message, line, Span::default());
+        }
+        self.language = Some(language);
+        language
     }
 
     /// The line of messages without a line after parsing.

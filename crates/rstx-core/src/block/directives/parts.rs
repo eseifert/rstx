@@ -54,10 +54,6 @@ pub(super) const TARGET_NOTES: Spec = Spec {
     content: false,
 };
 
-/// docutils' English label of the table of contents
-/// (`languages.en.labels['contents']`).
-const CONTENTS_LABEL: &str = "Contents";
-
 /// The options of `call` as the details of a pending node
 /// (`pending.details.update(self.options)`).
 fn details(call: &Call) -> Vec<(String, Detail)> {
@@ -92,6 +88,11 @@ impl<'s> Parser<'s, '_> {
                 call.name
             )));
         }
+        let line = self.source_line(m, None);
+        let label = self
+            .doc
+            .language(&self.opts.language_code, line)
+            .label("contents");
         let local = call.option("local").is_some();
         let Some(topic) = self.doc.new_node(NodeKind::Topic, call.span) else {
             return Ok(Run::Done(Vec::new()));
@@ -105,10 +106,9 @@ impl<'s> Parser<'s, '_> {
             self.doc.astext(topic)
         } else {
             if !local && let Some(title) = self.doc.append(topic, NodeKind::Title, call.span) {
-                self.doc
-                    .append_text(title, CONTENTS_LABEL.to_owned(), call.span);
+                self.doc.append_text(title, label.to_owned(), call.span);
             }
-            CONTENTS_LABEL.to_owned()
+            label.to_owned()
         };
         let classes = self.doc.list_attr_mut(topic, "classes");
         classes.push("contents".into());

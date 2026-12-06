@@ -160,7 +160,7 @@ impl Step {
             Step::Decorations | Step::ExposeInternals | Step::SmartQuotes => {}
             Step::StripComments => universal::strip_comments(doc, opts),
             Step::StripClassesAndElements => universal::strip_classes_and_elements(doc, opts),
-            Step::Admonitions => writer_aux::admonitions(doc),
+            Step::Admonitions => writer_aux::admonitions(doc, opts),
             Step::Messages => universal::messages(doc),
             Step::FilterMessages => universal::filter_messages(doc, opts),
             Step::TestMessages => universal::test_messages(doc),
@@ -223,6 +223,11 @@ impl Transformer {
     /// Applies the transforms in order.
     fn run(&mut self, doc: &mut Document, opts: &ParseOptions) {
         doc.start_transforms();
+        if !self.queue.is_empty() {
+            // Each transform looks the language up when it is made.
+            let line = doc.end_line();
+            doc.language(&opts.language_code, line);
+        }
         while let Some(i) = (0..self.queue.len()).min_by_key(|&i| {
             self.queue
                 .get(i)

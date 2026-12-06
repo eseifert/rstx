@@ -5,6 +5,7 @@
 //! section subtitles and the bibliographic fields.
 
 use crate::diagnostics::Level;
+use crate::languages::Language;
 use crate::options::ParseOptions;
 use crate::tree::{AttrValue, Document, Node, NodeId, NodeKind};
 
@@ -156,26 +157,6 @@ pub(super) fn section_sub_title(doc: &mut Document, opts: &ParseOptions) {
     }
 }
 
-/// docutils' English `bibliographic_fields`: the canonical names of the
-/// bibliographic fields (by normalised field name).
-const BIBLIOGRAPHIC_FIELDS: &[&str] = &[
-    "author",
-    "authors",
-    "organization",
-    "address",
-    "contact",
-    "version",
-    "revision",
-    "status",
-    "date",
-    "copyright",
-    "dedication",
-    "abstract",
-];
-
-/// docutils' English `author_separators`.
-const AUTHOR_SEPARATORS: &[char] = &[';', ','];
-
 /// The element of a bibliographic field (`DocInfo.biblio_nodes`); `None`
 /// for `authors` and the topics.
 fn biblio_kind(canonical: &str) -> Option<NodeKind> {
@@ -191,14 +172,6 @@ fn biblio_kind(canonical: &str) -> Option<NodeKind> {
         "copyright" => NodeKind::Copyright,
         _ => return None,
     })
-}
-
-/// docutils' English `labels` of the topics.
-fn topic_label(canonical: &str) -> &'static str {
-    match canonical {
-        "dedication" => "Dedication",
-        _ => "Abstract",
-    }
 }
 
 /// Why a field stays a field (docutils' `TransformError`).
@@ -237,7 +210,9 @@ pub(super) fn doc_info(doc: &mut Document, opts: &ParseOptions) {
             )
         })
         .unwrap_or(children.len());
-    let nodes = extract_bibliographic(doc, candidate, opts);
+    let line = doc.end_line();
+    let language = doc.language(&opts.language_code, line);
+    let nodes = extract_bibliographic(doc, candidate, opts, language);
     doc.detach(candidate);
     // `document[biblioindex:biblioindex] = nodelist`
     let next = doc.children(root).nth(biblio_index);
@@ -254,6 +229,7 @@ fn extract_bibliographic(
     doc: &mut Document,
     field_list: NodeId,
     opts: &ParseOptions,
+    language: &Language,
 ) -> Vec<NodeId> {
     let span = doc.span_of(field_list);
     let Some(docinfo) = doc.new_node(NodeKind::Docinfo, span) else {
@@ -275,7 +251,7 @@ fn extract_bibliographic(
             &name,
             &normed,
             docinfo,
-            opts,
+            (opts, language),
             &mut dedication,
             &mut abstract_,
         );
@@ -314,15 +290,13 @@ fn bibliographic_field(
     name: &str,
     normed: &str,
     docinfo: NodeId,
-    opts: &ParseOptions,
+    (opts, language): (&ParseOptions, &Language),
     dedication: &mut Option<NodeId>,
     abstract_: &mut Option<NodeId>,
 ) -> Result<(), NotBibliographic> {
     let children: Vec<NodeId> = doc.children(field).collect();
-    let canonical = BIBLIOGRAPHIC_FIELDS
-        .iter()
-        .find(|&&f| f == normed)
-        .copied()
+    let canonical = language
+        .bibliographic_field(normed)
         .ok_or(NotBibliographic)?;
     let [_, body] = children.as_slice() else {
         return Err(NotBibliographic);
@@ -353,7 +327,7 @@ fn bibliographic_field(
         return Ok(());
     }
     if canonical == "authors" {
-        return extract_authors(doc, field, body, name, docinfo);
+        return extract_authors(doc, field, body, name, docinfo, language);
     }
     let slot = if canonical == "dedication" {
         dedication
@@ -371,7 +345,7 @@ fn bibliographic_field(
     doc.list_attr_mut(topic, "classes")
         .push(canonical.to_owned());
     if let Some(title) = doc.append(topic, NodeKind::Title, span) {
-        doc.append_text(title, topic_label(canonical).to_owned(), span);
+        doc.append_text(title, language.label(canonical).to_owned(), span);
     }
     for child in doc.take_children(body) {
         doc.append_child(topic, child);
@@ -451,12 +425,13 @@ fn extract_authors(
     body: NodeId,
     name: &str,
     docinfo: NodeId,
+    language: &Language,
 ) -> Result<(), NotBibliographic> {
     let span = doc.span_of(field);
     let children: Vec<NodeId> = doc.children(body).collect();
     let authors: Option<Vec<Vec<NodeId>>> = match children.as_slice() {
         [only] if kind(doc, *only) == Some(NodeKind::Paragraph) => {
-            authors_from_one_paragraph(doc, body)
+            authors_from_one_paragraph(doc, body, language)
         }
         [only] if kind(doc, *only) == Some(NodeKind::BulletList) => {
             let mut authors = Vec::new();
@@ -493,7 +468,7 @@ fn extract_authors(
         .filter(|a| !a.is_empty())
         .collect();
     if authors.is_empty() {
-        let separators: String = AUTHOR_SEPARATORS.iter().collect();
+        let separators: String = language.author_separators.concat();
         let msg = format!(
             "Cannot extract \"{name}\" from bibliographic field:\nBibliographic field \"{name}\" \
              must contain either\n a single paragraph (with author names separated by a \
@@ -521,7 +496,11 @@ fn extract_authors(
 
 /// `DocInfo.authors_from_one_paragraph`: the text of the field body, split
 /// at the first author separator that occurs in it.
-fn authors_from_one_paragraph(doc: &mut Document, body: NodeId) -> Option<Vec<Vec<NodeId>>> {
+fn authors_from_one_paragraph(
+    doc: &mut Document,
+    body: NodeId,
+    language: &Language,
+) -> Option<Vec<Vec<NodeId>>> {
     // The text with escapes, so that escaped separators do not split.
     let text: String = doc
         .descendants(body)
@@ -532,9 +511,10 @@ fn authors_from_one_paragraph(doc: &mut Document, body: NodeId) -> Option<Vec<Ve
     if text.is_empty() {
         return None;
     }
-    let names: Vec<&str> = AUTHOR_SEPARATORS
+    let names: Vec<&str> = language
+        .author_separators
         .iter()
-        .map(|&sep| split_unescaped(&text, sep))
+        .map(|sep| split_unescaped(&text, sep))
         .find(|parts| parts.len() > 1)
         .unwrap_or_else(|| vec![text.as_str()]);
     let span = doc.span_of(body);
@@ -554,16 +534,22 @@ fn authors_from_one_paragraph(doc: &mut Document, body: NodeId) -> Option<Vec<Ve
 
 /// `re.split('(?<!\x00)SEP', text)`: `text` split at the separators that
 /// are not escaped.
-fn split_unescaped(text: &str, sep: char) -> Vec<&str> {
+fn split_unescaped<'t>(text: &'t str, sep: &str) -> Vec<&'t str> {
     let mut parts = Vec::new();
     let mut start = 0;
-    let mut prev = None;
-    for (i, c) in text.char_indices() {
-        if c == sep && prev != Some('\0') {
+    let mut i = 0;
+    while let Some(rest) = text.get(i..) {
+        let Some(c) = rest.chars().next() else {
+            break;
+        };
+        let escaped = text.get(..i).is_some_and(|before| before.ends_with('\0'));
+        if !sep.is_empty() && !escaped && rest.starts_with(sep) {
             parts.push(text.get(start..i).unwrap_or_default());
-            start = i + c.len_utf8();
+            i += sep.len();
+            start = i;
+            continue;
         }
-        prev = Some(c);
+        i += c.len_utf8();
     }
     parts.push(text.get(start..).unwrap_or_default());
     parts
@@ -744,7 +730,8 @@ mod tests {
 
     #[test]
     fn unescaped_splits() {
-        assert_eq!(split_unescaped("a;b\0;c", ';'), ["a", "b\0;c"]);
-        assert_eq!(split_unescaped("ab", ';'), ["ab"]);
+        assert_eq!(split_unescaped("a;b\0;c", ";"), ["a", "b\0;c"]);
+        assert_eq!(split_unescaped("ab", ";"), ["ab"]);
+        assert_eq!(split_unescaped("x、y", "、"), ["x", "y"]);
     }
 }
