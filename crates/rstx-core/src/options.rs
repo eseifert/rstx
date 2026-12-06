@@ -19,6 +19,24 @@ pub enum Dialect {
     SphinxSubset,
 }
 
+/// docutils' `syntax_highlight` setting: how code is highlighted.
+///
+/// rstx does not highlight code, like docutils without Pygments, so `Long`
+/// and `Short` behave alike: code in a language other than `text` gets a
+/// warning that it cannot be analysed. `None` turns highlighting off
+/// without a warning.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum SyntaxHighlight {
+    /// Long token class names (docutils' default).
+    #[default]
+    Long,
+    /// Short token class names.
+    Short,
+    /// No highlighting.
+    None,
+}
+
 /// Upper bounds on resources the parser may use.
 ///
 /// Exceeding a limit never panics: the parser stops descending or expanding and
@@ -85,6 +103,8 @@ pub struct ParseOptions {
     pub date: Option<i64>,
     /// Value of the document's `source` attribute.
     pub source_name: String,
+    /// docutils' `syntax_highlight` (see [`SyntaxHighlight`]).
+    pub syntax_highlight: SyntaxHighlight,
     /// docutils' `language_code` (default `en`): the BCP 47 tag of the
     /// document's language, which selects the localised directive and role
     /// names, bibliographic field names and generated labels (such as the
@@ -152,6 +172,7 @@ impl Default for ParseOptions {
             report_level: Level::Warning as u8,
             source_name: String::from("<string>"),
             language_code: String::from("en"),
+            syntax_highlight: SyntaxHighlight::default(),
             apply_transforms: true,
         }
     }

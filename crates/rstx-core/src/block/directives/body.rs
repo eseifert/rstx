@@ -355,7 +355,10 @@ impl<'s> Parser<'s, '_> {
         count: usize,
         source: Option<&str>,
     ) -> Result<Run, DirectiveError> {
-        if !language.is_empty() && language != "text" {
+        // docutils' `Lexer` fails without Pygments; the directive reports
+        // that unless highlighting is off or warnings are not reported.
+        let highlight = self.opts.syntax_highlight != crate::options::SyntaxHighlight::None;
+        if highlight && self.opts.report_level <= 2 && !language.is_empty() && language != "text" {
             return Err(DirectiveError::warning(
                 "Cannot analyze code. Pygments package not found.".into(),
             ));

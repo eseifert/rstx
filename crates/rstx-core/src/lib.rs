@@ -40,7 +40,7 @@ mod unicode_tables;
 
 pub use diagnostics::{Diagnostic, Level};
 pub use host::{FileError, FileRequest, FileResolver, Host};
-pub use options::{Dialect, Limits, ParseOptions};
+pub use options::{Dialect, Limits, ParseOptions, SyntaxHighlight};
 pub use pending::{Detail, Pending, Transform};
 pub use tree::{Attr, AttrValue, Children, Document, Node, NodeId, NodeKind, Span};
 
@@ -166,7 +166,7 @@ pub mod __testing {
             .collect())
     }
 
-    use super::{Document, Host, InputError, ParseOptions, transforms};
+    use super::{Document, Host, InputError, ParseOptions, SyntaxHighlight, transforms};
 
     /// Parses `src` and applies the transforms named like docutils' classes
     /// (`references.Substitutions`, with an optional priority) and those of
@@ -208,6 +208,9 @@ pub mod __testing {
                 ("sectsubtitle_xform", "True" | "False") => {
                     opts.sectsubtitle_xform = value == "True";
                 }
+                ("syntax_highlight", "'long'") => opts.syntax_highlight = SyntaxHighlight::Long,
+                ("syntax_highlight", "'short'") => opts.syntax_highlight = SyntaxHighlight::Short,
+                ("syntax_highlight", "'none'") => opts.syntax_highlight = SyntaxHighlight::None,
                 ("language_code", code) => {
                     let code = code
                         .strip_prefix('\'')

@@ -54,6 +54,7 @@ pub(crate) fn parse_fragment(
         .collect();
     let inline = inline::Context {
         raw_enabled: opts.raw_enabled,
+        highlight: opts.syntax_highlight != crate::options::SyntaxHighlight::None,
         ..inline::Context::default()
     };
     let own = doc.swap_own_registry(crate::names::OwnRegistry::default());
@@ -74,6 +75,7 @@ pub(crate) fn parse_document(
     let len = lines.len();
     let inline = inline::Context {
         raw_enabled: opts.raw_enabled,
+        highlight: opts.syntax_highlight != crate::options::SyntaxHighlight::None,
         ..inline::Context::default()
     };
     let mut parser = Parser::new(doc, opts, host, NodeId::ROOT, lines, inline);

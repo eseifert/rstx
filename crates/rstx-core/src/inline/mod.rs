@@ -42,6 +42,9 @@ pub(crate) struct Context {
     pub(crate) directives: std::collections::HashMap<String, String>,
     /// docutils' `raw_enabled`.
     pub(crate) raw_enabled: bool,
+    /// docutils' `syntax_highlight` is not `none`: code in a language
+    /// cannot be analysed (there is no highlighter).
+    pub(crate) highlight: bool,
     /// Keep the escapes (NUL characters, see `escape2null`) in the text
     /// nodes between inline elements, as docutils' `Text` nodes do, for a
     /// caller that processes them further.
@@ -463,7 +466,11 @@ impl Inliner<'_> {
                 if !language.is_empty() && !classes.iter().any(|c| c == language) {
                     classes.push(language.to_owned());
                 }
-                if options.language.is_some() && !language.is_empty() && language != "text" {
+                if self.ctx.highlight
+                    && options.language.is_some()
+                    && !language.is_empty()
+                    && language != "text"
+                {
                     // The `LexerError` is reported when the language was
                     // given explicitly.
                     let msg = "Cannot analyze code. Pygments package not found.";

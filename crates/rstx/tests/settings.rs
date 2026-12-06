@@ -488,3 +488,53 @@ Section
 ";
     assert_eq!(tree(src, &opts), expected);
 }
+
+/// `syntax_highlight` `none` turns off the warning that code cannot be
+/// analysed; with a report level above warnings, the `code` directive drops
+/// it too, but the role does not.
+#[test]
+fn syntax_highlight() {
+    let src = "\
+.. code:: python
+
+   print(\"hi\")
+
+.. role:: py(code)
+   :language: python
+
+:code:`x` :py:`y`
+";
+    let mut opts = ParseOptions::default();
+    opts.apply_transforms = false;
+    opts.syntax_highlight = rstx::SyntaxHighlight::None;
+    let expected = "\
+<document source=\"<string>\">
+    <literal_block classes=\"code python\" xml:space=\"preserve\">
+        print(\"hi\")
+    <paragraph>
+        <literal classes=\"code\">
+            x
+         
+        <literal classes=\"code py python\">
+            y
+";
+    assert_eq!(tree(src, &opts), expected);
+
+    opts.syntax_highlight = rstx::SyntaxHighlight::Long;
+    opts.report_level = 3;
+    let expected = "\
+<document source=\"<string>\">
+    <literal_block classes=\"code python\" xml:space=\"preserve\">
+        print(\"hi\")
+    <paragraph>
+        <literal classes=\"code\">
+            x
+         
+        <problematic ids=\"problematic-1\" refid=\"system-message-1\">
+            :py:`y`
+    <system_message backrefs=\"problematic-1\" ids=\"system-message-1\" level=\"2\" line=\"9\" source=\"<string>\" type=\"WARNING\">
+        <paragraph>
+            Cannot analyze code. Pygments package not found.
+";
+    assert_eq!(tree(src, &opts), expected);
+}
