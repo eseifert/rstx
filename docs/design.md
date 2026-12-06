@@ -261,8 +261,25 @@ Through the C ABI and documented examples: Go (cgo), Node (N-API wrapper), Ruby 
   - Keep a `LICENSES/` attribution for any copied fixtures or data (docutils' footnote symbols, language/label tables, and similar data).
   - Check each fixture's file header before importing it.
 - Contributions: **DCO** (`Signed-off-by`), not a CLA. Also CONTRIBUTING.md, CODE_OF_CONDUCT.md, SECURITY.md, issue/PR templates, and Dependabot/Renovate.
-- Supply chain: `cargo-deny` (with an allowed-licenses list), signed tags, GitHub Releases with build provenance and an SBOM (`cargo-cyclonedx`), and the OpenSSF Scorecard.
+- Supply chain: `cargo-deny` (with an allowed-licenses list), releases only from signed tags through the release workflow (see "Releases"), with build provenance and an SBOM (`cargo-cyclonedx`), and the OpenSSF Scorecard.
 - MSRV: latest stable minus about 6 months, declared in `rust-version`.
+
+---
+
+## Releases
+
+Releases are made from tags: pushing a signed tag starts a workflow that checks, builds and publishes everything. Nothing is published by hand, except the placeholder 0.0.0 releases that reserve the names.
+
+- **One version** for everything: the crates, the C library, the C++ header and the Python package share the workspace version (`workspace.package.version`), following semver (before 1.0, a minor version may break compatibility). Tags are `vX.Y.Z`, or `vX.Y.Z-rc.N` for release candidates.
+- **Preparing a release**: a pull request bumps the version and moves the "Unreleased" entries of `CHANGELOG.md` (Keep a Changelog format) under the new version. Once it is merged and CI passed on `main`, a maintainer tags that commit with a signed, annotated tag and pushes it. A repository ruleset lets only maintainers create `v*` tags.
+- **The release workflow** (`.github/workflows/release.yml`, run on `push` of `v*` tags):
+  1. *Verify*: the tag is on `main`, its version is the workspace version and the Python package's, `CHANGELOG.md` has its section, and CI passed on the tagged commit.
+  2. *Compare with the previous release tag*: `cargo-semver-checks` for the Rust API and `abidiff` for the C ABI. A break needs the matching version bump, or the workflow stops.
+  3. *Build*: the C library with headers, pkg-config file and CMake configuration (cargo-c) for Linux (x86_64 and aarch64, glibc and musl), macOS (universal2) and Windows (x86_64); the `rstx` and `rstx-lsp` binaries; the Python wheels (cibuildwheel) and sdist; the crate packages (`cargo package`).
+  4. *Benchmark* the tagged commit against docutils on the benchmark corpus and keep the numbers for the release notes.
+  5. *Attest*: `SHA256SUMS`, an SBOM (`cargo-cyclonedx`) and GitHub artifact attestations (build provenance).
+  6. *Publish*, in a job that waits for approval in a protected `release` environment and starts only after everything else succeeded: the crates to crates.io in dependency order, the Python package to PyPI, both through trusted publishing (OIDC, no stored tokens), then the GitHub Release with the changelog section as notes, the artifacts, checksums, SBOM and benchmark numbers. Release candidates become pre-releases everywhere.
+- **If publishing fails halfway**: crates.io and PyPI do not allow replacing a version, so a broken release is fixed forward with a new patch version (and yanked if it is harmful), never by moving a tag.
 
 ---
 
@@ -275,7 +292,7 @@ The stages in order; each builds on the ones before it.
 | Repo, workspace skeleton, CI (fmt, clippy, test, deny, reuse, MSRV), licenses, governance files, fuzz scaffolding; reserve the crates.io and PyPI names | Green CI on Linux, macOS and Windows |
 | Core parser, doctree, all docutils directives/roles/transforms, pseudo-XML writer, `rstx tree` CLI command | 100% of the ported docutils parser/functional tests pass, apart from documented security-default deviations; fuzzers run 24 h without findings |
 | HTML5, Markdown/GFM/MyST, JSON, text writers; `rstx convert`; the convenience API (`to_html` and friends, `convert`, the `Parser` builder) and the optional `serde` support; benchmarks | HTML matches docutils on the corpus (normalised diff); `serde_json` output equals the JSON writer's; benchmarks published |
-| C ABI + `rstx.h` (with bulk serialization), `rstx.hpp`, ctypes Python package + platform wheels, cargo-c install; **0.1 release** | C/C++ example programs and Python tests pass under ASan; abidiff baseline set |
+| C ABI + `rstx.h` (with bulk serialization), `rstx.hpp`, ctypes Python package + platform wheels, cargo-c install; the release workflow (see "Releases"); **0.1 release** | C/C++ example programs and Python tests pass under ASan; abidiff baseline set; 0.1 published from its tag by the release workflow |
 | `rstx-lsp`, single-file features; Kate config docs | Usable in Kate: diagnostics, outline, folding, go-to |
 | `rstx-sphinx` subset (see "Sphinx: a reasonable subset" above), `XrefResolver` hook across Rust, C and Python; optional LSP workspace label index | Every file in the CPython `Doc/` and Linux `Documentation/` trees parses without crashing or errors (warnings for unknown extension directives are fine); subset directives render the same as Sphinx single-page HTML on golden samples |
 | Upstream Kate LSP default | Kate starts `rstx-lsp` for `.rst` files without any user configuration |
