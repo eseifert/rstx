@@ -30,7 +30,7 @@ Key decisions:
 | C++ | `rstx.hpp`, namespace `rstx::` |
 | Python | distribution and import package `rstx`, env var `RSTX_LIBRARY` |
 
-Register `rstx` and the `rstx-*` crate names on crates.io, and `rstx` on PyPI, with placeholder 0.0.0 releases early, so nobody can take them first.
+The names are registered: `rstx`, `rstx-core`, `rstx-render`, `rstx-sphinx`, `rstx-docstring`, `rstx-capi`, `rstx-cli` and `rstx-lsp` on crates.io, and `rstx` on PyPI, each with a placeholder 0.0.0 release. Versions cannot be reused, so the first real release is 0.1.0.
 
 ---
 
