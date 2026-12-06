@@ -111,6 +111,7 @@ fn docutils_pseudoxml() {
 #[test]
 fn docutils_html() {
     let mut html_opts = rstx::html::HtmlOptions::default();
+    html_opts.safe = false;
     html_opts.stylesheets = ["minimal.css", "plain.css"]
         .map(|s| rstx::html::Stylesheet::Link(s.to_owned()))
         .to_vec();
@@ -209,9 +210,11 @@ fn check_published(corpus: &str, opts: &rstx::ParseOptions) {
 }
 
 /// The HTML body with docutils' default settings, except that math is
-/// written as LaTeX (`math_output: latex`).
+/// written as LaTeX (`math_output: latex`). Unlike docutils, rstx checks
+/// URLs by default.
 fn check_html(corpus: &str, opts: &rstx::ParseOptions) {
-    let html_opts = rstx::html::HtmlOptions::default();
+    let mut html_opts = rstx::html::HtmlOptions::default();
+    html_opts.safe = false;
     check_corpus_with(corpus, Expect::Html, |_, input| {
         let mut host = rstx::Host::default();
         host.files = Some(&NoFiles);

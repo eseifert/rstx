@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use rstx_core::__private::{is_py_word, length_or_percentage_or_unitless};
 use rstx_core::{AttrValue, Document, Node, NodeId, NodeKind};
 
-use super::{Attribution, HtmlOptions, MathOutput, Parts, Stylesheet};
+use super::{Attribution, HtmlOptions, MathOutput, Parts, SAFE_URL_SCHEMES, Stylesheet};
 
 /// What happens after a node is visited (docutils' `SkipNode` and
 /// `SkipChildren` exceptions).
@@ -227,6 +227,46 @@ fn mime_type(uri: &str) -> Option<&'static str> {
         "svg" => "image/svg+xml",
         _ => return None,
     })
+}
+
+/// Whether `url` is relative or has one of the safe schemes (for images,
+/// also a `data:` URL of a raster image). Browsers ignore tabs and
+/// newlines in URLs and leading control characters and spaces, so these
+/// do not hide a scheme.
+fn is_safe_url(url: &str, image: bool) -> bool {
+    let url: String = url
+        .trim_start_matches(|c: char| c <= ' ')
+        .chars()
+        .filter(|c| !matches!(c, '\t' | '\n' | '\r'))
+        .collect();
+    let Some(colon) = url.find(':') else {
+        return true;
+    };
+    let scheme = url.get(..colon).unwrap_or_default();
+    let is_scheme = scheme
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic())
+        && scheme
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'));
+    if !is_scheme {
+        // A colon after a path, query or fragment: a relative URL.
+        return true;
+    }
+    let scheme = scheme.to_ascii_lowercase();
+    if SAFE_URL_SCHEMES.contains(&scheme.as_str()) {
+        return true;
+    }
+    let rest = url
+        .get(colon + 1..)
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    image
+        && scheme == "data"
+        && ["image/png", "image/gif", "image/jpeg", "image/webp"]
+            .iter()
+            .any(|t| rest.starts_with(&format!("{t};")) || rest.starts_with(&format!("{t},")))
 }
 
 /// docutils' `in_word_wrap_point` (`.+\W\W.+|[-?].+`) searched in a token
@@ -625,6 +665,15 @@ impl<'a> Translator<'a> {
 
     fn start(&self, id: NodeId, tagname: &str, suffix: &str, tag: Tag) -> String {
         self.starttag(Some(id), tagname, suffix, false, tag)
+    }
+
+    /// `url`, or an empty URL if it is not safe and the output must be.
+    fn url(&self, url: String, image: bool) -> String {
+        if self.opts.safe && !is_safe_url(&url, image) {
+            String::new()
+        } else {
+            url
+        }
     }
 
     fn label(&self, key: &str) -> String {
@@ -1185,6 +1234,9 @@ impl<'a> Translator<'a> {
                 return Flow::SkipChildren;
             }
             K::Meta => {
+                if self.opts.safe && self.has_attr(id, "http-equiv") {
+                    return Flow::SkipNode;
+                }
                 let mut atts: Vec<(String, String)> = Vec::new();
                 if let Some(node) = self.node(id) {
                     for attr in node.attrs() {
@@ -1269,7 +1321,7 @@ impl<'a> Translator<'a> {
             }
             K::Reference => {
                 let mut tag = Tag::classes(&["reference"]);
-                if let Some(mut uri) = self.attr(id, "refuri") {
+                if let Some(mut uri) = self.attr(id, "refuri").map(|u| self.url(u, false)) {
                     if self.opts.cloak_email_addresses && uri.starts_with("mailto:") {
                         uri = uri.replace('@', "%40");
                         self.in_mailto = true;
@@ -1470,6 +1522,7 @@ impl<'a> Translator<'a> {
     fn visit_image(&mut self, id: NodeId, parent: Option<NodeId>) {
         let uri = self.attr(id, "uri").unwrap_or_default();
         let alt = self.attr(id, "alt").unwrap_or_else(|| uri.clone());
+        let uri = self.url(uri, true);
         let mime = mime_type(&uri);
         let mut tag = Tag::default();
         let mut declarations = Vec::new();
@@ -1523,6 +1576,9 @@ impl<'a> Translator<'a> {
                 tag = tag.att("controls", "controls");
             }
             let start = self.start(id, "video", suffix, tag.att("src", uri.clone()));
+            // docutils writes the URI and text of the fallback link as
+            // they are, which lets them inject markup.
+            let (uri, alt) = (self.attval(&uri), encode(&alt));
             format!("{start}<a href=\"{uri}\">{alt}</a>{suffix}</video>{suffix}")
         } else {
             let tag = tag.att("alt", alt).att("src", uri);
@@ -2067,6 +2123,34 @@ mod tests {
         assert_eq!(py_round(2.5), 2);
         assert_eq!(py_round(3.5), 4);
         assert_eq!(py_round(-2.5), -2);
+    }
+
+    #[test]
+    fn safe_urls() {
+        for url in [
+            "page.html",
+            "#id",
+            "/a:b",
+            "a/b:c",
+            "https://x",
+            "MAILTO:a@b",
+            "news:x",
+        ] {
+            assert!(is_safe_url(url, false), "{url}");
+        }
+        for url in [
+            "javascript:alert(1)",
+            " JavaScript:x",
+            "java\tscript:x",
+            "\u{1}vbscript:x",
+            "data:text/html,x",
+            "file:///etc",
+        ] {
+            assert!(!is_safe_url(url, false), "{url}");
+        }
+        assert!(is_safe_url("data:image/png;base64,AAAA", true));
+        assert!(!is_safe_url("data:image/png;base64,AAAA", false));
+        assert!(!is_safe_url("data:image/svg+xml,<svg/>", true));
     }
 
     #[test]

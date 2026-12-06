@@ -76,6 +76,13 @@ pub const MINIMAL_CSS: &str = include_str!("../../data/minimal.css");
 /// (2-Clause BSD license, by Günter Milde).
 pub const PLAIN_CSS: &str = include_str!("../../data/plain.css");
 
+/// The URL schemes that [`HtmlOptions::safe`] allows in links and images.
+/// Images may also be `data:` URLs of PNG, GIF, JPEG or WebP images.
+pub const SAFE_URL_SCHEMES: &[&str] = &[
+    "http", "https", "ftp", "ftps", "mailto", "tel", "news", "nntp", "irc", "ircs", "xmpp", "sip",
+    "sips",
+];
+
 /// A stylesheet of a whole HTML page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -125,6 +132,14 @@ pub struct HtmlOptions {
     pub stylesheets: Vec<Stylesheet>,
     /// Start a whole page with an XML declaration (default off).
     pub xml_declaration: bool,
+    /// Make the output safe to show for untrusted input (default on):
+    /// links and images may only have relative URLs or URLs with one of
+    /// the [`SAFE_URL_SCHEMES`] (others become empty), and `<meta
+    /// http-equiv>` elements, which can redirect a page, are left out.
+    /// Text and attribute values are always escaped. Off, the writer
+    /// writes what docutils writes. Raw HTML is controlled by the parser
+    /// option `raw_enabled`, which is off by default.
+    pub safe: bool,
 }
 
 impl Default for HtmlOptions {
@@ -147,6 +162,7 @@ impl Default for HtmlOptions {
                 Stylesheet::Embed(PLAIN_CSS.to_owned()),
             ],
             xml_declaration: false,
+            safe: true,
         }
     }
 }
