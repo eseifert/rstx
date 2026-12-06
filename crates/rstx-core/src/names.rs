@@ -129,6 +129,59 @@ pub(crate) struct OwnRegistry {
     id_counter: HashMap<String, u32>,
     substitution_defs: HashMap<String, NodeId>,
     substitution_names: HashMap<String, String>,
+    notes: Notes,
+}
+
+/// The footnotes, citations and references docutils' `document` notes
+/// while parsing, for the transforms.
+#[derive(Debug, Clone)]
+pub(crate) struct Notes {
+    /// `autofootnotes`: `[#]` and `[#label]` footnotes.
+    pub(crate) autofootnotes: Vec<NodeId>,
+    /// `autofootnote_refs`: `[#]_` and `[#label]_` references.
+    pub(crate) autofootnote_refs: Vec<NodeId>,
+    /// `symbol_footnotes`: `[*]` footnotes.
+    pub(crate) symbol_footnotes: Vec<NodeId>,
+    /// `symbol_footnote_refs`: `[*]_` references.
+    pub(crate) symbol_footnote_refs: Vec<NodeId>,
+    /// `footnotes`: manually numbered footnotes.
+    pub(crate) footnotes: Vec<NodeId>,
+    /// `footnote_refs`: footnote references by `refname`.
+    pub(crate) footnote_refs: HashMap<String, Vec<NodeId>>,
+    /// `citations`.
+    pub(crate) citations: Vec<NodeId>,
+    /// `citation_refs`: citation references by `refname`.
+    pub(crate) citation_refs: HashMap<String, Vec<NodeId>>,
+    /// `refnames`: referring elements by `refname`.
+    pub(crate) refnames: HashMap<String, Vec<NodeId>>,
+    /// `refids`: referring elements by `refid`.
+    pub(crate) refids: HashMap<String, Vec<NodeId>>,
+    /// `autofootnote_start`: the next auto-number.
+    pub(crate) autofootnote_start: usize,
+    /// `symbol_footnote_start`: the next symbol's index.
+    pub(crate) symbol_footnote_start: usize,
+    /// Elements docutils marks as `resolved`.
+    pub(crate) resolved: HashSet<NodeId>,
+}
+
+impl Default for Notes {
+    fn default() -> Self {
+        Notes {
+            autofootnotes: Vec::new(),
+            autofootnote_refs: Vec::new(),
+            symbol_footnotes: Vec::new(),
+            symbol_footnote_refs: Vec::new(),
+            footnotes: Vec::new(),
+            footnote_refs: HashMap::new(),
+            citations: Vec::new(),
+            citation_refs: HashMap::new(),
+            refnames: HashMap::new(),
+            refids: HashMap::new(),
+            autofootnote_start: 1,
+            symbol_footnote_start: 0,
+            resolved: HashSet::new(),
+        }
+    }
 }
 
 /// The document-wide name and id registry (docutils' `document.ids`,
@@ -148,6 +201,8 @@ pub(crate) struct Registry {
     substitution_defs: HashMap<String, NodeId>,
     /// docutils' `substitution_names`: normalised name to name.
     substitution_names: HashMap<String, String>,
+    /// Footnotes, citations and references, for the transforms.
+    notes: Notes,
 }
 
 impl Document {
@@ -162,7 +217,77 @@ impl Document {
                 &mut reg.substitution_names,
                 own.substitution_names,
             ),
+            notes: std::mem::replace(&mut reg.notes, own.notes),
         }
+    }
+
+    /// The notes for the transforms.
+    pub(crate) fn notes(&self) -> &Notes {
+        &self.names().notes
+    }
+
+    /// The notes for the transforms, to change.
+    pub(crate) fn notes_mut(&mut self) -> &mut Notes {
+        &mut self.names_mut().notes
+    }
+
+    /// docutils' `note_refname`.
+    pub(crate) fn note_refname(&mut self, node: NodeId) {
+        if let Some(name) = self.str_attr(node, "refname").map(str::to_owned) {
+            self.notes_mut()
+                .refnames
+                .entry(name)
+                .or_default()
+                .push(node);
+        }
+    }
+
+    /// docutils' `note_refid`.
+    pub(crate) fn note_refid(&mut self, node: NodeId) {
+        if let Some(id) = self.str_attr(node, "refid").map(str::to_owned) {
+            self.notes_mut().refids.entry(id).or_default().push(node);
+        }
+    }
+
+    /// docutils' `note_footnote_ref`.
+    pub(crate) fn note_footnote_ref(&mut self, node: NodeId, line: Option<usize>) {
+        self.set_id(node, None, line);
+        if let Some(name) = self.str_attr(node, "refname").map(str::to_owned) {
+            self.notes_mut()
+                .footnote_refs
+                .entry(name)
+                .or_default()
+                .push(node);
+        }
+        self.note_refname(node);
+    }
+
+    /// docutils' `note_citation_ref`.
+    pub(crate) fn note_citation_ref(&mut self, node: NodeId, line: Option<usize>) {
+        self.set_id(node, None, line);
+        if let Some(name) = self.str_attr(node, "refname").map(str::to_owned) {
+            self.notes_mut()
+                .citation_refs
+                .entry(name)
+                .or_default()
+                .push(node);
+        }
+        self.note_refname(node);
+    }
+
+    /// The element with id `id` (docutils' `document.ids[id]`).
+    pub(crate) fn node_with_id(&self, id: &str) -> Option<NodeId> {
+        self.names().ids.get(id).copied()
+    }
+
+    /// The id of the element named `name` (docutils' `nameids[name]`).
+    pub(crate) fn nameid(&self, name: &str) -> Option<String> {
+        self.names().nameids.get(name).cloned().flatten()
+    }
+
+    /// Whether docutils' `nameids` has `name`.
+    pub(crate) fn has_nameid(&self, name: &str) -> bool {
+        self.names().nameids.contains_key(name)
     }
 
     /// docutils' `note_implicit_target`. `msgnode` receives messages about
@@ -187,7 +312,7 @@ impl Document {
 
     /// docutils' `has_name`: whether `name` is the name of a target.
     pub(crate) fn has_name(&self, name: &str) -> bool {
-        self.names().nameids.contains_key(name)
+        self.names().names.contains_key(name)
     }
 
     /// docutils' `note_explicit_target`.

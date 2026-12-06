@@ -665,30 +665,33 @@ impl Inliner<'_> {
         };
         let node = self.doc.new_node(kind, self.span);
         if let Some(node) = node {
+            // docutils' `rawsource`, which a problematic node shows.
+            self.doc
+                .set_rawsource(node, format!("[{}]_", unescape(&label)));
             if citation {
                 self.doc
                     .set_attr(node, "refname", AttrValue::Str(refname.clone()));
                 self.append_text(node, &label);
-                // `note_citation_ref`
-                self.doc.set_id(node, None, self.current_line);
+                self.doc.note_citation_ref(node, self.current_line);
             } else {
                 if refname.starts_with('#') {
                     refname.remove(0);
                     self.doc.set_attr(node, "auto", AttrValue::Int(1));
                     // `note_autofootnote_ref`
                     self.doc.set_id(node, None, self.current_line);
+                    self.doc.notes_mut().autofootnote_refs.push(node);
                 } else if refname == "*" {
                     refname.clear();
                     self.doc.set_attr(node, "auto", AttrValue::Str("*".into()));
                     // `note_symbol_footnote_ref`
                     self.doc.set_id(node, None, self.current_line);
+                    self.doc.notes_mut().symbol_footnote_refs.push(node);
                 } else {
                     self.append_text(node, &label);
                 }
                 if !refname.is_empty() {
                     self.doc.set_attr(node, "refname", AttrValue::Str(refname));
-                    // `note_footnote_ref`
-                    self.doc.set_id(node, None, self.current_line);
+                    self.doc.note_footnote_ref(node, self.current_line);
                 }
             }
         }

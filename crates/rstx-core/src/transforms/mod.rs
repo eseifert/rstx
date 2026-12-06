@@ -140,6 +140,7 @@ impl Step {
         match self {
             Step::Substitutions => references::substitutions(doc, opts),
             Step::SectionIds => references::section_ids(doc),
+            Step::Footnotes => references::footnotes(doc),
             Step::DocTitle => frontmatter::doc_title(doc, opts),
             Step::SectionSubTitle => frontmatter::section_sub_title(doc, opts),
             Step::DocInfo => frontmatter::doc_info(doc, opts),

@@ -274,12 +274,14 @@ impl<'s> Parser<'s, '_> {
             }
             // `note_autofootnote`
             self.doc.set_id(footnote, None, srcline);
+            self.doc.notes_mut().autofootnotes.push(footnote);
             auto_name.to_owned()
         } else if name == "*" {
             self.doc
                 .set_attr(footnote, "auto", AttrValue::Str("*".into()));
             // `note_symbol_footnote`
             self.doc.set_id(footnote, None, srcline);
+            self.doc.notes_mut().symbol_footnotes.push(footnote);
             String::new()
         } else {
             let span = Span::new(line.start, line.end);
@@ -289,6 +291,7 @@ impl<'s> Parser<'s, '_> {
             self.doc.list_attr_mut(footnote, "names").push(name.clone());
             // `note_footnote`
             self.doc.set_id(footnote, None, srcline);
+            self.doc.notes_mut().footnotes.push(footnote);
             name
         };
         if name.is_empty() {
@@ -321,6 +324,7 @@ impl<'s> Parser<'s, '_> {
         }
         let name = fully_normalize_name(label);
         self.doc.list_attr_mut(citation, "names").push(name);
+        self.doc.notes_mut().citations.push(citation);
         self.doc
             .note_explicit_target(citation, Some(citation), srcline);
         self.labelled_content(m, citation, block, offset, blank_finish, "Citation")
