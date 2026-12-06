@@ -25,7 +25,7 @@ A node is an object with these keys, in this order:
 | Key | Value |
 |---|---|
 | `type` | The docutils element name, such as `paragraph` or `bullet_list`, or `#text` for text |
-| `span` | `[start, end]`: the byte offsets (UTF-8) of the node's source in the input. Inline nodes and text have, for now, the span of their text block (a paragraph, title, ...) |
+| `span` | `[start, end]`: the byte offsets (UTF-8) of the node's source in the input. The children of an inline element have its span; text and elements that the transforms made (such as the contents of a substitution) have the span of their source, and inline text that cannot be found in the source (for example after tabs were expanded) the span of its block |
 | `text` | Text nodes only: the text |
 | `attributes` | An object with the node's attributes, sorted by name; left out if there are none |
 | `pending` | `pending` nodes only: the transform they wait for (see below) |

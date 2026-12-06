@@ -396,6 +396,8 @@ pub struct Document {
     language: Option<&'static Language>,
     /// The `language_code` the document was parsed with.
     language_code: String,
+    /// The diagnostic of each system message node.
+    message_diagnostics: std::collections::HashMap<NodeId, usize>,
 }
 
 impl Document {
@@ -445,6 +447,7 @@ impl Document {
             escaped_texts: std::collections::HashMap::new(),
             language: None,
             language_code: String::from("en"),
+            message_diagnostics: std::collections::HashMap::new(),
         }
     }
 
@@ -551,6 +554,7 @@ impl Document {
     pub(crate) fn rollback_messages(&mut self, (messages, diagnostics): (usize, usize)) {
         self.messages.truncate(messages);
         self.diagnostics.truncate(diagnostics);
+        self.message_diagnostics.retain(|_, &mut i| i < diagnostics);
     }
 
     /// Forgets the transform messages (docutils: `transform_messages[:] = []`).
@@ -1050,6 +1054,7 @@ impl Document {
         self.messages.push(msg);
         let para = self.append(msg, NodeKind::Paragraph, span)?;
         self.append_text(para, message.into(), span)?;
+        self.message_diagnostics.insert(msg, self.diagnostics.len());
         self.diagnostics.push(Diagnostic {
             level,
             message: message.into(),
@@ -1058,6 +1063,33 @@ impl Document {
             source,
         });
         Some(msg)
+    }
+
+    /// Sets the span of node `id` and its descendants; for a system
+    /// message, also of its diagnostic.
+    pub(crate) fn set_span_deep(&mut self, id: NodeId, span: Span) {
+        // Most nodes are leaves (text): no stack needed.
+        if let Some(n) = self.nodes.get_mut(id.index())
+            && n.first_child.is_none()
+            && n.kind != NodeKind::SystemMessage
+        {
+            n.span = span;
+            return;
+        }
+        let mut stack = vec![id];
+        while let Some(node) = stack.pop() {
+            let Some(n) = self.nodes.get_mut(node.index()) else {
+                continue;
+            };
+            n.span = span;
+            if n.kind == NodeKind::SystemMessage
+                && let Some(&i) = self.message_diagnostics.get(&node)
+                && let Some(d) = self.diagnostics.get_mut(i)
+            {
+                d.span = span;
+            }
+            stack.extend(self.children(node));
+        }
     }
 
     /// Registers inserted text: internal line offsets from `first` on are

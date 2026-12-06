@@ -253,7 +253,7 @@ pub unsafe extern "C" fn rstx_node_text(
 
 /// Stores the source span of node `id`: its byte offsets `*start` and
 /// `*end` in the source, and the 1-based line and 0-based byte column of
-/// its start. Inline nodes have, for now, the span of their text block.
+/// its start. The children of an inline element have its span.
 ///
 /// # Safety
 ///

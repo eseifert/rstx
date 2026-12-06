@@ -538,3 +538,25 @@ fn syntax_highlight() {
 ";
     assert_eq!(tree(src, &opts), expected);
 }
+
+/// Inline nodes have the spans of their source.
+#[test]
+fn inline_spans() {
+    let src = "- An *item* with ``code``\n  and a link_.\n\n.. _link: https://example.org\n";
+    let doc = parse(src, &ParseOptions::default()).unwrap();
+    let mut spans = Vec::new();
+    let mut stack = vec![doc.root()];
+    while let Some(id) = stack.pop() {
+        let node = doc.get(id).unwrap();
+        if matches!(
+            node.kind(),
+            rstx::NodeKind::Emphasis | rstx::NodeKind::Literal | rstx::NodeKind::Reference
+        ) {
+            let span = node.span();
+            spans.push(&src[span.start..span.end]);
+        }
+        stack.extend(doc.children(id));
+    }
+    spans.sort_unstable();
+    assert_eq!(spans, ["*item*", "``code``", "link_"]);
+}

@@ -77,6 +77,16 @@ fn random_inputs_never_panic() {
         let doc = parse_bytes(&input, &opts).unwrap();
         let out = pseudoxml::to_string(&doc);
         assert!(out.starts_with("<document"));
+        // Every span is a range of the source.
+        let mut stack = vec![doc.root()];
+        while let Some(id) = stack.pop() {
+            let span = doc.get(id).unwrap().span();
+            assert!(
+                span.start <= span.end && span.end <= doc.source().len(),
+                "{span:?}"
+            );
+            stack.extend(doc.children(id));
+        }
         let html = rstx::html::to_string(&doc, &rstx::html::HtmlOptions::default());
         assert!(html.contains("<main"));
         for flavor in [

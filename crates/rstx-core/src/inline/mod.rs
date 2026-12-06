@@ -17,6 +17,7 @@
 mod chars;
 mod roles;
 mod scan;
+mod source_map;
 mod uri;
 
 use crate::diagnostics::Level;
@@ -84,6 +85,7 @@ pub(crate) fn parse(
     span: Span,
     lines: Lines,
 ) -> Vec<NodeId> {
+    let map = source_map::SourceMap::new(text, span, doc.source());
     let mut inliner = Inliner {
         doc,
         ctx,
@@ -92,6 +94,7 @@ pub(crate) fn parse(
         line: lines.line,
         current_line: lines.current,
         sc: Scanner::new(&escape2null(text)),
+        map,
     };
     let (nodes, messages) = inliner.parse();
     for id in nodes {
@@ -120,6 +123,8 @@ struct Inliner<'d> {
     line: Option<usize>,
     current_line: Option<usize>,
     sc: Scanner,
+    /// Where the characters of the text are in the source.
+    map: source_map::SourceMap,
 }
 
 impl Inliner<'_> {
@@ -135,6 +140,13 @@ impl Inliner<'_> {
                 break;
             };
             let step = self.dispatch(r, m);
+            if !step.inlines.is_empty() {
+                // The construct and its messages get its source span.
+                let span = self.map.span(self.doc.source(), step.before_end, step.next);
+                for &id in step.inlines.iter().chain(&step.messages) {
+                    self.doc.set_span_deep(id, span);
+                }
+            }
             messages.extend(step.messages);
             if !step.inlines.is_empty() {
                 processed.extend(self.implicit_inline(pending, step.before_end));
@@ -814,6 +826,10 @@ impl Inliner<'_> {
         }
         let mut nodes = Vec::with_capacity(pieces.len());
         for piece in pieces {
+            let span = match piece {
+                Piece::Text(lo, hi) => self.map.span(self.doc.source(), lo, hi),
+                Piece::Uri(ref m) => self.map.span(self.doc.source(), m.start, m.end),
+            };
             let node = match piece {
                 Piece::Text(lo, hi) => {
                     let text = self.sc.text(lo, hi);
@@ -829,6 +845,9 @@ impl Inliner<'_> {
                 }
                 Piece::Uri(m) => self.standalone_uri(m),
             };
+            if let Some(node) = node {
+                self.doc.set_span_deep(node, span);
+            }
             nodes.extend(node);
         }
         nodes

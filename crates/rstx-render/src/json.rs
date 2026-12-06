@@ -220,9 +220,9 @@ mod tests {
             concat!(
                 r##"{"schema_version":1,"document":{"type":"document","span":[0,11],"##,
                 r##""attributes":{"source":"<string>"},"children":[{"type":"paragraph","span":[0,10],"##,
-                r##""children":[{"type":"#text","span":[0,10],"text":"Hi "},"##,
-                r##"{"type":"emphasis","span":[0,10],"children":"##,
-                r##"[{"type":"#text","span":[0,10],"text":"there"}]}]}]},"diagnostics":[]}"##
+                r##""children":[{"type":"#text","span":[0,3],"text":"Hi "},"##,
+                r##"{"type":"emphasis","span":[3,10],"children":"##,
+                r##"[{"type":"#text","span":[3,10],"text":"there"}]}]}]},"diagnostics":[]}"##
             )
         );
     }
