@@ -36,6 +36,7 @@ impl<'s> Parser<'s, '_> {
             ..Indented::default()
         };
         let (block, _, _, blank_finish) = self.get_indented_with(m, how);
+        let raw_block = block;
         let span = Span::new(line.start, lines_span(self.lines(block)).end.max(line.end));
         let block: Vec<Vec<char>> = self
             .lines(block)
@@ -65,7 +66,9 @@ impl<'s> Parser<'s, '_> {
             let rest: String = first.chars().skip(start).collect();
             py_strip(&rest).clone_into(first);
         }
-        let id = self.make_target(m, &lines, lineno, found.name.as_deref(), span)?;
+        let marker: String = line.text.chars().take(end).collect();
+        let raw = format!("{marker}{}", super::join_lines(self.lines(raw_block)));
+        let id = self.make_target(m, &lines, lineno, found.name.as_deref(), span, raw)?;
         Some((id, blank_finish))
     }
 
@@ -90,7 +93,9 @@ impl<'s> Parser<'s, '_> {
             .iter()
             .map(|l| escape2null(&l.text))
             .collect();
-        let id = self.make_target(m, &lines, lineno, Some(""), span);
+        let marker: String = line.text.chars().take(end).collect();
+        let raw = format!("{marker}{}", super::join_lines(self.lines(block)));
+        let id = self.make_target(m, &lines, lineno, Some(""), span, raw);
         (id, blank_finish)
     }
 
@@ -103,11 +108,14 @@ impl<'s> Parser<'s, '_> {
         lineno: isize,
         name: Option<&str>,
         span: Span,
+        raw: String,
     ) -> Option<NodeId> {
         let target = self.doc.new_node(NodeKind::Target, span)?;
+        self.doc.set_rawsource(target, raw);
         let line = usize::try_from(lineno).ok();
         // `add_target`
         self.doc.set_line(target, line);
+        let indirect = matches!(parse_target(block), TargetKind::Refname(_));
         let refuri = match parse_target(block) {
             TargetKind::Refname(refname) => {
                 self.doc.set_attr(
@@ -138,6 +146,9 @@ impl<'s> Parser<'s, '_> {
                 .set_attr(target, "anonymous", AttrValue::Bool(true));
             // `note_anonymous_target`
             self.doc.set_id(target, None, line);
+        }
+        if indirect {
+            self.doc.note_indirect_target(target);
         }
         Some(target)
     }

@@ -238,6 +238,7 @@ impl<'s> Parser<'s, '_> {
                         let name = whitespace_normalize_name(&data);
                         self.doc.set_attr(node, "refname", AttrValue::Str(refname));
                         self.doc.set_attr(node, "name", AttrValue::Str(name));
+                        self.doc.note_refname(node);
                     }
                 }
                 reference = Some(node);

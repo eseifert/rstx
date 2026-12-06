@@ -5,9 +5,11 @@
 //! hyperlinks.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 
 use crate::diagnostics::Level;
 use crate::lines::py_isspace;
+use crate::names::NameOwner;
 use crate::options::ParseOptions;
 use crate::tree::{AttrValue, Document, NodeId, NodeKind};
 
@@ -451,4 +453,609 @@ fn resolve_references(doc: &mut Document, note: NodeId, refs: &[NodeId]) {
         mark_resolved(doc, reference);
     }
     mark_resolved(doc, note);
+}
+
+fn node_kind(doc: &Document, node: NodeId) -> Option<NodeKind> {
+    doc.get(node).map(crate::tree::Node::kind)
+}
+
+fn str_attr(doc: &Document, node: NodeId, name: &str) -> Option<String> {
+    doc.str_attr(node, name).map(str::to_owned)
+}
+
+/// The nodes of the document of `kind`, in document order.
+fn all_of(doc: &Document, kind: NodeKind) -> Vec<NodeId> {
+    doc.descendants(doc.root())
+        .into_iter()
+        .filter(|&n| node_kind(doc, n) == Some(kind))
+        .collect()
+}
+
+/// docutils' `TextElement` classes, whose targets are inline.
+fn is_text_element(kind: Option<NodeKind>) -> bool {
+    use NodeKind as K;
+    matches!(
+        kind,
+        Some(
+            K::Abbreviation
+                | K::Acronym
+                | K::Address
+                | K::Attribution
+                | K::Author
+                | K::Caption
+                | K::CitationReference
+                | K::Classifier
+                | K::Comment
+                | K::Contact
+                | K::Copyright
+                | K::Date
+                | K::DoctestBlock
+                | K::Emphasis
+                | K::FieldName
+                | K::FootnoteReference
+                | K::Generated
+                | K::Inline
+                | K::Label
+                | K::Line
+                | K::Literal
+                | K::LiteralBlock
+                | K::Math
+                | K::MathBlock
+                | K::OptionArgument
+                | K::OptionString
+                | K::Organization
+                | K::Paragraph
+                | K::Problematic
+                | K::Raw
+                | K::Reference
+                | K::Revision
+                | K::Rubric
+                | K::Status
+                | K::Strong
+                | K::Subscript
+                | K::SubstitutionDefinition
+                | K::SubstitutionReference
+                | K::Subtitle
+                | K::Superscript
+                | K::Target
+                | K::Term
+                | K::Title
+                | K::TitleReference
+                | K::Version
+        )
+    )
+}
+
+/// The node after `node` in document order, its descendants excluded
+/// (docutils' `next_node(ascend=True, descend=False)`).
+fn following(doc: &Document, node: NodeId) -> Option<NodeId> {
+    let mut cur = node;
+    loop {
+        if let Some(next) = doc.get(cur).and_then(crate::tree::Node::next_sibling) {
+            return Some(next);
+        }
+        cur = doc.get(cur).and_then(crate::tree::Node::parent)?;
+    }
+}
+
+/// `PropagateTargets`: the names and ids of a block-level target without a
+/// reference go to the next element, and the target refers to it.
+pub(super) fn propagate_targets(doc: &mut Document) {
+    for target in all_of(doc, NodeKind::Target) {
+        let parent = doc.get(target).and_then(crate::tree::Node::parent);
+        if parent.is_some_and(|p| is_text_element(node_kind(doc, p)))
+            || ["refid", "refuri", "refname"]
+                .iter()
+                .any(|a| has_attr(doc, target, a))
+        {
+            continue;
+        }
+        let mut next = following(doc, target);
+        while let Some(n) = next.filter(|&n| node_kind(doc, n) == Some(NodeKind::SystemMessage)) {
+            next = following(doc, n);
+        }
+        let Some(next) = next else {
+            continue;
+        };
+        let next_kind = node_kind(doc, next);
+        let invisible_or_targetable = matches!(
+            next_kind,
+            Some(
+                NodeKind::Comment
+                    | NodeKind::SubstitutionDefinition
+                    | NodeKind::Pending
+                    | NodeKind::Footnote
+                    | NodeKind::Citation
+                    | NodeKind::Text
+            )
+        );
+        if invisible_or_targetable {
+            continue;
+        }
+        let ids = doc.list_attr(target, "ids").to_vec();
+        let names = doc.list_attr(target, "names").to_vec();
+        doc.list_attr_mut(next, "ids").extend(ids.iter().cloned());
+        doc.list_attr_mut(next, "names")
+            .extend(names.iter().cloned());
+        for id in &ids {
+            doc.set_id_owner(id, next);
+            doc.notes_mut()
+                .expect_by_id
+                .entry(next)
+                .or_default()
+                .insert(id.clone(), target);
+        }
+        for name in &names {
+            doc.notes_mut()
+                .expect_by_name
+                .entry(next)
+                .or_default()
+                .insert(name.clone(), target);
+        }
+        // The target's own expectations go along.
+        let by_name = doc
+            .notes()
+            .expect_by_name
+            .get(&target)
+            .cloned()
+            .unwrap_or_default();
+        let by_id = doc
+            .notes()
+            .expect_by_id
+            .get(&target)
+            .cloned()
+            .unwrap_or_default();
+        doc.notes_mut()
+            .expect_by_name
+            .entry(next)
+            .or_default()
+            .extend(by_name);
+        doc.notes_mut()
+            .expect_by_id
+            .entry(next)
+            .or_default()
+            .extend(by_id);
+        if parent.is_some_and(|p| node_kind(doc, p) == Some(NodeKind::Figure))
+            && next_kind == Some(NodeKind::Caption)
+        {
+            doc.detach(target);
+            continue;
+        }
+        if let Some(first) = ids.first() {
+            doc.set_attr(target, "refid", AttrValue::Str(first.clone()));
+        }
+        doc.set_attr(target, "ids", AttrValue::List(Vec::new()));
+        doc.set_attr(target, "names", AttrValue::List(Vec::new()));
+        doc.note_refid(target);
+    }
+}
+
+/// Replaces `node` by a problematic node that refers to `msg` (with id
+/// `msg_id`).
+fn make_problematic(
+    doc: &mut Document,
+    node: NodeId,
+    msg: NodeId,
+    msg_id: &str,
+    line: Option<usize>,
+) {
+    let span = doc.span_of(node);
+    let Some(prb) = doc.new_node(NodeKind::Problematic, span) else {
+        return;
+    };
+    let raw = doc.rawsource(node).to_owned();
+    if !raw.is_empty() {
+        doc.append_text(prb, raw, span);
+    }
+    doc.set_attr(prb, "refid", AttrValue::Str(msg_id.to_owned()));
+    let prb_id = doc.set_id(prb, None, line);
+    doc.list_attr_mut(msg, "backrefs").push(prb_id);
+    doc.replace_self(node, &[prb]);
+}
+
+/// `AnonymousHyperlinks`: anonymous references refer to the anonymous
+/// targets in order.
+pub(super) fn anonymous_hyperlinks(doc: &mut Document) {
+    let is_anonymous = |doc: &Document, n: NodeId| {
+        matches!(
+            doc.get(n).and_then(|n| n.attr("anonymous")),
+            Some(AttrValue::Bool(true) | AttrValue::Int(1..))
+        )
+    };
+    let refs: Vec<NodeId> = all_of(doc, NodeKind::Reference)
+        .into_iter()
+        .filter(|&n| is_anonymous(doc, n))
+        .collect();
+    let targets: Vec<NodeId> = all_of(doc, NodeKind::Target)
+        .into_iter()
+        .filter(|&n| is_anonymous(doc, n))
+        .collect();
+    if refs.len() != targets.len() {
+        let message = format!(
+            "Anonymous hyperlink mismatch: {} references but {} targets.\nSee \"backrefs\" \
+             attribute for IDs.",
+            refs.len(),
+            targets.len()
+        );
+        let line = doc.end_line();
+        let span = doc.span_of(doc.root());
+        let Some(msg) = doc.system_message(Level::Error, &message, line, span) else {
+            return;
+        };
+        let msg_id = doc.set_id(msg, None, line);
+        for reference in refs {
+            make_problematic(doc, reference, msg, &msg_id, line);
+        }
+        return;
+    }
+    for (reference, mut target) in refs.into_iter().zip(targets) {
+        if has_attr(doc, reference, "refid") || has_attr(doc, reference, "refuri") {
+            continue;
+        }
+        doc.mark_referenced(target);
+        // Propagated targets refer to the element that has their ids.
+        let mut hops = doc.len();
+        loop {
+            if let Some(uri) = str_attr(doc, target, "refuri") {
+                doc.set_attr(reference, "refuri", AttrValue::Str(uri));
+                mark_resolved(doc, reference);
+                break;
+            }
+            if let Some(id) = doc.list_attr(target, "ids").first().cloned() {
+                doc.set_attr(reference, "refid", AttrValue::Str(id));
+                doc.note_refid(reference);
+                break;
+            }
+            let next = str_attr(doc, target, "refid").and_then(|id| doc.node_with_id(&id));
+            match (next, hops.checked_sub(1)) {
+                (Some(next), Some(left)) => {
+                    target = next;
+                    hops = left;
+                }
+                _ => break,
+            }
+        }
+    }
+}
+
+/// `IndirectHyperlinks`: indirect targets take the URI or id of the target
+/// they refer to, and so do the references to them.
+pub(super) fn indirect_hyperlinks(doc: &mut Document) {
+    for target in doc.notes().indirect_targets.clone() {
+        if !is_resolved(doc, target) {
+            resolve_indirect_target(doc, target, &mut Vec::new());
+        }
+        resolve_indirect_references(doc, target, 0);
+    }
+}
+
+/// `IndirectHyperlinks.resolve_indirect_target`; `chain` holds the targets
+/// being resolved (docutils' `multiply_indirect`).
+fn resolve_indirect_target(doc: &mut Document, target: NodeId, chain: &mut Vec<NodeId>) {
+    let refname = str_attr(doc, target, "refname");
+    let mut refid = str_attr(doc, target, "refid");
+    let reftarget = match &refid {
+        Some(id) if !id.is_empty() => doc.node_with_id(id),
+        _ => {
+            let name = refname.clone().unwrap_or_default();
+            let reftarget = match doc.name_owner(&name) {
+                Some(NameOwner::Unique(node)) => Some(node),
+                _ => None,
+            };
+            refid = doc.nameid(&name);
+            if let Some(r) = reftarget.filter(|_| refid.is_none()) {
+                let line = doc.source_line_of(r);
+                refid = Some(doc.set_id(r, None, line));
+            }
+            reftarget
+        }
+    };
+    let Some(reftarget) = reftarget else {
+        nonexistent_indirect_target(doc, target);
+        return;
+    };
+    doc.note_referenced_by(reftarget, None, refid.as_deref());
+    if node_kind(doc, reftarget) == Some(NodeKind::Target)
+        && !is_resolved(doc, reftarget)
+        && has_attr(doc, reftarget, "refname")
+    {
+        if chain.contains(&target) {
+            indirect_target_error(doc, target, "forming a circular reference");
+            return;
+        }
+        chain.push(target);
+        resolve_indirect_target(doc, reftarget, chain);
+        chain.pop();
+    }
+    if let Some(uri) = str_attr(doc, reftarget, "refuri") {
+        doc.set_attr(target, "refuri", AttrValue::Str(uri));
+        doc.remove_attr(target, "refid");
+    } else if let Some(id) = str_attr(doc, reftarget, "refid") {
+        doc.set_attr(target, "refid", AttrValue::Str(id));
+        doc.note_refid(target);
+    } else if !doc.list_attr(reftarget, "ids").is_empty() {
+        doc.set_attr(target, "refid", AttrValue::Str(refid.unwrap_or_default()));
+        doc.note_refid(target);
+    } else {
+        nonexistent_indirect_target(doc, target);
+        return;
+    }
+    if refname.is_some() {
+        doc.remove_attr(target, "refname");
+    }
+    mark_resolved(doc, target);
+}
+
+/// `IndirectHyperlinks.nonexistent_indirect_target`.
+fn nonexistent_indirect_target(doc: &mut Document, target: NodeId) {
+    let refname = str_attr(doc, target, "refname").unwrap_or_default();
+    let explanation = if doc.name_owner(&refname) == Some(NameOwner::Duplicate) {
+        "which is a duplicate, and cannot be used as a unique reference"
+    } else {
+        "which does not exist"
+    };
+    indirect_target_error(doc, target, explanation);
+}
+
+/// `IndirectHyperlinks.indirect_target_error`: an error about `target`,
+/// whose references become problematic nodes.
+fn indirect_target_error(doc: &mut Document, target: NodeId, explanation: &str) {
+    let names = doc.list_attr(target, "names").to_vec();
+    let ids = doc.list_attr(target, "ids").to_vec();
+    let mut naming = names
+        .first()
+        .map(|n| format!("\"{n}\" "))
+        .unwrap_or_default();
+    let mut refs: Vec<NodeId> = Vec::new();
+    for name in &names {
+        refs.extend(doc.notes().refnames.get(name).into_iter().flatten());
+    }
+    for id in &ids {
+        refs.extend(doc.notes().refids.get(id).into_iter().flatten());
+    }
+    if let Some(id) = ids.first() {
+        let _ = write!(naming, "(id=\"{id}\")");
+    }
+    let refname = str_attr(doc, target, "refname").unwrap_or_default();
+    let message = format!(
+        "Indirect hyperlink target {naming} refers to target \"{refname}\", {explanation}."
+    );
+    let line = doc.source_line_of(target);
+    let span = doc.span_of(target);
+    let Some(msg) = doc.system_message(Level::Error, &message, line, span) else {
+        return;
+    };
+    let msg_id = doc.set_id(msg, None, line);
+    // `utils.uniq`
+    let mut seen = Vec::new();
+    for reference in refs {
+        if !seen.contains(&reference) {
+            seen.push(reference);
+            make_problematic(doc, reference, msg, &msg_id, line);
+        }
+    }
+    mark_resolved(doc, target);
+}
+
+/// `IndirectHyperlinks.resolve_indirect_references`: the references to
+/// `target` take its URI or id.
+fn resolve_indirect_references(doc: &mut Document, target: NodeId, depth: usize) {
+    let (attname, value) = if let Some(id) = str_attr(doc, target, "refid") {
+        ("refid", id)
+    } else if let Some(uri) = str_attr(doc, target, "refuri") {
+        ("refuri", uri)
+    } else {
+        return;
+    };
+    // Recursion over targets that refer to each other is bounded.
+    if depth > doc.len() {
+        return;
+    }
+    let names = doc.list_attr(target, "names").to_vec();
+    let ids = doc.list_attr(target, "ids").to_vec();
+    let groups = names
+        .iter()
+        .map(|n| {
+            (
+                n,
+                "refname",
+                doc.notes().refnames.get(n).cloned().unwrap_or_default(),
+            )
+        })
+        .chain(ids.iter().map(|i| {
+            (
+                i,
+                "refid",
+                doc.notes().refids.get(i).cloned().unwrap_or_default(),
+            )
+        }))
+        .collect::<Vec<_>>();
+    for (key, attr, refs) in groups {
+        if !refs.is_empty() {
+            let (name, id) = if attr == "refname" {
+                (Some(key.as_str()), None)
+            } else {
+                (None, Some(key.as_str()))
+            };
+            doc.note_referenced_by(target, name, id);
+        }
+        for reference in refs {
+            if is_resolved(doc, reference) {
+                continue;
+            }
+            doc.remove_attr(reference, attr);
+            doc.set_attr(reference, attname, AttrValue::Str(value.clone()));
+            if attname == "refid" {
+                doc.note_refid(reference);
+            }
+            mark_resolved(doc, reference);
+            if node_kind(doc, reference) == Some(NodeKind::Target) {
+                resolve_indirect_references(doc, reference, depth + 1);
+            }
+        }
+    }
+}
+
+/// `ExternalTargets`: references to a target with a URI take the URI.
+pub(super) fn external_targets(doc: &mut Document) {
+    for target in all_of(doc, NodeKind::Target) {
+        let Some(uri) = str_attr(doc, target, "refuri") else {
+            continue;
+        };
+        for name in doc.list_attr(target, "names").to_vec() {
+            let refs = doc.notes().refnames.get(&name).cloned().unwrap_or_default();
+            if !refs.is_empty() {
+                doc.note_referenced_by(target, Some(&name), None);
+            }
+            for reference in refs {
+                if is_resolved(doc, reference) {
+                    continue;
+                }
+                doc.remove_attr(reference, "refname");
+                doc.set_attr(reference, "refuri", AttrValue::Str(uri.clone()));
+                mark_resolved(doc, reference);
+            }
+        }
+    }
+}
+
+/// `InternalTargets`: references to a target without a URI or id refer to
+/// its id.
+pub(super) fn internal_targets(doc: &mut Document) {
+    for target in all_of(doc, NodeKind::Target) {
+        if has_attr(doc, target, "refuri") || has_attr(doc, target, "refid") {
+            continue;
+        }
+        for name in doc.list_attr(target, "names").to_vec() {
+            let refid = doc.nameid(&name).filter(|id| !id.is_empty());
+            let refs = doc.notes().refnames.get(&name).cloned().unwrap_or_default();
+            if !refs.is_empty() {
+                doc.note_referenced_by(target, Some(&name), None);
+            }
+            for reference in refs {
+                if is_resolved(doc, reference) {
+                    continue;
+                }
+                if let Some(refid) = &refid {
+                    doc.remove_attr(reference, "refname");
+                    doc.set_attr(reference, "refid", AttrValue::Str(refid.clone()));
+                }
+                mark_resolved(doc, reference);
+            }
+        }
+    }
+}
+
+/// `DanglingReferences`: references that are still unresolved refer to the
+/// element of their name, or become problematic nodes with an error; then
+/// unreferenced targets get an info message.
+pub(super) fn dangling_references(doc: &mut Document) {
+    let root = doc.root();
+    for node in doc.descendants(root) {
+        if matches!(
+            node_kind(doc, node),
+            Some(NodeKind::Reference | NodeKind::FootnoteReference | NodeKind::CitationReference)
+        ) && doc.get(node).is_some_and(|n| n.parent().is_some())
+        {
+            visit_reference(doc, node);
+        }
+    }
+    for target in all_of(doc, NodeKind::Target) {
+        if doc.is_referenced(target) || has_attr(doc, target, "anonymous") {
+            continue;
+        }
+        let naming = doc
+            .list_attr(target, "names")
+            .first()
+            .or_else(|| doc.list_attr(target, "ids").first())
+            .cloned()
+            .or_else(|| str_attr(doc, target, "refid"))
+            .unwrap_or_default();
+        let message = format!("Hyperlink target \"{naming}\" is not referenced.");
+        let line = doc.source_line_of(target);
+        let span = doc.span_of(target);
+        let _ = doc.system_message(Level::Info, &message, line, span);
+    }
+}
+
+/// `DanglingReferencesVisitor.visit_reference`.
+fn visit_reference(doc: &mut Document, node: NodeId) {
+    if is_resolved(doc, node) {
+        return;
+    }
+    let Some(refname) = str_attr(doc, node, "refname") else {
+        return;
+    };
+    let line = doc.source_line_of(node);
+    let span = doc.span_of(node);
+    // `nameids.get(refname, '')`: `None` for an unknown name, `Some(None)`
+    // for a duplicate one.
+    let id = doc.has_nameid(&refname).then(|| doc.nameid(&refname));
+    let msg = match id {
+        Some(Some(id)) if !id.is_empty() => {
+            doc.remove_attr(node, "refname");
+            doc.set_attr(node, "refid", AttrValue::Str(id.clone()));
+            if let Some(owner) = doc.node_with_id(&id) {
+                doc.note_referenced_by(owner, None, Some(&id));
+            }
+            mark_resolved(doc, node);
+            return;
+        }
+        Some(None) => {
+            let message = format!(
+                "Duplicate target name, cannot be used as a unique reference: \"{refname}\"."
+            );
+            doc.system_message(Level::Error, &message, line, span)
+        }
+        _ => {
+            let message = format!("Unknown target name: \"{refname}\".");
+            let msg = doc.system_message(Level::Error, &message, line, span);
+            if let Some(msg) = msg
+                && (refname.contains('<') || refname.contains('>'))
+            {
+                let hint = embedding_hint(&refname);
+                if let Some(paragraph) = doc.append(msg, NodeKind::Paragraph, span) {
+                    doc.append_text(paragraph, hint, span);
+                }
+            }
+            msg
+        }
+    };
+    let Some(msg) = msg else {
+        return;
+    };
+    let msg_id = doc.set_id(msg, None, line);
+    let Some(prb) = doc.new_node(NodeKind::Problematic, span) else {
+        return;
+    };
+    let raw = doc.rawsource(node).to_owned();
+    if !raw.is_empty() {
+        doc.append_text(prb, raw, span);
+    }
+    doc.set_attr(prb, "refid", AttrValue::Str(msg_id));
+    let prb_id = match doc.list_attr(node, "ids").first() {
+        Some(id) => id.clone(),
+        None => doc.set_id(prb, None, line),
+    };
+    doc.list_attr_mut(msg, "backrefs").push(prb_id);
+    doc.replace_self(node, &[prb]);
+}
+
+/// The hint about a reference name with angle brackets.
+fn embedding_hint(refname: &str) -> String {
+    let mut hint = String::from("Did you want to embed a URI or alias?");
+    if !refname.contains('<') {
+        hint.push_str("\nOpening bracket missing.");
+    } else if !refname.contains(" <") {
+        hint.push_str("\nThe embedded reference must be preceded by whitespace.");
+    }
+    if !refname.contains('>') {
+        hint.push_str("\nClosing bracket missing.");
+    } else if !refname.ends_with('>') {
+        hint.push_str("\nThe embedded reference must be the last text before the end string.");
+    }
+    if refname.contains("< ") || refname.contains(" >") {
+        hint.push_str("\nWhitespace around the embedded reference is not allowed.");
+    }
+    hint
 }

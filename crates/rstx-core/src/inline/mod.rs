@@ -275,6 +275,11 @@ impl Inliner<'_> {
                 if let Some(node) = self.doc.new_node(NodeKind::Target, self.span) {
                     let attr = if is_name { "refname" } else { "refuri" };
                     self.doc.set_attr(node, attr, AttrValue::Str(alias.clone()));
+                    let embedded: String = escaped.chars().skip(start).collect();
+                    self.doc.set_rawsource(node, unescape(&embedded));
+                    if !is_name {
+                        self.doc.mark_referenced(node);
+                    }
                     target = Some((node, is_name, alias.clone()));
                 }
                 if text.is_empty() { alias } else { text }
@@ -286,6 +291,7 @@ impl Inliner<'_> {
         let Some(reference) = self.element(NodeKind::Reference, &text) else {
             return Vec::new();
         };
+        self.doc.set_rawsource(reference, rawsource.to_owned());
         self.doc.set_attr(
             reference,
             "name",
@@ -296,6 +302,9 @@ impl Inliner<'_> {
             Some((_, is_name, alias)) if anonymous => {
                 let attr = if is_name { "refname" } else { "refuri" };
                 self.doc.set_attr(reference, attr, AttrValue::Str(alias));
+                if is_name {
+                    self.doc.note_refname(reference);
+                }
             }
             None if anonymous => {
                 self.doc
@@ -305,6 +314,10 @@ impl Inliner<'_> {
                 self.doc.list_attr_mut(node, "names").push(refname);
                 let attr = if is_name { "refname" } else { "refuri" };
                 self.doc.set_attr(reference, attr, AttrValue::Str(alias));
+                if is_name {
+                    self.doc.note_indirect_target(node);
+                    self.doc.note_refname(reference);
+                }
                 self.doc
                     .note_implicit_target(node, Some(self.parent), self.current_line);
                 nodes.push(node);
@@ -312,6 +325,7 @@ impl Inliner<'_> {
             None => {
                 self.doc
                     .set_attr(reference, "refname", AttrValue::Str(refname));
+                self.doc.note_refname(reference);
             }
         }
         nodes
@@ -639,7 +653,10 @@ impl Inliner<'_> {
                     let refname = fully_normalize_name(&text);
                     self.doc
                         .set_attr(reference, "refname", AttrValue::Str(refname));
+                    self.doc.note_refname(reference);
                 }
+                self.doc
+                    .set_rawsource(reference, format!("|{text}{endstring}"));
                 self.doc.append_child(reference, subref);
                 step.inlines = vec![reference];
             }
@@ -708,6 +725,9 @@ impl Inliner<'_> {
         let name = self.sc.text(start, name_end);
         let node = self.element(NodeKind::Reference, &name);
         if let Some(node) = node {
+            let refend = if anonymous { "__" } else { "_" };
+            self.doc
+                .set_rawsource(node, format!("{}{refend}", unescape(&name)));
             self.doc.set_attr(
                 node,
                 "name",
@@ -718,6 +738,7 @@ impl Inliner<'_> {
             } else {
                 let refname = fully_normalize_name(&name);
                 self.doc.set_attr(node, "refname", AttrValue::Str(refname));
+                self.doc.note_refname(node);
             }
         }
         Step {

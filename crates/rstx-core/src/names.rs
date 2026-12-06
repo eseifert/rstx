@@ -121,6 +121,15 @@ pub(crate) fn make_id(name: &str) -> String {
     id.trim_end_matches('-').to_owned()
 }
 
+/// Who has a name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NameOwner {
+    /// One element.
+    Unique(NodeId),
+    /// Several elements (docutils: `None`).
+    Duplicate,
+}
+
 /// The parts of the [`Registry`] a separately parsed document has of its own
 /// (`include` with a `parser` option): docutils makes a new document that
 /// shares only the names and ids.
@@ -156,6 +165,13 @@ pub(crate) struct Notes {
     pub(crate) refnames: HashMap<String, Vec<NodeId>>,
     /// `refids`: referring elements by `refid`.
     pub(crate) refids: HashMap<String, Vec<NodeId>>,
+    /// `indirect_targets`: targets that refer to other targets by name.
+    pub(crate) indirect_targets: Vec<NodeId>,
+    /// `expect_referenced_by_name` of elements that took over a target's
+    /// names: name to target.
+    pub(crate) expect_by_name: HashMap<NodeId, HashMap<String, NodeId>>,
+    /// `expect_referenced_by_id`: id to target.
+    pub(crate) expect_by_id: HashMap<NodeId, HashMap<String, NodeId>>,
     /// `autofootnote_start`: the next auto-number.
     pub(crate) autofootnote_start: usize,
     /// `symbol_footnote_start`: the next symbol's index.
@@ -177,6 +193,9 @@ impl Default for Notes {
             citation_refs: HashMap::new(),
             refnames: HashMap::new(),
             refids: HashMap::new(),
+            indirect_targets: Vec::new(),
+            expect_by_name: HashMap::new(),
+            expect_by_id: HashMap::new(),
             autofootnote_start: 1,
             symbol_footnote_start: 0,
             resolved: HashSet::new(),
@@ -240,6 +259,55 @@ impl Document {
                 .or_default()
                 .push(node);
         }
+    }
+
+    /// docutils' `note_indirect_target` (docutils notes the target's
+    /// refname only if it has names).
+    pub(crate) fn note_indirect_target(&mut self, target: NodeId) {
+        self.notes_mut().indirect_targets.push(target);
+        if !self.list_attr(target, "names").is_empty() {
+            self.note_refname(target);
+        }
+    }
+
+    /// Whether docutils marks `node` as `referenced`.
+    pub(crate) fn is_referenced(&self, node: NodeId) -> bool {
+        self.names().referenced.contains(&node)
+    }
+
+    /// Marks `node` as `referenced`.
+    pub(crate) fn mark_referenced(&mut self, node: NodeId) {
+        self.names_mut().referenced.insert(node);
+    }
+
+    /// docutils' `Element.note_referenced_by`: `node` is referenced by name
+    /// `name` or id `id`, and so are the targets whose names or ids it took
+    /// over.
+    pub(crate) fn note_referenced_by(
+        &mut self,
+        node: NodeId,
+        name: Option<&str>,
+        id: Option<&str>,
+    ) {
+        self.mark_referenced(node);
+        let by_name = name.and_then(|n| self.notes().expect_by_name.get(&node)?.get(n).copied());
+        let by_id = id.and_then(|i| self.notes().expect_by_id.get(&node)?.get(i).copied());
+        for target in by_name.into_iter().chain(by_id) {
+            self.mark_referenced(target);
+        }
+    }
+
+    /// docutils' `document.names.get(name)`.
+    pub(crate) fn name_owner(&self, name: &str) -> Option<NameOwner> {
+        self.names().names.get(name).map(|owner| match owner {
+            Some(node) => NameOwner::Unique(*node),
+            None => NameOwner::Duplicate,
+        })
+    }
+
+    /// Makes `node` the element of id `id` (docutils' `ids[id] = node`).
+    pub(crate) fn set_id_owner(&mut self, id: &str, node: NodeId) {
+        self.names_mut().ids.insert(id.to_owned(), node);
     }
 
     /// docutils' `note_refid`.
