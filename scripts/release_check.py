@@ -20,7 +20,8 @@ import tomllib
 
 def changelog_section(version: str) -> str | None:
     text = pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")
-    match = re.search(rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    # The section ends at the next one or at the link definitions.
+    match = re.search(rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## |^\[[^\]]+\]: |\Z)", text, re.M | re.S)
     return match.group(1).strip() if match else None
 
 
