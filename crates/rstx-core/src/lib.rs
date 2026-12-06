@@ -32,6 +32,7 @@ mod languages;
 mod lines;
 mod names;
 mod py;
+mod smartquotes;
 mod std_includes;
 mod strftime;
 mod transforms;
@@ -40,7 +41,7 @@ mod unicode_tables;
 
 pub use diagnostics::{Diagnostic, Level};
 pub use host::{FileError, FileRequest, FileResolver, Host};
-pub use options::{Dialect, Limits, ParseOptions, SyntaxHighlight};
+pub use options::{Dialect, Limits, ParseOptions, SmartQuotes, SyntaxHighlight};
 pub use pending::{Detail, Pending, Transform};
 pub use tree::{Attr, AttrValue, Children, Document, Node, NodeId, NodeKind, Span};
 
@@ -166,7 +167,25 @@ pub mod __testing {
             .collect())
     }
 
-    use super::{Document, Host, InputError, ParseOptions, SyntaxHighlight, transforms};
+    use super::{
+        Document, Host, InputError, ParseOptions, SmartQuotes, SyntaxHighlight, transforms,
+    };
+
+    /// A Python list of pairs of simple strings, the second of four
+    /// characters (`[('de', '«»‹›')]`), as language tags and quotes.
+    fn py_locales(value: &str) -> Option<Vec<(String, [String; 4])>> {
+        let inner = value.strip_prefix('[')?.strip_suffix(']')?.trim();
+        let mut locales = Vec::new();
+        for item in inner.split("),").map(str::trim).filter(|i| !i.is_empty()) {
+            let item = item.strip_prefix('(')?.trim_end_matches(')');
+            let (tag, quotes) = item.split_once(',')?;
+            let tag = tag.trim().strip_prefix('\'')?.strip_suffix('\'')?;
+            let quotes = quotes.trim().strip_prefix('\'')?.strip_suffix('\'')?;
+            let quotes: Vec<String> = quotes.chars().map(String::from).collect();
+            locales.push((tag.to_owned(), quotes.try_into().ok()?));
+        }
+        Some(locales)
+    }
 
     /// Parses `src` and applies the transforms named like docutils' classes
     /// (`references.Substitutions`, with an optional priority) and those of
@@ -208,6 +227,18 @@ pub mod __testing {
                 ("sectsubtitle_xform", "True" | "False") => {
                     opts.sectsubtitle_xform = value == "True";
                 }
+                ("smart_quotes", "True") => opts.smart_quotes = SmartQuotes::On,
+                ("smart_quotes", "False") => opts.smart_quotes = SmartQuotes::Off,
+                ("smart_quotes", v) if v.starts_with("'alt") => {
+                    opts.smart_quotes = SmartQuotes::Alternative;
+                }
+                ("smartquotes_locales", list) => {
+                    opts.smartquotes_locales =
+                        py_locales(list).ok_or_else(|| format!("setting {name} {value}"))?;
+                }
+                // docutils reads `trim_footnote_reference_space`; this name
+                // (used by its smart quotes tests) has no effect.
+                ("trim_footnote_ref_space", _) => {}
                 ("syntax_highlight", "'long'") => opts.syntax_highlight = SyntaxHighlight::Long,
                 ("syntax_highlight", "'short'") => opts.syntax_highlight = SyntaxHighlight::Short,
                 ("syntax_highlight", "'none'") => opts.syntax_highlight = SyntaxHighlight::None,

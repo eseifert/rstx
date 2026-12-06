@@ -37,6 +37,20 @@ pub enum SyntaxHighlight {
     None,
 }
 
+/// docutils' `smart_quotes` setting: whether the transforms replace ASCII
+/// quotation marks, `--`, `---` and `...` with typographic characters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum SmartQuotes {
+    /// Keep the ASCII characters (docutils' default).
+    #[default]
+    Off,
+    /// Use the quotation marks of the text's language.
+    On,
+    /// Use the language's alternative quotation marks (docutils' `alt`).
+    Alternative,
+}
+
 /// Upper bounds on resources the parser may use.
 ///
 /// Exceeding a limit never panics: the parser stops descending or expanding and
@@ -103,6 +117,15 @@ pub struct ParseOptions {
     pub date: Option<i64>,
     /// Value of the document's `source` attribute.
     pub source_name: String,
+    /// docutils' `smart_quotes` (see [`SmartQuotes`]). The language of a
+    /// text is the one of a `language-*` class of its element or an
+    /// ancestor, or else `language_code`.
+    pub smart_quotes: SmartQuotes,
+    /// docutils' `smartquotes_locales`: quotation marks for languages
+    /// (opening and closing primary, then secondary quotes), which take
+    /// precedence over docutils' table. Language tags are lowercase, with
+    /// `-` between subtags, such as `de-ch`.
+    pub smartquotes_locales: Vec<(String, [String; 4])>,
     /// docutils' `syntax_highlight` (see [`SyntaxHighlight`]).
     pub syntax_highlight: SyntaxHighlight,
     /// docutils' `language_code` (default `en`): the BCP 47 tag of the
@@ -173,6 +196,8 @@ impl Default for ParseOptions {
             source_name: String::from("<string>"),
             language_code: String::from("en"),
             syntax_highlight: SyntaxHighlight::default(),
+            smart_quotes: SmartQuotes::default(),
+            smartquotes_locales: Vec::new(),
             apply_transforms: true,
         }
     }

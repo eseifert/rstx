@@ -22,7 +22,8 @@
 pub use rstx_core::{
     Attr, AttrValue, Children, Detail, Diagnostic, Dialect, Document, FileError, FileRequest,
     FileResolver, Host, InputError, Level, Limits, Node, NodeId, NodeKind, ParseOptions, Pending,
-    Span, SyntaxHighlight, Transform, parse, parse_bytes, parse_bytes_with, parse_with,
+    SmartQuotes, Span, SyntaxHighlight, Transform, parse, parse_bytes, parse_bytes_with,
+    parse_with,
 };
 
 pub use rstx_render::pseudoxml;

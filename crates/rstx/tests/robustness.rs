@@ -52,6 +52,10 @@ const PIECES: &[&[u8]] = &[
     b"\\",
     b"<",
     b"&",
+    b"\"",
+    b"'",
+    b"...",
+    b"\x00",
 ];
 
 #[test]
@@ -59,7 +63,12 @@ fn random_inputs_never_panic() {
     let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
     let mut opts = ParseOptions::default();
     opts.lossy_utf8 = true;
-    for _ in 0..3000 {
+    for i in 0..3000 {
+        opts.smart_quotes = if i % 2 == 0 {
+            rstx::SmartQuotes::Off
+        } else {
+            rstx::SmartQuotes::On
+        };
         let len = (rng.next() % 64) as usize;
         let mut input = Vec::new();
         for _ in 0..len {

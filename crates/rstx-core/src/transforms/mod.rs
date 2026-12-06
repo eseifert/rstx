@@ -8,9 +8,8 @@
 //! priorities (transforms of equal priority in the order they were added;
 //! pending ones first, in the order the parser noted them). rstx does the
 //! same, so the result can be compared with docutils' byte for byte.
-//! `Decorations`, `ExposeInternals` and `SmartQuotes` do nothing yet: their
-//! work depends on settings rstx does not have yet, which are off in
-//! docutils' defaults.
+//! `Decorations` and `ExposeInternals` do nothing yet: their work depends
+//! on settings rstx does not have yet, which are off in docutils' defaults.
 
 use crate::options::ParseOptions;
 use crate::pending::Transform;
@@ -157,7 +156,8 @@ impl Step {
             Step::Transitions => misc::transitions(doc),
             // Without the options docutils' default settings lack, these
             // change nothing.
-            Step::Decorations | Step::ExposeInternals | Step::SmartQuotes => {}
+            Step::Decorations | Step::ExposeInternals => {}
+            Step::SmartQuotes => universal::smart_quotes(doc, opts),
             Step::StripComments => universal::strip_comments(doc, opts),
             Step::StripClassesAndElements => universal::strip_classes_and_elements(doc, opts),
             Step::Admonitions => writer_aux::admonitions(doc, opts),

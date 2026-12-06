@@ -598,6 +598,17 @@ impl Document {
             .or_else(|| self.get(id).and_then(Node::text))
     }
 
+    /// Replaces the text of text node `id` with `escaped`, docutils' `str()`
+    /// of a text node (a NUL before each escaped character).
+    pub(crate) fn set_escaped_text_only(&mut self, id: NodeId, escaped: String) {
+        self.set_text(id, crate::escape::unescape(&escaped));
+        if escaped.contains('\0') {
+            self.escaped_texts.insert(id, escaped);
+        } else {
+            self.escaped_texts.remove(&id);
+        }
+    }
+
     /// Keeps the text with escapes of text node `id`.
     pub(crate) fn set_escaped_text(&mut self, id: NodeId, escaped: String) {
         self.escaped_texts.insert(id, escaped);

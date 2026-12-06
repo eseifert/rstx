@@ -3,8 +3,11 @@
 
 //! docutils' `transforms/universal.py`: transforms for any document.
 
-use crate::options::ParseOptions;
-use crate::tree::{AttrValue, Document, NodeId, NodeKind};
+use crate::diagnostics::Level;
+use crate::languages::normalize_language_tag;
+use crate::options::{ParseOptions, SmartQuotes};
+use crate::smartquotes::{self, Token};
+use crate::tree::{AttrValue, Document, Node, NodeId, NodeKind};
 
 /// `Messages`: system messages from parsing or transforms that are not in
 /// the tree go into a section of their own at the end.
@@ -145,4 +148,210 @@ pub(super) fn strip_classes_and_elements(doc: &mut Document, opts: &ParseOptions
             }
         }
     }
+}
+
+/// Whether docutils' node class is a `TextElement`.
+fn is_text_element(kind: NodeKind) -> bool {
+    use NodeKind as K;
+    matches!(
+        kind,
+        K::Abbreviation
+            | K::Acronym
+            | K::Address
+            | K::Attribution
+            | K::Author
+            | K::Caption
+            | K::CitationReference
+            | K::Classifier
+            | K::Comment
+            | K::Contact
+            | K::Copyright
+            | K::Date
+            | K::DoctestBlock
+            | K::Emphasis
+            | K::FieldName
+            | K::FootnoteReference
+            | K::Generated
+            | K::Inline
+            | K::Label
+            | K::Line
+            | K::Literal
+            | K::LiteralBlock
+            | K::Math
+            | K::MathBlock
+            | K::OptionArgument
+            | K::OptionString
+            | K::Organization
+            | K::Paragraph
+            | K::Problematic
+            | K::Raw
+            | K::Reference
+            | K::Revision
+            | K::Rubric
+            | K::Status
+            | K::Strong
+            | K::Subscript
+            | K::SubstitutionDefinition
+            | K::SubstitutionReference
+            | K::Subtitle
+            | K::Superscript
+            | K::Target
+            | K::Term
+            | K::Title
+            | K::TitleReference
+            | K::Version
+    )
+}
+
+/// `SmartQuotes.nodes_to_skip`: `FixedTextElement` and `Special` elements.
+fn is_fixed_or_special(kind: NodeKind) -> bool {
+    use NodeKind as K;
+    matches!(
+        kind,
+        K::Address
+            | K::Comment
+            | K::DoctestBlock
+            | K::LiteralBlock
+            | K::MathBlock
+            | K::Raw
+            | K::Pending
+            | K::SubstitutionDefinition
+            | K::SystemMessage
+            | K::Target
+    )
+}
+
+/// `SmartQuotes.literal_nodes`: elements whose text stays as it is.
+fn is_literal(kind: NodeKind) -> bool {
+    is_fixed_or_special(kind)
+        || matches!(
+            kind,
+            NodeKind::Image | NodeKind::Literal | NodeKind::Math | NodeKind::Problematic
+        )
+}
+
+/// docutils' `Element.get_language_code`: the language of a `language-*`
+/// class of `node` or its closest ancestor with one.
+fn language_code(doc: &Document, node: NodeId, fallback: &str) -> String {
+    let mut cur = Some(node);
+    while let Some(id) = cur {
+        let class = doc
+            .list_attr(id, "classes")
+            .iter()
+            .find_map(|c| c.strip_prefix("language-"));
+        if let Some(code) = class {
+            return code.to_owned();
+        }
+        cur = doc.get(id).and_then(Node::parent);
+    }
+    fallback.to_owned()
+}
+
+/// `SmartQuotes`: in each block of text (a `TextElement` that is not in
+/// another), ASCII quotation marks become the typographic ones of the
+/// text's language, `--` and `---` dashes and `...` an ellipsis, except in
+/// literal text.
+pub(super) fn smart_quotes(doc: &mut Document, opts: &ParseOptions) {
+    let alternative = match opts.smart_quotes {
+        SmartQuotes::Off => return,
+        SmartQuotes::On => false,
+        SmartQuotes::Alternative => true,
+    };
+    let kind = |doc: &Document, id: Option<NodeId>| id.and_then(|id| doc.get(id)).map(Node::kind);
+    let mut unsupported: Vec<String> = Vec::new();
+    let root = doc.root();
+    for node in doc.descendants(root) {
+        let Some(k) = kind(doc, Some(node)) else {
+            continue;
+        };
+        if !is_text_element(k) || is_fixed_or_special(k) {
+            continue;
+        }
+        let parent = doc.get(node).and_then(Node::parent);
+        if kind(doc, parent).is_some_and(is_text_element) {
+            continue;
+        }
+        let text_nodes: Vec<NodeId> = doc
+            .descendants(node)
+            .into_iter()
+            .filter(|&t| kind(doc, Some(t)) == Some(NodeKind::Text))
+            .filter(|&t| {
+                kind(doc, doc.get(t).and_then(Node::parent)) != Some(NodeKind::OptionString)
+            })
+            .collect();
+
+        let mut lang = language_code(doc, node, &opts.language_code);
+        if alternative {
+            if lang.contains("-x-altquot") {
+                lang = lang.replace("-x-altquot", "");
+            } else {
+                lang.push_str("-x-altquot");
+            }
+        }
+        let tag = normalize_language_tag(&lang)
+            .into_iter()
+            .find(|tag| smartquotes::quotes(tag, &opts.smartquotes_locales).is_some());
+        let tag = if let Some(tag) = tag {
+            tag
+        } else {
+            if !unsupported.contains(&lang) {
+                let msg = format!("No smart quotes defined for language \"{lang}\".");
+                let line = doc.source_line_of(node);
+                let span = doc.span_of(node);
+                let _ = doc.system_message(Level::Warning, &msg, line, span);
+                unsupported.push(lang);
+            }
+            String::new()
+        };
+
+        // `get_tokens`: escaped active characters get a backslash, as
+        // SmartyPants knows backslash escapes.
+        let texts: Vec<(bool, String)> = text_nodes
+            .iter()
+            .map(|&t| {
+                let parent = doc.get(t).and_then(Node::parent);
+                let grandparent = parent.and_then(|p| doc.get(p)).and_then(Node::parent);
+                let literal = kind(doc, parent).is_some_and(is_literal)
+                    || kind(doc, grandparent).is_some_and(is_literal);
+                let text = doc.escaped_text(t).unwrap_or_default();
+                if literal {
+                    (true, text.to_owned())
+                } else {
+                    (false, backslash_escaped(text))
+                }
+            })
+            .collect();
+        let tokens: Vec<Token<'_>> = texts
+            .iter()
+            .map(|(literal, text)| {
+                if *literal {
+                    Token::Literal(text)
+                } else {
+                    Token::Plain(text)
+                }
+            })
+            .collect();
+        let quotes = smartquotes::quotes(&tag, &opts.smartquotes_locales);
+        let educated = smartquotes::educate_tokens(&tokens, quotes, &tag);
+        for ((&t, (literal, _)), new) in text_nodes.iter().zip(&texts).zip(educated) {
+            if !literal && doc.escaped_text(t) != Some(new.as_str()) {
+                doc.set_escaped_text_only(t, new);
+            }
+        }
+    }
+}
+
+/// `get_tokens`' substitution: a backslash before each escaped `-`, `\`,
+/// `'`, `"`, `.` and `` ` `` (the characters after a NUL).
+fn backslash_escaped(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut prev = None;
+    for c in text.chars() {
+        if prev == Some('\0') && matches!(c, '-' | '\\' | '\'' | '"' | '.' | '`') {
+            out.push('\\');
+        }
+        out.push(c);
+        prev = Some(c);
+    }
+    out
 }
