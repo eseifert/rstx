@@ -359,9 +359,55 @@ fn in_ranges(c: char, ranges: &[(u32, u32)]) -> bool {
     ranges.get(i).is_some_and(|&(lo, _)| lo <= c)
 }
 
+/// `in_ranges` for compile-time tables.
+// Indexes are below the lengths, and the tables are computed at compile
+// time, where a panic would fail the build.
+#[allow(clippy::indexing_slicing)]
+const fn const_in_ranges(c: u32, ranges: &[(u32, u32)]) -> bool {
+    let mut i = 0;
+    while i < ranges.len() {
+        let (lo, hi) = ranges[i];
+        if lo <= c && c <= hi {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// For each ASCII character, whether it is whitespace or in one of
+/// `classes`, and for NUL whether `nul` (lookup tables for the hot
+/// predicates below).
+#[allow(clippy::indexing_slicing)]
+const fn ascii_table(classes: &[&[(u32, u32)]], nul: bool) -> [bool; 128] {
+    let mut table = [false; 128];
+    let mut c = 0;
+    while c < 128 {
+        let mut hit = c == 0 && nul;
+        if let Some(ch) = char::from_u32(c) {
+            hit = hit || crate::lines::py_isspace(ch);
+        }
+        let mut k = 0;
+        while k < classes.len() {
+            hit = hit || const_in_ranges(c, classes[k]);
+            k += 1;
+        }
+        table[c as usize] = hit;
+        c += 1;
+    }
+    table
+}
+
+static START_PREFIX_ASCII: [bool; 128] = ascii_table(&[OPENERS, DELIMITERS], false);
+static END_SUFFIX_ASCII: [bool; 128] =
+    ascii_table(&[CLOSING_DELIMITERS, DELIMITERS, CLOSERS], true);
+
 /// Whether `c` may come before an inline markup start-string: whitespace,
 /// an opener or a delimiter (docutils' `start_string_prefix`).
 pub(super) fn is_start_prefix(c: char) -> bool {
+    if let Some(&hit) = START_PREFIX_ASCII.get(c as usize) {
+        return hit;
+    }
     crate::lines::py_isspace(c) || in_ranges(c, OPENERS) || in_ranges(c, DELIMITERS)
 }
 
@@ -369,6 +415,9 @@ pub(super) fn is_start_prefix(c: char) -> bool {
 /// escape (NUL), a closing delimiter, a delimiter or a closer (docutils'
 /// `end_string_suffix`).
 pub(super) fn is_end_suffix(c: char) -> bool {
+    if let Some(&hit) = END_SUFFIX_ASCII.get(c as usize) {
+        return hit;
+    }
     c == '\0'
         || crate::lines::py_isspace(c)
         || in_ranges(c, CLOSING_DELIMITERS)
@@ -391,6 +440,21 @@ pub(super) fn match_chars(c1: char, c2: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ascii_tables_agree_with_the_ranges() {
+        for c in (0u8..128).map(char::from) {
+            let space = crate::lines::py_isspace(c);
+            let start = space || in_ranges(c, OPENERS) || in_ranges(c, DELIMITERS);
+            assert_eq!(is_start_prefix(c), start, "{c:?}");
+            let end = c == '\0'
+                || space
+                || in_ranges(c, CLOSING_DELIMITERS)
+                || in_ranges(c, DELIMITERS)
+                || in_ranges(c, CLOSERS);
+            assert_eq!(is_end_suffix(c), end, "{c:?}");
+        }
+    }
 
     #[test]
     fn classes() {

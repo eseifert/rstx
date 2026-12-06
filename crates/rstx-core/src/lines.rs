@@ -182,7 +182,7 @@ pub(crate) fn get_text_block(
 }
 
 /// Python's `str.isspace()` for a single character.
-pub(crate) fn py_isspace(c: char) -> bool {
+pub(crate) const fn py_isspace(c: char) -> bool {
     matches!(
         c,
         '\t' | '\n'
