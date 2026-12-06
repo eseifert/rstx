@@ -7,3 +7,5 @@
 /fuzz/artifacts/
 /fuzz/coverage/
 *.swp
+__pycache__/
+/bindings/python/dist/

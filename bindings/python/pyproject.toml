@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "rstx"
+version = "0.0.0"
+description = "Fast, safe reStructuredText parsing and conversion (docutils-compatible)"
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+requires-python = ">=3.9"
+authors = [{ name = "Erich Seifert", email = "dev@erichseifert.de" }]
+keywords = ["restructuredtext", "rst", "docutils", "markup", "parser"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Text Processing :: Markup",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Repository = "https://github.com/eseifert/rstx"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/rstx"]
+
+# Bundles librstx into the wheel (see hatch_build.py).
+[tool.hatch.build.targets.wheel.hooks.custom]
+path = "hatch_build.py"
+
+[tool.mypy]
+strict = true
+files = ["src/rstx"]

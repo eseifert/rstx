@@ -29,6 +29,7 @@ See [docs/design.md](docs/design.md) for the architecture, security model, API s
 | `crates/rstx-sphinx` | Single-document Sphinx subset |
 | `crates/rstx-capi` | C ABI: `librstx`, `include/rstx.h` and the header-only C++17 API `include/rstx.hpp` (built and installed with cargo-c) |
 | `crates/rstx-cli` | `rstx` command-line tool |
+| `bindings/python` | The Python package `rstx`: pure Python over `librstx` with `ctypes` |
 | `crates/rstx-lsp` | `rstx-lsp` language server |
 | `tests/corpus/docutils` | Conformance fixtures; expected output comes from docutils |
 | `tests/corpus/docutils-parser` | docutils' parser test cases, checked against docutils' parser output, its full publisher's output and its HTML |
@@ -52,9 +53,14 @@ cargo run -p rstx-cli -- tree README.rst
 # ... letting include and other directives read files below the current directory
 cargo run -p rstx-cli -- tree --root . README.rst
 
-# C library, header and pkg-config file (needs cargo-c)
+# C library, the headers rstx.h and rstx.hpp (C++17) and the pkg-config file (needs cargo-c)
 cargo cinstall -p rstx-capi --profile release-capi --prefix /usr/local
 cc example.c $(pkg-config --cflags --libs rstx)
+c++ -std=c++17 example.cpp $(pkg-config --cflags --libs rstx)
+
+# Python package: tests against the library, then a wheel that bundles it
+RSTX_LIBRARY=/usr/local/lib/librstx.so PYTHONPATH=bindings/python/src python3 -m unittest discover -s bindings/python/tests
+RSTX_LIBRARY=/usr/local/lib/librstx.so python3 -m build --wheel bindings/python
 ```
 
 The minimum supported Rust version is 1.94.

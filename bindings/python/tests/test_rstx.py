@@ -1,0 +1,135 @@
+# SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+# SPDX-License-Identifier: MIT OR Apache-2.0
+"""Tests of the Python package, which run the C ABI end to end.
+
+Run with the library built by cargo-c:
+RSTX_LIBRARY=.../librstx.so python -m unittest discover bindings/python/tests
+(pytest runs them too).
+"""
+
+import doctest
+import gc
+import json
+import unittest
+
+import rstx
+
+
+class ConvertTest(unittest.TestCase):
+    def test_one_call_conversions(self) -> None:
+        self.assertEqual(rstx.to_html("Hi *there*\n"), "<main>\n<p>Hi <em>there</em></p>\n</main>\n")
+        self.assertEqual(rstx.to_markdown("Hi *there*\n"), "Hi *there*\n")
+        self.assertEqual(rstx.to_text("Hi *there*\n"), "Hi there\n")
+        tree = json.loads(rstx.to_json("Hi\n"))
+        self.assertEqual(tree["schema_version"], 1)
+        self.assertEqual(tree["document"]["children"][0]["type"], "paragraph")
+        self.assertIn("<paragraph>", rstx.convert(b"Hi\n", "pseudoxml"))
+
+    def test_unknown_format(self) -> None:
+        with self.assertRaises(ValueError):
+            rstx.convert("Hi\n", "pdf")
+
+    def test_safe_by_default(self) -> None:
+        html = rstx.to_html("`x <javascript:alert(1)>`_\n\n.. raw:: html\n\n   <script>x</script>\n")
+        self.assertNotIn("javascript:", html.replace("alert", ""))
+        self.assertNotIn("<script>", html)
+
+    def test_invalid_input(self) -> None:
+        with self.assertRaises(rstx.Error) as raised:
+            rstx.parse(b"ok\xff")
+        self.assertEqual(raised.exception.status, 3)
+        self.assertIn("UTF-8", str(raised.exception))
+
+
+class DocumentTest(unittest.TestCase):
+    def test_tree(self) -> None:
+        doc = rstx.parse("Title\n=====\n\n.. _target:\n\nSome *text*.\n")
+        root = doc.root
+        self.assertEqual(root.kind_name, "document")
+        self.assertEqual(root["title"], "Title")
+        title, target, para = root.children
+        self.assertEqual(title.astext(), "Title")
+        self.assertEqual(target["refid"], "target")
+        self.assertEqual(para["ids"], ["target"])
+        self.assertEqual(para["classes"], [])
+        self.assertIsNone(para.get("refuri"))
+        self.assertEqual([n.kind_name for n in para.children], ["#text", "emphasis", "#text"])
+        self.assertEqual(para.children[0].text, "Some ")
+        self.assertTrue(para.children[0].is_text)
+        self.assertEqual(para.parent, root)
+        self.assertEqual(para.line, 6)
+        start, end = para.span
+        self.assertEqual(doc.source[start:end], "Some *text*.")
+
+    def test_nodes_keep_the_document_alive(self) -> None:
+        node = rstx.parse("Some text.\n").root.children[0]
+        gc.collect()
+        self.assertEqual(node.astext(), "Some text.")
+
+    def test_close(self) -> None:
+        with rstx.parse("Hi\n") as doc:
+            self.assertEqual(doc.root.kind_name, "document")
+        with self.assertRaises(ValueError):
+            doc.root
+
+    def test_diagnostics(self) -> None:
+        doc = rstx.parse("*oops\n")
+        (d,) = doc.diagnostics
+        self.assertEqual((d.level, d.line, d.source), (2, 1, None))
+        self.assertEqual(d.message, "Inline emphasis start-string without end-string.")
+
+    def test_options(self) -> None:
+        doc = rstx.parse('"Hallo"\n\n.. note:: x\n', language_code="de", smart_quotes=True)
+        html = doc.render()
+        self.assertIn("„Hallo“", html)
+        self.assertIn("Bemerkung", html)
+        with self.assertRaises(TypeError):
+            rstx.parse("x\n", no_such_option=1)
+        with self.assertRaises(rstx.Error):
+            rstx.parse("x\n", report_level=9)
+
+    def test_render_options(self) -> None:
+        doc = rstx.parse("Title\n=====\n\nIntro.\n\nSection\n-------\n\nText.\n")
+        page = doc.render("html-page", initial_header_level=3, stylesheet_links=["a.css"])
+        self.assertIn("<h3>Section</h3>", page)
+        self.assertIn('href="a.css"', page)
+        with self.assertRaises(TypeError):
+            doc.render(no_such_option=1)
+        self.assertIn("```{note}", rstx.parse(".. note:: x\n").render("myst"))
+
+
+class FilesTest(unittest.TestCase):
+    def test_reader(self) -> None:
+        requests = []
+
+        def files(path: str, directive: str) -> str:
+            requests.append((path, directive))
+            if path == "part.rst":
+                return "Included *text*.\n"
+            if path == "secret.rst":
+                raise rstx.FileNotAllowed()
+            raise FileNotFoundError(path)
+
+        src = ".. include:: part.rst\n\n.. include:: missing.rst\n\n.. include:: secret.rst\n"
+        tree = rstx.parse(src, files=files).render("pseudoxml")
+        self.assertIn("<emphasis>", tree)
+        self.assertIn("No such file or directory: 'missing.rst'", tree)
+        self.assertIn("Access not allowed: 'secret.rst'", tree)
+        self.assertEqual(requests[0], ("part.rst", "include"))
+
+    def test_reader_errors_do_not_escape(self) -> None:
+        def files(path: str, directive: str) -> str:
+            raise RuntimeError("disk on fire")
+
+        tree = rstx.parse(".. include:: x.rst\n", files=files).render("pseudoxml")
+        self.assertIn("disk on fire", tree)
+
+
+class DoctestTest(unittest.TestCase):
+    def test_module_docstring(self) -> None:
+        failures, _ = doctest.testmod(rstx)
+        self.assertEqual(failures, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

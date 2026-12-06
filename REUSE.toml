@@ -69,3 +69,10 @@ path = "crates/rstx-render/data/*.css"
 precedence = "override"
 SPDX-FileCopyrightText = "2015, 2021 Günter Milde"
 SPDX-License-Identifier = "BSD-2-Clause"
+
+# The marker file of the typed Python package, which must stay empty.
+[[annotations]]
+path = "bindings/python/src/rstx/py.typed"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Erich Seifert <dev@erichseifert.de>"
+SPDX-License-Identifier = "MIT OR Apache-2.0"
