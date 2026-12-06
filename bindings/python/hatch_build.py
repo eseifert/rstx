@@ -43,7 +43,9 @@ class CustomBuildHook(BuildHookInterface):  # type: ignore[type-arg]
             cwd=root,
             check=True,
         )
-        built = sorted((root / "target").glob(f"*/release-capi/{LIBRARY_NAME}"))
+        stem, _, ext = LIBRARY_NAME.partition(".")
+        # macOS may version the name (librstx.0.1.0.dylib).
+        built = sorted((root / "target").glob(f"*/release-capi/{stem}*.{ext}"))
         if not built:
             raise RuntimeError(f"cargo cbuild did not produce {LIBRARY_NAME}")
         return built[0]

@@ -1,0 +1,327 @@
+# SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+# Releases from tags: pushing a signed tag vX.Y.Z (or vX.Y.Z-rc.N) on main
+# checks, builds and, after approval in the protected `release`
+# environment, publishes everything. Nothing is published by hand.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify:
+    name: Verify the tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: The tag names the workspace's and the Python package's version
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          python3 -I scripts/release_check.py "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          case "$version" in *-*) echo "prerelease=true" ;; *) echo "prerelease=false" ;; esac >> "$GITHUB_OUTPUT"
+      - name: The tagged commit is on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: CI passed on the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          result=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --status success --json conclusion --jq length)
+          test "$result" -gt 0 || { echo "no successful CI run for $GITHUB_SHA"; exit 1; }
+
+  compatibility:
+    name: Compare with the previous release
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
+        with:
+          tool: cargo-c,cargo-semver-checks
+      - name: Find the previous release
+        id: previous
+        run: |
+          previous=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_SHA^" 2>/dev/null || true)
+          echo "tag=$previous" >> "$GITHUB_OUTPUT"
+          test -n "$previous" || echo "::notice::No previous release: nothing to compare with."
+      - name: Rust API (cargo-semver-checks)
+        if: steps.previous.outputs.tag != ''
+        run: cargo semver-checks -p rstx --baseline-rev "${{ steps.previous.outputs.tag }}"
+      - name: C ABI (abidiff)
+        if: steps.previous.outputs.tag != ''
+        env:
+          PREVIOUS: ${{ steps.previous.outputs.tag }}
+          # abidiff needs debug information.
+          CARGO_PROFILE_RELEASE_CAPI_DEBUG: "true"
+          CARGO_PROFILE_RELEASE_CAPI_STRIP: "none"
+        run: |
+          sudo apt-get install -y abigail-tools
+          git worktree add "$RUNNER_TEMP/previous" "$PREVIOUS"
+          (cd "$RUNNER_TEMP/previous" && cargo cbuild -p rstx-capi --profile release-capi --library-type cdylib)
+          cargo cbuild -p rstx-capi --profile release-capi --library-type cdylib
+          lib=x86_64-unknown-linux-gnu/release-capi/librstx.so
+          status=0
+          abidiff --headers-dir1 "$RUNNER_TEMP/previous/crates/rstx-capi/include" \
+                  --headers-dir2 crates/rstx-capi/include \
+                  "$RUNNER_TEMP/previous/target/$lib" "target/$lib" || status=$?
+          # Bit 8: an incompatible change, which needs a new ABI revision.
+          if [ $((status & 8)) -ne 0 ]; then
+            abi() { grep -m1 '#define RSTX_ABI_VERSION' "$1/crates/rstx-capi/include/rstx.h"; }
+            if [ "$(abi "$RUNNER_TEMP/previous")" = "$(abi .)" ]; then
+              echo "::error::The C ABI changed incompatibly, but RSTX_ABI_VERSION did not."
+              exit 1
+            fi
+          elif [ $((status & 3)) -ne 0 ]; then
+            echo "::error::abidiff failed ($status)."
+            exit 1
+          fi
+
+  c-library:
+    name: C library and binaries (${{ matrix.target }})
+    needs: verify
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest, target: x86_64-unknown-linux-gnu }
+          - { runner: ubuntu-latest, target: x86_64-unknown-linux-musl, packages: musl-tools }
+          - { runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu }
+          - { runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, packages: musl-tools }
+          - { runner: macos-latest, target: aarch64-apple-darwin }
+          - { runner: macos-latest, target: x86_64-apple-darwin }
+          - { runner: windows-latest, target: x86_64-pc-windows-msvc }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target }}
+      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
+        with:
+          tool: cargo-c
+      - if: matrix.packages
+        run: sudo apt-get install -y ${{ matrix.packages }}
+      - name: Build and stage
+        shell: bash
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          stage="rstx-$VERSION-${{ matrix.target }}"
+          cargo cinstall -p rstx-capi --profile release-capi --target ${{ matrix.target }} \
+            --prefix / --libdir lib --destdir "$stage"
+          cargo build --release --target ${{ matrix.target }} -p rstx-cli -p rstx-lsp
+          mkdir -p "$stage/bin"
+          for bin in rstx rstx-lsp; do
+            cp "target/${{ matrix.target }}/release/$bin"* "$stage/bin/" 2>/dev/null || true
+          done
+          rm -f "$stage"/bin/*.d "$stage"/bin/*.pdb
+          cp README.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE "$stage/"
+          mkdir -p dist
+          if [ "${{ runner.os }}" = Windows ]; then
+            7z a "dist/$stage.zip" "$stage" > /dev/null
+          else
+            tar czf "dist/$stage.tar.gz" "$stage"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: c-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+
+  wheels:
+    name: Python wheels (${{ matrix.runner }})
+    needs: verify
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        if: runner.os != 'Linux'
+        with:
+          toolchain: stable
+      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
+        if: runner.os != 'Linux'
+        with:
+          tool: cargo-c
+      - uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e # v4.3.5
+        with:
+          package-dir: bindings/python
+          output-dir: dist
+        env:
+          # The package is pure Python over ctypes: one wheel per platform
+          # (tagged py3-none-<platform>) serves every Python version.
+          CIBW_BUILD: "cp312-*"
+          CIBW_SKIP: "*-win32 *-manylinux_i686 *-musllinux_i686"
+          # The containers of the Linux builds need Rust and cargo-c.
+          CIBW_BEFORE_ALL_LINUX: >-
+            curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal &&
+            $HOME/.cargo/bin/cargo install cargo-c --locked
+          CIBW_ENVIRONMENT_LINUX: PATH="$HOME/.cargo/bin:$PATH"
+          CIBW_TEST_COMMAND: python -m unittest discover -s {project}/bindings/python/tests
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wheels-${{ matrix.runner }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  sources:
+    name: Crates and Python sdist
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Package the crates
+        run: |
+          cargo package --workspace
+          mkdir -p dist && cp target/package/*.crate dist/
+      - name: Build the sdist
+        run: |
+          python -m pip install build
+          python -m build --sdist --outdir dist bindings/python
+      - name: SBOM
+        run: |
+          cargo install cargo-cyclonedx --locked
+          cargo cyclonedx --format json --all
+          mkdir -p sbom && find crates -name '*.cdx.json' -exec cp {} sbom/ \;
+          tar czf "dist/rstx-${{ needs.verify.outputs.version }}-sbom.tar.gz" sbom
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sources
+          path: dist/*
+          if-no-files-found: error
+
+  benchmark:
+    name: Benchmark against docutils
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: docutils' documentation as the corpus
+        run: |
+          python -m pip install "docutils==0.23"
+          python -m pip download --no-deps --no-binary :all: --dest "$RUNNER_TEMP/sdist" "docutils==0.23"
+          mkdir -p "$RUNNER_TEMP/docutils" && tar xzf "$RUNNER_TEMP"/sdist/*.tar.gz -C "$RUNNER_TEMP/docutils"
+          echo "CORPUS=$(echo "$RUNNER_TEMP"/docutils/*/docs)" >> "$GITHUB_ENV"
+      - name: Run the benchmarks
+        run: |
+          {
+            echo "## Benchmarks"
+            echo
+            echo "docutils' documentation, each file a document of its own:"
+            echo
+            echo '```'
+            RSTX_BENCH_CORPUS="$CORPUS" cargo bench -p rstx --bench parse -- corpus 2>&1 | grep -E '^corpus|thrpt'
+            echo "docutils $(python -c 'import docutils; print(docutils.__version__)'):"
+            python -I scripts/bench_docutils.py "$CORPUS"
+            echo '```'
+          } > benchmarks.md
+          cat benchmarks.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmarks
+          path: benchmarks.md
+
+  publish:
+    name: Publish
+    needs: [verify, compatibility, c-library, wheels, sources, benchmark]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts
+      - name: Collect the artifacts and checksums
+        run: |
+          mkdir -p dist/python release
+          mv artifacts/wheels-*/*.whl artifacts/sources/*.tar.gz dist/python/ 2>/dev/null || true
+          mv dist/python/rstx-*-sbom.tar.gz release/
+          find artifacts/c-* -type f -exec mv {} release/ \;
+          cp dist/python/* release/
+          (cd release && sha256sum * > SHA256SUMS)
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release/*
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: crates-io
+      - name: Publish the crates (dependencies first)
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates-io.outputs.token }}
+        run: |
+          for crate in rstx-core rstx-render rstx-sphinx rstx rstx-capi rstx-cli rstx-lsp; do
+            cargo publish -p "$crate"
+          done
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/python
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+        run: |
+          python3 -I scripts/release_check.py "$VERSION" --notes > notes.md
+          echo >> notes.md
+          cat artifacts/benchmarks/benchmarks.md >> notes.md
+          flags=()
+          [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "rstx $VERSION" \
+            --notes-file notes.md "${flags[@]}" release/*

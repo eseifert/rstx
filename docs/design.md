@@ -224,7 +224,7 @@ RAII wrappers (`rstx::Document`, `rstx::Options`), `std::string_view` text, rang
 - **Packaging without maturin or cffi**:
   - `pyproject.toml` uses `hatchling` with a small custom build hook. The hook runs `cargo cbuild --release` (cargo-c), copies the shared library into `rstx/_lib/`, and tags the wheel **`py3-none-<platform>`**.
   - Because ctypes needs no compiled extension module, **one wheel per platform serves every CPython version and PyPy** (no abi3 matrix).
-  - `cibuildwheel` builds manylinux, musllinux, macOS (universal2) and Windows wheels, and `auditwheel`/`delocate` repair them.
+  - `cibuildwheel` builds manylinux, musllinux, macOS (arm64 and x86_64) and Windows wheels, one per platform (`py3-none-<platform>`, as the package is pure Python), and `auditwheel`/`delocate` repair them.
   - There is also an sdist, which builds from source when `cargo` is present or links a system lib when `RSTX_LIBRARY`/`find_library` finds one.
 - **Typing**: inline type hints plus `py.typed`. `mypy --strict` runs in CI.
 - **Bonus**: the Python test suite exercises the real C ABI end to end, so it doubles as a C ABI conformance suite.
@@ -277,9 +277,9 @@ Releases are made from tags: pushing a signed tag starts a workflow that checks,
 - **One version** for everything: the crates, the C library, the C++ header and the Python package share the workspace version (`workspace.package.version`), following semver (before 1.0, a minor version may break compatibility). Tags are `vX.Y.Z`, or `vX.Y.Z-rc.N` for release candidates.
 - **Preparing a release**: a pull request bumps the version and moves the "Unreleased" entries of `CHANGELOG.md` (Keep a Changelog format) under the new version. Once it is merged and CI passed on `main`, a maintainer tags that commit with a signed, annotated tag and pushes it. A repository ruleset lets only maintainers create `v*` tags.
 - **The release workflow** (`.github/workflows/release.yml`, run on `push` of `v*` tags):
-  1. *Verify*: the tag is on `main`, its version is the workspace version and the Python package's, `CHANGELOG.md` has its section, and CI passed on the tagged commit.
+  1. *Verify*: the tag is on `main`, its version is the workspace version and the Python package's, `CHANGELOG.md` has its section, and CI passed on the tagged commit. `scripts/release_check.py VERSION` runs the version and changelog checks locally.
   2. *Compare with the previous release tag*: `cargo-semver-checks` for the Rust API and `abidiff` for the C ABI. A break needs the matching version bump, or the workflow stops.
-  3. *Build*: the C library with headers, pkg-config file and CMake configuration (cargo-c) for Linux (x86_64 and aarch64, glibc and musl), macOS (universal2) and Windows (x86_64); the `rstx` and `rstx-lsp` binaries; the Python wheels (cibuildwheel) and sdist; the crate packages (`cargo package`).
+  3. *Build*: the C library with headers, pkg-config file and CMake configuration (cargo-c) for Linux (x86_64 and aarch64, glibc and musl), macOS (arm64 and x86_64) and Windows (x86_64); the `rstx` and `rstx-lsp` binaries; the Python wheels (cibuildwheel) and sdist; the crate packages (`cargo package`).
   4. *Benchmark* the tagged commit against docutils on the benchmark corpus and keep the numbers for the release notes.
   5. *Attest*: `SHA256SUMS`, an SBOM (`cargo-cyclonedx`) and GitHub artifact attestations (build provenance).
   6. *Publish*, in a job that waits for approval in a protected `release` environment and starts only after everything else succeeded: the crates to crates.io in dependency order, the Python package to PyPI, both through trusted publishing (OIDC, no stored tokens), then the GitHub Release with the changelog section as notes, the artifacts, checksums, SBOM and benchmark numbers. Release candidates become pre-releases everywhere.
