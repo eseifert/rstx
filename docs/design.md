@@ -318,7 +318,7 @@ The stages in order; each builds on the ones before it.
   - For the Sphinx subset, there is a small golden set of single-file samples, each rendered once with Sphinx and checked in. Sphinx does not run in the regular CI.
 - `cargo fuzz run parse` (and the other targets) for a fixed time in CI, plus longer local runs; Miri on `rstx-capi`.
 - C/C++: compile `examples/c/*.c` and `examples/cpp/*.cpp` against the installed `rstx.pc` with `-fsanitize=address,undefined` and run them; `abidiff` against the previous release.
-- Python: `cargo cbuild` → `RSTX_LIBRARY=target/.../librstx.so pytest bindings/python/tests`, with `mypy --strict`; a header/`_ffi.py` signature-drift check; one wheel built through `cibuildwheel`, installed into a clean venv on CPython 3.9 and 3.13 and on PyPy, then smoke-tested.
+- Python: `cargo cbuild` → `RSTX_LIBRARY=target/.../librstx.so pytest bindings/python/tests`, with `mypy --strict`; a header/`_ffi.py` signature-drift check; one wheel built through `cibuildwheel`, installed into a clean venv on the oldest supported CPython (3.11), the newest and on PyPy, then smoke-tested.
 - LSP: integration tests that drive `rstx-lsp` over stdio with scripted JSON-RPC sessions, plus a manual check in Kate: open an `.rst`, confirm diagnostics, outline and go-to-definition.
 - Benchmarks: `cargo bench` against docutils timing on the same corpus.
 - Convenience API: doctests for every one-call function; a test that `serde_json::to_string(&doc)` equals the JSON writer's output for the whole corpus.
