@@ -462,7 +462,7 @@ impl<'s> Parser<'s, '_> {
         let options = parse_option_marker(marker)?;
         let (block, _, line_offset, blank_finish) = self.get_indented(m, false, None, Some(end));
         if block.is_empty() {
-            m.goto_line(offset);
+            self.goto_line(m, offset);
             return Ok(None);
         }
         let span = Span::new(line.start, line.end);

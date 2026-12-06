@@ -14,6 +14,7 @@ use crate::options::ParseOptions;
 use crate::pending::Transform;
 use crate::tree::{Document, NodeId};
 
+mod references;
 mod universal;
 
 /// A transform docutils adds by name (not through a `pending` node).
@@ -135,6 +136,7 @@ impl Step {
     /// Runs the transform; `false` if rstx does not implement it yet.
     fn run(self, doc: &mut Document, opts: &ParseOptions) -> bool {
         match self {
+            Step::Substitutions => references::substitutions(doc, opts),
             Step::Messages => universal::messages(doc),
             Step::FilterMessages => universal::filter_messages(doc, opts),
             Step::TestMessages => universal::test_messages(doc),

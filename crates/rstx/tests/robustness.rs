@@ -152,3 +152,22 @@ fn include_bombs_are_bounded() {
             .any(|d| d.message.contains("exceed the resource limits"))
     );
 }
+
+#[test]
+fn substitution_bombs_are_bounded() {
+    // The "billion laughs": each definition refers to the previous one ten
+    // times, so expanding `|j|` fully would take 10^9 copies of "lol".
+    let mut src = String::from("|j|\n\n.. |a| replace:: lol\n");
+    for (prev, cur) in "abcdefghi".chars().zip("bcdefghij".chars()) {
+        let refs = vec![format!("|{prev}|"); 10].join(" ");
+        src += &[".. |", &cur.to_string(), "| replace:: ", &refs, "\n"].concat();
+    }
+    let start = std::time::Instant::now();
+    let doc = parse(&src, &ParseOptions::default()).unwrap();
+    assert!(start.elapsed().as_secs() < 10, "took {:?}", start.elapsed());
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.message.contains("exceeds the line-length-limit"))
+    );
+}

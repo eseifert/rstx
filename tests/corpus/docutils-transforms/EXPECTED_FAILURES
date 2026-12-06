@@ -39,9 +39,6 @@ doctitle/section_headers-07
 doctitle/section_headers-08
 doctitle/section_headers-09
 expose_internals/transitions-00
-filter_messages/system_message_sections-00
-filter_messages/system_message_sections-01
-filter_messages/system_message_sections-02
 footnotes/footnotes-00
 footnotes/footnotes-01
 footnotes/footnotes-02
@@ -107,7 +104,6 @@ hyperlinks/hyperlinks_legacy-21
 hyperlinks/hyperlinks_legacy-22
 hyperlinks/hyperlinks_legacy-23
 hyperlinks_de/hyperlinks-00
-messages/system_message_sections-00
 peps/target_notes-00
 peps/target_notes-01
 sectnum/section_numbers-00
@@ -132,19 +128,6 @@ smartquotes/smartquotes_locales-00
 strip_comments/strip_comments-00
 strip_elements_with_class/strip_spam-00
 substitution_expansion_length_limit/substitutions-00
-substitutions/substitutions-00
-substitutions/substitutions-01
-substitutions/substitutions-02
-substitutions/substitutions-03
-substitutions/substitutions-04
-substitutions/substitutions-05
-substitutions/substitutions-06
-substitutions/substitutions-07
-substitutions/substitutions-08
-substitutions/unicode-00
-substitutions/unicode-01
-substitutions/unicode-02
-substitutions/unicode-03
 target_notes/tables_of_contents-00
 target_notes/tables_of_contents-01
 transitions/transitions-00

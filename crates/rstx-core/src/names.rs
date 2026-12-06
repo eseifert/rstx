@@ -383,6 +383,17 @@ impl Document {
     /// docutils' `note_substitution_def`: registers substitution definition
     /// `node` named `name`; an earlier definition of the name loses it,
     /// with an error appended to `msgnode`.
+    /// docutils' `substitution_defs[name]`.
+    pub(crate) fn substitution_def(&self, name: &str) -> Option<NodeId> {
+        self.names().substitution_defs.get(name).copied()
+    }
+
+    /// docutils' `substitution_names[normed]`: the name of the definition
+    /// whose lower-cased name is `normed`.
+    pub(crate) fn substitution_name(&self, normed: &str) -> Option<String> {
+        self.names().substitution_names.get(normed).cloned()
+    }
+
     pub(crate) fn note_substitution_def(&mut self, node: NodeId, name: &str, msgnode: NodeId) {
         let name = whitespace_normalize_name(name);
         if let Some(&old) = self.names().substitution_defs.get(&name) {

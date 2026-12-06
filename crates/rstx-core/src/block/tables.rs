@@ -190,7 +190,7 @@ impl<'s> Parser<'s, '_> {
         }
         if i < block.len() {
             // Left edge broken at line `i`.
-            m.previous_line((block.len() - i).cast_signed());
+            self.previous_line(m, (block.len() - i).cast_signed());
             block.truncate(i);
             lines.truncate(i);
         } else {
@@ -201,7 +201,7 @@ impl<'s> Parser<'s, '_> {
             for k in (2..block.len().saturating_sub(1)).rev() {
                 i = k;
                 if block.get(k).is_some_and(|l| is_grid_border(l)) {
-                    m.previous_line((block.len() - k + 1).cast_signed());
+                    self.previous_line(m, (block.len() - k + 1).cast_signed());
                     block.truncate(k + 1);
                     lines.truncate(k + 1);
                     blank_finish = false;

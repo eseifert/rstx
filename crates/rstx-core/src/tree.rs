@@ -373,6 +373,18 @@ pub struct Document {
     messages: Vec<NodeId>,
     /// How many of `messages` were made while parsing, once transforms run.
     parse_message_count: Option<usize>,
+    /// docutils' `rawsource` of the nodes whose transforms need it: the
+    /// source text of a substitution reference or definition.
+    raw_sources: std::collections::HashMap<NodeId, String>,
+    /// The line docutils' reporter gives messages without a line once
+    /// parsing ended: the one after the root state machine's last line.
+    end_line: Option<usize>,
+    /// docutils' `document.current_line`: the line of the state machine that
+    /// moved last, which nodes attached to the document get as their line.
+    current_line: Option<usize>,
+    /// The parent a node was removed from. docutils' nodes keep their
+    /// `parent` when removed, so their line is still found through it.
+    former_parents: std::collections::HashMap<NodeId, NodeId>,
 }
 
 impl Document {
@@ -414,6 +426,10 @@ impl Document {
             line_sources: Vec::new(),
             messages: Vec::new(),
             parse_message_count: None,
+            raw_sources: std::collections::HashMap::new(),
+            end_line: None,
+            current_line: None,
+            former_parents: std::collections::HashMap::new(),
         }
     }
 
@@ -505,6 +521,80 @@ impl Document {
         }
     }
 
+    /// docutils' `rawsource` of `id`, where rstx keeps it (empty otherwise).
+    pub(crate) fn rawsource(&self, id: NodeId) -> &str {
+        self.raw_sources.get(&id).map_or("", String::as_str)
+    }
+
+    /// Sets docutils' `rawsource` of `id`.
+    pub(crate) fn set_rawsource(&mut self, id: NodeId, raw: String) {
+        self.raw_sources.insert(id, raw);
+    }
+
+    /// Sets docutils' `document.current_line`.
+    pub(crate) fn set_current_line(&mut self, line: Option<usize>) {
+        self.current_line = line;
+    }
+
+    /// docutils' `setup_child`: a node attached to the document without a
+    /// line gets the current line.
+    fn setup_child(&mut self, parent: NodeId, child: NodeId) {
+        if self.get(child).is_some_and(|n| n.line.is_some()) {
+            return;
+        }
+        let mut cur = Some(parent);
+        while let Some(id) = cur {
+            if id == NodeId::ROOT {
+                let line = self.current_line;
+                if let Some(n) = self.nodes.get_mut(child.index()) {
+                    n.line = line;
+                }
+                return;
+            }
+            cur = self.get(id).and_then(Node::parent);
+        }
+    }
+
+    /// The line of messages without a line after parsing.
+    pub(crate) fn end_line(&self) -> Option<usize> {
+        self.end_line
+    }
+
+    /// Sets the line of messages without a line after parsing.
+    pub(crate) fn set_end_line(&mut self, line: Option<usize>) {
+        self.end_line = line;
+    }
+
+    /// A detached copy of `id` and its descendants (docutils' `deepcopy`);
+    /// `None` once the node limit is reached.
+    pub(crate) fn deep_copy(&mut self, id: NodeId) -> Option<NodeId> {
+        let copy = self.copy_node(id)?;
+        let mut stack: Vec<(NodeId, NodeId)> = vec![(id, copy)];
+        while let Some((orig, new)) = stack.pop() {
+            for child in self.children(orig).collect::<Vec<_>>() {
+                let child_copy = self.copy_node(child)?;
+                self.append_child(new, child_copy);
+                stack.push((child, child_copy));
+            }
+        }
+        Some(copy)
+    }
+
+    /// A detached copy of `id` without its children.
+    fn copy_node(&mut self, id: NodeId) -> Option<NodeId> {
+        let node = self.get(id)?.clone();
+        let copy = self.new_node(node.kind, node.span)?;
+        if let Some(n) = self.nodes.get_mut(copy.index()) {
+            n.line = node.line;
+            n.text = node.text;
+            n.attrs = node.attrs;
+        }
+        if let Some(raw) = self.raw_sources.get(&id).cloned() {
+            self.raw_sources.insert(copy, raw);
+        }
+        Some(copy)
+    }
+
     /// Removes `id` from its parent; it stays in the arena, detached.
     pub(crate) fn detach(&mut self, id: NodeId) {
         let Some(parent) = self.get(id).and_then(Node::parent) else {
@@ -529,6 +619,71 @@ impl Document {
             n.parent = None;
             n.next_sibling = None;
         }
+        self.former_parents.insert(id, parent);
+    }
+
+    /// docutils' `replace_self`: puts the detached `new` nodes where `old`
+    /// is and detaches `old`. The first of them, if an element, takes over
+    /// the ids, classes, names and dupnames of `old` (`update_basic_atts`).
+    pub(crate) fn replace_self(&mut self, old: NodeId, new: &[NodeId]) {
+        if let Some(&first) = new.first()
+            && self.get(first).is_some_and(|n| n.kind != NodeKind::Text)
+        {
+            for name in ["ids", "classes", "names", "dupnames"] {
+                for value in self.list_attr(old, name).to_vec() {
+                    let list = self.list_attr_mut(first, name);
+                    if !list.contains(&value) {
+                        list.push(value);
+                    }
+                }
+            }
+        }
+        let Some(parent) = self.get(old).and_then(Node::parent) else {
+            return;
+        };
+        // Link the new nodes in one pass: `old` takes the place of the last
+        // one in the chain, then is removed.
+        let prev = self.children(parent).take_while(|&c| c != old).last();
+        let next = self.get(old).and_then(Node::next_sibling);
+        let new: Vec<NodeId> = new
+            .iter()
+            .copied()
+            .filter(|&n| n != NodeId::ROOT && self.get(n).is_some_and(|n| n.parent.is_none()))
+            .collect();
+        let mut link = prev;
+        for &node in &new {
+            match link.and_then(|l| self.nodes.get_mut(l.index())) {
+                Some(l) => l.next_sibling = Some(node),
+                None => {
+                    if let Some(p) = self.nodes.get_mut(parent.index()) {
+                        p.first_child = Some(node);
+                    }
+                }
+            }
+            if let Some(n) = self.nodes.get_mut(node.index()) {
+                n.parent = Some(parent);
+            }
+            self.setup_child(parent, node);
+            link = Some(node);
+        }
+        match link.and_then(|l| self.nodes.get_mut(l.index())) {
+            Some(l) => l.next_sibling = next,
+            None => {
+                if let Some(p) = self.nodes.get_mut(parent.index()) {
+                    p.first_child = next;
+                }
+            }
+        }
+        if next.is_none()
+            && let Some(p) = self.nodes.get_mut(parent.index())
+        {
+            p.last_child = link;
+        }
+        if let Some(n) = self.nodes.get_mut(old.index()) {
+            n.parent = None;
+            n.next_sibling = None;
+        }
+        self.former_parents.insert(old, parent);
     }
 
     /// Puts the detached `new` where `old` is, and detaches `old`.
@@ -635,6 +790,7 @@ impl Document {
             c.parent = Some(parent);
             c.next_sibling = Some(next);
         }
+        self.setup_child(parent, child);
     }
 
     /// Attaches the detached node `child` as the last child of `parent`.
@@ -662,6 +818,7 @@ impl Document {
         if let Some(c) = self.nodes.get_mut(child.index()) {
             c.parent = Some(parent);
         }
+        self.setup_child(parent, child);
     }
 
     /// Creates a detached text node.
@@ -700,6 +857,7 @@ impl Document {
                 n.parent = None;
                 n.next_sibling = None;
             }
+            self.former_parents.insert(*c, id);
         }
         if let Some(n) = self.nodes.get_mut(id.index()) {
             n.first_child = None;
@@ -866,11 +1024,16 @@ impl Document {
     /// that has one.
     pub(crate) fn source_line_of(&self, id: NodeId) -> Option<usize> {
         let mut cur = Some(id);
+        // Former parents can form a cycle; no path is longer than the arena.
+        let mut steps = self.nodes.len();
         while let Some(node) = cur.and_then(|c| self.get(c)) {
             if node.line.is_some() {
                 return node.line;
             }
-            cur = node.parent;
+            steps = steps.checked_sub(1)?;
+            cur = node
+                .parent
+                .or_else(|| cur.and_then(|c| self.former_parents.get(&c).copied()));
         }
         None
     }
@@ -1006,6 +1169,37 @@ mod tests {
         assert_eq!(doc.children(NodeId::ROOT).collect::<Vec<_>>(), [t]);
         assert_eq!(doc.get(NodeId::ROOT).unwrap().last_child(), Some(t));
         assert!(doc.get(b).unwrap().parent().is_none());
+        // Several nodes, in the middle and at the end, and none.
+        let last = doc.append(NodeId::ROOT, NodeKind::Comment, span).unwrap();
+        let first_new = doc.new_node(NodeKind::Comment, span).unwrap();
+        let second_new = doc.new_node(NodeKind::Comment, span).unwrap();
+        doc.replace_self(t, &[first_new, second_new]);
+        let children: Vec<_> = doc.children(NodeId::ROOT).collect();
+        assert_eq!(children, [first_new, second_new, last]);
+        doc.replace_self(last, &[]);
+        let children: Vec<_> = doc.children(NodeId::ROOT).collect();
+        assert_eq!(children, [first_new, second_new]);
+        assert_eq!(
+            doc.get(NodeId::ROOT).unwrap().last_child(),
+            Some(second_new)
+        );
+    }
+
+    #[test]
+    fn deep_copies() {
+        let mut doc = Document::new("abc".into(), "<string>", 20);
+        let span = Span::new(0, 1);
+        let p = doc.append(NodeId::ROOT, NodeKind::Paragraph, span).unwrap();
+        doc.set_attr(p, "classes", AttrValue::List(vec!["x".into()]));
+        doc.append_text(p, "a".into(), span).unwrap();
+        let e = doc.append(p, NodeKind::Emphasis, span).unwrap();
+        doc.append_text(e, "b".into(), span).unwrap();
+        let copy = doc.deep_copy(p).unwrap();
+        assert!(doc.get(copy).unwrap().parent().is_none());
+        assert_eq!(doc.astext(copy), "ab");
+        assert_eq!(doc.list_attr(copy, "classes"), ["x"]);
+        assert_ne!(doc.children(copy).nth(1), Some(e));
+        assert_eq!(doc.children(NodeId::ROOT).count(), 1);
     }
 
     #[test]

@@ -86,6 +86,7 @@ impl<'s> Parser<'s, '_> {
         first.text = Cow::Owned(py_strip(&first.text).to_owned());
         let node = self.doc.new_node(NodeKind::SubstitutionDefinition, span)?;
         self.doc.set_line(node, srcline);
+        self.doc.set_rawsource(node, blocktext.clone());
         self.doc
             .list_attr_mut(node, "names")
             .push(whitespace_normalize_name(&name));

@@ -78,6 +78,7 @@ impl<'s> Parser<'s, '_> {
         // docutils appends the paragraph after parsing its text, so messages
         // the inline parser adds to the parent come first.
         let messages = self.inline_text(m, para, text, span, line);
+        self.doc.set_line(para, self.sm_line(m, lineno));
         self.doc.append_child(m.node, para);
         for msg in messages {
             self.doc.append_child(m.node, msg);
@@ -88,7 +89,7 @@ impl<'s> Parser<'s, '_> {
     /// `Text.literal_block`: the indented literal block after "::", or a
     /// quoted one if nothing is indented. Continues in state `next`.
     fn literal_block(&mut self, m: &mut Machine<'s>, next: State) -> Outcome<'s> {
-        let (block, _, _, blank_finish) = self.get_indented(m, false, None, None);
+        let (block, _, offset, blank_finish) = self.get_indented(m, false, None, None);
         let lines = self.lines(block);
         let content = lines.len() - lines.iter().rev().take_while(|l| l.is_blank()).count();
         if content == 0 {
@@ -108,6 +109,7 @@ impl<'s> Parser<'s, '_> {
         let data = join_lines(lines);
         let span = lines_span(lines);
         if let Some(node) = self.text_element(NodeKind::LiteralBlock, &data, span) {
+            self.doc.set_line(node, self.sm_line(m, offset + 1));
             self.doc.append_child(m.node, node);
         }
         if !blank_finish {
@@ -134,7 +136,7 @@ impl<'s> Parser<'s, '_> {
                 {
                     m.messages.push(msg);
                 }
-                m.previous_line(1);
+                self.previous_line(m, 1);
                 Outcome::Eof
             }
             Trans::InitialQuoted => {
@@ -158,7 +160,7 @@ impl<'s> Parser<'s, '_> {
                     ) {
                         m.messages.push(msg);
                     }
-                    m.previous_line(1);
+                    self.previous_line(m, 1);
                 }
                 Outcome::Eof
             }
@@ -177,11 +179,13 @@ impl<'s> Parser<'s, '_> {
             ) {
                 self.doc.append_child(m.node, msg);
             }
-            m.previous_line(1);
+            self.previous_line(m, 1);
         } else {
             let text = join_lines(&m.context);
             let span = lines_span(&m.context);
             if let Some(node) = self.text_element(NodeKind::LiteralBlock, &text, span) {
+                let line = m.initial_lineno.and_then(|l| self.sm_line(m, l));
+                self.doc.set_line(node, line);
                 self.doc.append_child(m.node, node);
             }
         }
@@ -197,6 +201,9 @@ impl<'s> Parser<'s, '_> {
         let Some(list) = self.doc.new_node(NodeKind::DefinitionList, span) else {
             return Outcome::Eof;
         };
+        // The definition list starts on the line before the indented one.
+        self.doc
+            .set_line(list, self.sm_line(m, m.abs_line_number() - 1));
         self.doc.append_child(m.node, list);
         let termline = std::mem::take(&mut m.context);
         self.definition_list_item(m, list, &termline, |blank_finish| Resume::ListFirst {
@@ -239,12 +246,14 @@ impl<'s> Parser<'s, '_> {
         else {
             return Outcome::Eof;
         };
+        self.doc.set_line(item, self.sm_line(m, term_lineno));
         self.doc.append_child(list, item);
         let messages = self.term(m, item, termline, term_lineno);
         let dd_span = lines_span(self.lines(indented));
         let Some(dd) = self.doc.new_node(NodeKind::Definition, dd_span) else {
             return Outcome::Eof;
         };
+        self.doc.set_line(dd, self.sm_line(m, def_lineno));
         for msg in messages {
             self.doc.append_child(dd, msg);
         }
@@ -276,6 +285,7 @@ impl<'s> Parser<'s, '_> {
         let Some(term) = self.doc.new_node(NodeKind::Term, span) else {
             return Vec::new();
         };
+        self.doc.set_line(term, self.sm_line(m, lineno));
         self.doc.append_child(item, term);
         let line = self.source_line(m, Some(lineno));
         // docutils splits the text with its escapes, so an escaped colon

@@ -102,6 +102,7 @@ impl<'s> Parser<'s, '_> {
             if let Some(node) = self.doc.new_node(NodeKind::Attribution, span) {
                 let line = self.source_line(m, Some(offset + 1));
                 let messages = self.inline_text(m, node, text, span, line);
+                self.doc.set_line(node, self.sm_line(m, offset + 1));
                 self.doc.append_child(st.quote, node);
                 st.elements.extend(messages);
             }

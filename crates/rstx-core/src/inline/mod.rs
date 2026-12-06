@@ -618,6 +618,10 @@ impl Inliner<'_> {
             && self.kind(*subref) == Some(NodeKind::SubstitutionReference)
         {
             let subref = *subref;
+            // docutils' `rawsource`: the markup with its backslashes and the
+            // underscores of a reference.
+            let raw = self.sc.text(start, step.next).replace('\0', "\\");
+            self.doc.set_rawsource(subref, raw);
             let text = self.doc.astext(subref);
             // `note_substitution_ref`
             self.doc.set_attr(

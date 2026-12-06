@@ -355,6 +355,9 @@ struct Machine<'s> {
     /// parent's input (docutils: the input `StringList` has a parent; table
     /// cells and substitution definitions are disconnected).
     connected: bool,
+    /// Set when the machine moved without updating the document's current
+    /// line (see `Parser::sync_line`).
+    moved: bool,
 }
 
 impl Machine<'_> {
@@ -376,6 +379,7 @@ impl Machine<'_> {
             initial_lineno: None,
             enum_state: None,
             connected: true,
+            moved: false,
         }
     }
 
@@ -401,14 +405,18 @@ impl Machine<'_> {
         Outcome::Eof
     }
 
+    /// Backs up `n` lines. The parser's `previous_line` also updates the
+    /// document's current line; the driver does that for moves made here.
     fn previous_line(&mut self, n: isize) {
         self.line_offset -= n;
+        self.moved = true;
     }
 
     /// Jumps to absolute line offset `abs` (ignoring jumps past the end, like
     /// docutils' `RSTState.goto_line`).
     fn goto_line(&mut self, abs: isize) {
         self.line_offset = abs - self.input_offset;
+        self.moved = true;
     }
 
     fn abs_line_offset(&self) -> isize {
@@ -505,6 +513,12 @@ impl<'s> Parser<'s, '_> {
                     self.stack.push(*child);
                 }
                 Flow::Done => {
+                    if self.stack.is_empty() && self.root == NodeId::ROOT {
+                        // The reporter's line after parsing (the root
+                        // machine's last position).
+                        let line = info_line(self.lines(m.input), m.abs_line_offset());
+                        self.doc.set_end_line(line);
+                    }
                     finished = Some(ChildResult {
                         abs_line_offset: m.abs_line_offset(),
                         blank_finish: m.blank_finish,
@@ -539,6 +553,8 @@ impl<'s> Parser<'s, '_> {
     /// Applies an outcome to `m`; runs the end-of-file handler if it ends.
     fn apply(&mut self, m: &mut Machine<'s>, mut outcome: Outcome<'s>) -> Flow<'s> {
         loop {
+            // Moves made where the parser was not at hand.
+            self.sync_line(m);
             match outcome {
                 Outcome::Push(child, resume) => {
                     if self.stack.len() + 1 >= self.max_depth {
@@ -567,13 +583,13 @@ impl<'s> Parser<'s, '_> {
                 }
                 Outcome::TransitionCorrection(t) => {
                     m.ending = false;
-                    m.previous_line(1);
+                    self.previous_line(m, 1);
                     m.only = Some(t);
                     return Flow::Continue;
                 }
                 Outcome::StateCorrection(state, t) => {
                     m.ending = false;
-                    m.previous_line(1);
+                    self.previous_line(m, 1);
                     m.state = state;
                     m.only = t;
                     return Flow::Continue;
@@ -667,7 +683,7 @@ impl<'s> Parser<'s, '_> {
             State::Text => self.text_eof(m),
             State::Definition => {
                 // Not a definition: back up so the parent can reassess.
-                m.previous_line(2);
+                self.previous_line(m, 2);
                 Outcome::Next(m.state)
             }
             State::QuotedLiteralBlock => self.quoted_literal_eof(m),
@@ -694,7 +710,7 @@ impl<'s> Parser<'s, '_> {
         match resume {
             Resume::BlockQuote(state) => self.block_quote_resume(m, state),
             Resume::QuotedLiteral { next } => {
-                m.goto_line(child.abs_line_offset);
+                self.goto_line(m, child.abs_line_offset);
                 Outcome::Next(next)
             }
             Resume::ListFirst {
@@ -716,7 +732,7 @@ impl<'s> Parser<'s, '_> {
                 Some(enum_state),
             ),
             Resume::ListRest { name } => {
-                m.goto_line(child.abs_line_offset);
+                self.goto_line(m, child.abs_line_offset);
                 if !child.blank_finish {
                     self.unindent_warning(m, name);
                 }
@@ -727,7 +743,7 @@ impl<'s> Parser<'s, '_> {
                 Outcome::Next(next)
             }
             Resume::LineBlockRest { block, lineno } => {
-                m.goto_line(child.abs_line_offset);
+                self.goto_line(m, child.abs_line_offset);
                 self.finish_line_block(m, block, lineno, child.blank_finish)
             }
             Resume::Explicit { blank_finish, ctx } => Self::construct_done(m, blank_finish, ctx),
@@ -754,9 +770,33 @@ impl<'s> Parser<'s, '_> {
     }
 
     /// Moves `n` lines forward; `false` at the end of the input.
-    fn next_line(&self, m: &mut Machine<'s>, n: isize) -> bool {
+    fn next_line(&mut self, m: &mut Machine<'s>, n: isize) -> bool {
         m.line_offset += n;
+        m.moved = true;
+        self.sync_line(m);
         self.line(m).is_some()
+    }
+
+    /// Backs `m` up `n` lines.
+    fn previous_line(&mut self, m: &mut Machine<'s>, n: isize) {
+        m.previous_line(n);
+        self.sync_line(m);
+    }
+
+    /// Moves `m` to absolute line offset `abs`.
+    fn goto_line(&mut self, m: &mut Machine<'s>, abs: isize) {
+        m.goto_line(abs);
+        self.sync_line(m);
+    }
+
+    /// docutils' observers of state machine moves (`document.note_source`):
+    /// after `m` moved, the document's current line is `m`'s.
+    fn sync_line(&mut self, m: &mut Machine<'s>) {
+        if m.moved {
+            m.moved = false;
+            let line = self.current_line(m);
+            self.doc.set_current_line(line);
+        }
     }
 
     /// Adds `lines` as a new buffer and returns a view of all of it.
@@ -897,6 +937,12 @@ impl<'s> Parser<'s, '_> {
             .machine_line(m)
             .and_then(|line| self.doc.locate_line(line).0);
         source.unwrap_or(&self.opts.source_name).to_owned()
+    }
+
+    /// `get_source_and_line(lineno)` of machine `m` itself (not the root
+    /// machine): the line of absolute line number `lineno` in `m`'s input.
+    fn sm_line(&self, m: &Machine<'s>, lineno: isize) -> Option<usize> {
+        info_line(self.lines(m.input), lineno - m.input_offset - 1)
     }
 
     /// `get_source_and_line()` of machine `m` for its current line.
