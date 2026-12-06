@@ -16,8 +16,8 @@
 //! ```
 //!
 //! [`convert`] also returns the problems found, and [`parse`] gives the
-//! document tree, which the modules [`html`] and [`pseudoxml`] render with
-//! all their options:
+//! document tree, which the modules [`html`], [`json`] and [`pseudoxml`]
+//! render with all their options:
 //!
 //! ```
 //! let doc = rstx::parse("Hello, world!\n", &rstx::ParseOptions::default())?;
@@ -38,7 +38,7 @@ pub use rstx_core::{
     parse_with,
 };
 
-pub use rstx_render::{html, pseudoxml};
+pub use rstx_render::{html, json, pseudoxml};
 
 #[doc(hidden)]
 pub use rstx_core::__testing;
@@ -52,6 +52,8 @@ pub enum Format {
     Html,
     /// A whole HTML page with docutils' stylesheets ([`html::to_string`]).
     HtmlPage,
+    /// The document tree as JSON ([`json`]).
+    Json,
     /// docutils' pseudo-XML ([`pseudoxml`]).
     PseudoXml,
 }
@@ -86,6 +88,7 @@ pub fn convert(src: &str, format: Format, opts: &ParseOptions) -> Result<Convert
     let output = match format {
         Format::Html => html::parts(&doc, &html_opts).html_body,
         Format::HtmlPage => html::to_string(&doc, &html_opts),
+        Format::Json => json::to_string(&doc),
         Format::PseudoXml => pseudoxml::to_string(&doc),
     };
     Ok(Converted {
@@ -104,6 +107,16 @@ pub fn convert(src: &str, format: Format, opts: &ParseOptions) -> Result<Convert
 /// [`InputError::TooLarge`] if `src` exceeds the default input size limit.
 pub fn to_html(src: &str) -> Result<String, InputError> {
     convert(src, Format::Html, &ParseOptions::default()).map(|c| c.output)
+}
+
+/// Converts `src` to JSON ([`json`]) with the secure defaults: the
+/// document tree and the diagnostics.
+///
+/// # Errors
+///
+/// [`InputError::TooLarge`] if `src` exceeds the default input size limit.
+pub fn to_json(src: &str) -> Result<String, InputError> {
+    convert(src, Format::Json, &ParseOptions::default()).map(|c| c.output)
 }
 
 pub mod fs;

@@ -3,7 +3,7 @@
 
 //! `rstx`: command-line front end.
 //!
-//! Commands: `convert` (HTML or pseudo-XML), `tree` (pseudo-XML dump) and
+//! Commands: `convert` (HTML, JSON or pseudo-XML), `tree` (pseudo-XML dump) and
 //! `check` (diagnostics only).
 
 use std::io::{self, Read, Write};
@@ -24,7 +24,7 @@ Options:
   --root DIR       Let directives such as include read files below DIR
   --to FORMAT      Output format of convert: html (a whole page, with
                    docutils' stylesheets), html-body (the content of the
-                   page's <body>) or pseudoxml
+                   page's <body>), json (the document tree) or pseudoxml
   -h, --help       Show this help
   -V, --version    Show the version
 ";
@@ -34,6 +34,7 @@ Options:
 enum Format {
     Html,
     HtmlBody,
+    Json,
     PseudoXml,
 }
 
@@ -60,6 +61,7 @@ fn main() -> ExitCode {
                         format = match rest.next().map(String::as_str) {
                             Some("html") => Format::Html,
                             Some("html-body") => Format::HtmlBody,
+                            Some("json") => Format::Json,
                             Some("pseudoxml") => Format::PseudoXml,
                             other => {
                                 let other = other.unwrap_or_default();
@@ -140,6 +142,11 @@ fn run(
         let out = match format {
             Format::Html => rstx::html::to_string(&doc, &html),
             Format::HtmlBody => rstx::html::parts(&doc, &html).html_body,
+            Format::Json => {
+                let mut json = rstx::json::to_string(&doc);
+                json.push('\n');
+                json
+            }
             Format::PseudoXml => rstx::pseudoxml::to_string(&doc),
         };
         io::stdout().write_all(out.as_bytes())?;
