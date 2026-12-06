@@ -156,16 +156,26 @@ const INLINE_TAGS: &[&str] = &[
 /// HTML, and `@`.
 pub(super) fn encode(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '"' => out.push_str("&quot;"),
-            '>' => out.push_str("&gt;"),
-            '@' => out.push_str("&#64;"),
-            c => out.push(c),
-        }
+    let mut rest = text;
+    // The characters to replace are ASCII, so the text between them is
+    // copied in one piece.
+    while let Some(i) = rest
+        .bytes()
+        .position(|b| matches!(b, b'&' | b'<' | b'"' | b'>' | b'@'))
+    {
+        let (before, after) = rest.split_at(i);
+        out.push_str(before);
+        let mut chars = after.chars();
+        out.push_str(match chars.next() {
+            Some('&') => "&amp;",
+            Some('<') => "&lt;",
+            Some('"') => "&quot;",
+            Some('>') => "&gt;",
+            _ => "&#64;",
+        });
+        rest = chars.as_str();
     }
+    out.push_str(rest);
     out
 }
 
@@ -575,17 +585,12 @@ impl<'a> Translator<'a> {
 
     /// docutils' `attval`.
     fn attval(&self, text: &str) -> String {
-        let cleaned: String = text
-            .chars()
-            .map(|c| {
-                if matches!(c, '\n' | '\r' | '\t' | '\u{b}' | '\u{c}') {
-                    ' '
-                } else {
-                    c
-                }
-            })
-            .collect();
-        let encoded = encode(&cleaned);
+        let whitespace = ['\n', '\r', '\t', '\u{b}', '\u{c}'];
+        let encoded = if text.bytes().any(|b| whitespace.contains(&char::from(b))) {
+            encode(&text.replace(whitespace, " "))
+        } else {
+            encode(text)
+        };
         if self.in_mailto && self.opts.cloak_email_addresses {
             encoded
                 .replace("%40", "&#37;&#52;&#48;")
