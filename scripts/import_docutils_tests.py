@@ -90,6 +90,8 @@ TRANSFORMS_CORPUS = "tests/corpus/docutils-transforms"
 TM = "TestMessages"
 FM890 = "FilterMessages@890"
 SQ = {"smart_quotes": True, "syntax_highlight": "none", "trim_footnote_ref_space": True}
+# test_peps is left out: it tests the PEP reader's transforms, which are not
+# part of docutils' standard reader and parser.
 TRANSFORM_TESTS = {
     "test_class": {"totest": ({}, [TM])},
     "test_contents": {"totest": ({}, [TM])},
@@ -108,7 +110,6 @@ TRANSFORM_TESTS = {
         "PropagateTargets", "AnonymousHyperlinks", "IndirectHyperlinks", "ExternalTargets",
         "InternalTargets", "DanglingReferences", "SectionIDs", TM]))},
     "test_messages": {"totest": ({}, [TM])},
-    "test_peps": {"totest": ({}, [TM])},
     "test_sectnum": {"totest": ({}, [TM])},
     "test_smartquotes": {
         "totest": (SQ, [TM]),
