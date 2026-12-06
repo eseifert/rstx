@@ -4,7 +4,7 @@
 [package]
 name = "rstx"
 description = "Fast, safe reStructuredText parser and converter (docutils-compatible)"
-readme = "../../README.md"
+readme.workspace = true
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,16 +15,12 @@ keywords.workspace = true
 categories.workspace = true
 
 [features]
-default = ["sphinx"]
-# The single-document Sphinx subset (directives and roles).
-sphinx = ["dep:rstx-sphinx"]
 # `Serialize` for documents and diagnostics, in the JSON writer's format.
 serde = ["rstx-core/serde"]
 
 [dependencies]
 rstx-core.workspace = true
 rstx-render.workspace = true
-rstx-sphinx = { workspace = true, optional = true }
 
 [dev-dependencies]
 criterion.workspace = true

@@ -47,7 +47,3 @@ mod convert;
 pub mod fs;
 
 pub use convert::{Converted, Format, Parser, convert, to_html, to_json, to_markdown, to_text};
-
-// Linked but not exposed: the Sphinx subset is not wired into parsing yet.
-#[cfg(feature = "sphinx")]
-use rstx_sphinx as _;

@@ -13,6 +13,9 @@ authors.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
+# Not released until the subset exists.
+publish = false
+
 [dependencies]
 rstx-core.workspace = true
 

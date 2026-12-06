@@ -13,6 +13,7 @@ edition = "2024"
 rust-version = "1.94"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/eseifert/rstx"
+readme = "README.md"
 authors = ["Erich Seifert <dev@erichseifert.de>"]
 keywords = ["restructuredtext", "rst", "docutils", "parser", "markup"]
 categories = ["parser-implementations", "text-processing"]
@@ -20,7 +21,6 @@ categories = ["parser-implementations", "text-processing"]
 [workspace.dependencies]
 rstx-core = { path = "crates/rstx-core", version = "0.0.0" }
 rstx-render = { path = "crates/rstx-render", version = "0.0.0" }
-rstx-sphinx = { path = "crates/rstx-sphinx", version = "0.0.0" }
 rstx = { path = "crates/rstx", version = "0.0.0" }
 serde = "1.0"
 serde_json = "1.0"

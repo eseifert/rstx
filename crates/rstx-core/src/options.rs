@@ -15,7 +15,8 @@ pub enum Dialect {
     /// Plain docutils reStructuredText.
     #[default]
     Docutils,
-    /// docutils plus the single-document Sphinx subset (requires `rstx-sphinx`).
+    /// docutils plus the single-document Sphinx subset. Not implemented yet:
+    /// parses like [`Dialect::Docutils`].
     SphinxSubset,
 }
 

@@ -213,7 +213,7 @@ jobs:
           python-version: "3.13"
       - name: Package the crates
         run: |
-          cargo package --workspace
+          cargo package --workspace --exclude rstx-sphinx
           mkdir -p dist && cp target/package/*.crate dist/
       - name: Build the sdist
         run: |
@@ -306,7 +306,7 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.crates-io.outputs.token }}
         run: |
-          for crate in rstx-core rstx-render rstx-sphinx rstx rstx-capi rstx-cli rstx-lsp; do
+          for crate in rstx-core rstx-render rstx rstx-capi rstx-cli rstx-lsp; do
             cargo publish -p "$crate"
           done
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

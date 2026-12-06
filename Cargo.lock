@@ -342,7 +342,6 @@ dependencies = [
  "criterion",
  "rstx-core",
  "rstx-render",
- "rstx-sphinx",
  "serde_json",
 ]
 
