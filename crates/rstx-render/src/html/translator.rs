@@ -366,7 +366,20 @@ impl<'a> Translator<'a> {
     /// assembles the parts (`depart_document`).
     pub(super) fn run(mut self) -> Parts {
         let root = self.doc.root();
-        let mut stack = vec![(root, false)];
+        self.walk(root);
+        self.assemble(root)
+    }
+
+    /// The HTML of node `id` and its descendants alone, as docutils'
+    /// translator writes them into the body.
+    pub(super) fn run_node(mut self, id: NodeId) -> String {
+        self.walk(id);
+        self.body.concat()
+    }
+
+    /// docutils' `walkabout` from `start`, with an explicit stack.
+    fn walk(&mut self, start: NodeId) {
+        let mut stack = vec![(start, false)];
         while let Some((id, leaving)) = stack.pop() {
             if leaving {
                 self.depart(id);
@@ -382,6 +395,10 @@ impl<'a> Translator<'a> {
                 Flow::SkipNode => {}
             }
         }
+    }
+
+    /// `depart_document` and the template: the parts of the document.
+    fn assemble(mut self, root: NodeId) -> Parts {
         let main = self.starttag(Some(root), "main", "\n", false, Tag::default());
         self.body_prefix.push(main);
         self.body_suffix.insert(0, "</main>\n".to_owned());

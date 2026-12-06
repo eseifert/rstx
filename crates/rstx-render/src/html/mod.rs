@@ -227,6 +227,12 @@ pub fn parts(doc: &Document, opts: &HtmlOptions) -> Parts {
     translator::Translator::new(doc, opts).run()
 }
 
+/// Renders node `id` of `doc` and its descendants as HTML5, as they
+/// appear in the body of the document's page.
+pub fn node_to_string(doc: &Document, id: rstx_core::NodeId, opts: &HtmlOptions) -> String {
+    translator::Translator::new(doc, opts).run_node(id)
+}
+
 /// Renders `doc` as a whole HTML5 page ([`Parts::whole`]).
 pub fn to_string(doc: &Document, opts: &HtmlOptions) -> String {
     parts(doc, opts).whole
