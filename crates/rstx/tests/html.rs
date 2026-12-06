@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! HTML output where rstx deliberately differs from docutils: the safe
-//! defaults for untrusted input. The conformance tests check everything
-//! else against docutils.
+//! HTML output with options the conformance tests do not use, compared
+//! with docutils' output, and where rstx deliberately differs from
+//! docutils: the safe defaults for untrusted input.
 
 #![allow(clippy::unwrap_used)]
 
-use rstx::html::{HtmlOptions, parts};
+use rstx::html::{HtmlOptions, MathOutput, parts};
 use rstx::{ParseOptions, parse};
 
 fn body(src: &str, opts: &HtmlOptions) -> String {
@@ -60,4 +60,55 @@ fn video_fallback_links_are_escaped() {
     let html = body(src, &opts);
     assert!(!html.contains("<script>"), "{html}");
     assert!(html.contains("<a href=\"clip.mp4\">&lt;script&gt;x&lt;/script&gt;</a>"));
+}
+
+/// Math as LaTeX and for `MathJax`; the expected output is docutils'.
+#[test]
+fn math_output() {
+    let src = r"Inline :math:`α ≤ x_1` math.
+
+.. math::
+
+   a &= b \\
+   c &= d
+
+.. math:: \begin{cases} x \\ y \end{cases} < ∞
+";
+    let doc = parse(src, &ParseOptions::default()).unwrap();
+    let latex = "\
+<main>
+<p>Inline <tt class=\"math\">\\alpha  \\leq  x_1</tt> math.</p>
+<pre class=\"math\">
+a &amp;= b \\\\
+c &amp;= d
+</pre>
+<pre class=\"math\">
+\\begin{cases} x \\\\ y \\end{cases} &lt; \\infty 
+</pre>
+</main>
+";
+    assert_eq!(parts(&doc, &HtmlOptions::default()).html_body, latex);
+    let mut opts = HtmlOptions::default();
+    opts.math_output = MathOutput::MathJax {
+        url: "https://cdn.example.org/MathJax.js".into(),
+    };
+    let mathjax = "\
+<main>
+<p>Inline <span class=\"math\">\\(\\alpha  \\leq  x_1\\)</span> math.</p>
+<div class=\"math\">
+\\begin{align*}
+a &amp;= b \\\\
+c &amp;= d
+\\end{align*}
+</div>
+<div class=\"math\">
+\\begin{equation*}
+\\begin{cases} x \\\\ y \\end{cases} &lt; \\infty 
+\\end{equation*}
+</div>
+</main>
+";
+    let html = parts(&doc, &opts);
+    assert_eq!(html.html_body, mathjax);
+    assert!(html.head.ends_with("</title>\n<script type=\"text/javascript\" src=\"https://cdn.example.org/MathJax.js?config=TeX-AMS_CHTML\"></script>\n"));
 }

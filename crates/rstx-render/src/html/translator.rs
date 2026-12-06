@@ -299,6 +299,8 @@ pub(super) struct Translator<'a> {
     subtitle: Vec<String>,
     meta: Vec<String>,
     head: Vec<String>,
+    /// The script element of `MathJax`, once math needs it.
+    math_header: Option<String>,
     context: Vec<Ctx>,
     section_level: usize,
     compact_simple: bool,
@@ -345,6 +347,7 @@ impl<'a> Translator<'a> {
                     .to_owned(),
             ],
             head: Vec::new(),
+            math_header: None,
             context: Vec::new(),
             section_level: 0,
             compact_simple: false,
@@ -399,6 +402,7 @@ impl<'a> Translator<'a> {
                 "<link rel=\"schema.dcterms\" href=\"http://purl.org/dc/terms/\"/>".to_owned(),
             );
         }
+        head.extend(self.math_header.take());
         let stylesheet: Vec<String> = self
             .opts
             .stylesheets
@@ -1222,15 +1226,7 @@ impl<'a> Translator<'a> {
                 }
             }
             K::Math | K::MathBlock => {
-                let block = kind == K::MathBlock;
-                let code = encode(&self.astext(id));
-                let MathOutput::Latex = self.opts.math_output;
-                let (tagname, suffix) = if block { ("pre", "\n") } else { ("tt", "") };
-                let tag = self.start(id, tagname, suffix, Tag::classes(&["math"]));
-                self.push(tag);
-                self.push(code);
-                self.push(suffix);
-                self.push(format!("</{tagname}>{suffix}"));
+                self.visit_math(id, kind == K::MathBlock);
                 return Flow::SkipChildren;
             }
             K::Meta => {
@@ -1670,6 +1666,38 @@ impl<'a> Translator<'a> {
         Flow::SkipNode
     }
 
+    /// docutils' `visit_math` for the LaTeX and `MathJax` outputs.
+    fn visit_math(&mut self, id: NodeId, block: bool) {
+        let code = translate_uni2tex(&self.astext(id));
+        let (code, tags) = match &self.opts.math_output {
+            MathOutput::Latex => (encode(&code), ("tt", "pre")),
+            MathOutput::MathJax { url } => {
+                if self.math_header.is_none() {
+                    let mut url = url.clone();
+                    if !url.contains('?') {
+                        url.push_str("?config=TeX-AMS_CHTML");
+                    }
+                    let url = self.attval(&url);
+                    self.math_header = Some(format!(
+                        "<script type=\"text/javascript\" src=\"{url}\"></script>\n"
+                    ));
+                }
+                let code = if block {
+                    wrap_math_code(&code)
+                } else {
+                    format!("\\({code}\\)")
+                };
+                (encode(&code), ("span", "div"))
+            }
+        };
+        let (tagname, suffix) = if block { (tags.1, "\n") } else { (tags.0, "") };
+        let tag = self.start(id, tagname, suffix, Tag::classes(&["math"]));
+        self.push(tag);
+        self.push(code);
+        self.push(suffix);
+        self.push(format!("</{tagname}>{suffix}"));
+    }
+
     fn visit_system_message(&mut self, id: NodeId) {
         let tag = self.start(id, "aside", "\n", Tag::class("system-message"));
         self.push(tag);
@@ -2093,6 +2121,36 @@ impl<'a> Translator<'a> {
     }
 }
 
+/// `code.translate(uni2tex_table)`: Unicode symbols become LaTeX.
+fn translate_uni2tex(code: &str) -> String {
+    let table = super::uni2tex::UNI2TEX;
+    let mut out = String::with_capacity(code.len());
+    for c in code.chars() {
+        match table.binary_search_by_key(&c, |&(k, _)| k) {
+            Ok(i) => out.push_str(table.get(i).map_or("", |&(_, tex)| tex)),
+            Err(_) => out.push(c),
+        }
+    }
+    out
+}
+
+/// docutils' `wrap_math_code(code, as_block=True)`: displayed math in an
+/// `align*` environment if it has line breaks outside environments, else
+/// in `equation*`.
+fn wrap_math_code(code: &str) -> String {
+    // `toplevel_code`: the code without environments.
+    let toplevel: Vec<&str> = code
+        .split("\\begin{")
+        .map(|chunk| chunk.rsplit("\\end{").next().unwrap_or_default())
+        .collect();
+    let env = if toplevel.join("\\begin{").contains("\\\\") {
+        "align*"
+    } else {
+        "equation*"
+    };
+    format!("\\begin{{{env}}}\n{code}\n\\end{{{env}}}")
+}
+
 /// Python's `round()` of a float to an integer (half to even).
 fn py_round(value: f64) -> i64 {
     let rounded = value.round();
@@ -2151,6 +2209,21 @@ mod tests {
         assert!(is_safe_url("data:image/png;base64,AAAA", true));
         assert!(!is_safe_url("data:image/png;base64,AAAA", false));
         assert!(!is_safe_url("data:image/svg+xml,<svg/>", true));
+    }
+
+    #[test]
+    fn math() {
+        assert_eq!(translate_uni2tex("α ≤ x"), "\\alpha  \\leq  x");
+        assert_eq!(
+            wrap_math_code("x"),
+            "\\begin{equation*}\nx\n\\end{equation*}"
+        );
+        assert_eq!(
+            wrap_math_code("a \\\\ b"),
+            "\\begin{align*}\na \\\\ b\n\\end{align*}"
+        );
+        let nested = "\\begin{cases} a \\\\ b \\end{cases}";
+        assert!(wrap_math_code(nested).starts_with("\\begin{equation*}"));
     }
 
     #[test]

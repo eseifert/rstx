@@ -22,6 +22,7 @@
 //! ```
 
 mod translator;
+mod uni2tex;
 
 use rstx_core::Document;
 
@@ -59,13 +60,20 @@ pub enum Attribution {
     None,
 }
 
-/// How mathematics is written (docutils' `math_output`).
+/// How mathematics is written (docutils' `math_output`). Either way,
+/// Unicode symbols become LaTeX commands first, as docutils does.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum MathOutput {
     /// The LaTeX source, in `<tt class="math">` or `<pre class="math">`.
     #[default]
     Latex,
+    /// LaTeX for the `MathJax` script at `url`, which a whole page loads
+    /// (with `?config=TeX-AMS_CHTML` if the URL has no query).
+    MathJax {
+        /// The URL of `MathJax.js`.
+        url: String,
+    },
 }
 
 /// docutils' `minimal.css`: the rules that make the structure of a document
