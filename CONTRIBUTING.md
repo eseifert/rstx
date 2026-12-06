@@ -63,4 +63,6 @@ cargo install cargo-fuzz
 cd fuzz && cargo +nightly fuzz run parse
 ```
 
+The targets are `parse`, which parses with the default options and renders every format, and `options`, which takes options from the start of the input (`raw`, file insertion, small resource limits, languages, writer settings) and lets `include`, `raw` and `csv-table` read files cut from the input; its documentation describes the input format.
+
 Please report crashes that might have security impact privately (see [SECURITY.md](SECURITY.md)). Other crashes can be ordinary issues; attach the input from `fuzz/artifacts/`.
