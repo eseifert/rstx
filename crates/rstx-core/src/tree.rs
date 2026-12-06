@@ -288,6 +288,9 @@ pub struct Node {
     first_child: Option<NodeId>,
     last_child: Option<NodeId>,
     next_sibling: Option<NodeId>,
+    /// The previous sibling, so that a node is removed or replaced without
+    /// looking for it among its siblings.
+    prev_sibling: Option<NodeId>,
     span: Span,
     /// docutils' internal `line` attribute (1-based), where it matters.
     line: Option<usize>,
@@ -419,6 +422,7 @@ impl Document {
             first_child: None,
             last_child: None,
             next_sibling: None,
+            prev_sibling: None,
             span: Span::new(0, source.len()),
             line: None,
             text: None,
@@ -757,7 +761,19 @@ impl Document {
             return;
         };
         let next = self.get(id).and_then(Node::next_sibling);
-        let prev = self.children(parent).take_while(|&c| c != id).last();
+        let prev = self.get(id).and_then(|n| n.prev_sibling);
+        self.link(parent, prev, next);
+        if let Some(n) = self.nodes.get_mut(id.index()) {
+            n.parent = None;
+            n.next_sibling = None;
+            n.prev_sibling = None;
+        }
+        self.former_parents.insert(id, parent);
+    }
+
+    /// Makes `next` follow `prev` among the children of `parent` (`None`
+    /// standing for the start and the end of the children).
+    fn link(&mut self, parent: NodeId, prev: Option<NodeId>, next: Option<NodeId>) {
         match prev.and_then(|p| self.nodes.get_mut(p.index())) {
             Some(prev) => prev.next_sibling = next,
             None => {
@@ -766,16 +782,14 @@ impl Document {
                 }
             }
         }
-        if let Some(p) = self.nodes.get_mut(parent.index())
-            && p.last_child == Some(id)
-        {
-            p.last_child = prev;
+        match next.and_then(|n| self.nodes.get_mut(n.index())) {
+            Some(next) => next.prev_sibling = prev,
+            None => {
+                if let Some(p) = self.nodes.get_mut(parent.index()) {
+                    p.last_child = prev;
+                }
+            }
         }
-        if let Some(n) = self.nodes.get_mut(id.index()) {
-            n.parent = None;
-            n.next_sibling = None;
-        }
-        self.former_parents.insert(id, parent);
     }
 
     /// docutils' `replace_self`: puts the detached `new` nodes where `old`
@@ -797,9 +811,9 @@ impl Document {
         let Some(parent) = self.get(old).and_then(Node::parent) else {
             return;
         };
-        // Link the new nodes in one pass: `old` takes the place of the last
-        // one in the chain, then is removed.
-        let prev = self.children(parent).take_while(|&c| c != old).last();
+        // Link the new nodes in one pass: they take the place of `old`,
+        // which is removed.
+        let prev = self.get(old).and_then(|n| n.prev_sibling);
         let next = self.get(old).and_then(Node::next_sibling);
         let new: Vec<NodeId> = new
             .iter()
@@ -808,36 +822,18 @@ impl Document {
             .collect();
         let mut link = prev;
         for &node in &new {
-            match link.and_then(|l| self.nodes.get_mut(l.index())) {
-                Some(l) => l.next_sibling = Some(node),
-                None => {
-                    if let Some(p) = self.nodes.get_mut(parent.index()) {
-                        p.first_child = Some(node);
-                    }
-                }
-            }
+            self.link(parent, link, Some(node));
             if let Some(n) = self.nodes.get_mut(node.index()) {
                 n.parent = Some(parent);
             }
             self.setup_child(parent, node);
             link = Some(node);
         }
-        match link.and_then(|l| self.nodes.get_mut(l.index())) {
-            Some(l) => l.next_sibling = next,
-            None => {
-                if let Some(p) = self.nodes.get_mut(parent.index()) {
-                    p.first_child = next;
-                }
-            }
-        }
-        if next.is_none()
-            && let Some(p) = self.nodes.get_mut(parent.index())
-        {
-            p.last_child = link;
-        }
+        self.link(parent, link, next);
         if let Some(n) = self.nodes.get_mut(old.index()) {
             n.parent = None;
             n.next_sibling = None;
+            n.prev_sibling = None;
         }
         self.former_parents.insert(old, parent);
     }
@@ -909,6 +905,7 @@ impl Document {
             first_child: None,
             last_child: None,
             next_sibling: None,
+            prev_sibling: None,
             span,
             line: None,
             text: None,
@@ -936,18 +933,11 @@ impl Document {
         if child == NodeId::ROOT || self.get(child).is_none_or(|c| c.parent.is_some()) {
             return;
         }
-        let prev = self.children(parent).take_while(|&c| c != next).last();
-        match prev.and_then(|p| self.nodes.get_mut(p.index())) {
-            Some(prev) => prev.next_sibling = Some(child),
-            None => {
-                if let Some(p) = self.nodes.get_mut(parent.index()) {
-                    p.first_child = Some(child);
-                }
-            }
-        }
+        let prev = self.get(next).and_then(|n| n.prev_sibling);
+        self.link(parent, prev, Some(child));
+        self.link(parent, Some(child), Some(next));
         if let Some(c) = self.nodes.get_mut(child.index()) {
             c.parent = Some(parent);
-            c.next_sibling = Some(next);
         }
         self.setup_child(parent, child);
     }
@@ -965,15 +955,8 @@ impl Document {
             return;
         }
         let prev_last = self.nodes.get(parent.index()).and_then(|p| p.last_child);
-        if let Some(prev) = prev_last.and_then(|p| self.nodes.get_mut(p.index())) {
-            prev.next_sibling = Some(child);
-        }
-        if let Some(p) = self.nodes.get_mut(parent.index()) {
-            if p.first_child.is_none() {
-                p.first_child = Some(child);
-            }
-            p.last_child = Some(child);
-        }
+        self.link(parent, prev_last, Some(child));
+        self.link(parent, Some(child), None);
         if let Some(c) = self.nodes.get_mut(child.index()) {
             c.parent = Some(parent);
         }
@@ -1015,6 +998,7 @@ impl Document {
             if let Some(n) = self.nodes.get_mut(c.index()) {
                 n.parent = None;
                 n.next_sibling = None;
+                n.prev_sibling = None;
             }
             self.former_parents.insert(*c, id);
         }
@@ -1282,6 +1266,81 @@ impl Iterator for Children<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Checks that the links of the attached nodes agree with each other.
+    fn assert_links(doc: &Document) {
+        let mut stack = vec![NodeId::ROOT];
+        while let Some(parent) = stack.pop() {
+            let children: Vec<NodeId> = doc.children(parent).collect();
+            let node = doc.get(parent).unwrap();
+            assert_eq!(node.first_child, children.first().copied());
+            assert_eq!(node.last_child, children.last().copied());
+            for (i, &child) in children.iter().enumerate() {
+                let c = doc.get(child).unwrap();
+                assert_eq!(c.parent, Some(parent));
+                let prev = i.checked_sub(1).and_then(|i| children.get(i)).copied();
+                assert_eq!(c.prev_sibling, prev, "previous sibling of {child:?}");
+            }
+            stack.extend(children);
+        }
+    }
+
+    #[test]
+    fn sibling_links_stay_consistent() {
+        let mut doc = Document::new("abc".into(), "<string>", 100);
+        let span = Span::new(0, 1);
+        let ids: Vec<NodeId> = (0..5)
+            .map(|_| doc.append(NodeId::ROOT, NodeKind::Paragraph, span).unwrap())
+            .collect();
+        assert_links(&doc);
+        doc.detach(ids[0]);
+        doc.detach(ids[4]);
+        doc.detach(ids[2]);
+        assert_links(&doc);
+        let new = doc.new_node(NodeKind::Comment, span).unwrap();
+        doc.insert_before(NodeId::ROOT, ids[1], new);
+        assert_links(&doc);
+        let a = doc.new_node(NodeKind::Comment, span).unwrap();
+        let b = doc.new_node(NodeKind::Comment, span).unwrap();
+        doc.replace_self(ids[3], &[a, b]);
+        assert_links(&doc);
+        doc.replace_self(new, &[]);
+        assert_links(&doc);
+        assert_eq!(
+            doc.children(NodeId::ROOT).collect::<Vec<_>>(),
+            [ids[1], a, b]
+        );
+        let taken = doc.take_children(NodeId::ROOT);
+        assert_eq!(taken, [ids[1], a, b]);
+        for id in taken {
+            doc.append_child(ids[0], id);
+        }
+        doc.append_child(NodeId::ROOT, ids[0]);
+        assert_links(&doc);
+    }
+
+    #[test]
+    fn transforms_keep_sibling_links() {
+        let src = "\
+|s| and |t| and *x* ref_ and [1]_ and `unknown`_
+
+.. |s| replace:: *sub* |t|
+.. |t| replace:: tee
+.. _ref: https://example.org
+.. [1] note
+.. comment
+
+.. note:: A note.
+
+:info: |s|
+";
+        let opts = crate::ParseOptions {
+            strip_comments: true,
+            ..Default::default()
+        };
+        let doc = crate::parse(src, &opts).unwrap();
+        assert_links(&doc);
+    }
 
     #[test]
     fn kind_names_are_unique() {
