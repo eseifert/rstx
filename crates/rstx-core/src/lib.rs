@@ -105,6 +105,7 @@ pub fn parse_with(src: &str, opts: &ParseOptions, host: &Host<'_>) -> Result<Doc
     check_size(src.len(), opts)?;
     let mut doc = Document::new(src.to_owned(), &opts.source_name, opts.limits.max_nodes);
     doc.set_legacy_ids(opts.legacy_ids);
+    doc.set_language_code(&opts.language_code);
     // `lines` borrows from `src`, the caller's copy; the document owns its own.
     let start = if opts.strip_bom && src.starts_with('\u{feff}') {
         '\u{feff}'.len_utf8()

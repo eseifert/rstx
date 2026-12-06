@@ -394,6 +394,8 @@ pub struct Document {
     /// The language module of the document's language, once looked up
     /// (docutils' `languages.get_language`, which caches it).
     language: Option<&'static Language>,
+    /// The `language_code` the document was parsed with.
+    language_code: String,
 }
 
 impl Document {
@@ -442,6 +444,7 @@ impl Document {
             legacy_ids: true,
             escaped_texts: std::collections::HashMap::new(),
             language: None,
+            language_code: String::from("en"),
         }
     }
 
@@ -612,6 +615,36 @@ impl Document {
     /// Keeps the text with escapes of text node `id`.
     pub(crate) fn set_escaped_text(&mut self, id: NodeId, escaped: String) {
         self.escaped_texts.insert(id, escaped);
+    }
+
+    /// The language the document was parsed with
+    /// ([`ParseOptions::language_code`](crate::ParseOptions::language_code)).
+    pub fn language_code(&self) -> &str {
+        &self.language_code
+    }
+
+    /// docutils' label for `key` in the document's language, as writers
+    /// generate it: the title of an admonition (`note`, ...) or the name of
+    /// a bibliographic field (`author`, ...). Languages docutils does not
+    /// have get the English labels.
+    ///
+    /// ```
+    /// let mut opts = rstx_core::ParseOptions::default();
+    /// opts.language_code = "de".into();
+    /// let doc = rstx_core::parse("text\n", &opts).unwrap();
+    /// assert_eq!(doc.label("note"), Some("Bemerkung"));
+    /// assert_eq!(doc.label("nonexistent"), None);
+    /// ```
+    pub fn label(&self, key: &str) -> Option<&'static str> {
+        let label = crate::languages::get_language(&self.language_code)
+            .0
+            .label(key);
+        (!label.is_empty()).then_some(label)
+    }
+
+    /// Sets the language the document was parsed with.
+    pub(crate) fn set_language_code(&mut self, language_code: &str) {
+        language_code.clone_into(&mut self.language_code);
     }
 
     /// docutils' `languages.get_language(language_code, reporter)`: the
