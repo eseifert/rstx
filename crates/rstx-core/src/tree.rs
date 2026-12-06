@@ -484,14 +484,26 @@ impl Document {
     /// The descendants of `id` in document order (depth first, `id`
     /// itself excluded).
     pub(crate) fn descendants(&self, id: NodeId) -> Vec<NodeId> {
-        let mut out = Vec::new();
-        let mut stack: Vec<NodeId> = self.children(id).collect();
-        stack.reverse();
-        while let Some(node) = stack.pop() {
+        let mut out = if id == self.root() {
+            Vec::with_capacity(self.nodes.len())
+        } else {
+            Vec::new()
+        };
+        // Pre-order through the links: down to the first child, else to
+        // the next sibling of the node or of its closest ancestor below
+        // `id` that has one.
+        let mut cur = self.get(id).and_then(Node::first_child);
+        while let Some(node) = cur {
             out.push(node);
-            let start = stack.len();
-            stack.extend(self.children(node));
-            stack.get_mut(start..).unwrap_or_default().reverse();
+            cur = self.get(node).and_then(Node::first_child);
+            let mut up = node;
+            while cur.is_none() && up != id {
+                cur = self.get(up).and_then(Node::next_sibling);
+                match self.get(up).and_then(Node::parent) {
+                    Some(parent) if cur.is_none() => up = parent,
+                    _ => break,
+                }
+            }
         }
         out
     }
