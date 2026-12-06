@@ -1,0 +1,454 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! Rendering documents into buffers, and one-call conversion.
+
+use std::ffi::c_char;
+
+use rstx::html::{HtmlOptions, MathOutput, Stylesheet};
+use rstx::markdown::{Flavor, MarkdownOptions};
+
+use crate::guard::{Error, guard};
+use crate::nodes::{write, write_str};
+use crate::{rstx_document, rstx_status};
+
+/// Output text that the library allocated. Read it with `rstx_buffer_data`,
+/// free it with `rstx_buffer_free`.
+pub struct rstx_buffer {
+    data: String,
+}
+
+/// An output format, for `rstx_render` and `rstx_convert`.
+pub type rstx_format = i32;
+
+/// The body of an HTML page: a `<main>` element with the document (and the
+/// header and footer, if any), as docutils' HTML5 writer writes it.
+pub const RSTX_FORMAT_HTML: rstx_format = 0;
+/// A whole HTML page, by default with docutils' stylesheets.
+pub const RSTX_FORMAT_HTML_PAGE: rstx_format = 1;
+/// The document tree as JSON (the format of `docs/json.md`).
+pub const RSTX_FORMAT_JSON: rstx_format = 2;
+/// GitHub Flavored Markdown.
+pub const RSTX_FORMAT_MARKDOWN: rstx_format = 3;
+/// `CommonMark`.
+pub const RSTX_FORMAT_COMMONMARK: rstx_format = 4;
+/// `MyST` Markdown.
+pub const RSTX_FORMAT_MYST: rstx_format = 5;
+/// Plain text.
+pub const RSTX_FORMAT_TEXT: rstx_format = 6;
+/// docutils' pseudo-XML.
+pub const RSTX_FORMAT_PSEUDOXML: rstx_format = 7;
+
+/// Options of the writers. Create them with `rstx_render_options_new`
+/// (the defaults, safe for untrusted input), free them with
+/// `rstx_render_options_free`.
+pub struct rstx_render_options {
+    html: HtmlOptions,
+}
+
+/// A render option id, for `rstx_render_options_set_int` and
+/// `rstx_render_options_set_str`.
+pub type rstx_render_option = i32;
+
+/// HTML: only harmless URLs, no `<meta http-equiv>` (0 or 1; default 1).
+pub const RSTX_RENDER_SAFE: rstx_render_option = 1;
+/// HTML: the heading level of top-level sections, 1 to 6 (default 2).
+pub const RSTX_RENDER_INITIAL_HEADER_LEVEL: rstx_render_option = 2;
+/// HTML: mark simple bullet and enumerated lists as compact (0 or 1;
+/// default 1).
+pub const RSTX_RENDER_COMPACT_LISTS: rstx_render_option = 3;
+/// HTML: mark simple field and definition lists as compact (0 or 1;
+/// default 1).
+pub const RSTX_RENDER_COMPACT_FIELD_LISTS: rstx_render_option = 4;
+/// HTML: link footnote labels back to the references (0 or 1; default 1).
+pub const RSTX_RENDER_FOOTNOTE_BACKLINKS: rstx_render_option = 5;
+/// HTML: link the title of a table of contents to the top (0 or 1;
+/// default 1).
+pub const RSTX_RENDER_TOC_BACKLINKS: rstx_render_option = 6;
+/// HTML: append a link to itself to each section heading (0 or 1; default
+/// 0).
+pub const RSTX_RENDER_SECTION_SELF_LINK: rstx_render_option = 7;
+/// HTML: obfuscate email addresses (0 or 1; default 0).
+pub const RSTX_RENDER_CLOAK_EMAIL_ADDRESSES: rstx_render_option = 8;
+/// HTML: let browsers load images lazily (0 or 1; default 0).
+pub const RSTX_RENDER_LAZY_IMAGES: rstx_render_option = 9;
+/// HTML pages: start with an XML declaration (0 or 1; default 0).
+pub const RSTX_RENDER_XML_DECLARATION: rstx_render_option = 10;
+/// HTML: write math for the `MathJax` script at this URL (a string
+/// option); an empty string writes math as LaTeX again (the default).
+pub const RSTX_RENDER_MATHJAX_URL: rstx_render_option = 11;
+/// HTML pages: link these stylesheets, a comma-separated list of URLs (a
+/// string option), instead of embedding docutils' stylesheets; an empty
+/// string leaves stylesheets out.
+pub const RSTX_RENDER_STYLESHEET_LINKS: rstx_render_option = 12;
+
+/// Renders `doc` in `format` with `opts`.
+fn render(doc: &rstx::Document, format: rstx_format, opts: &HtmlOptions) -> Result<String, Error> {
+    let markdown = |flavor| {
+        let mut o = MarkdownOptions::default();
+        o.flavor = flavor;
+        rstx::markdown::to_string(doc, &o)
+    };
+    Ok(match format {
+        RSTX_FORMAT_HTML => rstx::html::parts(doc, opts).html_body,
+        RSTX_FORMAT_HTML_PAGE => rstx::html::to_string(doc, opts),
+        RSTX_FORMAT_JSON => rstx::json::to_string(doc),
+        RSTX_FORMAT_MARKDOWN => markdown(Flavor::Gfm),
+        RSTX_FORMAT_COMMONMARK => markdown(Flavor::CommonMark),
+        RSTX_FORMAT_MYST => markdown(Flavor::Myst),
+        RSTX_FORMAT_TEXT => rstx::text::to_string(doc),
+        RSTX_FORMAT_PSEUDOXML => rstx::pseudoxml::to_string(doc),
+        _ => return Err(Error::InvalidArgument(format!("unknown format {format}"))),
+    })
+}
+
+/// Stores a new buffer with `data` in `*out`.
+///
+/// # Safety
+///
+/// `out` must be `NULL` or valid for writing.
+unsafe fn new_buffer(data: String, out: *mut *mut rstx_buffer) -> Result<(), Error> {
+    if out.is_null() {
+        return Err(Error::NullPointer);
+    }
+    let handle = Box::into_raw(Box::new(rstx_buffer { data }));
+    // SAFETY: non-NULL, and the caller guarantees it is writable.
+    unsafe { out.write(handle) };
+    Ok(())
+}
+
+/// Renders `doc` in `format` (`RSTX_FORMAT_*`) with `options` (`NULL` for
+/// the defaults) and stores the new buffer in `*out`.
+///
+/// # Safety
+///
+/// `doc` must be a live document, `options` `NULL` or live render options,
+/// and `out` valid for writing.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rstx_render(
+    doc: *const rstx_document,
+    format: rstx_format,
+    options: *const rstx_render_options,
+    out: *mut *mut rstx_buffer,
+) -> rstx_status {
+    guard(|| {
+        // SAFETY: guaranteed by the caller.
+        let doc = &unsafe { doc.as_ref() }.ok_or(Error::NullPointer)?.doc;
+        let defaults = HtmlOptions::default();
+        // SAFETY: guaranteed by the caller.
+        let opts = unsafe { options.as_ref() }.map_or(&defaults, |o| &o.html);
+        let data = render(doc, format, opts)?;
+        // SAFETY: guaranteed by the caller.
+        unsafe { new_buffer(data, out) }
+    })
+}
+
+/// Parses the `len` bytes of reStructuredText at `src` with the default
+/// options, which are safe for untrusted input, renders the document in
+/// `format` and stores the new buffer in `*out`: a conversion in one call.
+///
+/// # Safety
+///
+/// `src` must point to `len` readable bytes (it may be `NULL` if `len` is
+/// 0) and `out` must be valid for writing.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rstx_convert(
+    src: *const c_char,
+    len: usize,
+    format: rstx_format,
+    out: *mut *mut rstx_buffer,
+) -> rstx_status {
+    guard(|| {
+        if src.is_null() && len > 0 {
+            return Err(Error::NullPointer);
+        }
+        let input: &[u8] = if len == 0 {
+            &[]
+        } else {
+            // SAFETY: the caller guarantees `len` readable bytes at `src`.
+            unsafe { std::slice::from_raw_parts(src.cast::<u8>(), len) }
+        };
+        let doc = rstx::parse_bytes(input, &rstx::ParseOptions::default()).map_err(Error::Input)?;
+        let data = render(&doc, format, &HtmlOptions::default())?;
+        // SAFETY: guaranteed by the caller.
+        unsafe { new_buffer(data, out) }
+    })
+}
+
+/// Stores the text of `buffer` (UTF-8) in `*ptr` and `*len`. It stays valid
+/// until the buffer is freed.
+///
+/// # Safety
+///
+/// `buffer` must be a live buffer and `ptr` and `len` valid for writing.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rstx_buffer_data(
+    buffer: *const rstx_buffer,
+    ptr: *mut *const c_char,
+    len: *mut usize,
+) -> rstx_status {
+    guard(|| {
+        // SAFETY: guaranteed by the caller.
+        let buffer = unsafe { buffer.as_ref() }.ok_or(Error::NullPointer)?;
+        // SAFETY: guaranteed by the caller.
+        unsafe { write_str(&buffer.data, ptr, len) }
+    })
+}
+
+/// Frees a buffer. `NULL` is ignored.
+///
+/// # Safety
+///
+/// `buffer` must be `NULL` or a buffer from the library that was not freed
+/// before.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rstx_buffer_free(buffer: *mut rstx_buffer) {
+    if !buffer.is_null() {
+        // SAFETY: the caller guarantees the handle came from `Box::into_raw`
+        // in `new_buffer` and is freed only once.
+        drop(unsafe { Box::from_raw(buffer) });
+    }
+}
+
+/// Creates render options with the defaults and stores them in `*out`.
+///
+/// # Safety
+///
+/// `out` must be valid for writing a pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rstx_render_options_new(
+    out: *mut *mut rstx_render_options,
+) -> rstx_status {
+    guard(|| {
+        if out.is_null() {
+            return Err(Error::NullPointer);
+        }
+        let handle = Box::into_raw(Box::new(rstx_render_options {
+            html: HtmlOptions::default(),
+        }));
+        // SAFETY: non-NULL, and the caller guarantees it is writable.
+        unsafe { write(out, handle) }
+    })
+}
+
+/// Frees render options. `NULL` is ignored.
+///
+/// # Safety
+///
+/// `options` must be `NULL` or render options from
+/// `rstx_render_options_new` that were not freed before.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rstx_render_options_free(options: *mut rstx_render_options) {
+    if !options.is_null() {
+        // SAFETY: the caller guarantees the handle came from
+        // `Box::into_raw` and is freed only once.
+        drop(unsafe { Box::from_raw(options) });
+    }
+}
+
+/// Sets the integer (or flag) render option `option` to `value`.
+///
+/// # Safety
+///
+/// `options` must be live render options.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rstx_render_options_set_int(
+    options: *mut rstx_render_options,
+    option: rstx_render_option,
+    value: i64,
+) -> rstx_status {
+    guard(|| {
+        // SAFETY: guaranteed by the caller.
+        let html = &mut unsafe { options.as_mut() }.ok_or(Error::NullPointer)?.html;
+        let invalid =
+            || Error::InvalidArgument(format!("value {value} out of range for option {option}"));
+        let flag = || match value {
+            0 => Ok(false),
+            1 => Ok(true),
+            _ => Err(invalid()),
+        };
+        match option {
+            RSTX_RENDER_SAFE => html.safe = flag()?,
+            RSTX_RENDER_INITIAL_HEADER_LEVEL => {
+                html.initial_header_level = u8::try_from(value)
+                    .ok()
+                    .filter(|l| (1..=6).contains(l))
+                    .ok_or_else(invalid)?;
+            }
+            RSTX_RENDER_COMPACT_LISTS => html.compact_lists = flag()?,
+            RSTX_RENDER_COMPACT_FIELD_LISTS => html.compact_field_lists = flag()?,
+            RSTX_RENDER_FOOTNOTE_BACKLINKS => html.footnote_backlinks = flag()?,
+            RSTX_RENDER_TOC_BACKLINKS => html.toc_backlinks = flag()?,
+            RSTX_RENDER_SECTION_SELF_LINK => html.section_self_link = flag()?,
+            RSTX_RENDER_CLOAK_EMAIL_ADDRESSES => html.cloak_email_addresses = flag()?,
+            RSTX_RENDER_LAZY_IMAGES => html.lazy_images = flag()?,
+            RSTX_RENDER_XML_DECLARATION => html.xml_declaration = flag()?,
+            _ => {
+                return Err(Error::InvalidArgument(format!(
+                    "{option} is not an integer option"
+                )));
+            }
+        }
+        Ok(())
+    })
+}
+
+/// Sets the string render option `option` to the `len` bytes of UTF-8 at
+/// `value`.
+///
+/// # Safety
+///
+/// `options` must be live render options and `value` must point to `len`
+/// readable bytes (it may be `NULL` if `len` is 0).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rstx_render_options_set_str(
+    options: *mut rstx_render_options,
+    option: rstx_render_option,
+    value: *const c_char,
+    len: usize,
+) -> rstx_status {
+    guard(|| {
+        // SAFETY: guaranteed by the caller.
+        let html = &mut unsafe { options.as_mut() }.ok_or(Error::NullPointer)?.html;
+        // SAFETY: guaranteed by the caller.
+        let value = unsafe { crate::str_arg(value, len) }?;
+        match option {
+            RSTX_RENDER_MATHJAX_URL => {
+                html.math_output = if value.is_empty() {
+                    MathOutput::Latex
+                } else {
+                    MathOutput::MathJax {
+                        url: value.to_owned(),
+                    }
+                };
+            }
+            RSTX_RENDER_STYLESHEET_LINKS => {
+                html.stylesheets = value
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|u| !u.is_empty())
+                    .map(|u| Stylesheet::Link(u.to_owned()))
+                    .collect();
+            }
+            _ => {
+                return Err(Error::InvalidArgument(format!(
+                    "{option} is not a string option"
+                )));
+            }
+        }
+        Ok(())
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{RSTX_ERROR_INVALID_ARGUMENT, RSTX_OK, rstx_document_free, rstx_parse};
+    use std::ptr;
+
+    /// The text of a buffer, which is then freed.
+    fn take(buffer: *mut rstx_buffer) -> String {
+        let (mut p, mut n) = (ptr::null(), 0);
+        // SAFETY: a live buffer from the library, freed once.
+        unsafe {
+            assert_eq!(rstx_buffer_data(buffer, &raw mut p, &raw mut n), RSTX_OK);
+            let text =
+                String::from_utf8(std::slice::from_raw_parts(p.cast::<u8>(), n).to_vec()).unwrap();
+            rstx_buffer_free(buffer);
+            text
+        }
+    }
+
+    #[test]
+    fn converts() {
+        let src = "Hi *there*\n";
+        let mut buffer = ptr::null_mut();
+        // SAFETY: valid arguments.
+        unsafe {
+            assert_eq!(
+                rstx_convert(
+                    src.as_ptr().cast(),
+                    src.len(),
+                    RSTX_FORMAT_HTML,
+                    &raw mut buffer
+                ),
+                RSTX_OK
+            );
+            assert_eq!(take(buffer), "<main>\n<p>Hi <em>there</em></p>\n</main>\n");
+            assert_eq!(
+                rstx_convert(
+                    src.as_ptr().cast(),
+                    src.len(),
+                    RSTX_FORMAT_MARKDOWN,
+                    &raw mut buffer
+                ),
+                RSTX_OK
+            );
+            assert_eq!(take(buffer), "Hi *there*\n");
+            assert_eq!(
+                rstx_convert(src.as_ptr().cast(), src.len(), 99, &raw mut buffer),
+                RSTX_ERROR_INVALID_ARGUMENT
+            );
+        }
+    }
+
+    #[test]
+    fn renders_with_options() {
+        let src = "Title\n=====\n\nIntro.\n\nSection\n-------\n\n:math:`x`\n";
+        let (mut doc, mut options, mut buffer) =
+            (ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+        // SAFETY: valid arguments; every handle is freed once.
+        unsafe {
+            assert_eq!(
+                rstx_parse(src.as_ptr().cast(), src.len(), ptr::null(), &raw mut doc),
+                RSTX_OK
+            );
+            assert_eq!(rstx_render_options_new(&raw mut options), RSTX_OK);
+            assert_eq!(
+                rstx_render_options_set_int(options, RSTX_RENDER_INITIAL_HEADER_LEVEL, 3),
+                RSTX_OK
+            );
+            assert_eq!(
+                rstx_render_options_set_int(options, RSTX_RENDER_INITIAL_HEADER_LEVEL, 7),
+                RSTX_ERROR_INVALID_ARGUMENT
+            );
+            let url = "https://example.org/MathJax.js";
+            assert_eq!(
+                rstx_render_options_set_str(
+                    options,
+                    RSTX_RENDER_MATHJAX_URL,
+                    url.as_ptr().cast(),
+                    url.len()
+                ),
+                RSTX_OK
+            );
+            let links = "a.css, b.css";
+            assert_eq!(
+                rstx_render_options_set_str(
+                    options,
+                    RSTX_RENDER_STYLESHEET_LINKS,
+                    links.as_ptr().cast(),
+                    links.len()
+                ),
+                RSTX_OK
+            );
+            assert_eq!(
+                rstx_render(doc, RSTX_FORMAT_HTML_PAGE, options, &raw mut buffer),
+                RSTX_OK
+            );
+            let page = take(buffer);
+            assert!(page.contains("<h3>Section</h3>"), "{page}");
+            assert!(
+                page.contains(r#"<span class="math">\(x\)</span>"#),
+                "{page}"
+            );
+            assert!(
+                page.contains(r#"<link rel="stylesheet" href="b.css" type="text/css" />"#),
+                "{page}"
+            );
+            assert!(page.contains("MathJax.js?config=TeX-AMS_CHTML"), "{page}");
+            rstx_render_options_free(options);
+            rstx_document_free(doc);
+        }
+    }
+}

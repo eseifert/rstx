@@ -32,6 +32,7 @@ mod guard;
 mod kinds;
 mod nodes;
 mod options;
+mod render;
 
 pub use attrs::*;
 pub use diagnostics::*;
@@ -39,6 +40,7 @@ pub use guard::rstx_last_error;
 pub use kinds::*;
 pub use nodes::*;
 pub use options::*;
+pub use render::*;
 
 use std::ffi::c_char;
 

@@ -340,6 +340,10 @@
 // `RSTX_OPT_SYNTAX_HIGHLIGHT`: docutils' `short`, which warns likewise.
 #define RSTX_SYNTAX_HIGHLIGHT_SHORT 2
 
+// Output text that the library allocated. Read it with `rstx_buffer_data`,
+// free it with `rstx_buffer_free`.
+typedef struct rstx_buffer rstx_buffer;
+
 // A parsed document. Create it with `rstx_parse`, free it with
 // `rstx_document_free`.
 typedef struct rstx_document rstx_document;
@@ -349,6 +353,11 @@ typedef struct rstx_document rstx_document;
 // `rstx_options_free`.
 typedef struct rstx_options rstx_options;
 
+// Options of the writers. Create them with `rstx_render_options_new`
+// (the defaults, safe for untrusted input), free them with
+// `rstx_render_options_free`.
+typedef struct rstx_render_options rstx_render_options;
+
 // The result of a function that can fail.
 typedef int32_t rstx_status;
 
@@ -357,6 +366,13 @@ typedef int32_t rstx_attr_type;
 
 // An option id, for `rstx_options_set_int` and `rstx_options_set_str`.
 typedef int32_t rstx_option;
+
+// An output format, for `rstx_render` and `rstx_convert`.
+typedef int32_t rstx_format;
+
+// A render option id, for `rstx_render_options_set_int` and
+// `rstx_render_options_set_str`.
+typedef int32_t rstx_render_option;
 
 // Success.
 #define RSTX_OK 0
@@ -478,6 +494,74 @@ typedef int32_t rstx_option;
 // The name of the source in messages (a string option; default
 // `<string>`).
 #define RSTX_OPT_SOURCE_NAME 25
+
+// The body of an HTML page: a `<main>` element with the document (and the
+// header and footer, if any), as docutils' HTML5 writer writes it.
+#define RSTX_FORMAT_HTML 0
+
+// A whole HTML page, by default with docutils' stylesheets.
+#define RSTX_FORMAT_HTML_PAGE 1
+
+// The document tree as JSON (the format of `docs/json.md`).
+#define RSTX_FORMAT_JSON 2
+
+// GitHub Flavored Markdown.
+#define RSTX_FORMAT_MARKDOWN 3
+
+// `CommonMark`.
+#define RSTX_FORMAT_COMMONMARK 4
+
+// `MyST` Markdown.
+#define RSTX_FORMAT_MYST 5
+
+// Plain text.
+#define RSTX_FORMAT_TEXT 6
+
+// docutils' pseudo-XML.
+#define RSTX_FORMAT_PSEUDOXML 7
+
+// HTML: only harmless URLs, no `<meta http-equiv>` (0 or 1; default 1).
+#define RSTX_RENDER_SAFE 1
+
+// HTML: the heading level of top-level sections, 1 to 6 (default 2).
+#define RSTX_RENDER_INITIAL_HEADER_LEVEL 2
+
+// HTML: mark simple bullet and enumerated lists as compact (0 or 1;
+// default 1).
+#define RSTX_RENDER_COMPACT_LISTS 3
+
+// HTML: mark simple field and definition lists as compact (0 or 1;
+// default 1).
+#define RSTX_RENDER_COMPACT_FIELD_LISTS 4
+
+// HTML: link footnote labels back to the references (0 or 1; default 1).
+#define RSTX_RENDER_FOOTNOTE_BACKLINKS 5
+
+// HTML: link the title of a table of contents to the top (0 or 1;
+// default 1).
+#define RSTX_RENDER_TOC_BACKLINKS 6
+
+// HTML: append a link to itself to each section heading (0 or 1; default
+// 0).
+#define RSTX_RENDER_SECTION_SELF_LINK 7
+
+// HTML: obfuscate email addresses (0 or 1; default 0).
+#define RSTX_RENDER_CLOAK_EMAIL_ADDRESSES 8
+
+// HTML: let browsers load images lazily (0 or 1; default 0).
+#define RSTX_RENDER_LAZY_IMAGES 9
+
+// HTML pages: start with an XML declaration (0 or 1; default 0).
+#define RSTX_RENDER_XML_DECLARATION 10
+
+// HTML: write math for the `MathJax` script at this URL (a string
+// option); an empty string writes math as LaTeX again (the default).
+#define RSTX_RENDER_MATHJAX_URL 11
+
+// HTML pages: link these stylesheets, a comma-separated list of URLs (a
+// string option), instead of embedding docutils' stylesheets; an empty
+// string leaves stylesheets out.
+#define RSTX_RENDER_STYLESHEET_LINKS 12
 
 #ifdef __cplusplus
 extern "C" {
@@ -766,6 +850,80 @@ rstx_status rstx_options_set_str(rstx_options *options,
                                  rstx_option option,
                                  const char *value,
                                  size_t len);
+
+// Renders `doc` in `format` (`RSTX_FORMAT_*`) with `options` (`NULL` for
+// the defaults) and stores the new buffer in `*out`.
+//
+// # Safety
+//
+// `doc` must be a live document, `options` `NULL` or live render options,
+// and `out` valid for writing.
+rstx_status rstx_render(const rstx_document *doc,
+                        rstx_format format,
+                        const rstx_render_options *options,
+                        rstx_buffer **out);
+
+// Parses the `len` bytes of reStructuredText at `src` with the default
+// options, which are safe for untrusted input, renders the document in
+// `format` and stores the new buffer in `*out`: a conversion in one call.
+//
+// # Safety
+//
+// `src` must point to `len` readable bytes (it may be `NULL` if `len` is
+// 0) and `out` must be valid for writing.
+rstx_status rstx_convert(const char *src, size_t len, rstx_format format, rstx_buffer **out);
+
+// Stores the text of `buffer` (UTF-8) in `*ptr` and `*len`. It stays valid
+// until the buffer is freed.
+//
+// # Safety
+//
+// `buffer` must be a live buffer and `ptr` and `len` valid for writing.
+rstx_status rstx_buffer_data(const rstx_buffer *buffer, const char **ptr, size_t *len);
+
+// Frees a buffer. `NULL` is ignored.
+//
+// # Safety
+//
+// `buffer` must be `NULL` or a buffer from the library that was not freed
+// before.
+void rstx_buffer_free(rstx_buffer *buffer);
+
+// Creates render options with the defaults and stores them in `*out`.
+//
+// # Safety
+//
+// `out` must be valid for writing a pointer.
+rstx_status rstx_render_options_new(rstx_render_options **out);
+
+// Frees render options. `NULL` is ignored.
+//
+// # Safety
+//
+// `options` must be `NULL` or render options from
+// `rstx_render_options_new` that were not freed before.
+void rstx_render_options_free(rstx_render_options *options);
+
+// Sets the integer (or flag) render option `option` to `value`.
+//
+// # Safety
+//
+// `options` must be live render options.
+rstx_status rstx_render_options_set_int(rstx_render_options *options,
+                                        rstx_render_option option,
+                                        int64_t value);
+
+// Sets the string render option `option` to the `len` bytes of UTF-8 at
+// `value`.
+//
+// # Safety
+//
+// `options` must be live render options and `value` must point to `len`
+// readable bytes (it may be `NULL` if `len` is 0).
+rstx_status rstx_render_options_set_str(rstx_render_options *options,
+                                        rstx_render_option option,
+                                        const char *value,
+                                        size_t len);
 
 #ifdef __cplusplus
 }  // extern "C"
