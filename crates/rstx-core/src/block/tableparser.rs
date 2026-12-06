@@ -25,7 +25,18 @@ pub(super) struct Cell {
     pub(super) morerows: usize,
     pub(super) morecols: usize,
     pub(super) offset: usize,
-    pub(super) lines: Vec<(String, usize)>,
+    pub(super) lines: Vec<CellLine>,
+}
+
+/// A line of a cell's text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct CellLine {
+    pub(super) text: String,
+    /// The index of the table line it is part of.
+    pub(super) line: usize,
+    /// The columns of the text in the table line (counting the [`PAD`]s),
+    /// as a range.
+    pub(super) columns: (usize, usize),
 }
 
 /// A row: one entry per column, `None` where a spanning cell covers it.
@@ -88,9 +99,10 @@ fn get_2d_block(
     left: usize,
     bottom: usize,
     right: usize,
-) -> Vec<(String, usize)> {
+) -> Vec<CellLine> {
     let mut indent = right;
-    let mut block: Vec<(Vec<char>, usize)> = Vec::new();
+    // Each line's text and the index of its first character in the line.
+    let mut block: Vec<(&[char], usize, usize)> = Vec::new();
     for (i, line) in lines.iter().enumerate().take(bottom).skip(top) {
         let index = |k: usize| match indices.get(i) {
             Some(Some(ci)) => ci.get(k).copied(),
@@ -98,15 +110,16 @@ fn get_2d_block(
         };
         let left_i = index(left).unwrap_or(left);
         let right_i = index(right).unwrap_or(line.len());
+        let start = left_i.min(line.len());
         let piece = line
-            .get(left_i.min(line.len())..right_i.min(line.len()).max(left_i.min(line.len())))
+            .get(start..right_i.min(line.len()).max(start))
             .unwrap_or_default();
-        let piece = rstrip(piece).to_vec();
+        let piece = rstrip(piece);
         if !piece.is_empty() {
             let leading = piece.iter().take_while(|&&c| py_isspace(c)).count();
             indent = indent.min(leading);
         }
-        block.push((piece, i));
+        block.push((piece, i, start));
     }
     let cut = if 0 < indent && indent < right {
         indent
@@ -115,9 +128,10 @@ fn get_2d_block(
     };
     block
         .into_iter()
-        .map(|(line, i)| {
-            let text: String = line.iter().skip(cut).filter(|&&c| c != PAD).collect();
-            (text, i)
+        .map(|(piece, line, start)| CellLine {
+            text: piece.iter().skip(cut).filter(|&&c| c != PAD).collect(),
+            line,
+            columns: (start + cut.min(piece.len()), start + piece.len()),
         })
         .collect()
 }
@@ -286,7 +300,7 @@ pub(super) fn parse_grid(block: &[Vec<char>]) -> Result<TableData, TableMarkupEr
 
 /// A traced grid table cell: top, left, bottom and right border, and its
 /// lines.
-type GridCell = (usize, usize, usize, usize, Vec<(String, usize)>);
+type GridCell = (usize, usize, usize, usize, Vec<CellLine>);
 
 /// The scanning state of a grid table.
 struct Grid {
@@ -554,10 +568,10 @@ impl Simple {
         let indices = column_indices(lines);
         for (cell, &(cstart, cend)) in row.iter_mut().zip(&columns) {
             if let Some(cell) = cell {
-                cell.lines = get_2d_block(lines, &indices, 0, cstart, lines.len(), cend)
-                    .into_iter()
-                    .map(|(text, i)| (text, i + start))
-                    .collect();
+                cell.lines = get_2d_block(lines, &indices, 0, cstart, lines.len(), cend);
+                for line in &mut cell.lines {
+                    line.line += start;
+                }
             }
         }
         self.table.push(row);
@@ -616,7 +630,7 @@ mod tests {
     }
 
     fn texts(cell: Option<&Cell>) -> Vec<String> {
-        cell.unwrap().lines.iter().map(|(t, _)| t.clone()).collect()
+        cell.unwrap().lines.iter().map(|l| l.text.clone()).collect()
     }
 
     #[test]

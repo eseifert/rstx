@@ -66,6 +66,58 @@ struct Isolated<'s> {
     lines: Vec<Line<'s>>,
 }
 
+/// Where the columns of a table line are in the source.
+enum ColumnMap {
+    /// The line's whitespace was normalised (tabs expanded), so its columns
+    /// are not in the source.
+    Unknown,
+    /// An ASCII line: column `k` is at byte `start + k`.
+    Ascii { start: usize },
+    /// The byte offset of each column, and of the end of the line.
+    Offsets(Vec<usize>),
+}
+
+impl ColumnMap {
+    /// The map of `chars`, which is the text of `line` padded with
+    /// [`PAD`]s and stripped of whitespace at the start or not.
+    fn new(line: &Line<'_>, chars: &[char]) -> Self {
+        if matches!(line.text, Cow::Owned(_)) {
+            return ColumnMap::Unknown;
+        }
+        let leading = line.text.chars().take_while(|&c| py_isspace(c)).count();
+        let kept = chars.iter().take_while(|&&c| py_isspace(c)).count();
+        let stripped = leading.saturating_sub(kept);
+        let start = line.start + crate::lines::char_offset(&line.text, stripped);
+        if line.text.is_ascii() {
+            return ColumnMap::Ascii { start };
+        }
+        let mut offsets = Vec::with_capacity(chars.len() + 1);
+        let mut offset = start;
+        for &c in chars {
+            offsets.push(offset);
+            if c != PAD {
+                offset += c.len_utf8();
+            }
+        }
+        offsets.push(offset);
+        ColumnMap::Offsets(offsets)
+    }
+
+    /// The source range of columns `start..end` of `line`, or the whole
+    /// line if they are not in the source.
+    fn range(&self, line: &Line<'_>, (start, end): (usize, usize)) -> (usize, usize) {
+        let at = |k: usize| match self {
+            ColumnMap::Unknown => None,
+            ColumnMap::Ascii { start } => Some((start + k).min(line.end)),
+            ColumnMap::Offsets(offsets) => offsets.get(k).copied(),
+        };
+        match (at(start), at(end)) {
+            (Some(a), Some(b)) if a <= b => (a, b),
+            _ => (line.start, line.end),
+        }
+    }
+}
+
 impl<'s> Parser<'s, '_> {
     /// `Body.table_top`: a grid table (`grid`) or a simple table.
     pub(super) fn table_top(&mut self, m: &mut Machine<'s>, grid: bool) -> Outcome<'s> {
@@ -353,6 +405,9 @@ impl<'s> Parser<'s, '_> {
         cells: &mut Vec<(NodeId, Block, isize)>,
     ) -> Option<NodeId> {
         let span = lines_span(&block.lines);
+        // The column maps of the table's lines, made when a cell needs one.
+        let mut maps: Vec<Option<ColumnMap>> = Vec::new();
+        maps.resize_with(block.lines.len(), || None);
         let table = self.doc.new_node(NodeKind::Table, span)?;
         self.doc
             .set_line(table, self.source_line(m, Some(tableline)));
@@ -368,23 +423,24 @@ impl<'s> Parser<'s, '_> {
         if !data.headrows.is_empty() {
             let thead = self.doc.append(tgroup, NodeKind::Thead, span)?;
             for row in &data.headrows {
-                self.build_table_row(thead, row, tableline, block, cells)?;
+                self.build_table_row(thead, row, tableline, (block, &mut maps), cells)?;
             }
         }
         let tbody = self.doc.append(tgroup, NodeKind::Tbody, span)?;
         for row in &data.bodyrows {
-            self.build_table_row(tbody, row, tableline, block, cells)?;
+            self.build_table_row(tbody, row, tableline, (block, &mut maps), cells)?;
         }
         Some(table)
     }
 
-    /// `Body.build_table_row`.
+    /// `Body.build_table_row`. `maps` holds the column maps of the table's
+    /// lines.
     fn build_table_row(
         &mut self,
         parent: NodeId,
         rowdata: &Row,
         tableline: isize,
-        block: &Isolated<'s>,
+        (block, maps): (&Isolated<'s>, &mut [Option<ColumnMap>]),
         cells: &mut Vec<(NodeId, Block, isize)>,
     ) -> Option<()> {
         let span = lines_span(&block.lines);
@@ -397,22 +453,37 @@ impl<'s> Parser<'s, '_> {
                     self.doc.set_attr(entry, name, AttrValue::Int(value));
                 }
             }
-            if cell.lines.iter().all(|(text, _)| text.is_empty()) {
+            if cell.lines.iter().all(|l| l.text.is_empty()) {
                 continue;
             }
-            let lines: Vec<Line<'s>> = cell
-                .lines
-                .iter()
-                .filter_map(|(text, i)| {
-                    let orig = block.lines.get(*i)?;
-                    Some(Line {
-                        text: Cow::Owned(text.clone()),
-                        start: orig.start,
-                        end: orig.end,
-                        offset: orig.offset,
-                    })
-                })
-                .collect();
+            let mut lines: Vec<Line<'s>> = Vec::with_capacity(cell.lines.len());
+            for l in &cell.lines {
+                let (Some(orig), Some(chars)) = (block.lines.get(l.line), block.chars.get(l.line))
+                else {
+                    continue;
+                };
+                let Some(map) = maps.get_mut(l.line) else {
+                    continue;
+                };
+                let (start, end) = map
+                    .get_or_insert_with(|| ColumnMap::new(orig, chars))
+                    .range(orig, l.columns);
+                // The text is the source's unless it had wide characters
+                // (padded) or its whitespace was normalised.
+                let text = match &orig.text {
+                    Cow::Borrowed(s) => s
+                        .get(start.saturating_sub(orig.start)..end.saturating_sub(orig.start))
+                        .filter(|s| *s == l.text)
+                        .map(Cow::Borrowed),
+                    Cow::Owned(_) => None,
+                };
+                lines.push(Line {
+                    text: text.unwrap_or_else(|| Cow::Owned(l.text.clone())),
+                    start,
+                    end,
+                    offset: orig.offset,
+                });
+            }
             let buffer = self.add_buffer(lines);
             let offset = tableline + cell.offset.cast_signed() - 1;
             cells.push((entry, buffer, offset));

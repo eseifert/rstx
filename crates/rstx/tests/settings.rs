@@ -560,3 +560,51 @@ fn inline_spans() {
     spans.sort_unstable();
     assert_eq!(spans, ["*item*", "``code``", "link_"]);
 }
+
+/// The paragraphs of table cells have the spans of their columns, also
+/// after wide characters.
+#[test]
+fn table_cell_spans() {
+    let src = "\
++-----+--------+
+| 0   | 0      |
+| *a* | \u{4e00} *b* |
++-----+--------+
+
+===  ===
+0    0
+===  ===
+";
+    let doc = parse(src, &ParseOptions::default()).unwrap();
+    let mut spans = Vec::new();
+    let mut stack = vec![doc.root()];
+    while let Some(id) = stack.pop() {
+        let node = doc.get(id).unwrap();
+        if matches!(
+            node.kind(),
+            rstx::NodeKind::Paragraph | rstx::NodeKind::Emphasis
+        ) {
+            spans.push((node.span().start, node.span().end));
+        }
+        stack.extend(doc.children(id));
+    }
+    spans.sort_unstable();
+    let at = |line: usize, byte: usize| {
+        src.split_inclusive('\n')
+            .take(line)
+            .map(str::len)
+            .sum::<usize>()
+            + byte
+    };
+    assert_eq!(
+        spans,
+        [
+            (at(1, 2), at(2, 5)),
+            (at(1, 8), at(2, 15)),
+            (at(2, 2), at(2, 5)),
+            (at(2, 12), at(2, 15)),
+            (at(6, 0), at(6, 1)),
+            (at(6, 5), at(6, 6)),
+        ]
+    );
+}
