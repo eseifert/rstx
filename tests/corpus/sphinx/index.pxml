@@ -1,0 +1,32 @@
+<document source="<string>">
+    <paragraph>
+        Text.
+    <index entries="['single',\ 'thing;\ sub',\ 'index-0',\ '',\ None]" inline="0">
+    <index entries="['pair',\ 'loop;\ statement',\ 'index-1',\ '',\ None] ['triple',\ 'a;\ b;\ c',\ 'index-1',\ '',\ None] ['see',\ 'x;\ y',\ 'index-1',\ '',\ None] ['seealso',\ 'p;\ q',\ 'index-1',\ '',\ None] ['pair',\ 'd;\ e',\ 'index-1',\ '',\ None] ['single',\ 'main\ entry',\ 'index-1',\ 'main',\ None] ['single',\ 'plain\ entry',\ 'index-1',\ '',\ None] ['single',\ 'other',\ 'index-1',\ '',\ None]" inline="0">
+    <target refid="index-0">
+    <target refid="index-1">
+    <paragraph ids="index-1 index-0">
+        Text 
+        <index entries="['single',\ 'target\ text',\ 'index-2',\ '',\ None]">
+        <target ids="index-2">
+        inline
+        , 
+        <index entries="['single',\ 'word',\ 'index-3',\ '',\ None]">
+        <target ids="index-3">
+        word
+        , 
+        <index entries="['single',\ 'main\ word',\ 'index-4',\ 'main',\ None]">
+        <target ids="index-4">
+        main word
+         and
+        <index entries="['pair',\ 'a;\ b',\ 'index-5',\ '',\ None]">
+        <target ids="index-5">
+        entry
+        .
+    <index entries="['single',\ 'named\ entry',\ 'named',\ '',\ None]" inline="0">
+    <index entries="['single',\ 'between',\ 'index-6',\ '',\ None]" inline="0">
+    <target refid="named">
+    <target refid="label">
+    <target refid="index-6">
+    <paragraph ids="index-6 label named" names="label Named">
+        Para.

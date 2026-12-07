@@ -13,7 +13,7 @@
 //! host-supplied resolver. So far it has the version directives
 //! (`versionadded`, `versionchanged`, `deprecated`, `versionremoved`),
 //! `seealso`, `centered`, `code-block` (`sourcecode`), `highlight` and
-//! `glossary`, cross-references, and
+//! `glossary` and `index`, cross-references, and
 //! the text roles that do not refer to anything (`abbr`, `kbd`, `samp`,
 //! `guilabel`, `menuselection`, `file`, `command`, `manpage`, ...).
 //!
@@ -29,6 +29,7 @@ use std::sync::OnceLock;
 mod changes;
 mod code;
 mod glossary;
+mod index;
 mod other;
 mod roles;
 mod text;
@@ -47,6 +48,7 @@ pub fn extensions() -> &'static Extensions {
         changes::register(&mut extensions);
         code::register(&mut extensions);
         glossary::register(&mut extensions);
+        index::register(&mut extensions);
         other::register(&mut extensions);
         roles::register(&mut extensions);
         transforms::register(&mut extensions);
