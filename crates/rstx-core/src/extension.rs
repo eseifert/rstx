@@ -1008,6 +1008,15 @@ impl RoleContext<'_> {
         self.data.with(f)
     }
 
+    /// Registers the names and ids of the element `node`, which the role
+    /// made, as those of an explicit target (see
+    /// [`DirectiveContext::note_explicit_target`]).
+    pub fn note_explicit_target(&mut self, node: NodeId) {
+        if self.build.is_new_element(self.doc, node) {
+            self.doc.note_explicit_target(node, None, self.build.line);
+        }
+    }
+
     /// Records a diagnostic about the text that is not a system message in
     /// the document (see [`DirectiveContext::diagnostic`]).
     pub fn diagnostic(&mut self, level: Level, message: &str) {

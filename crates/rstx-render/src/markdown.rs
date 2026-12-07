@@ -138,6 +138,7 @@ fn is_text_element(kind: NodeKind) -> bool {
             | K::LiteralStrong
             | K::Manpage
             | K::PendingXref
+            | K::DownloadReference
             | K::FieldName
             | K::FootnoteReference
             | K::Generated

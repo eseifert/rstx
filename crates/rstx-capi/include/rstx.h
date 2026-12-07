@@ -361,6 +361,10 @@
 // Sphinx's `only` element: content for some tags, before it is decided.
 #define RSTX_NODE_ONLY 114
 
+// Sphinx's `download_reference` element: a reference to a file to
+// download.
+#define RSTX_NODE_DOWNLOAD_REFERENCE 115
+
 // The node id that stands for "no node" (for example the parent of the
 // root, or the first child of a node without children).
 #define RSTX_NO_NODE UINT32_MAX

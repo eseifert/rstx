@@ -125,6 +125,7 @@ macro_rules! node_kinds {
                         | NodeKind::Manpage
                         | NodeKind::PendingXref
                         | NodeKind::Index
+                        | NodeKind::DownloadReference
                         | NodeKind::Image
                         | NodeKind::Inline
                         | NodeKind::Literal
@@ -277,6 +278,7 @@ node_kinds! {
     Acks => "acks",
     TabularColSpec => "tabular_col_spec",
     Only => "only",
+    DownloadReference => "download_reference",
 }
 
 /// Value of a node attribute, following docutils' attribute types.

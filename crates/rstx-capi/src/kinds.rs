@@ -235,6 +235,9 @@ pub const RSTX_NODE_ACKS: i32 = 112;
 pub const RSTX_NODE_TABULAR_COL_SPEC: i32 = 113;
 /// Sphinx's `only` element: content for some tags, before it is decided.
 pub const RSTX_NODE_ONLY: i32 = 114;
+/// Sphinx's `download_reference` element: a reference to a file to
+/// download.
+pub const RSTX_NODE_DOWNLOAD_REFERENCE: i32 = 115;
 
 #[cfg(test)]
 mod tests {
@@ -373,6 +376,10 @@ mod tests {
             (super::RSTX_NODE_ACKS, NodeKind::Acks),
             (super::RSTX_NODE_TABULAR_COL_SPEC, NodeKind::TabularColSpec),
             (super::RSTX_NODE_ONLY, NodeKind::Only),
+            (
+                super::RSTX_NODE_DOWNLOAD_REFERENCE,
+                NodeKind::DownloadReference,
+            ),
         ];
         assert_eq!(constants.len(), NodeKind::ALL.len());
         for (constant, kind) in constants {
