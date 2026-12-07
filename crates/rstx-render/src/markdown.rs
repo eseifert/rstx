@@ -625,6 +625,19 @@ impl<'a> Writer<'a> {
                 Out::Inline(escape(text, self.opts.flavor, in_table))
             }
             K::Literal => Out::Inline(code_span(&self.astext(id))),
+            // The label of a version directive, which `MyST` writes as the
+            // directive.
+            K::Inline
+                if self.myst()
+                    && self
+                        .list(id, "classes")
+                        .iter()
+                        .any(|c| c == "versionmodified")
+                    && self.kind(self.parent(id).and_then(|p| self.parent(p)))
+                        == Some(K::VersionModified) =>
+            {
+                Out::Inline(String::new())
+            }
             K::LiteralBlock => {
                 let has_markup = self
                     .doc
@@ -966,7 +979,11 @@ impl<'a> Writer<'a> {
                     _ => Out::Blocks(vec![paragraph(&format!("**{text}**"))]),
                 }
             }
-            K::Subtitle | K::Rubric => Out::Blocks(vec![paragraph(&format!(
+            K::Seealso => Out::Blocks(vec![Self::quote(
+                Some("**See also**".to_owned()),
+                &Self::blocks(outs),
+            )]),
+            K::Subtitle | K::Rubric | K::Centered => Out::Blocks(vec![paragraph(&format!(
                 "**{}**",
                 Self::inline(outs).replace('\n', " ")
             ))]),
@@ -1202,6 +1219,23 @@ impl<'a> Writer<'a> {
             | K::Tip
             | K::Warning => kind.name(),
             K::Admonition => "admonition",
+            K::Seealso => "seealso",
+            K::VersionModified => {
+                // The label is the directive's; the content is the rest.
+                let name = self.attr(id, "type").unwrap_or_default();
+                let version = self.attr(id, "version").unwrap_or_default();
+                let blocks: Vec<Block> =
+                    Self::blocks(outs.iter().map(|(c, o)| (*c, clone_out(o))).collect())
+                        .into_iter()
+                        .filter(|b| b.lines.iter().any(|l| !l.trim().is_empty()))
+                        .collect();
+                return Some(Out::Blocks(vec![directive(
+                    &name,
+                    &version,
+                    &[],
+                    &join(&blocks, false),
+                )]));
+            }
             K::Topic if has("contents") => {
                 let (title, _) = titled(self, outs);
                 let label = self.doc.label("contents").unwrap_or("Contents");

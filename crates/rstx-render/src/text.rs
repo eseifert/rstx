@@ -71,6 +71,7 @@ fn is_text_element(kind: NodeKind) -> bool {
             | K::Version
             | K::OptionString
             | K::OptionArgument
+            | K::Centered
     )
 }
 
@@ -355,6 +356,11 @@ fn finish(doc: &Document, id: NodeId, outs: Vec<(NodeId, Out)>) -> Out {
             Out::Blocks(vec![vec![format!("{label}: {}", names.join(", "))]])
         }
         K::Transition => Out::Blocks(vec![vec!["----".to_owned()]]),
+        K::Seealso => {
+            let mut body = vec![vec!["See also".to_owned()]];
+            body.extend(blocks(outs));
+            Out::Blocks(body)
+        }
         K::Row => {
             let cells: Vec<String> = outs
                 .into_iter()

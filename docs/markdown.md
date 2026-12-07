@@ -20,6 +20,9 @@ MyST is written like GFM except where the last column says otherwise (— means 
 | Line blocks | Lines with backslash line breaks; nested ones indented with no-break spaces | same | `{line-block}` |
 | Block quotes, attributions | `>` quotes, the attribution after an em dash | same | Epigraphs, highlights and pull quotes as directives; attributions after `--` |
 | Admonitions | Alerts (`> [!NOTE]`, ...): `hint` becomes `TIP`, `attention` `IMPORTANT`, `danger` and `error` `CAUTION`; generic ones are quotes with a bold title | Quotes with a bold title | `{note}`, `{warning}`, ...; generic ones as `{admonition}` with the title |
+| Sphinx's `seealso` | A quote with the bold title "See also" | — | `{seealso}` |
+| Sphinx's version directives (`versionadded`, ...) | Their content, with the label ("Added in version 1.2: ") before it | — | `{versionadded}` and so on, with the version |
+| Sphinx's `centered` | A bold paragraph | — | — |
 | Footnotes | Footnotes (`[^id]`) | Paragraphs starting with the label and an anchor; references link to them (loss) | Footnotes (`[^id]`) |
 | Citations | Paragraphs starting with the label and an anchor; references link to them | same | — |
 | Tables | Pipe tables, if they have one table group, at most one header row, no spanning cells and at most one paragraph per cell (else HTML, a loss); without a header row the header is empty | HTML (loss) | Pipe tables; else `{list-table}` (cells may hold any blocks), or for spanning cells `{eval-rst}` with the table's source |
