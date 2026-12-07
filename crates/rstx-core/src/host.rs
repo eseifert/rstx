@@ -24,12 +24,22 @@ pub struct FileRequest<'a> {
     /// The name of the directive asking (`include`, `raw` or `csv-table`,
     /// as written).
     pub directive: &'a str,
+    /// The most bytes the file may have: what is left of
+    /// [`crate::Limits::max_input_bytes`]. A longer file is not used, so a
+    /// resolver should not read more than one byte beyond this; it can
+    /// return [`FileError::TooLarge`] instead.
+    pub max_bytes: usize,
 }
 
 impl<'a> FileRequest<'a> {
-    /// A request for `path` by `directive` (for testing resolvers).
+    /// A request for `path` by `directive`, of any size (for testing
+    /// resolvers).
     pub fn new(path: &'a str, directive: &'a str) -> Self {
-        FileRequest { path, directive }
+        FileRequest {
+            path,
+            directive,
+            max_bytes: usize::MAX,
+        }
     }
 }
 
@@ -47,6 +57,8 @@ pub enum FileError {
     /// The resolver does not allow access to the file, for example because
     /// it is outside the directory it serves.
     NotAllowed,
+    /// The file is larger than [`FileRequest::max_bytes`].
+    TooLarge,
     /// Any other problem, described by the message.
     Other(String),
 }
@@ -60,6 +72,7 @@ impl FileError {
             FileError::NotFound => format!("[Errno 2] No such file or directory: {path}"),
             FileError::PermissionDenied => format!("[Errno 13] Permission denied: {path}"),
             FileError::NotAllowed => format!("Access not allowed: {path}"),
+            FileError::TooLarge => format!("File too large: {path}"),
             FileError::Other(message) => message.clone(),
         }
     }
@@ -77,6 +90,7 @@ impl fmt::Display for FileError {
             FileError::NotFound => f.write_str("no such file or directory"),
             FileError::PermissionDenied => f.write_str("permission denied"),
             FileError::NotAllowed => f.write_str("access not allowed"),
+            FileError::TooLarge => f.write_str("file too large"),
             FileError::Other(message) => f.write_str(message),
         }
     }

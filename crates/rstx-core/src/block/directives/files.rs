@@ -63,10 +63,18 @@ impl<'s> Parser<'s, '_> {
         let request = FileRequest {
             path: &path,
             directive: &call.name,
+            max_bytes: self
+                .opts
+                .limits
+                .max_input_bytes
+                .saturating_sub(self.doc.input_bytes()),
         };
         let result = resolver
             .read(&request)
-            .map_err(ReadError::File)
+            .map_err(|error| match error {
+                FileError::TooLarge => ReadError::TooLarge,
+                error => ReadError::File(error),
+            })
             .and_then(|data| self.take_input(data.len()).map(|()| data));
         let encoding = match call.option("encoding") {
             Some(OptValue::Str(encoding)) => encoding.as_str(),

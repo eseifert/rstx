@@ -16,6 +16,10 @@ use crate::{rstx_options, rstx_status};
 pub struct rstx_file_sink {
     data: Vec<u8>,
     message: String,
+    /// The most bytes the file may have (the input size limit's rest).
+    limit: usize,
+    /// Whether the reader tried to write more.
+    too_large: bool,
 }
 
 /// The result of a file reader callback.
@@ -75,6 +79,8 @@ impl FileResolver for Files {
                 let mut sink = rstx_file_sink {
                     data: Vec::new(),
                     message: String::new(),
+                    limit: request.max_bytes,
+                    too_large: false,
                 };
                 // SAFETY: the host guaranteed, when it set the reader, that
                 // it can be called with its user data and these arguments,
@@ -90,6 +96,7 @@ impl FileResolver for Files {
                     )
                 };
                 match result {
+                    _ if sink.too_large => Err(FileError::TooLarge),
                     RSTX_FILE_OK => Ok(sink.data),
                     RSTX_FILE_NOT_FOUND => Err(FileError::NotFound),
                     RSTX_FILE_PERMISSION_DENIED => Err(FileError::PermissionDenied),
@@ -159,7 +166,9 @@ pub unsafe extern "C" fn rstx_options_set_file_root(
 }
 
 /// Appends the `len` bytes at `data` to the file being read. Call it from
-/// a file reader, once or more.
+/// a file reader, once or more. Fails with `RSTX_ERROR_TOO_LARGE` if the
+/// file becomes larger than the `RSTX_OPT_MAX_INPUT_BYTES` limit leaves for
+/// it; the reader should stop then, as the file is not used.
 ///
 /// # Safety
 ///
@@ -177,6 +186,14 @@ pub unsafe extern "C" fn rstx_file_sink_write(
         if len > 0 {
             if data.is_null() {
                 return Err(Error::NullPointer);
+            }
+            let size = sink.data.len().saturating_add(len);
+            if size > sink.limit {
+                sink.too_large = true;
+                return Err(Error::Input(rstx::InputError::TooLarge {
+                    size,
+                    limit: sink.limit,
+                }));
             }
             // SAFETY: the caller guarantees `len` readable bytes at `data`.
             sink.data
@@ -231,12 +248,49 @@ mod tests {
                 let text = "Included *text*.\n";
                 rstx_file_sink_write(sink, text.as_ptr().cast(), text.len());
                 RSTX_FILE_OK
+            } else if path == b"large.rst" {
+                // Larger than the input limit leaves: the write fails, and
+                // the reader stops.
+                let text = "x".repeat(100);
+                let status = rstx_file_sink_write(sink, text.as_ptr().cast(), text.len());
+                assert_eq!(status, crate::RSTX_ERROR_TOO_LARGE);
+                RSTX_FILE_OK
             } else {
                 let message = "no access";
                 rstx_file_sink_set_error(sink, message.as_ptr().cast(), message.len());
                 RSTX_FILE_ERROR
             }
         }
+    }
+
+    #[test]
+    fn refuses_files_beyond_the_input_limit() {
+        let src = ".. include:: large.rst\n";
+        let mut calls = 0u32;
+        let (mut options, mut doc) = (ptr::null_mut(), ptr::null_mut());
+        // SAFETY: valid arguments; the counter outlives the parse; every
+        // handle is freed once.
+        unsafe {
+            assert_eq!(rstx_options_new(&raw mut options), RSTX_OK);
+            let user_data = (&raw mut calls).cast::<c_void>();
+            assert_eq!(
+                rstx_options_set_file_reader(options, Some(reader), user_data),
+                RSTX_OK
+            );
+            assert_eq!(
+                crate::rstx_options_set_int(options, crate::RSTX_OPT_MAX_INPUT_BYTES, 50),
+                RSTX_OK
+            );
+            assert_eq!(
+                rstx_parse(src.as_ptr().cast(), src.len(), options, &raw mut doc),
+                RSTX_OK
+            );
+            let tree = rstx::pseudoxml::to_string(&(*doc).doc);
+            assert!(tree.contains("exceeds the input size limit"), "{tree}");
+            rstx_document_free(doc);
+            rstx_options_free(options);
+        }
+        assert_eq!(calls, 1);
     }
 
     #[test]

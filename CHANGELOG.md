@@ -7,11 +7,13 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 ### Added
 
 - `Node::prev_sibling`, the previous sibling of a node.
+- `FileRequest::max_bytes`, what is left of the input size limit for the file, and `FileError::TooLarge` for resolvers that refuse a larger file.
 - The limit `max_nodes_per_input_byte` (C: `RSTX_OPT_MAX_NODES_PER_INPUT_BYTE`, Python: `max_nodes_per_input_byte`), 4 by default and at least 100,000 nodes: a document's nodes are limited by the size of its input too (the document and the files its directives read), not only to `max_nodes`, 10 million. Transforms can make many more nodes than a document has bytes, such as a table of contents of all sections for each of many `contents` directives: 54 KB of them took 14 seconds and 3.4 GB of memory, now 0.3 seconds and 78 MB.
 
 ### Changed
 
 - `max_input_bytes` limits the document and all files its directives read together. Before, only the text `include` inserted counted, separately from the document, and files read by `raw`, `csv-table` and literal `include` did not count at all. Files are counted as read, before `start-line` and similar options select a part of them.
+- `DirResolver` (also behind `--root` and the C API's `rstx_options_set_file_root`) reads only regular files, and no more than the input size limit leaves: a named pipe below the root made the parser wait forever. In the C API, `rstx_file_sink_write` fails with `RSTX_ERROR_TOO_LARGE` once a file is larger than the limit leaves.
 
 ### Fixed
 

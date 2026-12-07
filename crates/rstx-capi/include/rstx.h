@@ -785,7 +785,9 @@ rstx_status rstx_options_set_file_reader(rstx_options *options,
 rstx_status rstx_options_set_file_root(rstx_options *options, const char *path, size_t len);
 
 // Appends the `len` bytes at `data` to the file being read. Call it from
-// a file reader, once or more.
+// a file reader, once or more. Fails with `RSTX_ERROR_TOO_LARGE` if the
+// file becomes larger than the `RSTX_OPT_MAX_INPUT_BYTES` limit leaves for
+// it; the reader should stop then, as the file is not used.
 //
 // # Safety
 //
