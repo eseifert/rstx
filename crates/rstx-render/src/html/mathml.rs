@@ -17,7 +17,8 @@
 //! Where docutils fails with a Python exception other than its `MathError`
 //! (such as `&` outside a matrix), the port reports a [`MathError`] too.
 //! Arguments that are parsed on their own (`\text{$...$}`, `\sqrt[...]`)
-//! nest at most [`MAX_DEPTH`] deep, which docutils does not limit.
+//! nest at most [`MAX_DEPTH`] deep, and elements at most
+//! [`MAX_TREE_DEPTH`], which docutils does not limit.
 
 use super::math_tables::{
     ALPHABETS, FUNCTIONS, LETTERS, NEGATED, OPERATORS, ORDINARY, STRETCHABLES,
@@ -36,6 +37,11 @@ fn error<T>(message: impl Into<String>) -> Result<T> {
 
 /// The most nested parses of arguments.
 pub(crate) const MAX_DEPTH: usize = 32;
+
+/// The deepest element. docutils has no limit, but its output indents each
+/// line by its depth, so that without one it would grow with the square of
+/// the input (`{{{{...`).
+pub(crate) const MAX_TREE_DEPTH: usize = 64;
 
 /// The value in a table sorted by key.
 fn lookup(table: &'static [(&'static str, &'static str)], key: &str) -> Option<&'static str> {
@@ -525,6 +531,15 @@ impl Tree {
                 Some(0) | None => error(format!("Element \"{name}\" does not take children.")),
                 Some(n) => error(format!("Element \"{name}\" takes only {n} children.")),
             };
+        }
+        let mut depth = 0;
+        let mut ancestor = Some(id);
+        while let Some(a) = ancestor {
+            depth += 1;
+            if depth > MAX_TREE_DEPTH {
+                return error("Math nested too deeply.");
+            }
+            ancestor = self.el(a).and_then(|e| e.parent);
         }
         self.el_mut(id)?.children.push(child);
         self.el_mut(child)?.parent = Some(id);
@@ -1699,6 +1714,103 @@ mod tests {
             cases.len(),
             failures.join("\n\n")
         );
+    }
+
+    #[test]
+    fn never_panics_on_random_latex() {
+        const PIECES: &[&str] = &[
+            "x",
+            "1.5",
+            " ",
+            "\n",
+            "{",
+            "}",
+            "&",
+            "\\\\",
+            "^",
+            "_",
+            "-",
+            "(",
+            "]",
+            "|",
+            "'",
+            "\\frac",
+            "\\sqrt",
+            "[3]",
+            "[",
+            "\\left",
+            "\\right",
+            "\\bigl",
+            ".",
+            "\\not",
+            "\\text{",
+            "$",
+            "\\mathbf",
+            "\\mathrm",
+            "\\begin{pmatrix}",
+            "\\end{pmatrix}",
+            "\\begin{cases}",
+            "\\end{cases}",
+            "\\sum",
+            "\\limits",
+            "\\lim",
+            "\\sin",
+            "\\operatorname",
+            "\\pmod",
+            "\\hat",
+            "\\overbrace",
+            "\\xrightarrow",
+            "\\binom",
+            "\\cfrac[l]",
+            "\\displaystyle",
+            "\\hspace{2mu}",
+            "\\boxed",
+            "\\phantom",
+            "\\alpha",
+            "\\{",
+            "é",
+            "⌘",
+            "²",
+            "\\",
+            "\\underset",
+            "\\idotsint",
+        ];
+        let mut state = 0x2545_f491_4f6c_dd1d_u64;
+        let mut next = move || {
+            state ^= state >> 12;
+            state ^= state << 25;
+            state ^= state >> 27;
+            state.wrapping_mul(0x2545_f491_4f6c_dd1d)
+        };
+        for _ in 0..20_000 {
+            let mut tex = String::new();
+            for _ in 0..next() % 24 {
+                tex.push_str(PIECES[(next() % PIECES.len() as u64) as usize]);
+            }
+            let _ = tex2mathml(&tex, false);
+            let _ = tex2mathml(&tex, true);
+        }
+    }
+
+    #[test]
+    fn hostile_latex_is_fast() {
+        for tex in [
+            "{".repeat(50_000),
+            "}".repeat(50_000),
+            "\\sqrt".repeat(20_000),
+            "x^".repeat(20_000),
+            "\\not{".repeat(20_000),
+            "\\left(".repeat(20_000),
+            "\\begin{pmatrix}".repeat(5_000),
+            "\\mathbf{".repeat(5_000),
+            "\\text{$".repeat(5_000),
+            "a\\\\".repeat(20_000),
+            "\\frac".repeat(20_000) + &"{x}".repeat(40_000),
+        ] {
+            let start = std::time::Instant::now();
+            let _ = tex2mathml(&tex, true);
+            assert!(start.elapsed().as_secs() < 2, "{:?}...", tex.get(..20));
+        }
     }
 
     #[test]

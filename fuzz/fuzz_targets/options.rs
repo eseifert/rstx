@@ -94,6 +94,11 @@ fuzz_target!(|data: &[u8]| {
         html.math_output = rstx::html::MathOutput::MathJax {
             url: "MathJax.js".to_owned(),
         };
+    } else if byte(14) & 32 != 0 {
+        html.math_output = rstx::html::MathOutput::MathMl;
+    }
+    if byte(14) & 64 != 0 {
+        html.profile = rstx::html::HtmlProfile::QtRichText;
     }
     let _ = rstx::html::to_string(&document, &html);
 

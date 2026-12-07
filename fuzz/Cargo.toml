@@ -35,3 +35,10 @@ path = "fuzz_targets/options.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "mathml"
+path = "fuzz_targets/mathml.rs"
+test = false
+doc = false
+bench = false
