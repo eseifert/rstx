@@ -1246,7 +1246,8 @@ fn is_line_marker(line: &str) -> bool {
 
 /// Joins line texts with `\n` (Python `'\n'.join(lines)`).
 fn join_lines(lines: &[Line<'_>]) -> String {
-    let mut text = String::new();
+    let len = lines.iter().map(|l| l.text.len() + 1).sum::<usize>();
+    let mut text = String::with_capacity(len.saturating_sub(1));
     for (i, line) in lines.iter().enumerate() {
         if i > 0 {
             text.push('\n');
