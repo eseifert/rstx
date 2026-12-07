@@ -259,6 +259,9 @@ pub const RSTX_NODE_DESC_NAME: i32 = 123;
 /// Sphinx's `desc_addname` element: more of an object's signature, such
 /// as a module or an option's arguments.
 pub const RSTX_NODE_DESC_ADDNAME: i32 = 124;
+/// Sphinx's `desc_annotation` element: an annotation in a signature, such
+/// as the argument of a directive's option.
+pub const RSTX_NODE_DESC_ANNOTATION: i32 = 125;
 
 #[cfg(test)]
 mod tests {
@@ -413,6 +416,7 @@ mod tests {
             (super::RSTX_NODE_PRODUCTION, NodeKind::Production),
             (super::RSTX_NODE_DESC_NAME, NodeKind::DescName),
             (super::RSTX_NODE_DESC_ADDNAME, NodeKind::DescAddname),
+            (super::RSTX_NODE_DESC_ANNOTATION, NodeKind::DescAnnotation),
         ];
         assert_eq!(constants.len(), NodeKind::ALL.len());
         for (constant, kind) in constants {

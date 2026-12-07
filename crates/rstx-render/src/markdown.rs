@@ -137,6 +137,7 @@ fn is_text_element(kind: NodeKind) -> bool {
             | K::DescSignature
             | K::DescName
             | K::DescAddname
+            | K::DescAnnotation
             | K::Emphasis
             | K::LiteralEmphasis
             | K::LiteralStrong

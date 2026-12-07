@@ -402,6 +402,10 @@
 // as a module or an option's arguments.
 #define RSTX_NODE_DESC_ADDNAME 124
 
+// Sphinx's `desc_annotation` element: an annotation in a signature, such
+// as the argument of a directive's option.
+#define RSTX_NODE_DESC_ANNOTATION 125
+
 // The node id that stands for "no node" (for example the parent of the
 // root, or the first child of a node without children).
 #define RSTX_NO_NODE UINT32_MAX

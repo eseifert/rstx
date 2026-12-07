@@ -16,7 +16,7 @@
 //! `glossary`, `index`, `only`, `toctree`, `hlist`, `acks`,
 //! `tabularcolumns`, `productionlist` and `literalinclude`, the object
 //! directives of the standard domain (`option`, `envvar`, `confval`,
-//! `program`, `describe`), the
+//! `program`, `describe`) and of the reStructuredText domain, the
 //! object directives of the Python and C domains,
 //! cross-references, and
 //! the text roles that do not refer to anything (`abbr`, `kbd`, `samp`,
@@ -43,6 +43,7 @@ mod only;
 mod other;
 mod productions;
 mod roles;
+mod rst_domain;
 mod standards;
 mod std_domain;
 mod text;
@@ -69,6 +70,7 @@ pub fn extensions() -> &'static Extensions {
         other::register(&mut extensions);
         productions::register(&mut extensions);
         roles::register(&mut extensions);
+        rst_domain::register(&mut extensions);
         standards::register(&mut extensions);
         std_domain::register(&mut extensions);
         toctree::register(&mut extensions);

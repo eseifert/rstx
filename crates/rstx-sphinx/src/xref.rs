@@ -120,6 +120,12 @@ const STD: &[XrefRole] = &[
     XrefRole::new("std", "doc", Link::Plain).inline().warn(),
 ];
 
+/// The roles of the reStructuredText domain (`domains/rst.py`).
+const RST: &[XrefRole] = &[
+    XrefRole::new("rst", "dir", Link::Plain),
+    XrefRole::new("rst", "role", Link::Plain),
+];
+
 /// The roles of the Python domain (`domains/python`), the default domain.
 const PY: &[XrefRole] = &[
     XrefRole::new("py", "data", Link::Python),
@@ -154,7 +160,7 @@ const C: &[XrefRole] = &[
 /// domain; registering the standard domain's first lets the Python
 /// domain's take their place.
 pub(crate) fn register(extensions: &mut Extensions) {
-    for roles in [STD, PY, C] {
+    for roles in [STD, PY, C, RST] {
         for &role in roles {
             extensions.add_role(&format!("{}:{}", role.domain, role.kind), role);
         }
@@ -580,6 +586,24 @@ fn resolve(cx: &mut TransformContext<'_>, labels: &Labels, xref: &Pending) {
                 std.objects.get(&(kind, xref.target.clone())).cloned()
             })
             .map(|refid| Resolution::Content { refid, title: None })
+        }
+        ("rst", kind @ ("dir" | "role")) => {
+            // `objtypes_for_role`: the object types the role refers to.
+            let objtypes: &[&str] = if kind == "dir" {
+                &["directive", "directive:option"]
+            } else {
+                &["role"]
+            };
+            cx.with_data(|rst: &mut crate::rst_domain::RstObjects| {
+                objtypes.iter().find_map(|&objtype| {
+                    let refid = rst.objects.get(&(objtype, xref.target.clone()))?;
+                    Some((refid.clone(), objtype))
+                })
+            })
+            .map(|(refid, objtype)| Resolution::Content {
+                refid,
+                title: Some(format!("{} {objtype}", xref.target)),
+            })
         }
         ("std", "token") => cx
             .with_data(|tokens: &mut crate::productions::Tokens| {

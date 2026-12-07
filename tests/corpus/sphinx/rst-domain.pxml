@@ -1,0 +1,93 @@
+<document source="<string>">
+    <index entries="['single',\ 'foo\ (directive)',\ 'directive-foo',\ '',\ None]">
+    <desc classes="rst directive" desctype="directive" domain="rst" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="directive">
+        <desc_signature _toc_name=".. foo::" _toc_parts="foo" classes="sig sig-object rst" fullname="foo" ids="directive-foo">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                .. foo::
+        <desc_content>
+            <paragraph>
+                Foo description.
+            <index entries="['pair',\ 'foo\ (directive);\ :bar:\ (directive\ option)',\ 'directive-option-foo-bar',\ '',\ 'B']">
+            <desc classes="rst directive:option" desctype="directive:option" domain="rst" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="directive:option">
+                <desc_signature _toc_name=":bar:" _toc_parts="foo bar" classes="sig sig-object rst" fullname="bar" ids="directive-option-foo-bar">
+                    <desc_name classes="sig-name descname" xml:space="preserve">
+                        :bar:
+                    <desc_annotation xml:space="preserve">
+                         baz
+                    <desc_annotation xml:space="preserve">
+                         (string)
+                <desc_content>
+                    <paragraph>
+                        An option of foo.
+            <index entries="['pair',\ 'foo\ (directive);\ :plain:\ (directive\ option)',\ 'directive-option-foo-plain',\ '',\ 'P']">
+            <desc classes="rst directive:option" desctype="directive:option" domain="rst" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="directive:option">
+                <desc_signature _toc_name=":plain:" _toc_parts="foo plain" classes="sig sig-object rst" fullname="plain" ids="directive-option-foo-plain">
+                    <desc_name classes="sig-name descname" xml:space="preserve">
+                        :plain:
+                <desc_content>
+    <index entries="['single',\ 'other\ (directive)',\ 'directive-other',\ '',\ None]">
+    <desc classes="rst directive" desctype="directive" domain="rst" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="directive">
+        <desc_signature _toc_name=".. other::" _toc_parts="other" classes="sig sig-object rst" fullname="other" ids="directive-other">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                .. other::
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                 argument  text
+        <desc_content>
+            <paragraph>
+                Other.
+    <index entries="['single',\ ':free:\ (directive\ option)',\ 'directive-option-free',\ '',\ 'F']">
+    <desc classes="rst directive:option" desctype="directive:option" domain="rst" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="directive:option">
+        <desc_signature _toc_name=":free:" _toc_parts="free" classes="sig sig-object rst" fullname="free" ids="directive-option-free">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                :free:
+        <desc_content>
+    <index entries="['single',\ 'myrole\ (role)',\ 'role-myrole',\ '',\ None]">
+    <desc classes="rst role" desctype="role" domain="rst" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="role">
+        <desc_signature _toc_name=":myrole:" _toc_parts="myrole" classes="sig sig-object rst" fullname="myrole" ids="role-myrole">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                :myrole:
+        <desc_content>
+            <paragraph>
+                A role.
+    <index entries="['single',\ 'myrole\ (role)',\ 'role-0',\ '',\ None]">
+    <desc classes="rst role" desctype="role" domain="rst" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="role">
+        <desc_signature _toc_name=":myrole:" _toc_parts="myrole" classes="sig sig-object rst" fullname="myrole" ids="role-0">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                :myrole:
+        <desc_content>
+    <index entries="">
+    <desc classes="rst directive" desctype="directive" domain="rst" no-contents-entry="0" no-index="0" no-index-entry="1" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="1" objtype="directive">
+        <desc_signature _toc_name=".. hidden::" _toc_parts="hidden" classes="sig sig-object rst" fullname="hidden" ids="directive-hidden">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                .. hidden::
+        <desc_content>
+    <index entries="">
+    <desc classes="rst role" desctype="role" domain="rst" no-contents-entry="0" no-index="1" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="1" noindexentry="0" objtype="role">
+        <desc_signature _toc_name=":quiet:" _toc_parts="quiet" classes="sig sig-object rst" fullname="quiet">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                :quiet:
+        <desc_content>
+    <paragraph>
+        See 
+        <reference internal="1" refid="directive-foo" reftitle="foo directive">
+            <literal classes="xref rst rst-dir">
+                foo
+        , 
+        <reference internal="1" refid="directive-option-foo-bar" reftitle="foo:bar directive:option">
+            <literal classes="xref rst rst-dir">
+                foo:bar
+        , 
+        <reference internal="1" refid="directive-other" reftitle="other directive">
+            <literal classes="xref rst rst-dir">
+                other
+        , 
+        <reference internal="1" refid="role-myrole" reftitle="myrole role">
+            <literal classes="xref rst rst-role">
+                myrole
+        ,
+        <literal classes="xref rst rst-role">
+            quiet
+         and 
+        <literal classes="xref rst rst-dir">
+            missing
+        .

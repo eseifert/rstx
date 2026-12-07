@@ -127,6 +127,7 @@ macro_rules! node_kinds {
                         | NodeKind::Production
                         | NodeKind::DescName
                         | NodeKind::DescAddname
+                        | NodeKind::DescAnnotation
                         | NodeKind::Index
                         | NodeKind::DownloadReference
                         | NodeKind::Image
@@ -291,6 +292,7 @@ node_kinds! {
     Production => "production",
     DescName => "desc_name",
     DescAddname => "desc_addname",
+    DescAnnotation => "desc_annotation",
 }
 
 /// Value of a node attribute, following docutils' attribute types.
