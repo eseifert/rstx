@@ -275,6 +275,11 @@ pub enum OptionKind {
     Int,
     /// A non-negative integer (`directives.nonnegative_int`).
     NonnegativeInt,
+    /// A positive integer (`directives.positive_int`).
+    PositiveInt,
+    /// No value ([`OptionValue::None`]), or a non-negative integer
+    /// (Sphinx's `optional_int`).
+    OptionalNonnegativeInt,
     /// A CSS length or a number (`directives.length_or_unitless`).
     LengthOrUnitless,
     /// A CSS length, a percentage or a number
@@ -427,6 +432,8 @@ pub(crate) trait Ops {
     fn system_message(&mut self, level: Level, message: &str) -> Option<NodeId>;
     /// docutils' `Directive.add_name`.
     fn add_name(&mut self, node: NodeId);
+    /// A diagnostic about the directive, without a system message.
+    fn diagnostic(&mut self, level: Level, message: &str);
     /// The extensions' data.
     fn data(&mut self) -> &mut Data;
 }
@@ -770,6 +777,12 @@ impl DirectiveContext<'_> {
         self.ops.system_message(level, message)
     }
 
+    /// Records a diagnostic about the directive that is not a system
+    /// message in the document, as Sphinx's logged warnings are.
+    pub fn diagnostic(&mut self, level: Level, message: &str) {
+        self.ops.diagnostic(level, message);
+    }
+
     /// Runs `f` with this document's value of type `T` (made with
     /// `T::default()` the first time): state that directives, roles and
     /// transforms keep while one document is parsed and transformed, such
@@ -1054,6 +1067,15 @@ impl TransformContext<'_> {
     /// [`DirectiveContext::with_data`]).
     pub fn with_data<T: Default + 'static, R>(&mut self, f: impl FnOnce(&mut T) -> R) -> R {
         self.data.with(f)
+    }
+
+    /// Records a diagnostic about `base`, a node of the document, that is
+    /// not a system message in the document (as Sphinx's logged warnings
+    /// are).
+    pub fn diagnostic(&mut self, level: Level, message: &str, base: NodeId) {
+        let line = self.doc.source_line_of(base);
+        let span = self.doc.get(base).map(Node::span).unwrap_or_default();
+        self.doc.diagnostic(level, message, line, span);
     }
 
     /// Gives the element `node` an id if it has none, made from its names

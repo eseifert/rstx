@@ -260,6 +260,7 @@ node_kinds! {
     VersionModified => "versionmodified",
     Seealso => "seealso",
     Centered => "centered",
+    Highlightlang => "highlightlang",
 }
 
 /// Value of a node attribute, following docutils' attribute types.
@@ -1154,6 +1155,27 @@ impl Document {
     /// `Reporter.system_message()`: attributes `level`, `type`, `source` and
     /// (if known) `line`, and a paragraph child with `message`. Also records
     /// the message as a [`Diagnostic`].
+    /// Records a diagnostic that is not a system message in the tree.
+    pub(crate) fn diagnostic(
+        &mut self,
+        level: Level,
+        message: &str,
+        line: Option<usize>,
+        span: Span,
+    ) {
+        let (source, line) = match line.map(|l| self.locate_line(l)) {
+            Some((source, line)) => (source.map(str::to_owned), Some(line)),
+            None => (None, None),
+        };
+        self.diagnostics.push(Diagnostic {
+            level,
+            message: message.into(),
+            span,
+            line,
+            source,
+        });
+    }
+
     pub(crate) fn system_message(
         &mut self,
         level: Level,

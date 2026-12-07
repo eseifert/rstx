@@ -51,6 +51,10 @@ pub(in crate::block) enum Conv {
     OptionalInt,
     /// `directives.nonnegative_int`.
     NonnegativeInt,
+    /// `directives.positive_int`.
+    PositiveInt,
+    /// No value, or a non-negative integer (Sphinx's `optional_int`).
+    OptionalNonnegativeInt,
     /// `directives.value_or(values, directives.positive_int_list)`.
     ValueOrPositiveIntList(&'static [&'static str]),
 }
@@ -161,6 +165,23 @@ impl Conv {
                 }
                 Ok(OptValue::Int(number))
             }
+            Conv::PositiveInt => {
+                let number = int(value.ok_or_else(int_of_none)?)?;
+                if number < 1 {
+                    return Err("negative or zero value; must be positive".into());
+                }
+                Ok(OptValue::Int(number))
+            }
+            Conv::OptionalNonnegativeInt => match value {
+                None => Ok(OptValue::None),
+                Some(value) => {
+                    let number = int(value)?;
+                    if number < 0 {
+                        return Err("negative value; must be positive or zero".into());
+                    }
+                    Ok(OptValue::Int(number))
+                }
+            },
             Conv::ValueOrPositiveIntList(values) => value_or_positive_int_list(value, values),
             Conv::Choice(values) => choice(value, values),
             Conv::Class => class_option(value),

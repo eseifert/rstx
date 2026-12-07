@@ -44,6 +44,8 @@ impl Signature for DirectiveSpec {
             OptionKind::Uri => Conv::Uri,
             OptionKind::Int => Conv::Int,
             OptionKind::NonnegativeInt => Conv::NonnegativeInt,
+            OptionKind::PositiveInt => Conv::PositiveInt,
+            OptionKind::OptionalNonnegativeInt => Conv::OptionalNonnegativeInt,
             OptionKind::LengthOrUnitless => Conv::LengthOrUnitless,
             OptionKind::LengthOrPercentageOrUnitless => Conv::LengthOrPercentageOrUnitless,
             OptionKind::Percentage => Conv::Percentage,
@@ -93,6 +95,13 @@ impl Ops for Bridge<'_, '_, '_> {
 
     fn add_name(&mut self, node: NodeId) {
         self.parser.add_name(self.m, node, self.call);
+    }
+
+    fn diagnostic(&mut self, level: Level, message: &str) {
+        let line = self.parser.source_line(self.m, Some(self.call.lineno));
+        self.parser
+            .doc
+            .diagnostic(level, message, line, self.call.span);
     }
 
     fn data(&mut self) -> &mut Data {

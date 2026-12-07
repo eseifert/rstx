@@ -610,3 +610,45 @@ fn extensions_keep_data_and_set_ids() {
     let doc = rstx::parse_with(src, &opts, &host).unwrap();
     assert!(rstx::pseudoxml::to_string(&doc).contains("count=\"3\""));
 }
+
+/// `.. log::`: a diagnostic without a node, and integer options.
+struct Log;
+
+impl Directive for Log {
+    fn spec(&self) -> DirectiveSpec {
+        DirectiveSpec::new()
+            .option("columns", OptionKind::PositiveInt)
+            .option("dedent", OptionKind::OptionalNonnegativeInt)
+    }
+
+    fn run(&self, cx: &mut DirectiveContext<'_>) -> Result<Vec<NodeId>, DirectiveError> {
+        let columns = format!("{:?}", cx.option("columns"));
+        let dedent = format!("{:?}", cx.option("dedent"));
+        cx.diagnostic(Level::Warning, &format!("{columns} {dedent}"));
+        Ok(Vec::new())
+    }
+}
+
+#[test]
+fn directives_log_diagnostics_and_take_integers() {
+    let mut extensions = Extensions::new();
+    extensions.add_directive("log", Log);
+    let mut host = rstx::Host::default();
+    host.extensions = Some(&extensions);
+    let parse = |src: &str| rstx::parse_with(src, &ParseOptions::default(), &host).unwrap();
+    let doc = parse("Text.\n\n.. log::\n   :columns: 3\n   :dedent:\n");
+    assert_eq!(
+        rstx::pseudoxml::to_string(&doc)
+            .matches("system_message")
+            .count(),
+        0
+    );
+    let diagnostics = doc.diagnostics();
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0].message, "Some(Int(3)) Some(None)");
+    assert_eq!(diagnostics[0].line, Some(3));
+    let out = rstx::pseudoxml::to_string(&parse(".. log::\n   :columns: 0\n"));
+    assert!(out.contains("negative or zero value; must be positive"));
+    let out = rstx::pseudoxml::to_string(&parse(".. log::\n   :dedent: -1\n"));
+    assert!(out.contains("negative value; must be positive or zero"));
+}
