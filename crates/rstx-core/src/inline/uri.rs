@@ -154,6 +154,19 @@ pub(super) fn is_email(s: &str) -> bool {
     name_ok && host_ok
 }
 
+/// Whether `s` may contain a standalone hyperlink: a `:` between a
+/// character of a scheme and one of a URI, or an `@` followed by a
+/// character of an email address. Most text has neither, and checking
+/// costs much less than [`UriScanner::search`], which tries a match at the
+/// start of every word.
+pub(super) fn may_match(s: &[char]) -> bool {
+    s.windows(3).any(|w| match *w {
+        [a, ':', c] => (a.is_ascii_alphanumeric() || matches!(a, '.' | '+' | '-')) && is_uric(c),
+        [_, '@', c] => is_emailc(c),
+        _ => false,
+    })
+}
+
 /// A standalone hyperlink at `start..end`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct UriMatch {
@@ -548,6 +561,26 @@ mod tests {
         assert!(!is_email("a@b."));
         assert!(!is_email("http://example.com"));
         assert!(!is_email("a@b@c"));
+    }
+
+    #[test]
+    fn pre_check_passes_every_match() {
+        assert!(!may_match(&crate::lines::chars("Note: a @ b, c:")));
+        // Every text of up to five of these characters.
+        let alphabet = ['a', ':', '@', '.', '/', ' ', '\0', '>'];
+        let mut text = Vec::new();
+        for len in 1..=5u32 {
+            for mut n in 0..alphabet.len().pow(len) {
+                text.clear();
+                for _ in 0..len {
+                    text.push(alphabet[n % alphabet.len()]);
+                    n /= alphabet.len();
+                }
+                if UriScanner::new(&text).search(0, text.len()).is_some() {
+                    assert!(may_match(&text), "{text:?}");
+                }
+            }
+        }
     }
 
     #[test]

@@ -807,13 +807,7 @@ impl Inliner<'_> {
             if lo >= hi {
                 continue;
             }
-            // Every URI has a `:`, every email address an `@`.
-            let candidate = self
-                .sc
-                .s
-                .get(lo..hi)
-                .is_some_and(|s| s.iter().any(|&c| c == ':' || c == '@'));
-            if !candidate {
+            if !uri::may_match(self.sc.s.get(lo..hi).unwrap_or_default()) {
                 pieces.push(Piece::Text(lo, hi));
                 continue;
             }
