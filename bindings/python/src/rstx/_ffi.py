@@ -39,6 +39,10 @@ ATTR_INT = 2
 ATTR_BOOL = 3
 ATTR_NONE = 4
 
+SERIAL_BINARY = 0
+SERIAL_JSON = 1
+SERIAL_BINARY_VERSION = 1
+
 FILE_OK = 0
 FILE_NOT_FOUND = 1
 FILE_PERMISSION_DENIED = 2
@@ -89,6 +93,7 @@ TYPES: Dict[str, Any] = {
     "rstx_render_option": _INT32,
     "rstx_docstring_option": _INT32,
     "rstx_format": _INT32,
+    "rstx_serial_format": _INT32,
     "rstx_attr_type": _INT32,
     "rstx_file_result": _INT32,
     "rstx_xref_result": _INT32,
@@ -252,6 +257,10 @@ FUNCTIONS: Dict[str, Tuple[str, List[str]]] = {
     "rstx_render_options_set_str": (
         "rstx_status",
         ["rstx_render_options *", "rstx_render_option", "const char *", "size_t"],
+    ),
+    "rstx_document_serialize": (
+        "rstx_status",
+        ["const rstx_document *", "rstx_serial_format", "rstx_buffer **"],
     ),
 }
 

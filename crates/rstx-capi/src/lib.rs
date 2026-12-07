@@ -36,6 +36,7 @@ mod kinds;
 mod nodes;
 mod options;
 mod render;
+mod serial;
 mod xrefs;
 
 pub use attrs::*;
@@ -48,6 +49,7 @@ pub use kinds::*;
 pub use nodes::*;
 pub use options::*;
 pub use render::*;
+pub use serial::*;
 pub use xrefs::*;
 
 use std::ffi::c_char;

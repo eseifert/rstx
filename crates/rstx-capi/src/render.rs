@@ -9,13 +9,13 @@ use rstx::html::{HtmlOptions, MathOutput, Stylesheet};
 use rstx::markdown::{Flavor, MarkdownOptions};
 
 use crate::guard::{Error, guard};
-use crate::nodes::{write, write_str};
+use crate::nodes::{write, write_bytes};
 use crate::{rstx_document, rstx_status};
 
 /// Output text that the library allocated. Read it with `rstx_buffer_data`,
 /// free it with `rstx_buffer_free`.
 pub struct rstx_buffer {
-    data: String,
+    data: Vec<u8>,
 }
 
 /// An output format, for `rstx_render` and `rstx_convert`.
@@ -115,7 +115,7 @@ fn render(doc: &rstx::Document, format: rstx_format, opts: &HtmlOptions) -> Resu
 /// # Safety
 ///
 /// `out` must be `NULL` or valid for writing.
-unsafe fn new_buffer(data: String, out: *mut *mut rstx_buffer) -> Result<(), Error> {
+pub(crate) unsafe fn new_buffer(data: Vec<u8>, out: *mut *mut rstx_buffer) -> Result<(), Error> {
     if out.is_null() {
         return Err(Error::NullPointer);
     }
@@ -145,7 +145,7 @@ pub unsafe extern "C" fn rstx_render(
         let defaults = HtmlOptions::default();
         // SAFETY: guaranteed by the caller.
         let opts = unsafe { options.as_ref() }.map_or(&defaults, |o| &o.html);
-        let data = render(doc, format, opts)?;
+        let data = render(doc, format, opts)?.into_bytes();
         // SAFETY: guaranteed by the caller.
         unsafe { new_buffer(data, out) }
     })
@@ -177,14 +177,15 @@ pub unsafe extern "C" fn rstx_convert(
             unsafe { std::slice::from_raw_parts(src.cast::<u8>(), len) }
         };
         let doc = rstx::parse_bytes(input, &rstx::ParseOptions::default()).map_err(Error::Input)?;
-        let data = render(&doc, format, &HtmlOptions::default())?;
+        let data = render(&doc, format, &HtmlOptions::default())?.into_bytes();
         // SAFETY: guaranteed by the caller.
         unsafe { new_buffer(data, out) }
     })
 }
 
-/// Stores the text of `buffer` (UTF-8) in `*ptr` and `*len`. It stays valid
-/// until the buffer is freed.
+/// Stores the data of `buffer` in `*ptr` and `*len`: UTF-8 text, except for
+/// the binary format of `rstx_document_serialize`. It stays valid until the
+/// buffer is freed.
 ///
 /// # Safety
 ///
@@ -199,7 +200,7 @@ pub unsafe extern "C" fn rstx_buffer_data(
         // SAFETY: guaranteed by the caller.
         let buffer = unsafe { buffer.as_ref() }.ok_or(Error::NullPointer)?;
         // SAFETY: guaranteed by the caller.
-        unsafe { write_str(&buffer.data, ptr, len) }
+        unsafe { write_bytes(&buffer.data, ptr, len) }
     })
 }
 

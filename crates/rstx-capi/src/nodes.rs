@@ -56,6 +56,20 @@ pub(crate) unsafe fn write_str(
     ptr: *mut *const c_char,
     len: *mut usize,
 ) -> Result<(), Error> {
+    // SAFETY: guaranteed by the caller.
+    unsafe { write_bytes(s.as_bytes(), ptr, len) }
+}
+
+/// Writes the bytes `s` to the out-pointers `ptr` and `len`.
+///
+/// # Safety
+///
+/// `ptr` and `len` must be `NULL` or valid for writing.
+pub(crate) unsafe fn write_bytes(
+    s: &[u8],
+    ptr: *mut *const c_char,
+    len: *mut usize,
+) -> Result<(), Error> {
     if ptr.is_null() || len.is_null() {
         return Err(Error::NullPointer);
     }

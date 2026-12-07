@@ -502,6 +502,12 @@
 // `RSTX_RENDER_FLAVOR`: Sphinx's HTML.
 #define RSTX_HTML_FLAVOR_SPHINX 1
 
+// The version of the binary format, the `uint32_t` after its magic bytes.
+// A reader of one version reads every later one with the same number;
+// later versions of the library may append fields to the records (see the
+// record sizes in the header).
+#define RSTX_SERIAL_BINARY_VERSION 1
+
 // Output text that the library allocated. Read it with `rstx_buffer_data`,
 // free it with `rstx_buffer_free`.
 typedef struct rstx_buffer rstx_buffer;
@@ -584,6 +590,9 @@ typedef int32_t rstx_format;
 // A render option id, for `rstx_render_options_set_int` and
 // `rstx_render_options_set_str`.
 typedef int32_t rstx_render_option;
+
+// A serialization format, for `rstx_document_serialize`.
+typedef int32_t rstx_serial_format;
 
 // The result of a cross-reference resolver.
 typedef int32_t rstx_xref_result;
@@ -882,6 +891,15 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // HTML: whose HTML to write, `RSTX_HTML_FLAVOR_DOCUTILS` (the default) or
 // `RSTX_HTML_FLAVOR_SPHINX` (Sphinx's, for its themes).
 #define RSTX_RENDER_FLAVOR 13
+
+// The binary format of `docs/serialization.md`: flat little-endian arrays
+// of nodes, attributes and strings, for bindings that read the whole tree
+// at once.
+#define RSTX_SERIAL_BINARY 0
+
+// The JSON of `docs/json.md` (the same as `rstx_render` with
+// `RSTX_FORMAT_JSON`).
+#define RSTX_SERIAL_JSON 1
 
 // The resolver does not know the target.
 #define RSTX_XREF_NOT_FOUND 0
@@ -1538,8 +1556,9 @@ rstx_status rstx_render(const rstx_document *doc,
 // 0) and `out` must be valid for writing.
 rstx_status rstx_convert(const char *src, size_t len, rstx_format format, rstx_buffer **out);
 
-// Stores the text of `buffer` (UTF-8) in `*ptr` and `*len`. It stays valid
-// until the buffer is freed.
+// Stores the data of `buffer` in `*ptr` and `*len`: UTF-8 text, except for
+// the binary format of `rstx_document_serialize`. It stays valid until the
+// buffer is freed.
 //
 // # Safety
 //
@@ -1589,6 +1608,21 @@ rstx_status rstx_render_options_set_str(rstx_render_options *options,
                                         rstx_render_option option,
                                         const char *value,
                                         size_t len);
+
+// Serializes the tree of `doc` in `format` (`RSTX_SERIAL_BINARY` or
+// `RSTX_SERIAL_JSON`) and stores the new buffer in `*out`: the whole tree
+// in one call, for bindings for which a call per node is slow. Read the
+// bytes with `rstx_buffer_data`. The binary format is described in
+// `docs/serialization.md` of rstx's sources; it fails with
+// `RSTX_ERROR_TOO_LARGE` for a document whose source or strings exceed
+// 4 GiB.
+//
+// # Safety
+//
+// `doc` must be a live document and `out` valid for writing.
+rstx_status rstx_document_serialize(const rstx_document *doc,
+                                    rstx_serial_format format,
+                                    rstx_buffer **out);
 
 // Lets `resolver`, which receives `user_data` first, resolve the
 // cross-references the document cannot resolve itself (in the Sphinx

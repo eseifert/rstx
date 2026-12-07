@@ -20,6 +20,7 @@ pub(crate) enum Error {
     NullPointer,
     InvalidArgument(String),
     NotFound(String),
+    TooLarge(String),
     Input(rstx::InputError),
 }
 
@@ -29,6 +30,7 @@ impl Error {
             Error::NullPointer => RSTX_ERROR_NULL_POINTER,
             Error::InvalidArgument(_) => RSTX_ERROR_INVALID_ARGUMENT,
             Error::NotFound(_) => RSTX_ERROR_NOT_FOUND,
+            Error::TooLarge(_) => RSTX_ERROR_TOO_LARGE,
             Error::Input(rstx::InputError::InvalidUtf8 { .. }) => RSTX_ERROR_INVALID_UTF8,
             Error::Input(_) => RSTX_ERROR_TOO_LARGE,
         }
@@ -37,7 +39,7 @@ impl Error {
     fn message(&self) -> String {
         match self {
             Error::NullPointer => "a required pointer argument is NULL".to_owned(),
-            Error::InvalidArgument(m) | Error::NotFound(m) => m.clone(),
+            Error::InvalidArgument(m) | Error::NotFound(m) | Error::TooLarge(m) => m.clone(),
             Error::Input(e) => e.to_string(),
         }
     }
