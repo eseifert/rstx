@@ -107,6 +107,7 @@ impl<'s, 'd> Parser<'s, 'd> {
             bufs: vec![lines],
             stack: Vec::new(),
             max_depth: depth,
+            base_depth: 0,
             title_styles: Vec::new(),
             line_indents: std::collections::HashMap::new(),
             include_log: Vec::new(),
@@ -159,6 +160,12 @@ impl<'s, 'd> Parser<'s, 'd> {
         self.run(root);
     }
 
+    /// The nesting depth of the running machine: the number of machines
+    /// it is nested in.
+    fn depth(&self) -> usize {
+        self.base_depth + self.stack.len()
+    }
+
     /// Parses `lines` as a document of its own into the detached `root`,
     /// as docutils does for `include` with a `parser` option: with its own
     /// section title styles, decoration, id counters and substitution
@@ -168,7 +175,10 @@ impl<'s, 'd> Parser<'s, 'd> {
         let own = self
             .doc
             .swap_own_registry(crate::names::OwnRegistry::default());
+        // The nesting continues in the separate document.
+        let depth = self.depth() + 1;
         let mut sub = Parser::new(&mut *self.doc, self.opts, self.host, root, lines, inline);
+        sub.base_depth = depth;
         sub.include_log = std::mem::take(&mut self.include_log);
         sub.insert_budget = self.insert_budget;
         sub.next_line_offset = self.next_line_offset;
@@ -512,6 +522,9 @@ struct Parser<'s, 'd> {
     /// Suspended parent machines (the running one is popped off).
     stack: Vec<Machine<'s>>,
     max_depth: usize,
+    /// The nesting depth this parser starts at: that of the directive of
+    /// a document parsed separately (see [`Parser::parse_separately`]).
+    base_depth: usize,
     /// Section title styles in order of first use (docutils' `memo.title_styles`).
     title_styles: Vec<section::TitleStyle>,
     /// The indentation of `line` elements of line blocks being parsed.
@@ -622,7 +635,7 @@ impl<'s> Parser<'s, '_> {
             self.sync_line(m);
             match outcome {
                 Outcome::Push(child, resume) => {
-                    if self.stack.len() + 1 >= self.max_depth {
+                    if self.depth() + 1 >= self.max_depth {
                         let msg = format!(
                             "Nesting depth limit ({}) exceeded; nested content ignored.",
                             self.max_depth

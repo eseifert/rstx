@@ -489,6 +489,39 @@ fn include_bombs_are_bounded() {
     );
 }
 
+/// Files nested in block quotes, each of which includes the next as a
+/// separate document (`:parser: rst`).
+struct NestedInclude;
+
+impl rstx::FileResolver for NestedInclude {
+    fn read(&self, request: &rstx::FileRequest<'_>) -> Result<Vec<u8>, rstx::FileError> {
+        let n: u32 = request.path.trim_end_matches(".rst").parse().unwrap_or(0);
+        let mut text = String::from("x\n\n x\n\n  x\n\n   x\n\n    x\n\n");
+        text.push_str("     .. include:: ");
+        text.push_str(&(n + 1).to_string());
+        text.push_str(".rst\n        :parser: rst\n");
+        Ok(text.into_bytes())
+    }
+}
+
+#[test]
+fn nesting_is_bounded_across_separate_includes() {
+    let mut opts = ParseOptions::default();
+    opts.file_insertion_enabled = true;
+    opts.limits.max_nesting_depth = 12;
+    let mut host = rstx::Host::default();
+    host.files = Some(&NestedInclude);
+    let doc = rstx::parse_with(".. include:: 0.rst\n   :parser: rst\n", &opts, &host).unwrap();
+    // Without the limit, each of the eight includes would nest five block
+    // quotes deeper.
+    assert!(tree_depth(&doc) < 20, "depth {}", tree_depth(&doc));
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.message.starts_with("Nesting depth limit (12) exceeded"))
+    );
+}
+
 #[test]
 fn substitution_bombs_are_bounded() {
     // The "billion laughs": each definition refers to the previous one ten
@@ -506,4 +539,16 @@ fn substitution_bombs_are_bounded() {
             .iter()
             .any(|d| d.message.contains("exceeds the line-length-limit"))
     );
+}
+
+/// The depth of the tree of `doc` (1 for the root alone), walked without
+/// recursion.
+fn tree_depth(doc: &rstx::Document) -> usize {
+    let mut deepest = 0;
+    let mut stack = vec![(doc.root(), 1)];
+    while let Some((id, depth)) = stack.pop() {
+        deepest = deepest.max(depth);
+        stack.extend(doc.children(id).map(|c| (c, depth + 1)));
+    }
+    deepest
 }

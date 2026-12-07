@@ -29,6 +29,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - The HTML writer no longer takes time quadratic in the number of consecutive footnotes or citations.
 - Simple tables no longer take time quadratic in their number: each copied the rest of the document's lines.
 - Tables with many cells per line, such as 50 rows of 2,000 columns, are no longer cut off by the parser's step limit.
+- The nesting depth limit counts the nesting of documents that `include` parses separately (with a `parser` option) too: each of up to eight nested includes could nest as deeply as the limit allows.
 
 ## [0.1.0] - 2026-12-06
 
