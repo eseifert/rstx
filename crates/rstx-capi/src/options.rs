@@ -96,6 +96,11 @@ pub const RSTX_OPT_AUTO_ID_PREFIX: rstx_option = 27;
 /// `RSTX_DIALECT_SPHINX`, which adds the single-document Sphinx subset.
 pub const RSTX_OPT_DIALECT: rstx_option = 28;
 
+/// Sphinx's tags for the Sphinx subset's `only` directive, separated by
+/// whitespace (a string option; by default none are set, and `only`
+/// keeps its content).
+pub const RSTX_OPT_TAGS: rstx_option = 29;
+
 /// `RSTX_OPT_DIALECT`: docutils' directives and roles.
 pub const RSTX_DIALECT_DOCUTILS: i64 = 0;
 /// `RSTX_OPT_DIALECT`: docutils' and those of the Sphinx subset.
@@ -273,6 +278,9 @@ pub unsafe extern "C" fn rstx_options_set_str(
             RSTX_OPT_LANGUAGE_CODE => value.clone_into(&mut opts.language_code),
             RSTX_OPT_SOURCE_NAME => value.clone_into(&mut opts.source_name),
             RSTX_OPT_AUTO_ID_PREFIX => value.clone_into(&mut opts.auto_id_prefix),
+            RSTX_OPT_TAGS => {
+                opts.tags = Some(value.split_whitespace().map(str::to_owned).collect());
+            }
             _ => {
                 return Err(Error::InvalidArgument(format!(
                     "{option} is not a string option"
@@ -346,6 +354,15 @@ mod tests {
                 RSTX_OK
             );
             assert_eq!((*options).opts.dialect, rstx::Dialect::SphinxSubset);
+            let tags = " html  draft ";
+            assert_eq!(
+                rstx_options_set_str(options, RSTX_OPT_TAGS, tags.as_ptr().cast(), tags.len()),
+                RSTX_OK
+            );
+            assert_eq!(
+                (*options).opts.tags,
+                Some(vec!["html".to_owned(), "draft".to_owned()])
+            );
             assert_eq!(
                 rstx_options_set_int(options, RSTX_OPT_DIALECT, 2),
                 RSTX_ERROR_INVALID_ARGUMENT

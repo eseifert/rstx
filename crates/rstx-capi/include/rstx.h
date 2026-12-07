@@ -358,6 +358,9 @@
 // Sphinx's `tabular_col_spec` element: LaTeX column specifications.
 #define RSTX_NODE_TABULAR_COL_SPEC 113
 
+// Sphinx's `only` element: content for some tags, before it is decided.
+#define RSTX_NODE_ONLY 114
+
 // The node id that stands for "no node" (for example the parent of the
 // root, or the first child of a node without children).
 #define RSTX_NO_NODE UINT32_MAX
@@ -619,6 +622,11 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // The directives and roles: `RSTX_DIALECT_DOCUTILS` (the default) or
 // `RSTX_DIALECT_SPHINX`, which adds the single-document Sphinx subset.
 #define RSTX_OPT_DIALECT 28
+
+// Sphinx's tags for the Sphinx subset's `only` directive, separated by
+// whitespace (a string option; by default none are set, and `only`
+// keeps its content).
+#define RSTX_OPT_TAGS 29
 
 // The body of an HTML page: a `<main>` element with the document (and the
 // header and footer, if any), as docutils' HTML5 writer writes it.

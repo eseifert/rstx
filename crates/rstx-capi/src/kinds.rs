@@ -233,6 +233,8 @@ pub const RSTX_NODE_HLISTCOL: i32 = 111;
 pub const RSTX_NODE_ACKS: i32 = 112;
 /// Sphinx's `tabular_col_spec` element: LaTeX column specifications.
 pub const RSTX_NODE_TABULAR_COL_SPEC: i32 = 113;
+/// Sphinx's `only` element: content for some tags, before it is decided.
+pub const RSTX_NODE_ONLY: i32 = 114;
 
 #[cfg(test)]
 mod tests {
@@ -370,6 +372,7 @@ mod tests {
             (super::RSTX_NODE_HLISTCOL, NodeKind::Hlistcol),
             (super::RSTX_NODE_ACKS, NodeKind::Acks),
             (super::RSTX_NODE_TABULAR_COL_SPEC, NodeKind::TabularColSpec),
+            (super::RSTX_NODE_ONLY, NodeKind::Only),
         ];
         assert_eq!(constants.len(), NodeKind::ALL.len());
         for (constant, kind) in constants {

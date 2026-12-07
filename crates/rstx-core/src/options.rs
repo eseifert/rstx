@@ -191,6 +191,10 @@ pub struct ParseOptions {
     /// ids that match their names first, and sections get theirs from the
     /// `SectionIDs` transform.
     pub legacy_ids: bool,
+    /// Sphinx's tags, against which the Sphinx subset's `only` directive
+    /// evaluates its expression, such as `html`. `None` (the default)
+    /// keeps the content of every `only`, with an info diagnostic.
+    pub tags: Option<Vec<String>>,
     /// docutils' `auto_id_prefix` (default `%`): the prefix of the ids
     /// made for elements without a name. A `%` at its end stands for the
     /// element's tag name and a hyphen (as in `figure-1`); Sphinx uses `id`
@@ -220,6 +224,7 @@ impl Default for ParseOptions {
             date: None,
             legacy_ids: true,
             auto_id_prefix: String::from("%"),
+            tags: None,
             line_length_limit: 10_000,
             strip_comments: false,
             strip_elements_with_classes: Vec::new(),

@@ -82,6 +82,7 @@ _OPTIONS: Dict[str, Tuple[int, bool]] = {
     "max_nodes_per_input_byte": (26, False),
     "auto_id_prefix": (27, True),
     "dialect": (28, False),
+    "tags": (29, True),
 }
 
 _SMART_QUOTES_NAMES = {"off": 0, "on": 1, "alternative": 2}
@@ -104,7 +105,7 @@ _RENDER_OPTIONS: Dict[str, Tuple[int, bool]] = {
     "stylesheet_links": (12, True),
 }
 
-OptionValue = Union[bool, int, str]
+OptionValue = Union[bool, int, str, List[str]]
 RenderValue = Union[bool, int, str, Sequence[str]]
 
 _LIST_ATTRIBUTES = frozenset(("ids", "classes", "names", "dupnames", "backrefs"))
@@ -165,6 +166,8 @@ def _int_value(name: str, value: OptionValue) -> int:
         return _SYNTAX_HIGHLIGHT[str(value)]
     if name == "dialect":
         return _DIALECTS[str(value)]
+    if isinstance(value, list):
+        raise TypeError(f"option {name!r} takes a number")
     return int(value)
 
 
@@ -189,6 +192,8 @@ class _Options:
             if name not in _OPTIONS:
                 raise TypeError(f"unknown option {name!r}")
             option, is_string = _OPTIONS[name]
+            if isinstance(value, list):
+                value = " ".join(value)
             if is_string:
                 data = _encode(str(value))
                 _check(lib.rstx_options_set_str(handle, option, data, len(data)))
@@ -284,7 +289,8 @@ def parse(
     ``report_level``, ``language_code``, ``smart_quotes`` (``True``,
     ``False`` or ``"alternative"``), ``syntax_highlight`` (``"none"``,
     ``"long"`` or ``"short"``), ``dialect`` (``"docutils"`` or ``"sphinx"``,
-    the single-document Sphinx subset), the ``max_*`` limits and more (the
+    the single-document Sphinx subset), ``tags`` (Sphinx's tags for ``only``,
+    a list of names), the ``max_*`` limits and more (the
     ``RSTX_OPT_*`` options of ``rstx.h``). ``files`` is a function
     ``files(path, directive)`` that returns the text or bytes of a file for
     directives such as ``include`` (raise ``FileNotFoundError``,

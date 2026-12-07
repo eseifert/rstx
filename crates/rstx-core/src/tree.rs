@@ -276,6 +276,7 @@ node_kinds! {
     Hlistcol => "hlistcol",
     Acks => "acks",
     TabularColSpec => "tabular_col_spec",
+    Only => "only",
 }
 
 /// Value of a node attribute, following docutils' attribute types.
