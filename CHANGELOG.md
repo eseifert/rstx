@@ -12,6 +12,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Changed
 
+- Every 256 bytes of the text and attribute values of a document's nodes count as a node toward the node limits. Transforms copy strings that docutils shares, such as the URL of a target into each reference to it and the section titles into each table of contents, which the node limits did not bound: 300 KB of references to a URL of 9,000 bytes took 970 MB of memory, now 330 MB, and larger documents end at the limit.
 - `max_input_bytes` limits the document and all files its directives read together. Before, only the text `include` inserted counted, separately from the document, and files read by `raw`, `csv-table` and literal `include` did not count at all. Files are counted as read, before `start-line` and similar options select a part of them.
 - The labels of symbol footnotes stop growing after the 100th symbol footnote, at ten symbols. docutils repeats the symbol once more for every ten footnotes, so their text grew with the square of their number: 3 MB of symbol footnotes would have made terabytes of labels.
 - `DirResolver` (also behind `--root` and the C API's `rstx_options_set_file_root`) reads only regular files, and no more than the input size limit leaves: a named pipe below the root made the parser wait forever. In the C API, `rstx_file_sink_write` fails with `RSTX_ERROR_TOO_LARGE` once a file is larger than the limit leaves.

@@ -384,10 +384,14 @@ fn nodes_are_bounded_by_the_input() {
     let doc = parse(&src, &ParseOptions::default()).unwrap();
     assert!(start.elapsed().as_secs() < 10, "took {:?}", start.elapsed());
     // Four nodes per byte of input, as that is more than the minimum of
-    // 100,000 nodes.
+    // 100,000 nodes; the text of the nodes counts toward the limit too.
     let limit = 4 * src.len();
     assert!(limit > 100_000);
-    assert_eq!(doc.len(), limit);
+    assert!(
+        doc.len() <= limit && doc.len() > limit * 9 / 10,
+        "{}",
+        doc.len()
+    );
     let last = doc.diagnostics().last().unwrap();
     assert_eq!(last.level, rstx::Level::Severe);
     assert_eq!(
@@ -400,7 +404,33 @@ fn nodes_are_bounded_by_the_input() {
     opts.limits.max_nodes_per_input_byte = 0;
     opts.limits.max_nodes = 300_000;
     let doc = parse(&src, &opts).unwrap();
-    assert_eq!(doc.len(), 300_000);
+    assert!(doc.len() <= 300_000 && doc.len() > 270_000, "{}", doc.len());
+}
+
+#[test]
+fn copied_text_counts_toward_the_node_limit() {
+    // Each reference gets a copy of the target's URL: 100,000 references
+    // to a URL of 9,000 bytes would be 900 MB of copies, from 300 KB.
+    let url = format!("http://example.org/{}", "x".repeat(9_000));
+    let src = format!(
+        "{}\n.. _a: {url}\n",
+        "a_ a_ a_ a_ a_ a_ a_ a_ a_ a_\n".repeat(10_000)
+    );
+    let doc = parse(&src, &ParseOptions::default()).unwrap();
+    let mut copied = 0;
+    let mut stack = vec![doc.root()];
+    while let Some(id) = stack.pop() {
+        if let Some(rstx::AttrValue::Str(uri)) = doc.get(id).unwrap().attr("refuri") {
+            copied += uri.len();
+        }
+        stack.extend(doc.children(id));
+    }
+    // Four nodes per byte of input, where 256 bytes of text count as a node.
+    let limit = 4 * src.len();
+    assert!(copied < limit * 256, "{copied} bytes");
+    let last = doc.diagnostics().last().unwrap();
+    let message = format!("node limit of {limit} reached; rest of the document ignored");
+    assert_eq!(last.message, message);
 }
 
 /// One large file, which `doc.rst` includes.

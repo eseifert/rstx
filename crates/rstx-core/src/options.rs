@@ -74,7 +74,10 @@ pub struct Limits {
     pub max_nesting_depth: u32,
     /// Maximum number of nodes in one document. A node takes about 250
     /// bytes of memory, so the default allows about 2.5 GB; see also
-    /// [`Limits::max_nodes_per_input_byte`].
+    /// [`Limits::max_nodes_per_input_byte`]. Every 256 bytes of the text
+    /// and attribute values of the nodes count as a node too, so text that
+    /// transforms copy (such as the URL of a target into each reference to
+    /// it) is bounded as well.
     pub max_nodes: u32,
     /// Maximum number of nodes per byte of input (the document and the
     /// files directives read), but at least 100,000 nodes in all; 0 turns

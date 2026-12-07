@@ -271,6 +271,21 @@ pub enum AttrValue {
     Bool(bool),
 }
 
+impl AttrValue {
+    /// The bytes of the strings of the value.
+    fn stored_bytes(&self) -> usize {
+        match self {
+            AttrValue::Str(s) => s.len(),
+            AttrValue::List(items) => items.iter().map(String::len).sum(),
+            AttrValue::Int(_) | AttrValue::Bool(_) => 0,
+        }
+    }
+}
+
+/// Bytes of text and attribute values that count as a node toward the
+/// node limit: about the memory a node takes.
+const BYTES_PER_NODE: usize = 256;
+
 /// A named attribute.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Attr {
@@ -369,6 +384,9 @@ pub struct Document {
     nodes_per_input_byte: u32,
     /// The bytes of input: the source and the files directives read.
     input_bytes: usize,
+    /// The bytes of text and attribute values stored in nodes, which count
+    /// toward the node limit (see [`BYTES_PER_NODE`]).
+    stored_bytes: usize,
     node_limit_hit: bool,
     source_name: String,
     names: Registry,
@@ -448,6 +466,7 @@ impl Document {
             max_nodes: max_nodes.max(1),
             nodes_per_input_byte: 0,
             input_bytes,
+            stored_bytes: 0,
             node_limit_hit: false,
             source_name: source_name.into(),
             names: Registry::default(),
@@ -557,6 +576,41 @@ impl Document {
             0 => absolute,
             n => absolute.min(FLOOR.max(self.input_bytes.saturating_mul(n as usize))),
         }
+    }
+
+    /// Whether `nodes` more nodes and `bytes` more bytes of text and
+    /// attribute values fit into the node limit, where [`BYTES_PER_NODE`]
+    /// bytes count as a node. If they do, the bytes are counted as stored;
+    /// if not, a severe diagnostic (at `span`) is recorded the first time.
+    ///
+    /// Without counting the bytes, the memory a document takes was bounded
+    /// only by its number of nodes: transforms copy text and attributes,
+    /// such as the URL of a target into each reference to it, or the
+    /// section titles into each table of contents, and a few hundred
+    /// kilobytes of such references took gigabytes.
+    fn fits(&mut self, nodes: usize, bytes: usize, span: Span) -> bool {
+        let limit = self.node_limit();
+        let stored = self.stored_bytes.saturating_add(bytes);
+        let used = self
+            .nodes
+            .len()
+            .saturating_add(nodes)
+            .saturating_add(stored / BYTES_PER_NODE);
+        if used <= limit {
+            self.stored_bytes = stored;
+            return true;
+        }
+        if !self.node_limit_hit {
+            self.node_limit_hit = true;
+            self.diagnostics.push(Diagnostic {
+                level: Level::Severe,
+                message: format!("node limit of {limit} reached; rest of the document ignored"),
+                span,
+                line: None,
+                source: None,
+            });
+        }
+        false
     }
 
     /// Whether a node of `kind` was ever made (it may have been removed).
@@ -782,6 +836,15 @@ impl Document {
     /// A detached copy of `id` without its children.
     fn copy_node(&mut self, id: NodeId) -> Option<NodeId> {
         let node = self.get(id)?.clone();
+        let bytes = node.text.as_ref().map_or(0, String::len)
+            + node
+                .attrs
+                .iter()
+                .map(|a| a.value.stored_bytes())
+                .sum::<usize>();
+        if !self.fits(1, bytes, node.span) {
+            return None;
+        }
         let copy = self.new_node(node.kind, node.span)?;
         if let Some(n) = self.nodes.get_mut(copy.index()) {
             n.line = node.line;
@@ -921,18 +984,7 @@ impl Document {
     /// Returns `None` once the node limit is reached; the first time that
     /// happens a severe diagnostic is recorded.
     pub(crate) fn new_node(&mut self, kind: NodeKind, span: Span) -> Option<NodeId> {
-        let limit = self.node_limit();
-        if self.nodes.len() >= limit {
-            if !self.node_limit_hit {
-                self.node_limit_hit = true;
-                self.diagnostics.push(Diagnostic {
-                    level: Level::Severe,
-                    message: format!("node limit of {limit} reached; rest of the document ignored"),
-                    span,
-                    line: None,
-                    source: None,
-                });
-            }
+        if !self.fits(1, 0, span) {
             return None;
         }
         let id = NodeId(u32::try_from(self.nodes.len()).ok()?);
@@ -1005,6 +1057,9 @@ impl Document {
 
     /// Creates a detached text node.
     pub(crate) fn new_text(&mut self, text: String, span: Span) -> Option<NodeId> {
+        if !self.fits(1, text.len(), span) {
+            return None;
+        }
         let id = self.new_node(NodeKind::Text, span)?;
         if let Some(n) = self.nodes.get_mut(id.index()) {
             n.text = Some(text);
@@ -1014,6 +1069,9 @@ impl Document {
 
     /// Replaces the text of text node `id`.
     pub(crate) fn set_text(&mut self, id: NodeId, text: String) {
+        if !self.fits(0, text.len(), self.span_of(id)) {
+            return;
+        }
         if let Some(n) = self.nodes.get_mut(id.index()) {
             n.text = Some(text);
         }
@@ -1051,6 +1109,9 @@ impl Document {
 
     /// Sets attribute `name` of `id`, replacing an existing value.
     pub(crate) fn set_attr(&mut self, id: NodeId, name: &str, value: AttrValue) {
+        if !self.fits(0, value.stored_bytes(), self.span_of(id)) {
+            return;
+        }
         let Some(node) = self.nodes.get_mut(id.index()) else {
             return;
         };

@@ -67,7 +67,8 @@ pub const RSTX_OPT_STRIP_COMMENTS: rstx_option = 16;
 pub const RSTX_OPT_MAX_INPUT_BYTES: rstx_option = 17;
 /// The deepest nesting of body elements.
 pub const RSTX_OPT_MAX_NESTING_DEPTH: rstx_option = 18;
-/// The most nodes of one document.
+/// The most nodes of one document (every 256 bytes of their text and
+/// attribute values count as a node too).
 pub const RSTX_OPT_MAX_NODES: rstx_option = 19;
 /// The deepest nesting of substitution references.
 pub const RSTX_OPT_MAX_SUBSTITUTION_DEPTH: rstx_option = 20;
