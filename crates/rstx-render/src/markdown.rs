@@ -647,7 +647,12 @@ impl<'a> Writer<'a> {
                     self.lose(id, "inline markup in a literal block");
                 }
                 let classes = self.list(id, "classes");
-                let info = if classes.iter().any(|c| c == "code") {
+                // Sphinx's code blocks have a language; `default` is
+                // Sphinx's own default, which no Markdown renderer knows.
+                let language = self.attr(id, "language").filter(|l| l != "default");
+                let info = if let Some(language) = language {
+                    language
+                } else if classes.iter().any(|c| c == "code") {
                     classes
                         .iter()
                         .find(|c| *c != "code")

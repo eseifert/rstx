@@ -23,6 +23,7 @@ MyST is written like GFM except where the last column says otherwise (— means 
 | Sphinx's `seealso` | A quote with the bold title "See also" | — | `{seealso}` |
 | Sphinx's version directives (`versionadded`, ...) | Their content, with the label ("Added in version 1.2: ") before it | — | `{versionadded}` and so on, with the version |
 | Sphinx's `centered` | A bold paragraph | — | — |
+| Sphinx's code blocks (`code-block`, and literal blocks after `highlight`) | Fenced code blocks with the language as info string (none for Sphinx's `default`) | — | — |
 | Footnotes | Footnotes (`[^id]`) | Paragraphs starting with the label and an anchor; references link to them (loss) | Footnotes (`[^id]`) |
 | Citations | Paragraphs starting with the label and an anchor; references link to them | same | — |
 | Tables | Pipe tables, if they have one table group, at most one header row, no spanning cells and at most one paragraph per cell (else HTML, a loss); without a header row the header is empty | HTML (loss) | Pipe tables; else `{list-table}` (cells may hold any blocks), or for spanning cells `{eval-rst}` with the table's source |

@@ -94,3 +94,26 @@ In the middle
 "
     );
 }
+
+#[test]
+fn markdown_fences_have_the_language() {
+    let src = "\
+.. code-block:: python
+
+   print(1)
+
+.. code-block::
+
+   default
+
+.. highlight:: c
+
+Literal::
+
+   int x;
+";
+    assert_eq!(
+        markdown(src, Flavor::Gfm),
+        "```python\nprint(1)\n```\n\n```\ndefault\n```\n\nLiteral:\n\n```c\nint x;\n```\n"
+    );
+}
