@@ -125,6 +125,7 @@ const PY: &[XrefRole] = &[
     XrefRole::new("py", "data", Link::Python),
     XrefRole::new("py", "exc", Link::Python),
     XrefRole::new("py", "func", Link::Python).parens(),
+    XrefRole::new("py", "deco", Link::Python),
     XrefRole::new("py", "class", Link::Python),
     XrefRole::new("py", "const", Link::Python),
     XrefRole::new("py", "attr", Link::Python),
@@ -240,6 +241,10 @@ impl Role for XrefRole {
                     };
                 }
             }
+        }
+        if self.domain == "py" && self.kind == "deco" {
+            // `_PyDecoXRefRole`
+            title = format!("@{title}");
         }
         let Some(node) = cx.new_element(self.node) else {
             return Ok(Vec::new());

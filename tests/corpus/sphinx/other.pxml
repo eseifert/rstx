@@ -1,0 +1,16 @@
+<document source="<string>">
+    <paragraph classes="special">
+        Text.
+    <paragraph classes="other">
+        Inside.
+    <paragraph>
+        See 
+        <literal classes="xref py py-deco">
+            @functools.cache
+        , 
+        <literal classes="xref py py-deco">
+            @wraps
+         and 
+        <literal classes="xref py py-deco">
+            @my
+        .

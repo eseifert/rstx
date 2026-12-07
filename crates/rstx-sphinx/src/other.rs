@@ -14,6 +14,12 @@ use rstx_core::{AttrValue, Level, NodeId, NodeKind};
 
 /// Registers the directives.
 pub(crate) fn register(extensions: &mut Extensions) {
+    for name in ["sectionauthor", "moduleauthor", "codeauthor"] {
+        extensions.add_directive(name, Author);
+    }
+    for name in ["cssclass", "rst-class"] {
+        extensions.add_directive_alias(name, "class");
+    }
     extensions.add_directive("seealso", SeeAlso);
     extensions.add_directive("centered", Centered);
     extensions.add_directive("hlist", HList);
@@ -200,5 +206,22 @@ impl Directive for TabularColumns {
         };
         cx.set_attr(node, "spec", AttrValue::Str(spec));
         Ok(vec![node])
+    }
+}
+
+/// Sphinx's `Author` (`sectionauthor`, `moduleauthor`, `codeauthor`):
+/// nothing, as Sphinx shows authors only with its `show_authors` setting,
+/// off by default.
+struct Author;
+
+impl Directive for Author {
+    fn spec(&self) -> DirectiveSpec {
+        DirectiveSpec::new()
+            .arguments(1, 0)
+            .final_argument_whitespace(true)
+    }
+
+    fn run(&self, _: &mut DirectiveContext<'_>) -> Result<Vec<NodeId>, DirectiveError> {
+        Ok(Vec::new())
     }
 }
