@@ -24,6 +24,10 @@ MyST is written like GFM except where the last column says otherwise (— means 
 | Sphinx's version directives (`versionadded`, ...) | Their content, with the label ("Added in version 1.2: ") before it | — | `{versionadded}` and so on, with the version |
 | Sphinx's `centered` | A bold paragraph | — | — |
 | Directives of extensions the Sphinx subset does not know | A code block of their content | — | The directive with its argument, options and content |
+| Roles of extensions the Sphinx subset does not know | Their text | same | The role with its text |
+| Sphinx's object descriptions (`py:function`, `option`, ...) | The signature as a bold code span, then the content | same | — |
+| Sphinx's `productionlist` | A code block; links to the productions are lost (loss) | same | — |
+| Containers, compound paragraphs | Their content | same | `{container}` with its classes, `{compound}` |
 | Sphinx's code blocks (`code-block`, and literal blocks after `highlight`) | Fenced code blocks with the language as info string (none for Sphinx's `default`) | — | — |
 | Footnotes | Footnotes (`[^id]`) | Paragraphs starting with the label and an anchor; references link to them (loss) | Footnotes (`[^id]`) |
 | Citations | Paragraphs starting with the label and an anchor; references link to them | same | — |
@@ -37,7 +41,7 @@ MyST is written like GFM except where the last column says otherwise (— means 
 | Inline literals | Code spans | same | — |
 | Subscript, superscript | `<sub>`, `<sup>` | same | `{sub}` and `{sup}` roles |
 | References | Links; standalone URLs and email addresses become autolinks; internal references link to docutils' ids | same | — |
-| Targets, substitution definitions, `meta` | Left out (their text, for inline targets, is kept) | same | — |
+| Targets, substitution definitions, `meta`, and Sphinx's `index`, `toctree` and `tabularcolumns` | Left out (their text, for inline targets, is kept) | same | — |
 | Header, footer | Paragraphs at the start and the end | same | — |
 
 ## Escaping

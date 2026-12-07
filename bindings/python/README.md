@@ -1,6 +1,6 @@
 # rstx for Python
 
-Fast, safe reStructuredText parsing and conversion: Python bindings of [rstx](https://github.com/eseifert/rstx), whose Rust core parses reStructuredText into the same document tree as docutils and writes HTML (like docutils' HTML5 writer), Markdown, plain text and JSON.
+Fast, safe reStructuredText parsing and conversion: Python bindings of [rstx](https://github.com/eseifert/rstx), whose Rust core parses reStructuredText into the same document tree as docutils and writes HTML (like docutils' HTML5 writer), Markdown (GitHub Flavored Markdown, CommonMark or MyST), plain text, JSON and pseudo-XML. It also reads a single-document subset of Sphinx and Python docstrings.
 
 ```python
 import rstx
@@ -16,6 +16,24 @@ for node in doc.root:
 links = [ref["refuri"] for ref in doc.root.iter("reference") if "refuri" in ref]
 words = len(doc.root.astext().split())
 page = doc.render("html-page", initial_header_level=2)
+```
+
+In the Sphinx dialect, rstx knows Sphinx's directives and roles (`code-block`, `versionadded`, `glossary`, `only`, Python object descriptions, `:ref:`, ...). It never reads `conf.py`: tags are an option, and references to other documents go to a function of yours:
+
+```python
+def resolve(domain, kind, target, title):
+    if kind == "doc":
+        return f"{target}.html"  # or a (uri, title) pair
+    return None                  # shown as text
+
+doc = rstx.parse(text, dialect="sphinx", tags=["html"], xrefs=resolve)
+```
+
+Python docstrings in reStructuredText or in the Google and NumPy conventions are converted as Sphinx's napoleon converts them:
+
+```python
+doc = rstx.parse_docstring(function.__doc__, style="google")
+html = doc.render("html")
 ```
 
 Directives and roles can be written in Python:
@@ -46,4 +64,4 @@ Unlike docutils, they keep rstx's secure defaults unless the settings say otherw
 
 The defaults are safe for untrusted input: no files are read (pass `files=` or `file_root=` to `parse` for `include`), `raw` is disabled, resources are limited, and HTML only links to harmless URLs.
 
-The package is pure Python and calls the C library `librstx` through `ctypes`. Wheels bundle the library; otherwise it is loaded from the path in `RSTX_LIBRARY` or from the system.
+The package is pure Python and calls the C library `librstx` through `ctypes`. It loads the library `RSTX_LIBRARY` names, else the copy bundled in the wheel, else the system's `librstx`.

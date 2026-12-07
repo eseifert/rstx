@@ -31,7 +31,7 @@ A node is an object with these keys, in this order:
 | `pending` | `pending` nodes only: the transform they wait for (see below) |
 | `children` | The child nodes; left out if there are none |
 
-Element names and attributes are docutils' (see the [Docutils Document Tree](https://docutils.sourceforge.io/docs/ref/doctree.html)), so the tree is the one docutils' parser builds. Attribute values are strings, arrays of strings (`ids`, `names`, `classes`, `backrefs`, `dupnames` and others), integers or booleans; empty arrays are left out. Readers must accept node types and attributes they do not know.
+Element names and attributes are docutils' (see the [Docutils Document Tree](https://docutils.sourceforge.io/docs/ref/doctree.html)), so the tree is the one docutils' parser builds; in the Sphinx dialect, it also has Sphinx's node types (such as `desc` and `pending_xref`). Attribute values are strings, arrays of strings (`ids`, `names`, `classes`, `backrefs`, `dupnames` and others), integers, booleans, or `null` (Python's `None`, which the Sphinx subset gives some attributes); empty arrays are left out. Readers must accept node types and attributes they do not know.
 
 A `pending` value is an object with `transform`, docutils' name of the transform (such as `docutils.transforms.parts.Contents`), and `details`, an object whose values are `null`, strings, integers or arrays of strings. Pending nodes remain only when the transforms do not run.
 
