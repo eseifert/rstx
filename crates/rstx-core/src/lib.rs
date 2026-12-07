@@ -44,6 +44,7 @@ mod unicode_tables;
 
 pub use diagnostics::{Diagnostic, Level};
 pub use host::{FileError, FileRequest, FileResolver, Host};
+pub use names::TargetName;
 pub use options::{Dialect, Limits, ParseOptions, SmartQuotes, SyntaxHighlight};
 pub use pending::{Detail, Pending, Transform};
 pub use tree::{Attr, AttrValue, Children, Document, Node, NodeId, NodeKind, Span};

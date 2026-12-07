@@ -698,3 +698,28 @@ fn a_fallback_takes_unknown_directives() {
     combined.extend(&extensions);
     assert!(tree(".. x::\n", &combined).contains("<generic"));
 }
+
+#[test]
+fn documents_list_their_target_names() {
+    let doc = rstx::parse(
+        ".. _a:\n\nB\n=\n\nText.\n\nC\n=\n\nC\n=\n",
+        &ParseOptions::default(),
+    )
+    .unwrap();
+    let names: Vec<(&str, bool, Option<&str>)> = doc
+        .target_names()
+        .iter()
+        .map(|n| (n.name, n.explicit, n.id))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("a", true, Some("a")),
+            ("b", false, Some("b")),
+            ("c", false, None)
+        ]
+    );
+    let section = doc.element_with_id("a").unwrap();
+    assert_eq!(doc.get(section).unwrap().kind(), NodeKind::Section);
+    assert_eq!(doc.element_with_id("nothing"), None);
+}

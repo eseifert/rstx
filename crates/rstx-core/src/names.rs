@@ -220,6 +220,18 @@ impl Default for Notes {
 
 /// The document-wide name and id registry (docutils' `document.ids`,
 /// `names`, `nametypes`, `nameids` and `id_counter`).
+/// A name of a target in a document (see [`Document::target_names`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct TargetName<'a> {
+    /// The name, normalised (lowercase, whitespace collapsed).
+    pub name: &'a str,
+    /// Whether it is an explicit target's name.
+    pub explicit: bool,
+    /// The id of the element it names, `None` if several have it.
+    pub id: Option<&'a str>,
+}
+
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Registry {
     ids: HashMap<String, NodeId>,
@@ -361,6 +373,31 @@ impl Document {
     /// The element with id `id` (docutils' `document.ids[id]`).
     pub(crate) fn node_with_id(&self, id: &str) -> Option<NodeId> {
         self.names().ids.get(id).copied()
+    }
+
+    /// The element with id `id`, if there is one (docutils'
+    /// `document.ids`).
+    pub fn element_with_id(&self, id: &str) -> Option<NodeId> {
+        self.node_with_id(id)
+    }
+
+    /// The names of the document's targets, sorted (docutils'
+    /// `document.nametypes` and `nameids`): each name, normalised, whether
+    /// it is explicit (as `.. _name:`, unlike a section title), and the id
+    /// of the element it names; `None` if several elements have it.
+    pub fn target_names(&self) -> Vec<TargetName<'_>> {
+        let reg = self.names();
+        let mut names: Vec<TargetName<'_>> = reg
+            .nametypes
+            .iter()
+            .map(|(name, &explicit)| TargetName {
+                name,
+                explicit,
+                id: reg.nameids.get(name).and_then(Option::as_deref),
+            })
+            .collect();
+        names.sort_unstable_by_key(|n| n.name);
+        names
     }
 
     /// The id of the element named `name` (docutils' `nameids[name]`).

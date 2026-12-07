@@ -337,6 +337,9 @@
 // Sphinx's `manpage` element.
 #define RSTX_NODE_MANPAGE 106
 
+// Sphinx's `pending_xref` element: a cross-reference to resolve.
+#define RSTX_NODE_PENDING_XREF 107
+
 // The node id that stands for "no node" (for example the parent of the
 // root, or the first child of a node without children).
 #define RSTX_NO_NODE UINT32_MAX

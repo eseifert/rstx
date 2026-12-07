@@ -219,6 +219,8 @@ pub const RSTX_NODE_LITERAL_EMPHASIS: i32 = 104;
 pub const RSTX_NODE_LITERAL_STRONG: i32 = 105;
 /// Sphinx's `manpage` element.
 pub const RSTX_NODE_MANPAGE: i32 = 106;
+/// Sphinx's `pending_xref` element: a cross-reference to resolve.
+pub const RSTX_NODE_PENDING_XREF: i32 = 107;
 
 #[cfg(test)]
 mod tests {
@@ -349,6 +351,7 @@ mod tests {
             (super::RSTX_NODE_LITERAL_EMPHASIS, NodeKind::LiteralEmphasis),
             (super::RSTX_NODE_LITERAL_STRONG, NodeKind::LiteralStrong),
             (super::RSTX_NODE_MANPAGE, NodeKind::Manpage),
+            (super::RSTX_NODE_PENDING_XREF, NodeKind::PendingXref),
         ];
         assert_eq!(constants.len(), NodeKind::ALL.len());
         for (constant, kind) in constants {

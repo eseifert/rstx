@@ -392,6 +392,7 @@ fn is_inline(kind: NodeKind) -> bool {
             | K::LiteralEmphasis
             | K::LiteralStrong
             | K::Manpage
+            | K::PendingXref
             | K::FootnoteReference
             | K::Inline
             | K::Literal
