@@ -96,6 +96,17 @@ pub(crate) fn parse(
 ) -> Vec<NodeId> {
     let span = source.block;
     let map = source_map::SourceMap::new(text, source, doc.source());
+    if is_plain(text) {
+        // What `implicit_inline` makes of text without markup.
+        if !text.is_empty()
+            && let Some(id) = doc.new_text(text.to_owned(), span)
+        {
+            let len = crate::lines::char_len(text);
+            doc.set_span_deep(id, map.span(doc.source(), 0, len));
+            doc.append_child(target.node, id);
+        }
+        return Vec::new();
+    }
     let mut inliner = Inliner {
         doc,
         ctx,
@@ -111,6 +122,20 @@ pub(crate) fn parse(
         inliner.doc.append_child(target.node, id);
     }
     messages
+}
+
+/// Whether `text` is plain text, a single text node: it has none of the
+/// characters that inline markup (`` *`_|[: ``), escapes (`\\`, or a NUL,
+/// which marks one) and standalone hyperlinks (`:`, `@`) need. Most text
+/// blocks with markup have it in only a few lines, but many have none, and
+/// they are parsed without building a [`Scanner`].
+fn is_plain(text: &str) -> bool {
+    !text.bytes().any(|b| {
+        matches!(
+            b,
+            b'*' | b'`' | b'_' | b'|' | b'[' | b':' | b'@' | b'\\' | 0
+        )
+    })
 }
 
 /// What handling one match produced (docutils' `before, inlines,
