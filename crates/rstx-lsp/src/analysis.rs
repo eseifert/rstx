@@ -10,6 +10,8 @@ use lsp_types::{
 };
 use rstx::{AttrValue, Document, Level, Node, NodeId, NodeKind};
 
+use std::collections::HashMap;
+
 use crate::index::LineIndex;
 
 /// A parsed document with its text and line index.
@@ -186,6 +188,60 @@ pub(crate) fn reference_at(line: &str, column: usize) -> Option<(Reference, usiz
         .into_iter()
         .filter(|&(_, s, e)| s <= column && column <= e)
         .min_by_key(|&(_, s, e)| e - s)
+}
+
+/// What reference nodes lead to, found in constant time: the same as
+/// [`Analysis::target_of`], which looks through all nodes and so took
+/// time quadratic in their number when called for each reference.
+struct Targets<'a> {
+    /// The first node with each id.
+    ids: HashMap<&'a str, NodeId>,
+    /// The first explicit target with each normalised name.
+    explicit: HashMap<String, NodeId>,
+    /// The first section, footnote or citation with each normalised name.
+    implicit: HashMap<String, NodeId>,
+}
+
+impl<'a> Targets<'a> {
+    fn new(doc: &'a Document) -> Self {
+        let mut targets = Targets {
+            ids: HashMap::new(),
+            explicit: HashMap::new(),
+            implicit: HashMap::new(),
+        };
+        for id in nodes(doc) {
+            if let Some(AttrValue::List(ids)) = doc.get(id).and_then(|n| n.attr("ids")) {
+                for name in ids {
+                    targets.ids.entry(name).or_insert(id);
+                }
+            }
+            let map = match kind(doc, id) {
+                Some(NodeKind::Target) => &mut targets.explicit,
+                Some(NodeKind::Section | NodeKind::Footnote | NodeKind::Citation) => {
+                    &mut targets.implicit
+                }
+                _ => continue,
+            };
+            for name in names(doc, id) {
+                map.entry(normalize_name(name)).or_insert(id);
+            }
+        }
+        targets
+    }
+
+    /// The node `reference` leads to.
+    fn target_of(&self, doc: &Document, reference: NodeId) -> Option<NodeId> {
+        if let Some(refid) = str_attr(doc, reference, "refid") {
+            return self.ids.get(refid).copied();
+        }
+        let name =
+            str_attr(doc, reference, "name").or_else(|| str_attr(doc, reference, "refname"))?;
+        let wanted = normalize_name(name);
+        self.explicit
+            .get(&wanted)
+            .or_else(|| self.implicit.get(&wanted))
+            .copied()
+    }
 }
 
 /// Where a reference leads: the defining node.
@@ -456,10 +512,11 @@ impl Analysis {
         let Some(target) = target else {
             return Vec::new();
         };
+        let targets = Targets::new(&self.doc);
         let mut out: Vec<(usize, usize)> = nodes(&self.doc)
             .into_iter()
             .filter(|&id| kind(&self.doc, id).is_some_and(|k| REFERENCES.contains(&k)))
-            .filter(|&id| self.target_of(id) == Some(target))
+            .filter(|&id| targets.target_of(&self.doc, id) == Some(target))
             .filter_map(|id| self.doc.get(id).map(|n| (n.span().start, n.span().end)))
             .collect();
         if declaration && let Some(n) = self.doc.get(target) {
@@ -548,6 +605,36 @@ fn symbol(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn analysis(text: &str) -> Analysis {
+        let doc = rstx::parse(text, &rstx::ParseOptions::default()).unwrap();
+        let index = LineIndex::new(text, crate::index::Encoding::Utf16);
+        Analysis {
+            text: text.to_owned(),
+            doc,
+            index,
+        }
+    }
+
+    #[test]
+    fn targets_agree_with_target_of() {
+        let a = analysis(
+            "Title\n=====\n\nSee a_, b_, `Title`_, [1]_, [c]_, d_, x_ and __.\n\n\
+             .. _a: http://example.org\n.. _b:\n\nPara.\n\n\
+             .. [1] One.\n.. [c] Cite.\n.. _d: a_\n__ http://example.org/anon\n\n\
+             B\n-\n\n.. _b: http://example.org/dup\n",
+        );
+        let targets = Targets::new(&a.doc);
+        let mut resolved = 0;
+        for id in nodes(&a.doc) {
+            if kind(&a.doc, id).is_some_and(|k| REFERENCES.contains(&k)) {
+                let target = a.target_of(id);
+                assert_eq!(targets.target_of(&a.doc, id), target, "{id:?}");
+                resolved += usize::from(target.is_some());
+            }
+        }
+        assert!(resolved >= 5, "{resolved}");
+    }
 
     #[test]
     fn finds_references() {
