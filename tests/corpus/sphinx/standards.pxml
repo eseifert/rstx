@@ -1,0 +1,91 @@
+<document source="<string>">
+    <paragraph>
+        See 
+        <index entries="['single',\ 'Python\ Enhancement\ Proposals;\ PEP\ 8',\ 'index-0',\ '',\ None]">
+        <target ids="index-0">
+        <reference classes="pep" internal="0" refuri="https://peps.python.org/pep-0008/">
+            <strong>
+                PEP 8
+        , 
+        <index entries="['single',\ 'Python\ Enhancement\ Proposals;\ PEP\ 3333#wsgi-input-stream',\ 'index-1',\ '',\ None]">
+        <target ids="index-1">
+        <reference classes="pep" internal="0" refuri="https://peps.python.org/pep-3333/#wsgi-input-stream">
+            <strong>
+                PEP 3333#wsgi-input-stream
+        , 
+        <index entries="['single',\ 'Python\ Enhancement\ Proposals;\ PEP\ 8',\ 'index-2',\ '',\ None]">
+        <target ids="index-2">
+        <reference classes="pep" internal="0" refuri="https://peps.python.org/pep-0008/">
+            <strong>
+                Style
+        , 
+        <problematic ids="id2" refid="id1">
+            :pep:`!8`
+        ,
+        <problematic ids="id4" refid="id3">
+            :pep:`x`
+        , 
+        <index entries="['single',\ 'RFC;\ RFC\ 2822',\ 'index-5',\ '',\ None]">
+        <target ids="index-5">
+        <reference classes="rfc" internal="0" refuri="https://datatracker.ietf.org/doc/html/rfc2822.html">
+            <strong>
+                RFC 2822
+        , 
+        <index entries="['single',\ 'RFC;\ RFC\ 2822\ Section\ 3.3',\ 'index-6',\ '',\ None]">
+        <target ids="index-6">
+        <reference classes="rfc" internal="0" refuri="https://datatracker.ietf.org/doc/html/rfc2822.html#section-3.3">
+            <strong>
+                RFC 2822 Section 3.3
+        , 
+        <index entries="['single',\ 'RFC;\ RFC\ 2822',\ 'index-7',\ '',\ None]">
+        <target ids="index-7">
+        <reference classes="rfc" internal="0" refuri="https://datatracker.ietf.org/doc/html/rfc2822.html">
+            <strong>
+                Mail
+        ,
+        <index entries="['single',\ 'Common\ Vulnerabilities\ and\ Exposures;\ CVE\ 2020-1234',\ 'index-8',\ '',\ None]">
+        <target ids="index-8">
+        <reference classes="cve" internal="0" refuri="https://www.cve.org/CVERecord?id=CVE-2020-1234">
+            <strong>
+                CVE 2020-1234
+        , 
+        <index entries="['single',\ 'Common\ Vulnerabilities\ and\ Exposures;\ CVE\ CVE-2021-1#x',\ 'index-9',\ '',\ None]">
+        <target ids="index-9">
+        <reference classes="cve" internal="0" refuri="https://www.cve.org/CVERecord?id=CVE-CVE-2021-1#x">
+            <strong>
+                CVE CVE-2021-1#x
+        , 
+        <index entries="['single',\ 'Common\ Weakness\ Enumeration;\ CWE\ 79',\ 'index-10',\ '',\ None]">
+        <target ids="index-10">
+        <reference classes="cwe" internal="0" refuri="https://cwe.mitre.org/data/definitions/79.html">
+            <strong>
+                CWE 79
+        , 
+        <problematic ids="id6" refid="id5">
+            :cwe:`CWE-79`
+        ,
+        <index entries="['single',\ 'HOME',\ 'index-12',\ '',\ None] ['single',\ 'environment\ variable;\ HOME',\ 'index-12',\ '',\ None]">
+        <target ids="index-12">
+        <literal classes="xref std std-envvar">
+            HOME
+        , 
+        <index entries="['single',\ 'PATH',\ 'index-13',\ '',\ None] ['single',\ 'environment\ variable;\ PATH',\ 'index-13',\ '',\ None]">
+        <target ids="index-13">
+        <literal classes="xref std std-envvar">
+            Path
+        , 
+        <literal classes="xref std std-envvar">
+            NOPE
+        , 
+        <index entries="['single',\ 'X',\ 'index-14',\ '',\ None] ['single',\ 'environment\ variable;\ X',\ 'index-14',\ '',\ None]">
+        <target ids="index-14">
+        <literal classes="xref std std-envvar">
+            X
+        ,
+        <index entries="['single',\ 'after',\ 'index-15',\ '',\ None]">
+        <target ids="index-15">
+        after
+         and 
+        <reference refuri="https://peps.python.org/pep-0287">
+            PEP 287
+        .

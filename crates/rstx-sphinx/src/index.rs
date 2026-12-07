@@ -26,11 +26,11 @@ pub(crate) fn register(extensions: &mut Extensions) {
 /// The number of the next `index-N` target (Sphinx's
 /// `new_serialno('index')`).
 #[derive(Default)]
-struct Serial(u32);
+pub(crate) struct Serial(u32);
 
 impl Serial {
     /// The next number.
-    fn next(&mut self) -> u32 {
+    pub(crate) fn next(&mut self) -> u32 {
         let next = self.0;
         self.0 += 1;
         next
@@ -52,7 +52,7 @@ const OLD_TYPES: &[&str] = &[
 ];
 
 /// An index entry: its type, value, target, `main` or empty, and key.
-type Entry = (String, String, String, &'static str, Option<String>);
+pub(crate) type Entry = (String, String, String, &'static str, Option<String>);
 
 /// `process_index_entry`: the entries of `entry` for target `id`, or the
 /// message of Sphinx's `ValueError`.
@@ -111,7 +111,7 @@ fn process_index_entry(entry: &str, id: &str) -> Result<Vec<Entry>, String> {
 }
 
 /// An entry as Python prints the list Sphinx keeps it as.
-fn entry_repr((kind, value, id, main, key): &Entry) -> String {
+pub(crate) fn entry_repr((kind, value, id, main, key): &Entry) -> String {
     let key = key.as_deref().map_or_else(|| "None".to_owned(), repr);
     format!(
         "[{}, {}, {}, {}, {key}]",

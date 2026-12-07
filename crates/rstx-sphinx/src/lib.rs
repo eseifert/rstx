@@ -34,6 +34,7 @@ mod index;
 mod only;
 mod other;
 mod roles;
+mod standards;
 mod text;
 mod transforms;
 mod unknown;
@@ -54,6 +55,7 @@ pub fn extensions() -> &'static Extensions {
         only::register(&mut extensions);
         other::register(&mut extensions);
         roles::register(&mut extensions);
+        standards::register(&mut extensions);
         transforms::register(&mut extensions);
         unknown::register(&mut extensions);
         xref::register(&mut extensions);

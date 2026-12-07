@@ -49,6 +49,11 @@ struct XrefRole {
     fix_parens: bool,
     warn_dangling: bool,
     link: Link,
+    /// The element of the reference: `pending_xref`, or
+    /// `download_reference` for `:download:`.
+    node: NodeKind,
+    /// `EnvVarXRefRole`: an index entry and a target before the reference.
+    envvar: bool,
 }
 
 impl XrefRole {
@@ -61,7 +66,19 @@ impl XrefRole {
             fix_parens: false,
             warn_dangling: false,
             link,
+            node: NodeKind::PendingXref,
+            envvar: false,
         }
+    }
+
+    const fn envvar(mut self) -> Self {
+        self.envvar = true;
+        self
+    }
+
+    const fn download(mut self) -> Self {
+        self.node = NodeKind::DownloadReference;
+        self
     }
 
     const fn inline(mut self) -> Self {
@@ -89,6 +106,7 @@ impl XrefRole {
 const STD: &[XrefRole] = &[
     XrefRole::new("std", "option", Link::Plain).warn(),
     XrefRole::new("std", "confval", Link::Plain).warn(),
+    XrefRole::new("std", "envvar", Link::Plain).envvar(),
     XrefRole::new("std", "token", Link::Token),
     XrefRole::new("std", "term", Link::Plain).inline().warn(),
     XrefRole::new("std", "ref", Link::Plain)
@@ -146,6 +164,10 @@ pub(crate) fn register(extensions: &mut Extensions) {
         }
     }
     extensions.add_role("any", XrefRole::new("", "any", Link::Plain).warn());
+    extensions.add_role(
+        "download",
+        XrefRole::new("", "download", Link::Plain).download(),
+    );
     extensions.add_transform(ReferencesResolver);
 }
 
@@ -219,7 +241,7 @@ impl Role for XrefRole {
                 }
             }
         }
-        let Some(node) = cx.new_element(NodeKind::PendingXref) else {
+        let Some(node) = cx.new_element(self.node) else {
             return Ok(Vec::new());
         };
         cx.set_attr(node, "refdomain", AttrValue::Str(self.domain.to_owned()));
@@ -229,11 +251,28 @@ impl Role for XrefRole {
         if specific {
             cx.set_attr(node, "refspecific", AttrValue::Bool(true));
         }
-        cx.set_attr(node, "reftarget", AttrValue::Str(target));
+        cx.set_attr(node, "reftarget", AttrValue::Str(target.clone()));
         if let Some(inner) = inner_node(cx, self.inner, &title, &classes) {
             cx.append_child(node, inner);
         }
-        Ok(vec![node])
+        if !self.envvar {
+            return Ok(vec![node]);
+        }
+        // `EnvVarXRefRole.result_nodes`
+        let id = format!("index-{}", cx.with_data(crate::index::Serial::next));
+        let entries = [target.clone(), format!("environment variable; {target}")].map(|value| {
+            crate::index::entry_repr(&("single".to_owned(), value, id.clone(), "", None))
+        });
+        let (Some(index), Some(anchor)) = (
+            cx.new_element(NodeKind::Index),
+            cx.new_element(NodeKind::Target),
+        ) else {
+            return Ok(vec![node]);
+        };
+        cx.set_attr(index, "entries", AttrValue::List(entries.to_vec()));
+        cx.set_attr(anchor, "ids", AttrValue::List(vec![id]));
+        cx.note_explicit_target(anchor);
+        Ok(vec![index, anchor, node])
     }
 }
 
