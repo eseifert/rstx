@@ -1,6 +1,3 @@
-See also
-========
-
 .. seealso:: Module zipfile.
 
 .. seealso::

@@ -15,7 +15,8 @@
 //!   test cases);
 //! * `sphinx`: the Sphinx subset, compared with the document Sphinx makes
 //!   of the fixture as the only document of a project, after all its
-//!   transforms (`scripts/gen_sphinx_expected.py`).
+//!   transforms, and its HTML with the body of Sphinx's HTML page
+//!   (`scripts/gen_sphinx_expected.py`).
 //!
 //! The parser and directive corpora also have `NAME.publish.pxml`, the
 //! output of docutils' full publisher, which the default pipeline (with the
@@ -183,12 +184,30 @@ fn docutils_transforms_pseudoxml() {
 }
 
 /// The Sphinx subset with Sphinx's settings that differ from rstx's.
-#[test]
-fn sphinx_pseudoxml() {
+fn sphinx_options() -> rstx::ParseOptions {
     let mut opts = rstx::ParseOptions::default();
     opts.dialect = rstx::Dialect::SphinxSubset;
     opts.doctitle_xform = false;
-    check_corpus("sphinx", &opts);
+    opts
+}
+
+#[test]
+fn sphinx_pseudoxml() {
+    check_corpus("sphinx", &sphinx_options());
+}
+
+/// The body of the HTML page (docutils' `body` part, which Sphinx's
+/// templates place in the page).
+#[test]
+fn sphinx_html() {
+    let mut html_opts = rstx::html::HtmlOptions::default();
+    html_opts.safe = false;
+    check_corpus_with("sphinx", Expect::Html, |_, input| {
+        rstx::parse_bytes(input, &sphinx_options()).map_or_else(
+            |e| format!("<input error: {e}>\n"),
+            |doc| rstx::html::parts(&doc, &html_opts).body,
+        )
+    });
 }
 
 #[test]
@@ -323,7 +342,7 @@ fn check_corpus_with(corpus: &str, expect: Expect, run: impl Fn(&Path, &[u8]) ->
         Expect::Html => " HTML",
     };
     eprintln!(
-        "docutils conformance ({corpus}{label}): {}/{} fixtures pass ({} expected failures)",
+        "conformance ({corpus}{label}): {}/{} fixtures pass ({} expected failures)",
         paths.len() - failing.len(),
         paths.len(),
         xfail.len()

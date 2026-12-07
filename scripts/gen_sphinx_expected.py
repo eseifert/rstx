@@ -7,9 +7,10 @@ Usage: python3 -I scripts/gen_sphinx_expected.py
 
 Each FILE.rst in tests/corpus/sphinx gets a FILE.pxml next to it: the
 document Sphinx makes of it as the only document of a project, after all of
-Sphinx's transforms, written by its ``pseudoxml`` builder. The project's
-``conf.py`` turns smart quotes off, rstx's default. Review the diff before
-committing.
+Sphinx's transforms, written by its ``pseudoxml`` builder. FILE.html is the
+body of the HTML page Sphinx makes of it (from its ``json`` builder). The
+project's ``conf.py`` turns smart quotes off, rstx's default. Review the diff
+before committing.
 
 Sphinx keeps bookkeeping in the tree that rstx has no use for, so the output
 is normalised: the document element is written as rstx writes it, and the
@@ -21,6 +22,7 @@ run the tests, and CI does not run this script.
 """
 
 import io
+import json
 import pathlib
 import re
 import sys
@@ -34,8 +36,9 @@ CORPUS = pathlib.Path("tests/corpus/sphinx")
 CONF = "smartquotes = False\n"
 
 
-def build(source: bytes) -> str:
-    """Sphinx's pseudo-XML of a project whose only document is `source`."""
+def build(source: bytes, builder: str) -> str:
+    """What Sphinx's `builder` writes for a project whose only document is
+    `source`: the pseudo-XML, or the HTML body."""
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
         (root / "src").mkdir()
@@ -46,12 +49,15 @@ def build(source: bytes) -> str:
             str(root / "src"),
             str(root / "out"),
             str(root / "doctrees"),
-            "pseudoxml",
+            builder,
             status=None,
             warning=io.StringIO(),
             freshenv=True,
         )
         app.build()
+        if builder == "json":
+            page = json.loads((root / "out" / "index.fjson").read_text(encoding="utf-8"))
+            return page["body"]
         return (root / "out" / "index.pseudoxml").read_text(encoding="utf-8")
 
 
@@ -70,7 +76,10 @@ def main() -> int:
         return 1
     count = 0
     for path in sorted(CORPUS.glob("*.rst")):
-        path.with_suffix(".pxml").write_text(normalise(build(path.read_bytes())), encoding="utf-8")
+        source = path.read_bytes()
+        pxml = normalise(build(source, "pseudoxml"))
+        path.with_suffix(".pxml").write_text(pxml, encoding="utf-8")
+        path.with_suffix(".html").write_text(build(source, "json"), encoding="utf-8")
         count += 1
     print(f"wrote {count} fixtures", file=sys.stderr)
     return 0

@@ -1,6 +1,3 @@
-Versions
-========
-
 .. versionadded:: 1.2
    Some *text*.
 
@@ -23,9 +20,7 @@ Versions
 
 .. version-deprecated:: 7.0
 
-   ..
-
-      A quote first.
+   1. An enumerated list first.
 
 .. version-removed:: 8.0 Explanation *with markup*.
 

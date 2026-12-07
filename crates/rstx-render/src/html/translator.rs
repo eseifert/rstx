@@ -76,6 +76,8 @@ fn is_text_element(kind: NodeKind) -> bool {
             | K::Acronym
             | K::Address
             | K::Attribution
+            | K::Centered
+            | K::VersionModified
             | K::Author
             | K::Caption
             | K::CitationReference
@@ -1030,6 +1032,22 @@ impl<'a> Translator<'a> {
             K::Compound => {
                 let tag = self.start(id, "div", "\n", Tag::class("compound"));
                 self.push(tag);
+            }
+            // Sphinx's elements, as its `HTML5Translator` writes them.
+            K::VersionModified => {
+                let class = self.attr(id, "type").unwrap_or_default();
+                let tag = self.start(id, "div", "\n", Tag::class(&class));
+                self.push(tag);
+            }
+            K::Seealso => {
+                let tag = self.start(id, "div", "\n", Tag::class("admonition seealso"));
+                self.push(tag);
+                self.push("<p class=\"admonition-title\">See also</p>\n");
+            }
+            K::Centered => {
+                let tag = self.start(id, "p", "\n", Tag::class("centered"));
+                self.push(tag);
+                self.push("<strong>");
             }
             K::Container => {
                 let mut classes = self.node_classes(id);
@@ -2049,7 +2067,10 @@ impl<'a> Translator<'a> {
                     ));
                 }
             }
-            K::Compound | K::Legend | K::Line | K::LineBlock => self.push("</div>\n"),
+            K::Compound | K::Legend | K::Line | K::LineBlock | K::VersionModified | K::Seealso => {
+                self.push("</div>\n");
+            }
+            K::Centered => self.push("</strong></p>"),
             K::ListItem => self.push("</li>\n"),
             K::LiteralBlock => {
                 if self.has_class(Some(id), "code") {

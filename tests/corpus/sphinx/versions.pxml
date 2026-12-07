@@ -1,60 +1,57 @@
 <document source="<string>">
-    <section ids="versions" names="versions">
-        <title>
-            Versions
-        <versionmodified type="versionadded" version="1.2">
-            <paragraph>
-                <inline classes="versionmodified added">
-                    Added in version 1.2: 
-                Some 
-                <emphasis>
-                    text
-                .
-            <paragraph>
-                More.
-        <versionmodified type="versionchanged" version="2.0">
-            <paragraph>
-                <inline classes="versionmodified changed">
-                    Changed in version 2.0.
-        <versionmodified type="deprecated" version="3.0">
-            <paragraph>
-                <inline classes="versionmodified deprecated">
-                    Deprecated since version 3.0: 
-                Use another.
-        <versionmodified type="versionremoved" version="4.0">
-            <paragraph>
-                <inline classes="versionmodified removed">
-                    Removed in version 4.0: 
-                Gone.
-                And continued.
-        <versionmodified type="versionadded" version="5.0">
-            <paragraph>
-                <inline classes="versionmodified added">
-                    Added in version 5.0: 
-                Content only.
-        <versionmodified type="versionchanged" version="6.0">
-            <paragraph>
-                <inline classes="versionmodified changed">
-                    Changed in version 6.0: 
-            <bullet_list bullet="-">
-                <list_item>
-                    <paragraph>
-                        A list first.
-        <versionmodified type="deprecated" version="7.0">
-            <paragraph>
-                <inline classes="versionmodified deprecated">
-                    Deprecated since version 7.0: 
-            <comment xml:space="preserve">
-            <block_quote>
+    <versionmodified type="versionadded" version="1.2">
+        <paragraph>
+            <inline classes="versionmodified added">
+                Added in version 1.2: 
+            Some 
+            <emphasis>
+                text
+            .
+        <paragraph>
+            More.
+    <versionmodified type="versionchanged" version="2.0">
+        <paragraph>
+            <inline classes="versionmodified changed">
+                Changed in version 2.0.
+    <versionmodified type="deprecated" version="3.0">
+        <paragraph>
+            <inline classes="versionmodified deprecated">
+                Deprecated since version 3.0: 
+            Use another.
+    <versionmodified type="versionremoved" version="4.0">
+        <paragraph>
+            <inline classes="versionmodified removed">
+                Removed in version 4.0: 
+            Gone.
+            And continued.
+    <versionmodified type="versionadded" version="5.0">
+        <paragraph>
+            <inline classes="versionmodified added">
+                Added in version 5.0: 
+            Content only.
+    <versionmodified type="versionchanged" version="6.0">
+        <paragraph>
+            <inline classes="versionmodified changed">
+                Changed in version 6.0: 
+        <bullet_list bullet="-">
+            <list_item>
                 <paragraph>
-                    A quote first.
-        <versionmodified type="versionremoved" version="8.0">
-            <paragraph>
-                <inline classes="versionmodified removed">
-                    Removed in version 8.0: 
-                Explanation 
-                <emphasis>
-                    with markup
-                .
-            <paragraph>
-                And a paragraph.
+                    A list first.
+    <versionmodified type="deprecated" version="7.0">
+        <paragraph>
+            <inline classes="versionmodified deprecated">
+                Deprecated since version 7.0: 
+        <enumerated_list enumtype="arabic" prefix="" suffix=".">
+            <list_item>
+                <paragraph>
+                    An enumerated list first.
+    <versionmodified type="versionremoved" version="8.0">
+        <paragraph>
+            <inline classes="versionmodified removed">
+                Removed in version 8.0: 
+            Explanation 
+            <emphasis>
+                with markup
+            .
+        <paragraph>
+            And a paragraph.
