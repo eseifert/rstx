@@ -355,7 +355,7 @@ jobs:
           CARGO_REGISTRY_TOKEN: ${{ steps.crates-io.outputs.token }}
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
-          for crate in rstx-core rstx-render rstx-sphinx rstx rstx-capi rstx-cli rstx-lsp; do
+          for crate in rstx-core rstx-render rstx-sphinx rstx-docstring rstx rstx-capi rstx-cli rstx-lsp; do
             # Skip what an earlier attempt of this job published.
             if curl -sSf "https://index.crates.io/${crate:0:2}/${crate:2:2}/$crate" | grep -q "\"vers\":\"$VERSION\""; then
               echo "$crate $VERSION is already published"
