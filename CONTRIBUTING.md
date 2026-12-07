@@ -36,7 +36,7 @@ User-visible changes get an entry in the "Unreleased" section of [CHANGELOG.md](
 
 ## Conformance fixtures
 
-In each corpus below `tests/corpus`, `NAME.rst` is an input and `NAME.pxml` the expected output, which **docutils** generates:
+In the docutils corpora below `tests/corpus`, `NAME.rst` is an input and `NAME.pxml` the expected output, which **docutils** generates:
 
 - `tests/corpus/docutils`: rstx's own fixtures, run through the full pipeline including transforms (like `rst2pseudoxml`).
 - `tests/corpus/docutils-parser`: the test cases of docutils' parser test suite, run through the parser alone (rstx with `apply_transforms` off). Most are public domain (`LICENSES/LicenseRef-Docutils-Public-Domain.txt`); the few from test modules under the 2-Clause BSD license are annotated as such in `REUSE.toml`. The import script warns about every module that is not public domain, so a new one gets its annotation.
@@ -45,24 +45,33 @@ In each corpus below `tests/corpus`, `NAME.rst` is an input and `NAME.pxml` the 
 
 The parser and directive corpora also have `NAME.publish.pxml` (docutils' full publisher, which rstx's default pipeline must match) and `NAME.html` (the body of docutils' HTML5 output, which rstx's HTML writer must match); `tests/corpus/docutils` has `NAME.html` with docutils' whole HTML page.
 
-Never edit `.pxml` or `.html` fixtures by hand:
+Three more corpora come from other programs:
+
+- `tests/corpus/sphinx`: fixtures of the Sphinx subset, parsed in the Sphinx dialect. `NAME.pxml` is the document Sphinx 9.2.0 makes of `NAME.rst` as the only document of a project, and `NAME.html` the body of its HTML page; `scripts/gen_sphinx_expected.py` generates them (CI does not run Sphinx).
+- `tests/corpus/mathml`: docutils' `MathML` of LaTeX formulas (`cases.json`) and the HTML of documents with math, from `scripts/gen_mathml_cases.py DOCUTILS_SRC`.
+- `tests/corpus/napoleon`: the docstrings of the tests of Sphinx's napoleon and its output for them (`cases.json`), from `scripts/gen_napoleon_cases.py SPHINX_SRC`.
+
+Never edit `.pxml`, `.html` or `cases.json` fixtures by hand:
 
 ```sh
 python3 -m pip install docutils==0.23   # the version CI uses
 python3 -I scripts/gen_expected.py
+python3 -m pip install sphinx==9.2.0    # for the Sphinx subset
+python3 -I scripts/gen_sphinx_expected.py
 ```
 
 To re-import docutils' parser test cases (for example after a docutils update), unpack a docutils source distribution and run `python3 -I scripts/import_docutils_tests.py DOCUTILS_SRC`, then regenerate the expected output.
 
-A fixture rstx does not pass yet goes into the corpus' `EXPECTED_FAILURES`. The test fails as soon as a listed fixture passes, so remove it then. `RSTX_BLESS=1 cargo test -p rstx --test conformance` rewrites both lists from the current results; review the diff.
+A fixture rstx does not pass yet goes into the corpus' `EXPECTED_FAILURES`. The test fails as soon as a listed fixture passes, so remove it then. Corpora with HTML or publisher output have separate lists for them (`EXPECTED_FAILURES.html`, `EXPECTED_FAILURES.publish`). `RSTX_BLESS=1 cargo test -p rstx --test conformance` rewrites all lists from the current results; review the diff.
 
 ## Fuzzing
 
 ```sh
 cargo install cargo-fuzz
 cd fuzz && cargo +nightly fuzz run parse
+# with a prebuilt cargo-fuzz, name the target: cargo +nightly fuzz run --target x86_64-unknown-linux-gnu parse
 ```
 
-The targets are `parse`, which parses with the default options and renders every format, and `options`, which takes options from the start of the input (`raw`, file insertion, small resource limits, languages, writer settings) and lets `include`, `raw` and `csv-table` read files cut from the input; its documentation describes the input format.
+The targets are `parse`, which parses with the default options and renders every format, and `options`, which takes options from the start of the input (`raw`, file insertion, small resource limits, languages, writer settings) and lets `include`, `raw` and `csv-table` read files cut from the input (its documentation describes the input format), `docstring`, which parses the input as a Python docstring in each convention and checks that the positions stay in it, and `mathml`, which writes the input, as the content of a `math` directive, as `MathML`.
 
 Please report crashes that might have security impact privately (see [SECURITY.md](SECURITY.md)). Other crashes can be ordinary issues; attach the input from `fuzz/artifacts/`.

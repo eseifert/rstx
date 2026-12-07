@@ -12,7 +12,7 @@ rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into a 
 - **A reasonable Sphinx subset, strictly per document**: `code-block`, version directives, `glossary`, `toctree` (as a list), domain directives and the common roles. rstx never reads `conf.py` and has no multi-document project model. Cross-references to other files go through an optional resolver callback.
 - **Safe on hostile input**: no `unsafe` in the parser, no panics, bounded resources, and no file or network access unless the host allows it. Fuzzed continuously.
 - **Fast**: a single pass over the lines, an arena-allocated tree, zero-copy text where possible.
-- **Many outputs**: HTML5 (docutils-compatible classes), Markdown (CommonMark/GFM/MyST), JSON, plain text, a reST formatter, and pseudo-XML.
+- **Many outputs**: HTML5 (docutils-compatible classes), Markdown (CommonMark/GFM/MyST), JSON, plain text and pseudo-XML; the language server formats reStructuredText by editing the source.
 - **Stable interfaces**: the Rust crate `rstx`, the C library `librstx` with `rstx.h`, the header-only `rstx.hpp`, a pure-Python `rstx` package using `ctypes`, and any language that can call C.
 - **Editor integration**: a language server (`rstx-lsp`) for Kate, VS Code, Neovim and other editors.
 - **Python docstrings**: an opt-in docstring mode that also understands the Google and NumPy styles.
@@ -29,11 +29,11 @@ How rstx compares with docutils 0.23 and Sphinx, which builds on docutils. ✓ m
 |---|---|---|---|
 | reStructuredText syntax: all body elements and inline markup | ✓ | ✓ | ✓, the same document tree as docutils on its parser and directive test cases |
 | Standard directives and roles, custom roles from the `role` directive | ✓ | ✓ | ✓ |
-| Standard transforms (document title, bibliographic fields, substitutions, footnotes, references, contents, section numbers, ...) | ✓ | ✓ | ✓, but not the `expose_internals` setting |
+| Standard transforms (document title, bibliographic fields, substitutions, footnotes, references, contents, section numbers, ...) | ✓ | ✓ | ✓, but not the `expose_internals`, `generator`, `datestamp` and `source_link` settings |
 | Localised directive names, labels and smart quotes of 29 languages | ✓ | ✓ | ✓ |
 | Syntax highlighting of code | ✓ (Pygments) | ✓ (Pygments) | —; the language is kept as a class |
 | New directives and roles written in code | ✓ (Python) | ✓ (extensions) | directives, roles and transforms in Rust (`rstx::extension`), directives and roles in C, C++ and Python |
-| Sphinx directives and roles (`versionadded`, `glossary`, `toctree`, `:ref:`, domains, ...) | — | ✓ | a single-document subset, in progress: the version directives, `seealso`, `centered`, `code-block`, `highlight`, the text roles such as `kbd`, `samp` and `abbr`, `glossary`, `index`, `only`, `toctree` (as a list; other documents through a resolver of the host), `hlist`, `productionlist`, `literalinclude`, `option`, `envvar`, `confval`, `program`, `describe`, the reStructuredText domain, Sphinx's versions of `math` (numbered equations, `:eq:`), `figure`, `rubric` and `code`, Python object descriptions with Sphinx's signatures (parameters, defaults and annotations) and doc fields (`:param:`, `:rtype:`, ...), C object descriptions (signatures kept as text), and cross-references (`:ref:` and `:term:` within the document, others through a resolver of the host), with the same document tree as Sphinx |
+| Sphinx directives and roles (`versionadded`, `glossary`, `toctree`, `:ref:`, domains, ...) | — | ✓ | a single-document subset: the version directives, `seealso`, `centered`, `code-block`, `highlight`, the text roles such as `kbd`, `samp` and `abbr`, the `pep`, `rfc`, `cve` and `cwe` roles, `glossary`, `index`, `only`, `toctree` (as a list; other documents through a resolver of the host), `hlist`, `acks`, `tabularcolumns`, `productionlist`, `literalinclude`, `sectionauthor`, `rst-class`, `option`, `envvar`, `confval`, `program`, `describe`, the reStructuredText domain, Sphinx's versions of `math` (numbered equations, `:eq:`), `figure`, `rubric` and `code`, Python object descriptions with Sphinx's signatures (parameters, defaults and annotations) and doc fields (`:param:`, `:rtype:`, ...), `module` and `currentmodule`, C object descriptions (signatures kept as text), and cross-references (labels, terms, options, objects and equations within the document, others through a resolver of the host), with the same document tree as Sphinx; directives of other extensions are kept without an error |
 | Projects of several documents, `conf.py`, a global `toctree`, intersphinx | — | ✓ | — by design; references to other documents go through a callback of the host |
 | Python docstrings in the Google and NumPy styles | — | ✓ (napoleon) | ✓ (`rstx::docstring`, C `rstx_parse_docstring`, Python `parse_docstring`, CLI `--docstring`): napoleon's conversion, ported and checked against its tests, with positions in the docstring |
 | Configuration | `docutils.conf` files | `conf.py` | options set through the API; no files are read |
@@ -98,7 +98,9 @@ html = rstx.to_html("Hello, *world*!\n")
 | `tests/corpus/docutils-parser` | docutils' parser test cases, checked against docutils' parser output, its full publisher's output and its HTML |
 | `tests/corpus/docutils-directives` | docutils' directive test cases, checked the same way |
 | `tests/corpus/docutils-transforms` | docutils' transform test cases, checked against docutils' output after the same transforms |
-| `tests/corpus/sphinx` | Fixtures of the Sphinx subset, checked against the document tree Sphinx makes of them |
+| `tests/corpus/sphinx` | Fixtures of the Sphinx subset, checked against the document tree and HTML Sphinx makes of them |
+| `tests/corpus/mathml` | docutils' `MathML` of LaTeX formulas, and documents with math with docutils' HTML |
+| `tests/corpus/napoleon` | The docstrings of napoleon's tests and napoleon's reStructuredText for them |
 | `fuzz` | cargo-fuzz targets |
 | `examples/c`, `examples/cpp` | C and C++ examples, built against the installed library and run with sanitizers in CI |
 
