@@ -4,7 +4,7 @@
 
 rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into a docutils-compatible document tree. It converts that tree to HTML, Markdown and other formats. It is built to be embedded: editors, viewers and tools in any language can use it through the C ABI, the C++ header or the Python package.
 
-> **Status: early.** Version 0.1 parses, transforms and converts reStructuredText as docutils does, checked against docutils' own tests. The Sphinx subset and the docstring mode are in progress, and the interfaces may change before 1.0. See [Compatibility](#compatibility) for what is supported.
+> **Status: early.** Version 0.1 parses, transforms and converts reStructuredText as docutils does, checked against docutils' own tests. The Sphinx subset is in progress, and the interfaces may change before 1.0. See [Compatibility](#compatibility) for what is supported.
 
 ## Goals
 
@@ -42,8 +42,8 @@ How rstx compares with docutils 0.23 and Sphinx, which builds on docutils. ✓ m
 
 | | docutils | Sphinx | rstx |
 |---|---|---|---|
-| HTML5 | ✓ | ✓ (themes) | ✓, the same body as docutils' `html5` writer on its test cases, but two that embed image files |
-| Math in HTML | HTML and CSS, MathML, MathJax, LaTeX | MathJax, images | LaTeX, MathJax |
+| HTML5 | ✓ | ✓ (themes) | ✓, the same body as docutils' `html5` writer on its test cases, but two that embed image files; a Sphinx flavour with the markup of Sphinx's writer, for its themes; a profile for Qt's rich text (`QTextBrowser`) |
+| Math in HTML | HTML and CSS, MathML, MathJax, LaTeX | MathJax, images | LaTeX, MathML (docutils' converter, ported), MathJax |
 | Images embedded in HTML, image sizes read from the files | ✓ | ✓ | —; image files are never read |
 | Markdown: GitHub Flavored Markdown, CommonMark, MyST ([docs/markdown.md](docs/markdown.md)) | — | — | ✓ |
 | Plain text | — | ✓ | ✓ |
@@ -60,7 +60,7 @@ How rstx compares with docutils 0.23 and Sphinx, which builds on docutils. ✓ m
 | Resource limits | line length | line length | also input size, nesting depth, nodes, substitutions, includes and table cells |
 | Throughput (parsing the Linux kernel's documentation) | 0.33 MB/s | — | 19 MiB/s, about 60 times docutils |
 | Interfaces | Python | Python | Rust, C, C++ and Python (`ctypes`), other languages through C |
-| Editors | — | third-party language servers | the language server `rstx-lsp` ([docs/editors.md](docs/editors.md)) |
+| Editors | — | third-party language servers | the language server `rstx-lsp` ([docs/editors.md](docs/editors.md)): diagnostics, outline, folding, go to definition, references, hover, links, completion, semantic tokens, renaming of labels and formatting |
 
 ## Installation
 
