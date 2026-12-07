@@ -61,8 +61,10 @@ pub enum SmartQuotes {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Limits {
-    /// Maximum input size in bytes. Text that `include` inserts counts
-    /// against it too.
+    /// Maximum input size in bytes: of the document and the files its
+    /// directives read (`include`, also the standard files such as
+    /// `<isonum.txt>`, `raw` and `csv-table`) together. A file that would
+    /// exceed it is not used, with an error.
     pub max_input_bytes: usize,
     /// Maximum nesting depth of body elements (block quotes, lists, directives, ...).
     pub max_nesting_depth: u32,

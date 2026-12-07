@@ -505,17 +505,18 @@ impl<'s> Parser<'s, '_> {
         let Ok(OptValue::Str(path)) = Conv::Path.convert(Some(argument)) else {
             return Ok(Run::Done(Vec::new()));
         };
-        let (path, text) =
-            match path.strip_prefix('<').and_then(|p| p.strip_suffix('>')) {
-                // A standard include file, which rstx embeds.
-                Some(name) => {
-                    let text = standard_include(name).map(str::to_owned).ok_or(
-                        super::files::ReadError::File(crate::host::FileError::NotFound),
-                    );
-                    (path.clone(), text)
-                }
-                None => self.read_file(m, call, &path),
-            };
+        let (path, text) = match path.strip_prefix('<').and_then(|p| p.strip_suffix('>')) {
+            // A standard include file, which rstx embeds.
+            Some(name) => {
+                let text = standard_include(name)
+                    .ok_or(super::files::ReadError::File(
+                        crate::host::FileError::NotFound,
+                    ))
+                    .and_then(|text| self.take_input(text.len()).map(|()| text.to_owned()));
+                (path.clone(), text)
+            }
+            None => self.read_file(m, call, &path),
+        };
         let text = text.map_err(|e| DirectiveError::error(e.message(&call.name, &path, true)))?;
         let text = clip_include(&text, call)?;
         let tab_width = match call.option("tab-width") {
@@ -571,14 +572,6 @@ impl<'s> Parser<'s, '_> {
                 call.name
             )));
         }
-        let total = self.included_bytes.saturating_add(text.len());
-        if total > self.opts.limits.max_input_bytes {
-            return Err(DirectiveError::warning(format!(
-                "\"{}\" directive: the included text exceeds the input size limit.",
-                call.name
-            )));
-        }
-        self.included_bytes = total;
         // The lines are numbered as lines of the file, from 1.
         let first = self.next_line_offset;
         let span = call.span;
@@ -667,15 +660,6 @@ impl<'s> Parser<'s, '_> {
                 call.name
             )));
         }
-        // Guards against files that include others many times over.
-        let total = self.included_bytes.saturating_add(text.len());
-        if total > self.opts.limits.max_input_bytes {
-            return Err(DirectiveError::warning(format!(
-                "\"{}\" directive: the included text exceeds the input size limit.",
-                call.name
-            )));
-        }
-        self.included_bytes = total;
         self.include_log.push((path.to_owned(), clip));
         text_lines.push(String::new());
         text_lines.push(format!(".. end of inclusion from \"{path}\""));

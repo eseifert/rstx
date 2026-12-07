@@ -312,7 +312,13 @@ impl<'s> Parser<'s, '_> {
                     return Ok(lines.into_iter().map(String::from).collect());
                 }
                 // docutils does not catch decoding errors here and fails.
-                Err(error) => (Level::Severe, error.message(&call.name, &path, false)),
+                Err(error) => {
+                    let level = match error {
+                        super::files::ReadError::TooLarge => Level::Error,
+                        _ => Level::Severe,
+                    };
+                    (level, error.message(&call.name, &path, false))
+                }
             }
         } else if let Some(OptValue::Str(url)) = url {
             (

@@ -538,6 +538,11 @@ impl Document {
         self.nodes_per_input_byte = n;
     }
 
+    /// The bytes of input: the source and the files directives read.
+    pub(crate) fn input_bytes(&self) -> usize {
+        self.input_bytes
+    }
+
     /// Counts `n` more bytes of input (a file a directive read).
     pub(crate) fn add_input_bytes(&mut self, n: usize) {
         self.input_bytes = self.input_bytes.saturating_add(n);

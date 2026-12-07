@@ -9,6 +9,10 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - `Node::prev_sibling`, the previous sibling of a node.
 - The limit `max_nodes_per_input_byte` (C: `RSTX_OPT_MAX_NODES_PER_INPUT_BYTE`, Python: `max_nodes_per_input_byte`), 4 by default and at least 100,000 nodes: a document's nodes are limited by the size of its input too (the document and the files its directives read), not only to `max_nodes`, 10 million. Transforms can make many more nodes than a document has bytes, such as a table of contents of all sections for each of many `contents` directives: 54 KB of them took 14 seconds and 3.4 GB of memory, now 0.3 seconds and 78 MB.
 
+### Changed
+
+- `max_input_bytes` limits the document and all files its directives read together. Before, only the text `include` inserted counted, separately from the document, and files read by `raw`, `csv-table` and literal `include` did not count at all. Files are counted as read, before `start-line` and similar options select a part of them.
+
 ### Fixed
 
 - The limit `max_substitution_depth` is enforced; it was ignored. Substitution definitions that refer to each other and are given more than once, which docutils' check for circular definitions misses, expanded until the node limit was reached: 12 seconds and over a gigabyte of memory for a document of 120 bytes. Such expansions now end at the limit with an error.

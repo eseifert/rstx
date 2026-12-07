@@ -14,6 +14,9 @@ pub(super) enum ReadError {
     /// The file could not be decoded; docutils' `error_string` of the
     /// `UnicodeError`.
     Decode(String),
+    /// The file would make the input larger than
+    /// [`crate::Limits::max_input_bytes`].
+    TooLarge,
 }
 
 impl ReadError {
@@ -33,6 +36,9 @@ impl ReadError {
                 format!("Problems with \"{name}\" directive path:\n{prefix}{detail}.")
             }
             ReadError::Decode(detail) => format!("Problem with \"{name}\" directive:\n{detail}"),
+            ReadError::TooLarge => {
+                format!("\"{name}\" directive: \"{path}\" exceeds the input size limit.")
+            }
         }
     }
 }
@@ -58,17 +64,28 @@ impl<'s> Parser<'s, '_> {
             path: &path,
             directive: &call.name,
         };
-        let result = resolver.read(&request).map_err(ReadError::File);
+        let result = resolver
+            .read(&request)
+            .map_err(ReadError::File)
+            .and_then(|data| self.take_input(data.len()).map(|()| data));
         let encoding = match call.option("encoding") {
             Some(OptValue::Str(encoding)) => encoding.as_str(),
             _ => "utf-8",
         };
         let text = result
             .and_then(|data| crate::py::read_text(&data, encoding).map_err(ReadError::Decode));
-        // What is read is input, for the node limit.
-        if let Ok(text) = &text {
-            self.doc.add_input_bytes(text.len());
-        }
         (path, text)
+    }
+
+    /// Counts `len` more bytes of input, which the document and the files
+    /// its directives read share, or fails if they would exceed
+    /// [`crate::Limits::max_input_bytes`].
+    pub(super) fn take_input(&mut self, len: usize) -> Result<(), ReadError> {
+        let total = self.doc.input_bytes().saturating_add(len);
+        if total > self.opts.limits.max_input_bytes {
+            return Err(ReadError::TooLarge);
+        }
+        self.doc.add_input_bytes(len);
+        Ok(())
     }
 }

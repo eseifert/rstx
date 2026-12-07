@@ -408,6 +408,50 @@ fn included_files_count_as_input() {
     assert!(doc.len() > 120_000);
 }
 
+/// Files of 600 bytes.
+struct MediumFiles;
+
+impl rstx::FileResolver for MediumFiles {
+    fn read(&self, _: &rstx::FileRequest<'_>) -> Result<Vec<u8>, rstx::FileError> {
+        Ok("a,b\n".repeat(150).into_bytes())
+    }
+}
+
+#[test]
+fn files_count_against_the_input_limit() {
+    let mut opts = ParseOptions::default();
+    opts.file_insertion_enabled = true;
+    opts.raw_enabled = true;
+    opts.limits.max_input_bytes = 1_000;
+    let mut host = rstx::Host::default();
+    host.files = Some(&MediumFiles);
+    let too_large = |src: &str, opts: &ParseOptions| {
+        let doc = rstx::parse_with(src, opts, &host).unwrap();
+        doc.diagnostics()
+            .iter()
+            .filter(|d| d.message.contains("exceeds the input size limit"))
+            .count()
+    };
+    // One file fits, but not two: the document and its files share the
+    // limit.
+    for directive in [
+        ".. raw:: html\n   :file: f.html\n",
+        ".. csv-table::\n   :file: f.csv\n",
+        ".. include:: f.txt\n   :literal:\n",
+        ".. include:: f.txt\n",
+    ] {
+        assert_eq!(too_large(directive, &opts), 0, "{directive:?}");
+        assert_eq!(
+            too_large(&format!("{directive}\n{directive}"), &opts),
+            1,
+            "{directive:?}"
+        );
+    }
+    // The standard include files count too.
+    opts.limits.max_input_bytes = 100;
+    assert_eq!(too_large(".. include:: <isonum.txt>\n", &opts), 1);
+}
+
 /// Files that include the next one many times over: `f0.rst` includes
 /// `f1.rst` 50 times, and so on, which would be 50^8 inclusions.
 struct IncludeBomb;

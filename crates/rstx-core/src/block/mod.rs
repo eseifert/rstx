@@ -110,7 +110,6 @@ impl<'s, 'd> Parser<'s, 'd> {
             title_styles: Vec::new(),
             line_indents: std::collections::HashMap::new(),
             include_log: Vec::new(),
-            included_bytes: 0,
             insert_budget: opts.limits.max_input_bytes / 16,
             meta_last: None,
             next_line_offset: 0,
@@ -171,13 +170,11 @@ impl<'s, 'd> Parser<'s, 'd> {
             .swap_own_registry(crate::names::OwnRegistry::default());
         let mut sub = Parser::new(&mut *self.doc, self.opts, self.host, root, lines, inline);
         sub.include_log = std::mem::take(&mut self.include_log);
-        sub.included_bytes = self.included_bytes;
         sub.insert_budget = self.insert_budget;
         sub.next_line_offset = self.next_line_offset;
         sub.run_root();
         self.inline = std::mem::take(&mut sub.inline);
         self.include_log = std::mem::take(&mut sub.include_log);
-        self.included_bytes = sub.included_bytes;
         self.insert_budget = sub.insert_budget;
         self.next_line_offset = sub.next_line_offset;
         self.doc.swap_own_registry(own);
@@ -528,9 +525,6 @@ struct Parser<'s, 'd> {
     include_log: Vec<(String, IncludeClip)>,
     /// The internal line offset for the next inserted lines.
     next_line_offset: usize,
-    /// The size of the text `include` inserted so far, which counts against
-    /// `Limits::max_input_bytes`.
-    included_bytes: usize,
     /// How many more lines inserting input may copy: each insertion copies
     /// the inputs of the machines that see the lines.
     insert_budget: usize,
