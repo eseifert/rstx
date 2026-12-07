@@ -18,11 +18,15 @@ from __future__ import annotations
 
 import ctypes
 import dataclasses
+import datetime
+import enum
 import json
+import math
+import os
 import struct
 import weakref
-from collections.abc import Callable, Iterator, Sequence
-from typing import Any, TypeAlias
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from typing import Any, Literal, TypeAlias, TypedDict, Unpack, get_args
 
 from . import _ffi
 from ._ffi import lib
@@ -30,13 +34,21 @@ from ._ffi import lib
 __all__ = [
     "Attribute",
     "Diagnostic",
+    "DocstringOptions",
+    "DocstringStyle",
     "Document",
     "Error",
     "ExtensionContext",
     "ExtensionError",
     "Extensions",
     "FileNotAllowed",
+    "FileReader",
+    "Format",
+    "Level",
     "Node",
+    "ParseOptions",
+    "RenderOptions",
+    "XrefResolver",
     "convert",
     "parse",
     "parse_docstring",
@@ -47,78 +59,226 @@ __all__ = [
     "version",
 ]
 
+Format: TypeAlias = Literal[
+    "html", "html-page", "json", "markdown", "commonmark", "myst", "text", "pseudoxml", "html-parts"
+]
+"""An output format of :meth:`Document.render` and :func:`convert`."""
+
 # Output formats (RSTX_FORMAT_*).
-FORMATS: dict[str, int] = {
-    "html": 0,
-    "html-page": 1,
-    "json": 2,
-    "markdown": 3,
-    "commonmark": 4,
-    "myst": 5,
-    "text": 6,
-    "pseudoxml": 7,
-    "html-parts": 8,
+_FORMATS: dict[str, int] = {name: number for number, name in enumerate(get_args(Format))}
+
+
+class Level(enum.IntEnum):
+    """The level of a diagnostic: docutils' levels of system messages."""
+
+    DEBUG = 0
+    INFO = 1
+    WARNING = 2
+    ERROR = 3
+    SEVERE = 4
+
+
+class ParseOptions(TypedDict, total=False):
+    """The parser options, keyword arguments of :func:`parse` (the
+    ``RSTX_OPT_*`` options of ``rstx.h``). The defaults are safe for
+    untrusted input."""
+
+    raw_enabled: bool
+    """Allow the ``raw`` directive (default ``False``)."""
+    file_insertion_enabled: bool
+    """Allow directives to read files (default ``False``); see ``files``
+    and ``file_root`` of :func:`parse`."""
+    lossy_utf8: bool
+    """Replace invalid UTF-8 in ``bytes`` input instead of refusing it."""
+    strip_bom: bool
+    """Remove a leading byte order mark."""
+    report_level: int
+    """The lowest :class:`Level` of system messages kept in the document;
+    5 for none (default ``Level.WARNING``)."""
+    tab_width: int
+    """The column width of a tab stop (default 8)."""
+    date: datetime.datetime | int
+    """The time the ``date`` directive formats (a naive ``datetime`` is
+    local time; an ``int`` is seconds since the Unix epoch)."""
+    line_length_limit: int
+    """The longest line, in characters (default 10000)."""
+    doctitle_xform: bool
+    docinfo_xform: bool
+    sectsubtitle_xform: bool
+    apply_transforms: bool
+    """Run docutils' transforms (default ``True``)."""
+    smart_quotes: bool | Literal["alternative"]
+    syntax_highlight: Literal["none", "long", "short"]
+    legacy_ids: bool
+    strip_comments: bool
+    max_input_bytes: int
+    max_nesting_depth: int
+    max_nodes: int
+    max_substitution_depth: int
+    max_substitution_bytes: int
+    max_include_depth: int
+    max_table_cells: int
+    language_code: str
+    """docutils' language of the document, such as ``"de"``."""
+    source_name: str
+    max_nodes_per_input_byte: int
+    auto_id_prefix: str
+    dialect: Literal["docutils", "sphinx"]
+    """``"sphinx"`` adds the single-document Sphinx subset."""
+    tags: Iterable[str]
+    """Sphinx's tags, for ``only``."""
+    default_role: str
+    """The role of interpreted text without one, such as ``"literal"``."""
+
+
+class RenderOptions(TypedDict, total=False):
+    """The options of the HTML writer, keyword arguments of
+    :meth:`Document.render` (the ``RSTX_RENDER_*`` options of ``rstx.h``)."""
+
+    safe: bool
+    """Only harmless URLs, no ``<meta http-equiv>`` (default ``True``)."""
+    initial_header_level: int
+    compact_lists: bool
+    compact_field_lists: bool
+    footnote_backlinks: bool
+    toc_backlinks: bool
+    section_self_link: bool
+    cloak_email_addresses: bool
+    lazy_images: bool
+    xml_declaration: bool
+    mathjax_url: str
+    """Write math for the MathJax script at this URL."""
+    stylesheet_links: str | Sequence[str]
+    """Link these stylesheets instead of embedding docutils'."""
+    flavor: Literal["docutils", "sphinx"]
+    """Whose HTML to write: docutils' or Sphinx's (for its themes)."""
+
+
+def _flag(value: object) -> int:
+    return int(bool(value))
+
+
+def _number(value: object) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError(f"expected an int, got {type(value).__name__}")
+    return value
+
+
+def _text(value: object) -> str:
+    if not isinstance(value, str):
+        raise TypeError(f"expected a str, got {type(value).__name__}")
+    return value
+
+
+def _words(value: object) -> str:
+    if isinstance(value, str):
+        return value
+    if not isinstance(value, Iterable):
+        raise TypeError(f"expected an iterable of str, got {type(value).__name__}")
+    return " ".join(_text(v) for v in value)
+
+
+def _comma_list(value: object) -> str:
+    if isinstance(value, str):
+        return value
+    if not isinstance(value, Iterable):
+        raise TypeError(f"expected an iterable of str, got {type(value).__name__}")
+    return ",".join(_text(v) for v in value)
+
+
+def _timestamp(value: object) -> int:
+    if isinstance(value, datetime.datetime):
+        return math.floor(value.timestamp())
+    return _number(value)
+
+
+def _choice(choices: dict[Any, int]) -> Callable[[object], int]:
+    def convert(value: object) -> int:
+        try:
+            return choices[value]
+        except (KeyError, TypeError):
+            raise ValueError(f"expected one of {', '.join(map(repr, choices))}, got {value!r}") from None
+
+    return convert
+
+
+# Option name -> (RSTX_OPT_* id, conversion to an int or str value).
+_Converter: TypeAlias = Callable[[object], int | str]
+_OPTIONS: dict[str, tuple[int, _Converter]] = {
+    "raw_enabled": (1, _flag),
+    "file_insertion_enabled": (2, _flag),
+    "lossy_utf8": (3, _flag),
+    "strip_bom": (4, _flag),
+    "report_level": (5, _number),
+    "tab_width": (6, _number),
+    "date": (7, _timestamp),
+    "line_length_limit": (8, _number),
+    "doctitle_xform": (9, _flag),
+    "docinfo_xform": (10, _flag),
+    "sectsubtitle_xform": (11, _flag),
+    "apply_transforms": (12, _flag),
+    "smart_quotes": (13, _choice({False: 0, True: 1, "off": 0, "on": 1, "alternative": 2})),
+    "syntax_highlight": (14, _choice({"none": 0, "long": 1, "short": 2})),
+    "legacy_ids": (15, _flag),
+    "strip_comments": (16, _flag),
+    "max_input_bytes": (17, _number),
+    "max_nesting_depth": (18, _number),
+    "max_nodes": (19, _number),
+    "max_substitution_depth": (20, _number),
+    "max_substitution_bytes": (21, _number),
+    "max_include_depth": (22, _number),
+    "max_table_cells": (23, _number),
+    "language_code": (24, _text),
+    "source_name": (25, _text),
+    "max_nodes_per_input_byte": (26, _number),
+    "auto_id_prefix": (27, _text),
+    "dialect": (28, _choice({"docutils": 0, "sphinx": 1})),
+    "tags": (29, _words),
+    "default_role": (30, _text),
 }
 
-# Parser options (RSTX_OPT_*): keyword argument -> (id, is a string).
-_OPTIONS: dict[str, tuple[int, bool]] = {
-    "raw_enabled": (1, False),
-    "file_insertion_enabled": (2, False),
-    "lossy_utf8": (3, False),
-    "strip_bom": (4, False),
-    "report_level": (5, False),
-    "tab_width": (6, False),
-    "date": (7, False),
-    "line_length_limit": (8, False),
-    "doctitle_xform": (9, False),
-    "docinfo_xform": (10, False),
-    "sectsubtitle_xform": (11, False),
-    "apply_transforms": (12, False),
-    "smart_quotes": (13, False),
-    "syntax_highlight": (14, False),
-    "legacy_ids": (15, False),
-    "strip_comments": (16, False),
-    "max_input_bytes": (17, False),
-    "max_nesting_depth": (18, False),
-    "max_nodes": (19, False),
-    "max_substitution_depth": (20, False),
-    "max_substitution_bytes": (21, False),
-    "max_include_depth": (22, False),
-    "max_table_cells": (23, False),
-    "language_code": (24, True),
-    "source_name": (25, True),
-    "max_nodes_per_input_byte": (26, False),
-    "auto_id_prefix": (27, True),
-    "dialect": (28, False),
-    "tags": (29, True),
-    "default_role": (30, True),
+# Render option name -> (RSTX_RENDER_* id, conversion).
+_RENDER_OPTIONS: dict[str, tuple[int, _Converter]] = {
+    "safe": (1, _flag),
+    "initial_header_level": (2, _number),
+    "compact_lists": (3, _flag),
+    "compact_field_lists": (4, _flag),
+    "footnote_backlinks": (5, _flag),
+    "toc_backlinks": (6, _flag),
+    "section_self_link": (7, _flag),
+    "cloak_email_addresses": (8, _flag),
+    "lazy_images": (9, _flag),
+    "xml_declaration": (10, _flag),
+    "mathjax_url": (11, _text),
+    "stylesheet_links": (12, _comma_list),
+    "flavor": (13, _choice({"docutils": 0, "sphinx": 1})),
 }
 
-_SMART_QUOTES_NAMES = {"off": 0, "on": 1, "alternative": 2}
-_SYNTAX_HIGHLIGHT = {"none": 0, "long": 1, "short": 2}
-_DIALECTS = {"docutils": 0, "sphinx": 1}
 
-# Render options (RSTX_RENDER_*): keyword argument -> (id, is a string).
-_RENDER_OPTIONS: dict[str, tuple[int, bool]] = {
-    "safe": (1, False),
-    "initial_header_level": (2, False),
-    "compact_lists": (3, False),
-    "compact_field_lists": (4, False),
-    "footnote_backlinks": (5, False),
-    "toc_backlinks": (6, False),
-    "section_self_link": (7, False),
-    "cloak_email_addresses": (8, False),
-    "lazy_images": (9, False),
-    "xml_declaration": (10, False),
-    "mathjax_url": (11, True),
-    "stylesheet_links": (12, True),
-    "flavor": (13, False),
-}
+def _set_options(
+    function: str,
+    options: Mapping[str, object],
+    table: dict[str, tuple[int, _Converter]],
+    set_int: Callable[[int, int], int],
+    set_str: Callable[[int, bytes, int], int],
+) -> None:
+    """Sets ``options`` through ``set_int`` and ``set_str``; unknown names
+    and wrong types are reported as Python reports them for arguments of
+    ``function``."""
+    for name, value in options.items():
+        if name not in table:
+            raise TypeError(f"{function}() got an unexpected keyword argument {name!r}")
+        option, convert = table[name]
+        try:
+            converted = convert(value)
+        except (TypeError, ValueError) as error:
+            raise type(error)(f"{function}() argument {name!r}: {error}") from None
+        if isinstance(converted, str):
+            data = converted.encode()
+            _check(set_str(option, data, len(data)))
+        else:
+            _check(set_int(option, converted))
 
-_HTML_FLAVORS = {"docutils": 0, "sphinx": 1}
-
-OptionValue: TypeAlias = bool | int | str | list[str]
-RenderValue: TypeAlias = bool | int | str | Sequence[str]
 
 _LIST_ATTRIBUTES = frozenset(("ids", "classes", "names", "dupnames", "backrefs"))
 
@@ -169,30 +329,17 @@ FileReader: TypeAlias = Callable[[str, str], str | bytes]
 XrefResolver: TypeAlias = Callable[[str, str, str, str | None], str | tuple[str, str] | None]
 
 
-def _int_value(name: str, value: OptionValue) -> int:
-    if name == "smart_quotes":
-        if isinstance(value, str):
-            return _SMART_QUOTES_NAMES[value]
-        return 1 if value else 0
-    if name == "syntax_highlight":
-        return _SYNTAX_HIGHLIGHT[str(value)]
-    if name == "dialect":
-        return _DIALECTS[str(value)]
-    if isinstance(value, list):
-        raise TypeError(f"option {name!r} takes a number")
-    return int(value)
-
-
 class _Options:
     """An ``rstx_options`` handle with the keyword arguments of ``parse``."""
 
     def __init__(
         self,
-        options: dict[str, OptionValue],
+        options: Mapping[str, object],
         files: FileReader | None,
-        file_root: str | None,
-        xrefs: XrefResolver | None = None,
-        extensions: Extensions | None = None,
+        file_root: str | os.PathLike[str] | None,
+        xrefs: XrefResolver | None,
+        extensions: Extensions | None,
+        function: str,
     ) -> None:
         handle = ctypes.c_void_p()
         _check(lib.rstx_options_new(ctypes.byref(handle)))
@@ -205,19 +352,15 @@ class _Options:
         self._extensions = extensions
         if extensions is not None:
             _check(lib.rstx_options_set_extensions(handle, extensions.handle))
-        for name, value in options.items():
-            if name not in _OPTIONS:
-                raise TypeError(f"unknown option {name!r}")
-            option, is_string = _OPTIONS[name]
-            if isinstance(value, list):
-                value = " ".join(value)
-            if is_string:
-                data = _encode(str(value))
-                _check(lib.rstx_options_set_str(handle, option, data, len(data)))
-            else:
-                _check(lib.rstx_options_set_int(handle, option, _int_value(name, value)))
+        _set_options(
+            function,
+            options,
+            _OPTIONS,
+            lambda option, value: lib.rstx_options_set_int(handle, option, value),
+            lambda option, data, size: lib.rstx_options_set_str(handle, option, data, size),
+        )
         if file_root is not None:
-            path = _encode(file_root)
+            path = os.fsencode(file_root)
             _check(lib.rstx_options_set_file_root(handle, path, len(path)))
         if files is not None:
             self._set_reader(files)
@@ -296,21 +439,17 @@ def parse(
     text: str | bytes,
     *,
     files: FileReader | None = None,
-    file_root: str | None = None,
+    file_root: str | os.PathLike[str] | None = None,
     xrefs: XrefResolver | None = None,
     extensions: Extensions | None = None,
-    **options: OptionValue,
+    **options: Unpack[ParseOptions],
 ) -> Document:
     """Parses reStructuredText.
 
-    Keyword arguments set the parser options: ``raw_enabled``,
-    ``report_level``, ``language_code``, ``smart_quotes`` (``True``,
-    ``False`` or ``"alternative"``), ``syntax_highlight`` (``"none"``,
-    ``"long"`` or ``"short"``), ``dialect`` (``"docutils"`` or ``"sphinx"``,
-    the single-document Sphinx subset), ``tags`` (Sphinx's tags for ``only``,
-    a list of names), ``default_role`` (the role of interpreted text without
-    one, such as ``"literal"``), the ``max_*`` limits and more (the
-    ``RSTX_OPT_*`` options of ``rstx.h``). ``files`` is a function
+    Keyword arguments set the parser options of :class:`ParseOptions`, such
+    as ``raw_enabled``, ``report_level``, ``language_code``,
+    ``smart_quotes``, ``dialect`` (``"sphinx"`` for the single-document
+    Sphinx subset) and the ``max_*`` limits. ``files`` is a function
     ``files(path, directive)`` that returns the text or bytes of a file for
     directives such as ``include`` (raise ``FileNotFoundError``,
     ``PermissionError`` or ``FileNotAllowed`` to refuse it); ``file_root``
@@ -323,7 +462,7 @@ def parse(
     """
     data = _encode(text)
     needed = options or files or file_root is not None or xrefs is not None or extensions is not None
-    opts = _Options(options, files, file_root, xrefs, extensions) if needed else None
+    opts = _Options(options, files, file_root, xrefs, extensions, "parse") if needed else None
     handle = ctypes.c_void_p()
     _check(lib.rstx_parse(data, len(data), opts.handle if opts else None, ctypes.byref(handle)))
     return Document(handle)
@@ -532,22 +671,45 @@ class Extensions:
         return register
 
 
-# Docstring options (RSTX_DOCSTRING_*): name -> (id, is a string).
-_DOCSTRING_OPTIONS: dict[str, tuple[int, bool]] = {
-    "what": (1, True),
-    "name": (2, True),
-    "use_admonition_for_examples": (3, False),
-    "use_admonition_for_notes": (4, False),
-    "use_admonition_for_references": (5, False),
-    "use_ivar": (6, False),
-    "use_param": (7, False),
-    "use_rtype": (8, False),
-    "use_keyword": (9, False),
-    "preprocess_types": (10, False),
-    "markdown_fences": (11, False),
-}
+class DocstringOptions(ParseOptions, total=False):
+    """The keyword arguments of :func:`parse_docstring`: napoleon's
+    settings (the ``RSTX_DOCSTRING_*`` options of ``rstx.h``) and the
+    parser options."""
 
-_DOCSTRING_STYLES = {"auto": 0, "rest": 1, "google": 2, "numpy": 3}
+    what: str
+    """What the docstring documents, as autodoc's ``what``: ``"function"``,
+    ``"class"``, ``"attribute"``, ..."""
+    name: str
+    """The name of what the docstring documents."""
+    use_admonition_for_examples: bool
+    use_admonition_for_notes: bool
+    use_admonition_for_references: bool
+    use_ivar: bool
+    use_param: bool
+    use_rtype: bool
+    use_keyword: bool
+    preprocess_types: bool
+    markdown_fences: bool
+    """Make Markdown code fences ``code-block`` directives."""
+
+
+DocstringStyle: TypeAlias = Literal["auto", "rest", "google", "numpy"]
+
+# Docstring option name -> (RSTX_DOCSTRING_* id, conversion).
+_DOCSTRING_OPTIONS: dict[str, tuple[int, _Converter]] = {
+    "style": (0, _choice({style: number for number, style in enumerate(get_args(DocstringStyle))})),
+    "what": (1, _text),
+    "name": (2, _text),
+    "use_admonition_for_examples": (3, _flag),
+    "use_admonition_for_notes": (4, _flag),
+    "use_admonition_for_references": (5, _flag),
+    "use_ivar": (6, _flag),
+    "use_param": (7, _flag),
+    "use_rtype": (8, _flag),
+    "use_keyword": (9, _flag),
+    "preprocess_types": (10, _flag),
+    "markdown_fences": (11, _flag),
+}
 
 
 class _DocstringOptions:
@@ -555,29 +717,25 @@ class _DocstringOptions:
 
     def __init__(
         self,
-        style: str,
-        options: dict[str, OptionValue],
-        type_aliases: dict[str, str] | None,
-        custom_sections: Sequence[str | tuple[str, str]] | None,
+        options: Mapping[str, object],
+        type_aliases: Mapping[str, str] | None,
+        custom_sections: Iterable[str | tuple[str, str]] | None,
     ) -> None:
         handle = ctypes.c_void_p()
         _check(lib.rstx_docstring_options_new(ctypes.byref(handle)))
         self.handle = handle
         self._finalizer = weakref.finalize(self, lib.rstx_docstring_options_free, handle)
-        if style not in _DOCSTRING_STYLES:
-            raise ValueError(f"unknown docstring style {style!r}")
-        _check(lib.rstx_docstring_options_set_int(handle, 0, _DOCSTRING_STYLES[style]))
-        for name, value in options.items():
-            option, is_string = _DOCSTRING_OPTIONS[name]
-            if is_string:
-                data = _encode(str(value))
-                _check(lib.rstx_docstring_options_set_str(handle, option, data, len(data)))
-            else:
-                _check(lib.rstx_docstring_options_set_int(handle, option, int(bool(value))))
+        _set_options(
+            "parse_docstring",
+            options,
+            _DOCSTRING_OPTIONS,
+            lambda option, value: lib.rstx_docstring_options_set_int(handle, option, value),
+            lambda option, data, size: lib.rstx_docstring_options_set_str(handle, option, data, size),
+        )
         for alias, target in (type_aliases or {}).items():
             a, t = _encode(alias), _encode(target)
             _check(lib.rstx_docstring_options_add_type_alias(handle, a, len(a), t, len(t)))
-        for section in custom_sections or []:
+        for section in custom_sections or ():
             name, like = (section, "") if isinstance(section, str) else section
             n, k = _encode(name), _encode(like)
             _check(lib.rstx_docstring_options_add_section(handle, n, len(n), k, len(k)))
@@ -586,37 +744,36 @@ class _DocstringOptions:
 def parse_docstring(
     text: str | bytes,
     *,
-    style: str = "auto",
-    type_aliases: dict[str, str] | None = None,
-    custom_sections: Sequence[str | tuple[str, str]] | None = None,
+    style: DocstringStyle = "auto",
+    type_aliases: Mapping[str, str] | None = None,
+    custom_sections: Iterable[str | tuple[str, str]] | None = None,
     files: FileReader | None = None,
-    file_root: str | None = None,
+    file_root: str | os.PathLike[str] | None = None,
     xrefs: XrefResolver | None = None,
     extensions: Extensions | None = None,
-    **options: OptionValue,
+    **options: Unpack[DocstringOptions],
 ) -> Document:
     """Parses a Python docstring: its indentation removed, the sections of
     the Google and NumPy conventions converted as Sphinx's napoleon does
     (``style`` is ``"auto"``, ``"google"``, ``"numpy"`` or ``"rest"``),
-    and parsed in the Sphinx dialect unless ``dialect`` says otherwise. The
-    keyword arguments ``what``, ``name``, ``use_param``, ``use_rtype``,
-    ``use_keyword``, ``use_ivar``, ``use_admonition_for_examples``,
-    ``use_admonition_for_notes``, ``use_admonition_for_references``,
-    ``preprocess_types`` and ``markdown_fences`` set napoleon's settings
-    (``type_aliases`` and ``custom_sections`` too); the others are parser
-    options as for :func:`parse`. Positions in the document point into
-    ``text``."""
+    and parsed in the Sphinx dialect unless ``dialect`` says otherwise.
+    Keyword arguments set napoleon's settings (:class:`DocstringOptions`;
+    ``type_aliases`` and ``custom_sections`` too, a section being a name or
+    a ``(name, like)`` pair) and the parser options as for :func:`parse`.
+    Positions in the document point into ``text``."""
     data = _encode(text)
-    docstring = {k: options.pop(k) for k in list(options) if k in _DOCSTRING_OPTIONS}
-    options.setdefault("dialect", "sphinx")
-    docstring_options = _DocstringOptions(style, docstring, type_aliases, custom_sections)
-    opts = _Options(options, files, file_root, xrefs, extensions)
+    parser: dict[str, object] = dict(options)
+    docstring = {k: parser.pop(k) for k in list(parser) if k in _DOCSTRING_OPTIONS}
+    docstring["style"] = style
+    parser.setdefault("dialect", "sphinx")
+    docstring_options = _DocstringOptions(docstring, type_aliases, custom_sections)
+    opts = _Options(parser, files, file_root, xrefs, extensions, "parse_docstring")
     handle = ctypes.c_void_p()
     _check(lib.rstx_parse_docstring(data, len(data), docstring_options.handle, opts.handle, ctypes.byref(handle)))
     return Document(handle)
 
 
-def _render_options(options: dict[str, RenderValue]) -> ctypes.c_void_p | None:
+def _render_options(function: str, options: Mapping[str, object]) -> ctypes.c_void_p | None:
     """An ``rstx_render_options`` handle with ``options``, or ``None`` for
     the defaults; the caller frees it."""
     if not options:
@@ -624,22 +781,13 @@ def _render_options(options: dict[str, RenderValue]) -> ctypes.c_void_p | None:
     handle = ctypes.c_void_p()
     _check(lib.rstx_render_options_new(ctypes.byref(handle)))
     try:
-        for name, value in options.items():
-            if name not in _RENDER_OPTIONS:
-                raise TypeError(f"unknown render option {name!r}")
-            option, is_string = _RENDER_OPTIONS[name]
-            if name == "flavor":
-                _check(lib.rstx_render_options_set_int(handle, option, _HTML_FLAVORS[str(value)]))
-            elif is_string:
-                if isinstance(value, (bool, int)):
-                    raise TypeError(f"render option {name!r} takes a string")
-                text = value if isinstance(value, str) else ",".join(value)
-                data = _encode(text)
-                _check(lib.rstx_render_options_set_str(handle, option, data, len(data)))
-            elif isinstance(value, (bool, int)):
-                _check(lib.rstx_render_options_set_int(handle, option, int(value)))
-            else:
-                raise TypeError(f"render option {name!r} takes a number")
+        _set_options(
+            function,
+            options,
+            _RENDER_OPTIONS,
+            lambda option, value: lib.rstx_render_options_set_int(handle, option, value),
+            lambda option, data, size: lib.rstx_render_options_set_str(handle, option, data, size),
+        )
     except BaseException:
         lib.rstx_render_options_free(handle)
         raise
@@ -662,17 +810,16 @@ def _take(buffer: ctypes.c_void_p) -> str:
 
 def _format(name: str) -> int:
     try:
-        return FORMATS[name]
+        return _FORMATS[name]
     except KeyError:
-        raise ValueError(f"unknown format {name!r}; known: {', '.join(FORMATS)}") from None
+        raise ValueError(f"unknown format {name!r}; expected one of {', '.join(_FORMATS)}") from None
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True)
 class Diagnostic:
     """A problem found in a document."""
 
-    level: int
-    """0 debug, 1 info, 2 warning, 3 error, 4 severe."""
+    level: Level
     message: str
     start: int
     """Byte offset of the start of the source the problem is about."""
@@ -688,7 +835,7 @@ class Diagnostic:
 AttributeValue: TypeAlias = str | int | bool | list[str] | None
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, slots=True)
 class Attribute:
     """An attribute of a node."""
 
@@ -849,18 +996,16 @@ class Document:
             message = _string(ptr, length)
             status = lib.rstx_document_diagnostic_source(self.handle, i, ctypes.byref(ptr), ctypes.byref(length))
             source = _string(ptr, length) if status == _ffi.OK else None
-            result.append(Diagnostic(level.value, message, start.value, end.value, line.value or None, source))
+            result.append(Diagnostic(Level(level.value), message, start.value, end.value, line.value or None, source))
         return result
 
-    def render(self, format: str = "html", **options: RenderValue) -> str:
-        """Renders the document: ``format`` is ``html`` (the body of a page),
-        ``html-page``, ``json``, ``markdown``, ``commonmark``, ``myst``,
-        ``text``, ``pseudoxml`` or ``html-parts`` (see ``html_parts``).
-        Keyword arguments set the options of the
-        HTML writer (``safe``, ``initial_header_level``, ``mathjax_url``,
-        ``stylesheet_links``, ``flavor`` (``"docutils"`` or ``"sphinx"``)
-        and the others of ``RSTX_RENDER_*``)."""
-        handle = _render_options(options)
+    def render(self, format: Format = "html", **options: Unpack[RenderOptions]) -> str:
+        """Renders the document: ``format`` is ``"html"`` (the body of a
+        page), ``"html-page"``, ``"json"``, ``"markdown"``,
+        ``"commonmark"``, ``"myst"``, ``"text"``, ``"pseudoxml"`` or
+        ``"html-parts"`` (see :meth:`html_parts`). Keyword arguments set the
+        options of the HTML writer (:class:`RenderOptions`)."""
+        handle = _render_options("render", options)
         try:
             buffer = ctypes.c_void_p()
             _check(lib.rstx_render(self.handle, _format(format), handle, ctypes.byref(buffer)))
@@ -869,7 +1014,7 @@ class Document:
             if handle is not None:
                 lib.rstx_render_options_free(handle)
 
-    def html_parts(self, **options: RenderValue) -> dict[str, str]:
+    def html_parts(self, **options: Unpack[RenderOptions]) -> dict[str, str]:
         """The parts of the document's HTML page, as docutils'
         ``publish_parts`` returns them: ``whole``, ``head``, ``body``,
         ``html_body``, ``title`` and the others. Keyword arguments are
@@ -1011,7 +1156,7 @@ class Node:
             return default
 
 
-def convert(text: str | bytes, format: str = "html") -> str:
+def convert(text: str | bytes, format: Format = "html") -> str:
     """Converts reStructuredText to ``format`` (see ``Document.render``) in
     one call, with the secure defaults."""
     data = _encode(text)

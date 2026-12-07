@@ -66,6 +66,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Changed
 
+- The options of the Python package are typed: `parse`, `parse_docstring` and `Document.render` take their keyword arguments as the `TypedDict`s `ParseOptions`, `DocstringOptions` and `RenderOptions` (with `typing.Unpack`), and formats, dialects, docstring styles and the like are `Literal` strings, so type checkers find wrong names and values. At run time, unknown options raise `TypeError` and wrong values `TypeError` or `ValueError` (instead of `KeyError`), with messages as Python gives them for arguments. `date` takes a `datetime`, `file_root` a path-like object, and `Diagnostic.level` is a `Level`, an `IntEnum`. `rstx.FORMATS` is gone; `rstx.Format` lists the formats.
 - In the Sphinx dialect, system messages are removed from the document after the transforms, as Sphinx does by default (`keep_warnings = False`); they remain diagnostics.
 - The command-line tool and the language server parse in the Sphinx dialect by default; `rstx --dialect docutils` and the language server's setting `"dialect": "docutils"` choose docutils' directives and roles only.
 - `rstx::parse` and the other parse functions of the `rstx` crate add the directives, roles and transforms of the Sphinx subset (the crate `rstx-sphinx`, behind the new default feature `sphinx`) when `ParseOptions::dialect` is `Dialect::SphinxSubset`, below the host's own extensions. The subset is still empty.

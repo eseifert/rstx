@@ -8,6 +8,7 @@ RSTX_LIBRARY=.../librstx.so python -m unittest discover bindings/python/tests
 """
 
 import ctypes
+import datetime
 import doctest
 import gc
 import json
@@ -29,7 +30,7 @@ class ConvertTest(unittest.TestCase):
 
     def test_unknown_format(self) -> None:
         with self.assertRaises(ValueError):
-            rstx.convert("Hi\n", "pdf")
+            rstx.convert("Hi\n", "pdf")  # type: ignore[arg-type]
 
     def test_safe_by_default(self) -> None:
         html = rstx.to_html("`x <javascript:alert(1)>`_\n\n.. raw:: html\n\n   <script>x</script>\n")
@@ -136,7 +137,8 @@ class DocumentTest(unittest.TestCase):
     def test_diagnostics(self) -> None:
         doc = rstx.parse("*oops\n")
         (d,) = doc.diagnostics
-        self.assertEqual((d.level, d.line, d.source), (2, 1, None))
+        self.assertEqual((d.level, d.line, d.source), (rstx.Level.WARNING, 1, None))
+        self.assertIs(d.level, rstx.Level.WARNING)
         self.assertEqual(d.message, "Inline emphasis start-string without end-string.")
 
     def test_options(self) -> None:
@@ -144,14 +146,20 @@ class DocumentTest(unittest.TestCase):
         html = doc.render()
         self.assertIn("„Hallo“", html)
         self.assertIn("Bemerkung", html)
-        with self.assertRaises(TypeError):
-            rstx.parse("x\n", no_such_option=1)
+        with self.assertRaisesRegex(TypeError, r"^parse\(\) got an unexpected keyword argument 'no_such_option'$"):
+            rstx.parse("x\n", no_such_option=1)  # type: ignore[call-arg]
+        with self.assertRaisesRegex(TypeError, r"^parse\(\) argument 'tab_width': expected an int, got str$"):
+            rstx.parse("x\n", tab_width="8")  # type: ignore[arg-type]
         with self.assertRaises(rstx.Error):
             rstx.parse("x\n", report_level=9)
         sphinx = rstx.parse(".. versionadded:: 1.0\n", dialect="sphinx")
         self.assertIn("Added in version 1.0.", sphinx.render())
-        with self.assertRaises(KeyError):
-            rstx.parse("x\n", dialect="markdown")
+        with self.assertRaisesRegex(ValueError, r"^parse\(\) argument 'dialect': expected one of 'docutils', 'sphinx'"):
+            rstx.parse("x\n", dialect="markdown")  # type: ignore[arg-type]
+        when = datetime.datetime(2026, 12, 7, 12, tzinfo=datetime.UTC)
+        dated = rstx.parse(".. |d| date:: %Y-%m-%d %H\n\n|d|\n", date=when).root.children[-1].astext()
+        self.assertEqual(dated, "2026-12-07 12")
+        self.assertEqual(rstx.parse(".. |d| date:: %Y\n\n|d|\n", date=0).root.children[-1].astext(), "1970")
         sphinx_html = rstx.parse("Use ``x``.\n").render(flavor="sphinx")
         self.assertIn('<code class="docutils literal notranslate"><span class="pre">x</span></code>', sphinx_html)
         tagged = rstx.parse(".. only:: draft\n\n   Draft.\n", dialect="sphinx", tags=["html", "draft"])
@@ -217,7 +225,7 @@ class DocumentTest(unittest.TestCase):
         self.assertIn("<h3>Section</h3>", page)
         self.assertIn('href="a.css"', page)
         with self.assertRaises(TypeError):
-            doc.render(no_such_option=1)
+            doc.render(no_such_option=1)  # type: ignore[call-arg]
         self.assertIn("```{note}", rstx.parse(".. note:: x\n").render("myst"))
 
 
@@ -313,7 +321,7 @@ class DocstringTest(unittest.TestCase):
         rest = rstx.parse_docstring("A `b`.", style="rest", dialect="docutils")
         self.assertIn("<title_reference>", rest.render("pseudoxml"))
         with self.assertRaises(ValueError):
-            rstx.parse_docstring("x", style="markdown")
+            rstx.parse_docstring("x", style="markdown")  # type: ignore[arg-type]
 
 
 if __name__ == "__main__":
