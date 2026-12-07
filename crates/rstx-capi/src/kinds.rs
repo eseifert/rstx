@@ -250,6 +250,10 @@ pub const RSTX_NODE_TOCTREE: i32 = 119;
 /// Sphinx's `compact_paragraph` element: a paragraph without its own
 /// markup, as in tables of contents.
 pub const RSTX_NODE_COMPACT_PARAGRAPH: i32 = 120;
+/// Sphinx's `productionlist` element: grammar productions.
+pub const RSTX_NODE_PRODUCTIONLIST: i32 = 121;
+/// Sphinx's `production` element: a grammar production, as text.
+pub const RSTX_NODE_PRODUCTION: i32 = 122;
 
 #[cfg(test)]
 mod tests {
@@ -400,6 +404,8 @@ mod tests {
                 super::RSTX_NODE_COMPACT_PARAGRAPH,
                 NodeKind::CompactParagraph,
             ),
+            (super::RSTX_NODE_PRODUCTIONLIST, NodeKind::Productionlist),
+            (super::RSTX_NODE_PRODUCTION, NodeKind::Production),
         ];
         assert_eq!(constants.len(), NodeKind::ALL.len());
         for (constant, kind) in constants {

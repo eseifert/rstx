@@ -1,0 +1,15 @@
+<pre>
+<strong id="grammar-token-try_stmt">try_stmt</strong>  ::= <a class="reference internal" href="#grammar-token-try1_stmt"><code class="xref docutils literal notranslate"><span class="pre">try1_stmt</span></code></a> | <code class="xref docutils literal notranslate"><span class="pre">try2_stmt</span></code>
+<strong id="grammar-token-try1_stmt">try1_stmt</strong> ::= &quot;try&quot; &quot;:&quot; <a class="reference internal" href="#grammar-token--0"><code class="xref docutils literal notranslate"><span class="pre">suite</span></code></a>
+              (&quot;except&quot; [<code class="xref docutils literal notranslate"><span class="pre">expression</span></code> [&quot;as&quot; <code class="xref docutils literal notranslate"><span class="pre">target</span></code>]] &quot;:&quot; <a class="reference internal" href="#grammar-token--0"><code class="xref docutils literal notranslate"><span class="pre">suite</span></code></a>)+
+<strong id="grammar-token-suite">suite</strong>     ::= <code class="xref docutils literal notranslate"><span class="pre">stmt_list</span></code> NEWLINE
+</pre>
+<pre>
+<strong id="grammar-token-grammar-expr">expr</strong> ::= <a class="reference internal" href="#grammar-token-grammar-term"><code class="xref docutils literal notranslate"><span class="pre">term</span></code></a> (&quot;+&quot; <a class="reference internal" href="#grammar-token-grammar-term"><code class="xref docutils literal notranslate"><span class="pre">term</span></code></a>)* | <code class="xref docutils literal notranslate"><span class="pre">other:value</span></code>
+<strong id="grammar-token-grammar-term">term</strong> ::= <a class="reference internal" href="#grammar-token-grammar-expr"><code class="xref docutils literal notranslate"><span class="pre">expr</span></code></a> | <a class="reference internal" href="#grammar-token--0"><code class="xref docutils literal notranslate"><span class="pre">suite</span></code></a>       | <code class="xref docutils literal notranslate"><span class="pre">undefined</span></code>
+</pre>
+<p>See <a class="reference internal" href="#grammar-token--0"><code class="xref std std-token docutils literal notranslate"><span class="pre">suite</span></code></a>, <a class="reference internal" href="#grammar-token-grammar-term"><code class="xref std std-token docutils literal notranslate"><span class="pre">grammar:term</span></code></a> and <a class="reference internal" href="#grammar-token-grammar-expr"><code class="xref std std-token docutils literal notranslate"><span class="pre">expr</span></code></a>.</p>
+<pre>
+<strong id="grammar-token--0">suite</strong>    ::= &quot;again&quot;
+<strong id="grammar-token-uni-code">ünï-côde</strong> ::= `ünï-côde`
+</pre>

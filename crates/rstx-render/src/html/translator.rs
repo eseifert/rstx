@@ -81,6 +81,7 @@ fn is_text_element(kind: NodeKind) -> bool {
             | K::Attribution
             | K::Centered
             | K::CompactParagraph
+            | K::Production
             | K::DescSignature
             | K::VersionModified
             | K::Author
@@ -1591,6 +1592,10 @@ impl<'a> Translator<'a> {
             }
 
             K::Hlistcol => self.push("<td>"),
+            K::Productionlist => {
+                let tag = self.start(id, "pre", "\n", Tag::default());
+                self.push(tag);
+            }
             K::Subtitle => {
                 let class = match parent_kind {
                     Some(K::Sidebar) => "sidebar-subtitle",
@@ -2305,6 +2310,7 @@ impl<'a> Translator<'a> {
             }
             K::DescContent => self.push("</dd>"),
             K::Hlistcol => self.push("</td>"),
+            K::Productionlist => self.push("</pre>\n"),
             K::ListItem => self.push("</li>\n"),
             K::LiteralBlock => {
                 if self.has_class(Some(id), "code") {

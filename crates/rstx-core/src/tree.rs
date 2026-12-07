@@ -124,6 +124,7 @@ macro_rules! node_kinds {
                         | NodeKind::LiteralStrong
                         | NodeKind::Manpage
                         | NodeKind::PendingXref
+                        | NodeKind::Production
                         | NodeKind::Index
                         | NodeKind::DownloadReference
                         | NodeKind::Image
@@ -284,6 +285,8 @@ node_kinds! {
     DescContent => "desc_content",
     Toctree => "toctree",
     CompactParagraph => "compact_paragraph",
+    Productionlist => "productionlist",
+    Production => "production",
 }
 
 /// Value of a node attribute, following docutils' attribute types.

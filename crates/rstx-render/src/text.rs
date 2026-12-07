@@ -141,8 +141,10 @@ fn leaf(doc: &Document, id: NodeId) -> Option<Out> {
             }
             Out::Inline(String::new())
         }
-        K::LiteralBlock | K::DoctestBlock | K::MathBlock => {
+        K::LiteralBlock | K::DoctestBlock | K::MathBlock | K::Productionlist => {
+            // Each production ends with a line break.
             let lines = astext(doc, id)
+                .trim_end_matches(|c| c == '\n' && node.kind() == K::Productionlist)
                 .split('\n')
                 .map(|l| format!("    {l}"))
                 .collect();

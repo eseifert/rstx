@@ -389,6 +389,12 @@
 // markup, as in tables of contents.
 #define RSTX_NODE_COMPACT_PARAGRAPH 120
 
+// Sphinx's `productionlist` element: grammar productions.
+#define RSTX_NODE_PRODUCTIONLIST 121
+
+// Sphinx's `production` element: a grammar production, as text.
+#define RSTX_NODE_PRODUCTION 122
+
 // The node id that stands for "no node" (for example the parent of the
 // root, or the first child of a node without children).
 #define RSTX_NO_NODE UINT32_MAX

@@ -133,6 +133,7 @@ fn is_text_element(kind: NodeKind) -> bool {
             | K::Copyright
             | K::Date
             | K::DoctestBlock
+            | K::Production
             | K::Emphasis
             | K::LiteralEmphasis
             | K::LiteralStrong
@@ -674,6 +675,21 @@ impl<'a> Writer<'a> {
                 Out::Blocks(vec![code_block(&self.astext(id), &info)])
             }
             K::DoctestBlock => Out::Blocks(vec![code_block(&self.astext(id), "pycon")]),
+            K::Productionlist => {
+                let mut text = String::new();
+                let mut links = false;
+                for production in self.doc.children(id) {
+                    text.push_str(&self.astext(production));
+                    links |= self
+                        .doc
+                        .children(production)
+                        .any(|c| self.kind(Some(c)) == Some(K::Reference));
+                }
+                if links {
+                    self.lose(id, "links in a production list");
+                }
+                Out::Blocks(vec![code_block(text.trim_end_matches('\n'), "")])
+            }
             K::MathBlock if self.myst() => {
                 let mut options = self.common_options(id);
                 if let Some(name) = self.list(id, "names").first() {

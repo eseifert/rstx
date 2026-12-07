@@ -1,0 +1,102 @@
+<document source="<string>">
+    <productionlist>
+        <production tokenname="try_stmt" xml:space="preserve">
+            <literal_strong ids="grammar-token-try_stmt">
+                try_stmt
+              ::= 
+            <reference internal="1" refid="grammar-token-try1_stmt">
+                <literal classes="xref">
+                    try1_stmt
+             | 
+            <literal classes="xref">
+                try2_stmt
+            
+        <production tokenname="try1_stmt" xml:space="preserve">
+            <literal_strong ids="grammar-token-try1_stmt">
+                try1_stmt
+             ::= 
+            "try" ":" 
+            <reference internal="1" refid="grammar-token--0">
+                <literal classes="xref">
+                    suite
+            
+        <production tokenname="" xml:space="preserve">
+                          
+            ("except" [
+            <literal classes="xref">
+                expression
+             ["as" 
+            <literal classes="xref">
+                target
+            ]] ":" 
+            <reference internal="1" refid="grammar-token--0">
+                <literal classes="xref">
+                    suite
+            )+
+            
+        <production tokenname="suite" xml:space="preserve">
+            <literal_strong ids="grammar-token-suite">
+                suite
+                 ::= 
+            <literal classes="xref">
+                stmt_list
+             NEWLINE
+            
+    <productionlist>
+        <production tokenname="expr" xml:space="preserve">
+            <literal_strong ids="grammar-token-grammar-expr">
+                expr
+             ::= 
+            <reference internal="1" refid="grammar-token-grammar-term">
+                <literal classes="xref">
+                    term
+             ("+" 
+            <reference internal="1" refid="grammar-token-grammar-term">
+                <literal classes="xref">
+                    term
+            )* | 
+            <literal classes="xref">
+                other:value
+            
+        <production tokenname="term" xml:space="preserve">
+            <literal_strong ids="grammar-token-grammar-term">
+                term
+             ::= 
+            <reference internal="1" refid="grammar-token-grammar-expr">
+                <literal classes="xref">
+                    expr
+             | 
+            <reference internal="1" refid="grammar-token--0">
+                <literal classes="xref">
+                    suite
+                   | 
+            <literal classes="xref">
+                undefined
+            
+    <paragraph>
+        See 
+        <reference internal="1" refid="grammar-token--0">
+            <literal classes="xref std std-token">
+                suite
+        , 
+        <reference internal="1" refid="grammar-token-grammar-term">
+            <literal classes="xref std std-token">
+                grammar:term
+         and 
+        <reference internal="1" refid="grammar-token-grammar-expr">
+            <literal classes="xref std std-token">
+                expr
+        .
+    <productionlist>
+        <production tokenname="suite" xml:space="preserve">
+            <literal_strong ids="grammar-token--0">
+                suite
+                ::= 
+            "again"
+            
+        <production tokenname="ünï-côde" xml:space="preserve">
+            <literal_strong ids="grammar-token-uni-code">
+                ünï-côde
+             ::= 
+            `ünï-côde`
+            

@@ -546,6 +546,11 @@ fn resolve(cx: &mut TransformContext<'_>, labels: &Labels, xref: &Pending) {
                     .cloned()
             })
             .map(|refid| Resolution::Content { refid, title: None }),
+        ("std", "token") => cx
+            .with_data(|tokens: &mut crate::productions::Tokens| {
+                tokens.ids.get(&xref.target).cloned()
+            })
+            .map(|refid| Resolution::Content { refid, title: None }),
         ("std", "keyword") => {
             labels
                 .named
