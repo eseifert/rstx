@@ -6,6 +6,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- `rstx.docutils_compat` in the Python package (with docutils installed, `pip install rstx[docutils]`): `to_docutils(doc)` builds a `docutils.nodes.document` with the same tree (with Sphinx's node classes if Sphinx is installed, and the document's `ids`, `nameids` and `nametypes`), so that docutils' writers and tools built on docutils can use rstx's parser, and `publish_doctree` parses and converts in one call, taking docutils' settings.
 - `rstx_document_serialize`: the whole tree of a document in one call, in a versioned binary format of flat arrays of nodes, attributes and strings (`RSTX_SERIAL_BINARY`, described in `docs/serialization.md`) or as JSON (`RSTX_SERIAL_JSON`), for bindings for which a call per node is slow; the binary format has the names of the document's targets too (docutils' `nameids` and `nametypes`). `rstx_buffer_data` returns its bytes.
 - In the Python package, nodes read the document's tree from one `rstx_document_serialize` call instead of calling the library for every property. `Document.target_names` lists the names of the document's targets (`TargetName`: the name, whether it is explicit, and the id it names).
 - The parts of an HTML page as docutils' `publish_parts` returns them (`whole`, `head`, `body`, `html_body`, `title`, ...), as a JSON object: `rstx::html::Parts::to_json`, the C API's format `RSTX_FORMAT_HTML_PARTS` and, in Python, `Document.html_parts()`.

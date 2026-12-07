@@ -22,6 +22,10 @@ classifiers = [
     "Typing :: Typed",
 ]
 
+[project.optional-dependencies]
+# rstx.docutils_compat
+docutils = ["docutils>=0.20"]
+
 [project.urls]
 Repository = "https://github.com/eseifert/rstx"
 
@@ -44,3 +48,8 @@ line-length = 120
 [tool.ruff.lint]
 # pyupgrade, import order, bugbear, simplifications and ruff's own rules.
 select = ["UP", "I", "B", "SIM", "RUF", "PIE", "PERF"]
+
+# docutils and Sphinx are optional (rstx.docutils_compat).
+[[tool.mypy.overrides]]
+module = ["docutils.*", "sphinx.*"]
+ignore_missing_imports = true

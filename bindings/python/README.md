@@ -32,6 +32,16 @@ def shout(cx):
 doc = rstx.parse("Say :shout:`hello`.\n", extensions=ext)
 ```
 
+With docutils installed (`pip install rstx[docutils]`), `rstx.docutils_compat` turns rstx's documents into docutils' trees, for docutils' writers and tools built on docutils:
+
+```python
+from docutils.core import publish_from_doctree
+from rstx.docutils_compat import publish_doctree, to_docutils
+
+tree = to_docutils(rstx.parse(text))      # a docutils.nodes.document
+latex = publish_from_doctree(publish_doctree(text), writer_name="latex")
+```
+
 The defaults are safe for untrusted input: no files are read (pass `files=` or `file_root=` to `parse` for `include`), `raw` is disabled, resources are limited, and HTML only links to harmless URLs.
 
 The package is pure Python and calls the C library `librstx` through `ctypes`. Wheels bundle the library; otherwise it is loaded from the path in `RSTX_LIBRARY` or from the system.
