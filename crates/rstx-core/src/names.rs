@@ -121,6 +121,21 @@ pub(crate) fn make_id(name: &str) -> String {
     id.trim_end_matches('-').to_owned()
 }
 
+/// `make_id` of a tag name. Tag names of elements are lowercase letters
+/// and single underscores (see the test `tag_names_are_ids`), which only
+/// become hyphens.
+fn tag_id(tag: &str) -> String {
+    if is_plain_tag(tag) {
+        tag.replace('_', "-")
+    } else {
+        make_id(tag)
+    }
+}
+
+fn is_plain_tag(tag: &str) -> bool {
+    tag.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
+}
+
 /// Who has a name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NameOwner {
@@ -418,9 +433,15 @@ impl Document {
             let id = self.create_id(node, suggested_prefix);
             self.list_attr_mut(node, "ids").push(id);
         }
-        let ids = self.list_attr(node, "ids").to_vec();
-        for id in &ids {
-            let owner = *self.names_mut().ids.entry(id.clone()).or_insert(node);
+        for i in 0.. {
+            let Some(id) = self.list_attr(node, "ids").get(i) else {
+                break;
+            };
+            let Some(&owner) = self.names().ids.get(id) else {
+                let id = id.clone();
+                self.names_mut().ids.insert(id, node);
+                continue;
+            };
             if owner != node {
                 let msg = format!(
                     "Duplicate ID: \"{id}\" used by {} and {}",
@@ -435,9 +456,15 @@ impl Document {
                 }
             }
         }
-        let last = ids.last().cloned().unwrap_or_default();
-        for name in self.list_attr(node, "names").to_vec() {
-            self.names_mut().nameids.insert(name, Some(last.clone()));
+        let last = self
+            .list_attr(node, "ids")
+            .last()
+            .cloned()
+            .unwrap_or_default();
+        if !self.list_attr(node, "names").is_empty() {
+            for name in self.list_attr(node, "names").to_vec() {
+                self.names_mut().nameids.insert(name, Some(last.clone()));
+            }
         }
         last
     }
@@ -461,17 +488,23 @@ impl Document {
             format!("{prefix}-")
         } else {
             let tag = self.get(node).map_or("", |n| n.kind().name());
-            format!("{}-", make_id(tag))
+            let mut prefix = tag_id(tag);
+            prefix.push('-');
+            prefix
         };
+        let reg = self.names_mut();
+        if !reg.id_counter.contains_key(&prefix) {
+            reg.id_counter.insert(prefix.clone(), 0);
+        }
+        let mut id = prefix.clone();
         loop {
-            let counter = self
-                .names_mut()
-                .id_counter
-                .entry(prefix.clone())
-                .or_insert(0);
-            *counter += 1;
-            let id = format!("{prefix}{counter}");
-            if !self.names().ids.contains_key(&id) {
+            let counter = reg.id_counter.get_mut(&prefix).map_or(1, |counter| {
+                *counter += 1;
+                *counter
+            });
+            id.truncate(prefix.len());
+            id.push_str(&counter.to_string());
+            if !reg.ids.contains_key(&id) {
                 return id;
             }
         }
@@ -656,6 +689,18 @@ impl Document {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tag_names_are_ids() {
+        for kind in crate::tree::NodeKind::ALL {
+            let name = kind.name();
+            assert!(
+                is_plain_tag(name) || *kind == crate::tree::NodeKind::Text,
+                "{name}"
+            );
+            assert_eq!(tag_id(name), make_id(name), "{name}");
+        }
+    }
 
     #[test]
     fn ids_like_docutils() {
