@@ -316,6 +316,15 @@
 // docutils' `generic` element.
 #define RSTX_NODE_GENERIC 99
 
+// Sphinx's `versionmodified` element.
+#define RSTX_NODE_VERSIONMODIFIED 100
+
+// Sphinx's `seealso` element.
+#define RSTX_NODE_SEEALSO 101
+
+// Sphinx's `centered` element.
+#define RSTX_NODE_CENTERED 102
+
 // The node id that stands for "no node" (for example the parent of the
 // root, or the first child of a node without children).
 #define RSTX_NO_NODE UINT32_MAX

@@ -205,6 +205,12 @@ pub const RSTX_NODE_PROBLEMATIC: i32 = 97;
 pub const RSTX_NODE_GENERATED: i32 = 98;
 /// docutils' `generic` element.
 pub const RSTX_NODE_GENERIC: i32 = 99;
+/// Sphinx's `versionmodified` element.
+pub const RSTX_NODE_VERSIONMODIFIED: i32 = 100;
+/// Sphinx's `seealso` element.
+pub const RSTX_NODE_SEEALSO: i32 = 101;
+/// Sphinx's `centered` element.
+pub const RSTX_NODE_CENTERED: i32 = 102;
 
 #[cfg(test)]
 mod tests {
@@ -328,6 +334,9 @@ mod tests {
             (super::RSTX_NODE_PROBLEMATIC, NodeKind::Problematic),
             (super::RSTX_NODE_GENERATED, NodeKind::Generated),
             (super::RSTX_NODE_GENERIC, NodeKind::Generic),
+            (super::RSTX_NODE_VERSIONMODIFIED, NodeKind::VersionModified),
+            (super::RSTX_NODE_SEEALSO, NodeKind::Seealso),
+            (super::RSTX_NODE_CENTERED, NodeKind::Centered),
         ];
         assert_eq!(constants.len(), NodeKind::ALL.len());
         for (constant, kind) in constants {

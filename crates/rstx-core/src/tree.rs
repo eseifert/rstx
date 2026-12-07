@@ -58,7 +58,8 @@ impl Span {
 
 macro_rules! node_kinds {
     ($($variant:ident => $name:literal,)*) => {
-        /// Kind of a node. Each kind corresponds to a docutils node class.
+        /// Kind of a node. Each kind corresponds to a docutils node class,
+        /// those after [`NodeKind::Generic`] to Sphinx's.
         ///
         /// The numeric values are part of the C ABI: new kinds are only ever
         /// appended, and consumers must accept kinds they do not know.
@@ -67,7 +68,7 @@ macro_rules! node_kinds {
         #[repr(u16)]
         pub enum NodeKind {
             $(
-                #[doc = concat!("docutils `", $name, "` node.")]
+                #[doc = concat!("The `", $name, "` node.")]
                 $variant,
             )*
         }
@@ -255,6 +256,10 @@ node_kinds! {
     Generated => "generated",
     // Placeholder for directives/roles from unknown extensions.
     Generic => "generic",
+    // Sphinx's nodes, which the Sphinx subset makes.
+    VersionModified => "versionmodified",
+    Seealso => "seealso",
+    Centered => "centered",
 }
 
 /// Value of a node attribute, following docutils' attribute types.
