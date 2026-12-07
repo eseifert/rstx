@@ -7,6 +7,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 ### Added
 
 - `Node::prev_sibling`, the previous sibling of a node.
+- The language server's setting `maxDiagnostics` (default 1000; 0 for all): it publishes at most that many diagnostics for a document, the most severe ones, and then one that says how many more there are. A hostile document of 2.6 MB had 660,000, a message of 115 MB.
 - `FileRequest::max_bytes`, what is left of the input size limit for the file, and `FileError::TooLarge` for resolvers that refuse a larger file.
 - The limit `max_nodes_per_input_byte` (C: `RSTX_OPT_MAX_NODES_PER_INPUT_BYTE`, Python: `max_nodes_per_input_byte`), 4 by default and at least 100,000 nodes: a document's nodes are limited by the size of its input too (the document and the files its directives read), not only to `max_nodes`, 10 million. Transforms can make many more nodes than a document has bytes, such as a table of contents of all sections for each of many `contents` directives: 54 KB of them took 14 seconds and 3.4 GB of memory, now 0.3 seconds and 78 MB.
 

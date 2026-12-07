@@ -314,38 +314,67 @@ impl Analysis {
         ends
     }
 
-    /// The diagnostics of the document.
-    pub(crate) fn diagnostics(&self) -> Vec<Diagnostic> {
-        self.doc
-            .diagnostics()
-            .iter()
-            .filter_map(|d| {
-                let severity = severity(d.level)?;
-                let mut range = self.index.range(&self.text, d.span.start, d.span.end);
-                if d.span.start == d.span.end
-                    && d.span.start == 0
-                    && let Some(line) = d.line.and_then(|l| l.checked_sub(1))
-                    && d.source.is_none()
-                {
-                    let (start, end) = self.index.line_range(&self.text, line);
-                    range = self.index.range(&self.text, start, end);
-                }
-                let message = match &d.source {
-                    Some(file) => match d.line {
-                        Some(line) => format!("{file}, line {line}: {}", d.message),
-                        None => format!("{file}: {}", d.message),
-                    },
-                    None => d.message.clone(),
-                };
-                Some(Diagnostic {
-                    range,
-                    severity: Some(severity),
-                    source: Some("rstx".to_owned()),
-                    message,
-                    ..Diagnostic::default()
-                })
-            })
-            .collect()
+    /// The diagnostics of the document: with `max` above 0, at most that
+    /// many, the most severe ones, followed by one that says how many more
+    /// there are. A hostile document can have hundreds of thousands, which
+    /// made a message of over 100 MB that clients struggle to show.
+    pub(crate) fn diagnostics(&self, max: usize) -> Vec<Diagnostic> {
+        let all = self.doc.diagnostics();
+        let mut reported: Vec<usize> = (0..all.len())
+            .filter(|&i| all.get(i).and_then(|d| severity(d.level)).is_some())
+            .collect();
+        let hidden = reported.len().saturating_sub(max);
+        if max > 0 && hidden > 0 {
+            // The most severe ones, in source order.
+            reported.sort_by_key(|&i| std::cmp::Reverse(all.get(i).map(|d| d.level)));
+            reported.truncate(max);
+            reported.sort_unstable();
+        }
+        let mut out: Vec<Diagnostic> = reported
+            .into_iter()
+            .filter_map(|i| self.diagnostic(all.get(i)?))
+            .collect();
+        if max > 0 && hidden > 0 {
+            out.push(Diagnostic {
+                range: Range::default(),
+                severity: Some(DiagnosticSeverity::INFORMATION),
+                source: Some("rstx".to_owned()),
+                message: format!(
+                    "{hidden} more problems are not shown (at most {max} are); \
+                     `rstx check` reports all of them."
+                ),
+                ..Diagnostic::default()
+            });
+        }
+        out
+    }
+
+    /// A diagnostic for the client, if its level is reported.
+    fn diagnostic(&self, d: &rstx::Diagnostic) -> Option<Diagnostic> {
+        let severity = severity(d.level)?;
+        let mut range = self.index.range(&self.text, d.span.start, d.span.end);
+        if d.span.start == d.span.end
+            && d.span.start == 0
+            && let Some(line) = d.line.and_then(|l| l.checked_sub(1))
+            && d.source.is_none()
+        {
+            let (start, end) = self.index.line_range(&self.text, line);
+            range = self.index.range(&self.text, start, end);
+        }
+        let message = match &d.source {
+            Some(file) => match d.line {
+                Some(line) => format!("{file}, line {line}: {}", d.message),
+                None => format!("{file}: {}", d.message),
+            },
+            None => d.message.clone(),
+        };
+        Some(Diagnostic {
+            range,
+            severity: Some(severity),
+            source: Some("rstx".to_owned()),
+            message,
+            ..Diagnostic::default()
+        })
     }
 
     /// The outline: the document title and the sections, nested.
@@ -695,7 +724,7 @@ mod tests {
                     doc,
                     index,
                 };
-                let _ = (a.diagnostics(), a.symbols(), a.folding_ranges(), a.links());
+                let _ = (a.diagnostics(3), a.symbols(), a.folding_ranges(), a.links());
                 for offset in 0..=text.len() + 1 {
                     let position = a.index.position(&text, offset);
                     assert!(a.index.offset(&text, position) <= text.len(), "{text:?}");
@@ -707,6 +736,28 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn diagnostics_are_capped() {
+        // Hints for the duplicate titles, then warnings for the unmatched
+        // `*`.
+        let a = analysis("x\n=\n\nx\n=\n\nx\n=\n\n*a\n\n*b\n");
+        let all = a.diagnostics(0);
+        assert!(all.len() > 3, "{all:?}");
+        let capped = a.diagnostics(2);
+        assert_eq!(capped.len(), 3);
+        // The most severe ones first, in source order, then the summary.
+        let worst = all.iter().filter_map(|d| d.severity).min().unwrap();
+        assert_eq!(capped[0].severity, Some(worst));
+        assert!(capped[0].range.start <= capped[1].range.start);
+        let hidden = all.len() - 2;
+        assert!(
+            capped[2]
+                .message
+                .starts_with(&format!("{hidden} more problems"))
+        );
+        assert_eq!(a.diagnostics(all.len()), all);
     }
 
     #[test]

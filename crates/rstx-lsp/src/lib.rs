@@ -49,6 +49,8 @@ struct Settings {
     encoding: Encoding,
     language_code: String,
     files: Option<rstx::fs::DirResolver>,
+    /// The most diagnostics published for a document (0: all).
+    max_diagnostics: usize,
 }
 
 /// The open documents and the settings.
@@ -131,6 +133,10 @@ fn settings(params: &InitializeParams) -> Settings {
         .and_then(serde_json::Value::as_str)
         .unwrap_or("en")
         .to_owned();
+    let max_diagnostics = options
+        .and_then(|o| o.get("maxDiagnostics"))
+        .and_then(serde_json::Value::as_u64)
+        .map_or(1_000, |n| usize::try_from(n).unwrap_or(usize::MAX));
     #[allow(deprecated)] // older clients only send `rootUri`
     let root = params
         .workspace_folders
@@ -147,6 +153,7 @@ fn settings(params: &InitializeParams) -> Settings {
         },
         language_code,
         files: root.and_then(|r| rstx::fs::DirResolver::new(r).ok()),
+        max_diagnostics,
     }
 }
 
@@ -236,7 +243,7 @@ impl Server {
             self.documents.remove(uri.as_str());
             return vec![publish(uri, Vec::new())];
         };
-        let diagnostics = analysis.diagnostics();
+        let diagnostics = analysis.diagnostics(self.settings.max_diagnostics);
         self.documents.insert(uri.as_str().to_owned(), analysis);
         vec![publish(uri, diagnostics)]
     }

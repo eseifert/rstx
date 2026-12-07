@@ -20,6 +20,7 @@ The client may pass initialization options:
 | Option | Meaning |
 |---|---|
 | `languageCode` | The documents' language, a BCP 47 tag such as `de` (default `en`): localised directive names and labels. |
+| `maxDiagnostics` | The most diagnostics shown for a document (default 1000; 0 shows all): the most severe ones, and then one that says how many more there are, which `rstx check` lists. |
 
 ## Kate
 
