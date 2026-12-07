@@ -157,6 +157,12 @@ const INLINE_TAGS: &[&str] = &[
 /// HTML, and `@`.
 pub(super) fn encode(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
+    push_encoded(&mut out, text);
+    out
+}
+
+/// Appends [`encode`]'s result for `text` to `out`.
+fn push_encoded(out: &mut String, text: &str) {
     let mut rest = text;
     // The characters to replace are ASCII, so the text between them is
     // copied in one piece.
@@ -177,7 +183,6 @@ pub(super) fn encode(text: &str) -> String {
         rest = chars.as_str();
     }
     out.push_str(rest);
-    out
 }
 
 /// Python's `'{:g}'.format(value)`.
@@ -441,7 +446,7 @@ impl<'a> Translator<'a> {
 
     /// `depart_document` and the template: the parts of the document.
     fn assemble(mut self, root: NodeId) -> Parts {
-        let main = self.starttag(Some(root), "main", "\n", false, Tag::default());
+        let main = self.starttag(Some(root), "main", "\n", false, &Tag::default());
         self.body_prefix.push(main);
         self.body_suffix.insert(0, "</main>\n".to_owned());
         // `depart_document` and the template.
@@ -614,112 +619,129 @@ impl<'a> Translator<'a> {
 
     /// docutils' `attval`.
     fn attval(&self, text: &str) -> String {
+        let mut out = String::with_capacity(text.len());
+        self.push_attval(&mut out, text);
+        out
+    }
+
+    /// Appends docutils' `attval` of `text` to `out`.
+    fn push_attval(&self, out: &mut String, text: &str) {
         let whitespace = ['\n', '\r', '\t', '\u{b}', '\u{c}'];
-        let encoded = if text.bytes().any(|b| whitespace.contains(&char::from(b))) {
-            encode(&text.replace(whitespace, " "))
+        let cloak = self.in_mailto && self.opts.cloak_email_addresses;
+        if cloak || text.bytes().any(|b| whitespace.contains(&char::from(b))) {
+            let encoded = encode(&text.replace(whitespace, " "));
+            if cloak {
+                out.push_str(
+                    &encoded
+                        .replace("%40", "&#37;&#52;&#48;")
+                        .replace('.', "&#46;"),
+                );
+            } else {
+                out.push_str(&encoded);
+            }
         } else {
-            encode(text)
-        };
-        if self.in_mailto && self.opts.cloak_email_addresses {
-            encoded
-                .replace("%40", "&#37;&#52;&#48;")
-                .replace('.', "&#46;")
-        } else {
-            encoded
+            push_encoded(out, text);
         }
     }
 
     /// docutils' `starttag` (with `empty` for `emptytag`). `node` gives
     /// the ids and classes; `None` stands for a new node without them.
+    ///
+    /// The tag is built from borrowed names, classes and ids, and attribute
+    /// values are encoded into it directly: writers make a start tag for
+    /// most nodes, and copying each part cost more than writing it.
     fn starttag(
         &self,
         node: Option<NodeId>,
         tagname: &str,
         suffix: &str,
         empty: bool,
-        tag: Tag,
+        tag: &Tag,
     ) -> String {
-        let mut suffix = suffix.to_owned();
-        let mut prefix = String::new();
-        let mut atts: Vec<(String, String)> = tag.atts;
-        let mut classes = tag.classes;
-        let mut languages = Vec::new();
+        let mut atts: Vec<(&str, &str)> = tag
+            .atts
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.as_str()))
+            .collect();
+        let mut classes: Vec<&str> = tag.classes.iter().map(String::as_str).collect();
+        let mut language = None;
         let node_classes = node.map_or(&[][..], |id| self.classes_of(id));
         let extra = tag.class.split_whitespace();
         for class in node_classes.iter().map(String::as_str).chain(extra) {
-            if let Some(language) = class.strip_prefix("language-") {
-                languages.push(language.to_owned());
-            } else if !class.trim().is_empty() && !classes.iter().any(|c| c == class) {
-                classes.push(class.to_owned());
+            if let Some(lang) = class.strip_prefix("language-") {
+                language = language.or(Some(lang));
+            } else if !class.trim().is_empty() && !classes.contains(&class) {
+                classes.push(class);
             }
         }
-        if let Some(language) = languages.into_iter().next() {
-            atts.push(("lang".to_owned(), language));
+        if let Some(language) = language {
+            atts.push(("lang", language));
         }
         let kind = self.kind(node);
         if kind == Some(NodeKind::Table) {
-            classes.retain(|c| {
-                !matches!(
-                    c.as_str(),
-                    "colwidths-auto" | "colwidths-given" | "colwidths-grid"
-                )
-            });
+            classes
+                .retain(|c| !matches!(*c, "colwidths-auto" | "colwidths-given" | "colwidths-grid"));
         }
+        let joined = classes.join(" ");
         if !classes.is_empty() {
-            atts.push(("class".to_owned(), classes.join(" ")));
+            atts.push(("class", &joined));
         }
-        let mut ids: Vec<String> = node
-            .map(|id| self.list(id, "ids").to_vec())
-            .unwrap_or_default();
-        if let Some(extra) = node.and_then(|id| self.extra_ids.get(&id)) {
-            ids.extend(extra.iter().cloned());
-        }
-        ids.extend(tag.ids);
-        if let Some((first, rest)) = ids.split_first() {
-            atts.push(("id".to_owned(), first.clone()));
-            let before = empty
-                || matches!(
-                    kind,
-                    Some(
-                        NodeKind::BulletList
-                            | NodeKind::DefinitionList
-                            | NodeKind::EnumeratedList
-                            | NodeKind::FieldList
-                            | NodeKind::OptionList
-                            | NodeKind::Docinfo
-                            | NodeKind::Table
-                    )
-                );
-            for id in rest {
-                let span = format!("<span id=\"{id}\"></span>");
-                if before {
-                    prefix.push_str(&span);
-                } else {
-                    suffix.push_str(&span);
-                }
+        let node_ids = node.map_or(&[][..], |id| self.list(id, "ids"));
+        let extra_ids = node
+            .and_then(|id| self.extra_ids.get(&id))
+            .map_or(&[][..], Vec::as_slice);
+        let mut ids = node_ids.iter().chain(extra_ids).chain(&tag.ids);
+        let mut out = String::new();
+        let mut spans = String::new();
+        if let Some(first) = ids.next() {
+            atts.push(("id", first));
+            for id in ids {
+                spans.push_str("<span id=\"");
+                spans.push_str(id);
+                spans.push_str("\"></span>");
             }
         }
-        atts.sort_by(|a, b| a.0.cmp(&b.0));
-        let mut out = prefix;
+        let before = empty
+            || matches!(
+                kind,
+                Some(
+                    NodeKind::BulletList
+                        | NodeKind::DefinitionList
+                        | NodeKind::EnumeratedList
+                        | NodeKind::FieldList
+                        | NodeKind::OptionList
+                        | NodeKind::Docinfo
+                        | NodeKind::Table
+                )
+            );
+        if before {
+            out.push_str(&spans);
+        }
+        atts.sort_by(|a, b| a.0.cmp(b.0));
         out.push('<');
         out.push_str(tagname);
         for (name, value) in &atts {
             out.push(' ');
             out.push_str(name);
             out.push_str("=\"");
-            out.push_str(&self.attval(value));
+            self.push_attval(&mut out, value);
             out.push('"');
         }
         if empty {
             out.push_str(" /");
         }
         out.push('>');
-        out.push_str(&suffix);
+        out.push_str(suffix);
+        if !before {
+            out.push_str(&spans);
+        }
         out
     }
 
+    // Taking the tag by value lets the many callers build it in the call.
+    #[allow(clippy::needless_pass_by_value)]
     fn start(&self, id: NodeId, tagname: &str, suffix: &str, tag: Tag) -> String {
-        self.starttag(Some(id), tagname, suffix, false, tag)
+        self.starttag(Some(id), tagname, suffix, false, &tag)
     }
 
     /// `url`, or an empty URL if it is not safe and the output must be.
@@ -1307,7 +1329,7 @@ impl<'a> Translator<'a> {
                     atts,
                     ..Tag::default()
                 };
-                let tag = self.starttag(Some(id), "meta", "\n", true, tag);
+                let tag = self.starttag(Some(id), "meta", "\n", true, &tag);
                 self.meta.push(tag);
             }
             K::Option => {
@@ -1539,7 +1561,7 @@ impl<'a> Translator<'a> {
                 self.tagnames.insert(id, tagname.to_owned());
             }
             K::Transition => {
-                let tag = self.starttag(Some(id), "hr", "\n", true, Tag::class("docutils"));
+                let tag = self.starttag(Some(id), "hr", "\n", true, &Tag::class("docutils"));
                 self.push(tag);
             }
             // Elements without markup of their own (the document, its
@@ -1631,7 +1653,7 @@ impl<'a> Translator<'a> {
             format!("{start}<a href=\"{uri}\">{alt}</a>{suffix}</video>{suffix}")
         } else {
             let tag = tag.att("alt", alt).att("src", uri);
-            self.starttag(Some(id), "img", suffix, true, tag)
+            self.starttag(Some(id), "img", suffix, true, &tag)
         };
         self.push(element);
     }
@@ -1835,7 +1857,7 @@ impl<'a> Translator<'a> {
                 .att("class", "toc-backref")
                 .att("role", "doc-backlink")
                 .att("href", format!("#{refid}"));
-            start.push_str(&self.starttag(None, "a", "", false, link));
+            start.push_str(&self.starttag(None, "a", "", false, &link));
             format!("</a></{tagname}>\n")
         } else {
             format!("</{tagname}>\n")
@@ -2151,7 +2173,7 @@ impl<'a> Translator<'a> {
         for (&colspec, width) in self.colspecs.clone().iter().zip(widths) {
             let percent = width / total * 100.0;
             let tag = Tag::default().att("style", format!("width: {percent:.1}%"));
-            let tag = self.starttag(Some(colspec), "col", "\n", true, tag);
+            let tag = self.starttag(Some(colspec), "col", "\n", true, &tag);
             self.push(tag);
         }
         self.push("</colgroup>\n");
