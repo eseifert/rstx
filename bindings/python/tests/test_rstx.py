@@ -187,3 +187,41 @@ class DoctestTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ExtensionTest(unittest.TestCase):
+    def test_directives_and_roles(self) -> None:
+        ext = rstx.Extensions()
+
+        @ext.directive("aside", optional_arguments=1, final_argument_whitespace=True, content=True)
+        def aside(cx: rstx.ExtensionContext) -> list[int]:
+            if cx.arguments == ["fail"]:
+                raise rstx.ExtensionError("No aside.", level=2)
+            box = cx.new_element("container")
+            cx.add_class(box, "aside")
+            if cx.option("kind") is not None:
+                cx.set_attribute(box, "kind", cx.option("kind") or "")
+            for title in cx.arguments:
+                cx.parse_inline(box, title)
+            cx.parse_content(box)
+            return [box]
+
+        @ext.role("shout")
+        def shout(cx: rstx.ExtensionContext) -> list[int]:
+            node = cx.new_element("literal")
+            cx.append_text(node, cx.text.upper())
+            return [node]
+
+        @ext.role("broken")
+        def broken(cx: rstx.ExtensionContext) -> list[int]:
+            raise ValueError("oops")
+
+        src = ".. aside:: A *title*\n   :kind: tip\n\n   Say :shout:`hi`.\n\n.. aside:: fail\n\n:broken:`x`\n"
+        doc = rstx.parse(src, extensions=ext)
+        tree = doc.render("pseudoxml")
+        self.assertIn('<container classes="aside" kind="tip">', tree)
+        self.assertIn("<emphasis>", tree)
+        self.assertIn("HI", tree)
+        messages = [d.message for d in doc.diagnostics]
+        self.assertIn("No aside.", messages)
+        self.assertIn("ValueError: oops", messages)

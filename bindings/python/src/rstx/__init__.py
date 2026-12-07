@@ -19,7 +19,7 @@ from __future__ import annotations
 import ctypes
 import dataclasses
 import weakref
-from typing import Callable, Dict, Iterator, List, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple, Union
 
 from . import _ffi
 from ._ffi import lib
@@ -29,6 +29,9 @@ __all__ = [
     "Diagnostic",
     "Document",
     "Error",
+    "ExtensionError",
+    "Extensions",
+    "ExtensionContext",
     "FileNotAllowed",
     "Node",
     "convert",
@@ -183,6 +186,7 @@ class _Options:
         files: Optional[FileReader],
         file_root: Optional[str],
         xrefs: Optional[XrefResolver] = None,
+        extensions: Optional["Extensions"] = None,
     ) -> None:
         handle = ctypes.c_void_p()
         _check(lib.rstx_options_new(ctypes.byref(handle)))
@@ -191,6 +195,10 @@ class _Options:
         # The callback objects, which must live as long as the handle.
         self._reader: Optional[object] = None
         self._resolver: Optional[object] = None
+        # The extensions, whose callbacks the options use.
+        self._extensions = extensions
+        if extensions is not None:
+            _check(lib.rstx_options_set_extensions(handle, extensions.handle))
         for name, value in options.items():
             if name not in _OPTIONS:
                 raise TypeError(f"unknown option {name!r}")
@@ -284,6 +292,7 @@ def parse(
     files: Optional[FileReader] = None,
     file_root: Optional[str] = None,
     xrefs: Optional[XrefResolver] = None,
+    extensions: Optional["Extensions"] = None,
     **options: OptionValue,
 ) -> Document:
     """Parses reStructuredText.
@@ -302,13 +311,218 @@ def parse(
     is a function ``xrefs(domain, kind, target, title)`` that says where a
     cross-reference the document cannot resolve itself leads (in the
     ``"sphinx"`` dialect): a URI, a ``(uri, title)`` pair, or ``None``.
+    ``extensions`` are directives and roles defined in Python
+    (:class:`Extensions`).
     """
     data = _encode(text)
-    needed = options or files or file_root is not None or xrefs is not None
-    opts = _Options(options, files, file_root, xrefs) if needed else None
+    needed = options or files or file_root is not None or xrefs is not None or extensions is not None
+    opts = _Options(options, files, file_root, xrefs, extensions) if needed else None
     handle = ctypes.c_void_p()
     _check(lib.rstx_parse(data, len(data), opts.handle if opts else None, ctypes.byref(handle)))
     return Document(handle)
+
+
+class ExtensionError(Exception):
+    """Raised by a directive or role function: a system message of
+    ``level`` (0 to 4, docutils' levels; 3, an error, by default) replaces
+    the directive or role."""
+
+    def __init__(self, message: str, level: int = 3) -> None:
+        super().__init__(message)
+        self.message = message
+        self.level = level
+
+
+_KIND_NUMBERS: Dict[str, int] = {}
+
+
+def _kind_number(name: str) -> int:
+    """The ``RSTX_NODE_*`` value of the node kind named ``name``."""
+    if not _KIND_NUMBERS:
+        ptr = ctypes.c_void_p()
+        length = ctypes.c_size_t()
+        number = 0
+        while lib.rstx_node_kind_name(number, ctypes.byref(ptr), ctypes.byref(length)) == _ffi.OK:
+            _KIND_NUMBERS[_string(ptr, length)] = number
+            number += 1
+    try:
+        return _KIND_NUMBERS[name]
+    except KeyError:
+        raise ValueError(f"no node kind {name!r}") from None
+
+
+class ExtensionContext:
+    """What a directive or role function runs with: its parts and the means
+    to build its nodes. Node ids are integers; it is valid only during the
+    call."""
+
+    def __init__(self, handle: int) -> None:
+        self._handle = handle
+
+    def _str(self, function: Any, *args: Any) -> str:
+        ptr = ctypes.c_void_p()
+        length = ctypes.c_size_t()
+        _check(function(self._handle, *args, ctypes.byref(ptr), ctypes.byref(length)))
+        return _string(ptr, length)
+
+    @property
+    def name(self) -> str:
+        """The name of the directive or role, as written."""
+        return self._str(lib.rstx_context_name)
+
+    @property
+    def arguments(self) -> List[str]:
+        """A directive's arguments."""
+        count = ctypes.c_uint32()
+        _check(lib.rstx_context_argument_count(self._handle, ctypes.byref(count)))
+        return [self._str(lib.rstx_context_argument, i) for i in range(count.value)]
+
+    def option(self, name: str) -> Optional[str]:
+        """A directive's option ``name`` (empty without a value), or
+        ``None`` if it was not given."""
+        data = _encode(name)
+        ptr = ctypes.c_void_p()
+        length = ctypes.c_size_t()
+        status = lib.rstx_context_option(self._handle, data, len(data), ctypes.byref(ptr), ctypes.byref(length))
+        if status == _ffi.ERROR_NOT_FOUND:
+            return None
+        _check(status)
+        return _string(ptr, length)
+
+    @property
+    def content(self) -> str:
+        """A directive's content, its lines joined."""
+        return self._str(lib.rstx_context_content)
+
+    @property
+    def text(self) -> str:
+        """A role's text, backslash escapes resolved."""
+        return self._str(lib.rstx_context_text)
+
+    def new_element(self, kind: str) -> int:
+        """A new element of ``kind`` (a docutils name such as
+        ``"container"``), not attached to the tree yet."""
+        node = ctypes.c_uint32()
+        _check(lib.rstx_context_new_element(self._handle, _kind_number(kind), ctypes.byref(node)))
+        return node.value
+
+    def append_text(self, parent: int, text: str) -> None:
+        """Appends a text node to the element ``parent``."""
+        data = _encode(text)
+        _check(lib.rstx_context_append_text(self._handle, parent, data, len(data)))
+
+    def append_child(self, parent: int, child: int) -> None:
+        """Appends ``child``, which has no parent, to ``parent``."""
+        _check(lib.rstx_context_append_child(self._handle, parent, child))
+
+    def set_attribute(self, node: int, name: str, value: str) -> None:
+        """Sets the string attribute ``name`` of ``node``."""
+        key, data = _encode(name), _encode(value)
+        _check(lib.rstx_context_set_attribute(self._handle, node, key, len(key), data, len(data)))
+
+    def add_class(self, node: int, cls: str) -> None:
+        """Adds the class ``cls`` to ``node``."""
+        data = _encode(cls)
+        _check(lib.rstx_context_add_class(self._handle, node, data, len(data)))
+
+    def parse_inline(self, parent: int, text: str) -> None:
+        """Parses ``text`` for inline markup into the element ``parent`` (in
+        a directive)."""
+        data = _encode(text)
+        _check(lib.rstx_context_parse_inline(self._handle, parent, data, len(data)))
+
+    def parse_content(self, node: int) -> None:
+        """Has a directive's content parsed into ``node``."""
+        _check(lib.rstx_context_parse_content(self._handle, node))
+
+    def add_name(self, node: int) -> None:
+        """Makes a directive's ``name`` option a name of ``node``."""
+        _check(lib.rstx_context_add_name(self._handle, node))
+
+
+ExtensionFunction = Callable[[ExtensionContext], Sequence[int]]
+
+
+class Extensions:
+    """Directives and roles defined in Python, for :func:`parse`. A
+    function gets an :class:`ExtensionContext` and returns the ids of the
+    nodes that take the place of the directive or role; it may raise
+    :class:`ExtensionError`.
+
+    >>> ext = Extensions()
+    >>> @ext.role("shout")
+    ... def shout(cx):
+    ...     node = cx.new_element("literal")
+    ...     cx.append_text(node, cx.text.upper())
+    ...     return [node]
+    """
+
+    def __init__(self) -> None:
+        handle = ctypes.c_void_p()
+        _check(lib.rstx_extensions_new(ctypes.byref(handle)))
+        self.handle = handle
+        self._finalizer = weakref.finalize(self, lib.rstx_extensions_free, handle)
+        # The callback objects, which must live as long as the registry.
+        self._callbacks: List[object] = []
+
+    def _callback(self, function: ExtensionFunction) -> object:
+        def trampoline(_user_data: Optional[int], cx: int) -> int:
+            # No exception may cross into the library.
+            context = ExtensionContext(cx)
+            try:
+                for node in function(context):
+                    _check(lib.rstx_context_emit(cx, node))
+                return _ffi.OK
+            except ExtensionError as error:
+                level, message = error.level, error.message
+            except BaseException as error:  # noqa: BLE001 - reported, not raised
+                level, message = 3, f"{type(error).__name__}: {error}"
+            data = _encode(message)
+            lib.rstx_context_set_error(cx, level if 0 <= level <= 4 else 3, data, len(data))
+            return _ffi.ERROR_INVALID_ARGUMENT
+
+        callback = _ffi.EXTENSION_FN(trampoline)
+        self._callbacks.append(callback)
+        return callback
+
+    def directive(
+        self,
+        name: str,
+        *,
+        arguments: int = 0,
+        optional_arguments: int = 0,
+        final_argument_whitespace: bool = False,
+        content: bool = False,
+    ) -> Callable[[ExtensionFunction], ExtensionFunction]:
+        """Registers the decorated function as directive ``name``, which
+        takes the numbers of arguments, any options, and content if
+        ``content``."""
+
+        def register(function: ExtensionFunction) -> ExtensionFunction:
+            flags = (_ffi.DIRECTIVE_FINAL_ARGUMENT_WHITESPACE if final_argument_whitespace else 0) | (
+                _ffi.DIRECTIVE_CONTENT if content else 0
+            )
+            data = _encode(name)
+            callback = self._callback(function)
+            _check(
+                lib.rstx_extensions_add_directive(
+                    self.handle, data, len(data), arguments, optional_arguments, flags, callback, None
+                )
+            )
+            return function
+
+        return register
+
+    def role(self, name: str) -> Callable[[ExtensionFunction], ExtensionFunction]:
+        """Registers the decorated function as role ``name``."""
+
+        def register(function: ExtensionFunction) -> ExtensionFunction:
+            data = _encode(name)
+            callback = self._callback(function)
+            _check(lib.rstx_extensions_add_role(self.handle, data, len(data), callback, None))
+            return function
+
+        return register
 
 
 def _render_options(options: Dict[str, RenderValue]) -> Optional[ctypes.c_void_p]:
