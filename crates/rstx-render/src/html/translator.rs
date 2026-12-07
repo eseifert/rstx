@@ -2263,8 +2263,18 @@ impl<'a> Translator<'a> {
             }
             next = self.next_sibling(sibling);
         }
-        if self.has_class(dli.and_then(|d| self.parent(d)), "details") {
+        let list = dli.and_then(|d| self.parent(d));
+        if self.has_class(list, "details") {
             self.push("</summary>\n");
+        } else if self.kind(list.and_then(|l| self.parent(l))) == Some(NodeKind::Glossary) {
+            // Sphinx's glossary terms: a permalink, and no line break.
+            if let Some(first) = self.list(id, "ids").first() {
+                let href = self.attval(first);
+                self.push(format!(
+                    "<a class=\"headerlink\" href=\"#{href}\" title=\"Link to this term\">\u{b6}</a>"
+                ));
+            }
+            self.push("</dt>");
         } else {
             self.push("</dt>\n");
         }

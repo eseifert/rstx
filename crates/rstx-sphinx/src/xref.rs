@@ -493,6 +493,16 @@ fn resolve(cx: &mut TransformContext<'_>, labels: &Labels, xref: &Pending) {
     let resolution = match (xref.domain.as_str(), xref.kind.as_str()) {
         ("std", "ref") => resolve_ref(labels, xref, &shown),
         ("std", "numref") => resolve_numref(cx, labels, xref),
+        ("std", "term") => cx
+            .with_data(|terms: &mut crate::glossary::Terms| {
+                // `_resolve_term_xref`: the term, else any case of it.
+                terms
+                    .exact
+                    .get(&xref.target)
+                    .or_else(|| terms.lower.get(&xref.target.to_lowercase()))
+                    .cloned()
+            })
+            .map(|refid| Resolution::Content { refid }),
         ("std", "keyword") => {
             labels
                 .named

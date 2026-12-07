@@ -1,0 +1,99 @@
+<document source="<string>">
+    <glossary sorted="1">
+        <definition_list classes="glossary">
+            <definition_list_item>
+                <term ids="term-apple">
+                    apple
+                    <index entries="['single',\ 'apple',\ 'term-apple',\ 'main',\ None]">
+                <definition>
+                    <paragraph>
+                        A fruit.
+            <definition_list_item>
+                <term ids="term-1">
+                    apple
+                    <index entries="['single',\ 'apple',\ 'term-1',\ 'main',\ None]">
+                <definition>
+                    <paragraph>
+                        Duplicate.
+            <definition_list_item>
+                <term ids="term-Foo-Bar_x.y">
+                    Föö Bar_x.y
+                    <index entries="['single',\ 'Föö\ Bar_x.y',\ 'term-Foo-Bar_x.y',\ 'main',\ None]">
+                <definition>
+                    <paragraph>
+                        Non-ASCII.
+            <definition_list_item>
+                <term ids="term-Zebra">
+                    Zebra
+                    <index entries="['single',\ 'Zebra',\ 'term-Zebra',\ 'main',\ None]">
+                <term ids="term-Zebras">
+                    Zebras
+                    <index entries="['single',\ 'Zebras',\ 'term-Zebras',\ 'main',\ 'animal']">
+                <definition>
+                    <paragraph>
+                        A striped 
+                        <emphasis>
+                            animal
+                        .
+                    <paragraph>
+                        More.
+            <definition_list_item>
+                <term ids="term-0">
+                    ¶
+                    <index entries="['single',\ '¶',\ 'term-0',\ 'main',\ None]">
+                <definition>
+                    <paragraph>
+                        Symbol.
+    <paragraph>
+        See 
+        <reference internal="1" refid="term-Zebra">
+            <inline classes="xref std std-term">
+                Zebra
+        , 
+        <reference internal="1" refid="term-Zebras">
+            <inline classes="xref std std-term">
+                zebras
+        , 
+        <reference internal="1" refid="term-1">
+            <inline classes="xref std std-term">
+                APPLE
+        , 
+        <reference internal="1" refid="term-1">
+            <inline classes="xref std std-term">
+                Fruit
+        ,
+        <inline classes="xref std std-term">
+            missing
+         and 
+        <inline classes="xref std std-term">
+            apple
+        .
+    <glossary sorted="0">
+        <definition_list classes="glossary">
+            <definition_list_item>
+                <term ids="term-Bad">
+                    Bad
+                    <index entries="['single',\ 'Bad',\ 'term-Bad',\ 'main',\ None]">
+                <term ids="term-no-blank">
+                    no blank
+                    <index entries="['single',\ 'no\ blank',\ 'term-no-blank',\ 'main',\ None]">
+                <definition>
+                    <paragraph>
+                        Text.
+            <definition_list_item>
+                <term ids="term-Next">
+                    Next
+                    <index entries="['single',\ 'Next',\ 'term-Next',\ 'main',\ None]">
+                <definition>
+                    <paragraph>
+                        Text.
+            <definition_list_item>
+                <term ids="term-Gap">
+                    Gap
+                    <index entries="['single',\ 'Gap',\ 'term-Gap',\ 'main',\ None]">
+                <term ids="term-Separated">
+                    Separated
+                    <index entries="['single',\ 'Separated',\ 'term-Separated',\ 'main',\ None]">
+                <definition>
+                    <paragraph>
+                        Text.

@@ -12,7 +12,8 @@
 //! cross-reference roles that resolve within the document or through a
 //! host-supplied resolver. So far it has the version directives
 //! (`versionadded`, `versionchanged`, `deprecated`, `versionremoved`),
-//! `seealso`, `centered`, `code-block` (`sourcecode`) and `highlight`, and
+//! `seealso`, `centered`, `code-block` (`sourcecode`), `highlight` and
+//! `glossary`, cross-references, and
 //! the text roles that do not refer to anything (`abbr`, `kbd`, `samp`,
 //! `guilabel`, `menuselection`, `file`, `command`, `manpage`, ...).
 //!
@@ -27,6 +28,7 @@ use std::sync::OnceLock;
 
 mod changes;
 mod code;
+mod glossary;
 mod other;
 mod roles;
 mod text;
@@ -44,6 +46,7 @@ pub fn extensions() -> &'static Extensions {
         let mut extensions = Extensions::new();
         changes::register(&mut extensions);
         code::register(&mut extensions);
+        glossary::register(&mut extensions);
         other::register(&mut extensions);
         roles::register(&mut extensions);
         transforms::register(&mut extensions);
