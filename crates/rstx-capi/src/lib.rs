@@ -34,6 +34,7 @@ mod kinds;
 mod nodes;
 mod options;
 mod render;
+mod xrefs;
 
 pub use attrs::*;
 pub use diagnostics::*;
@@ -43,6 +44,7 @@ pub use kinds::*;
 pub use nodes::*;
 pub use options::*;
 pub use render::*;
+pub use xrefs::*;
 
 use std::ffi::c_char;
 
@@ -153,6 +155,9 @@ pub unsafe extern "C" fn rstx_parse(
         let mut host = rstx::Host::default();
         if let Some(files) = options.and_then(|o| o.files.as_ref()) {
             host.files = Some(files);
+        }
+        if let Some(xrefs) = options.and_then(|o| o.xrefs.as_ref()) {
+            host.xrefs = Some(xrefs);
         }
         let doc = rstx::parse_bytes_with(input, opts, &host).map_err(Error::Input)?;
         let handle = Box::into_raw(Box::new(rstx_document { doc }));

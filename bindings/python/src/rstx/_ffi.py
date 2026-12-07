@@ -54,6 +54,23 @@ FILE_READER = ctypes.CFUNCTYPE(
     ctypes.c_void_p,
 )
 
+XREF_NOT_FOUND = 0
+XREF_FOUND = 1
+
+XREF_RESOLVER = ctypes.CFUNCTYPE(
+    ctypes.c_int32,
+    ctypes.c_void_p,
+    ctypes.c_void_p,
+    ctypes.c_size_t,
+    ctypes.c_void_p,
+    ctypes.c_size_t,
+    ctypes.c_void_p,
+    ctypes.c_size_t,
+    ctypes.c_void_p,
+    ctypes.c_size_t,
+    ctypes.c_void_p,
+)
+
 _INT32 = ctypes.c_int32
 _HANDLE = ctypes.c_void_p
 _HANDLE_OUT = ctypes.POINTER(ctypes.c_void_p)
@@ -67,6 +84,7 @@ TYPES: Dict[str, Any] = {
     "rstx_format": _INT32,
     "rstx_attr_type": _INT32,
     "rstx_file_result": _INT32,
+    "rstx_xref_result": _INT32,
     "int32_t": _INT32,
     "uint32_t": ctypes.c_uint32,
     "int64_t": ctypes.c_int64,
@@ -80,8 +98,9 @@ TYPES: Dict[str, Any] = {
     "int64_t *": ctypes.POINTER(ctypes.c_int64),
     "size_t *": ctypes.POINTER(ctypes.c_size_t),
     "rstx_file_reader": FILE_READER,
+    "rstx_xref_resolver": XREF_RESOLVER,
 }
-for _handle in ("rstx_options", "rstx_render_options", "rstx_document", "rstx_buffer", "rstx_file_sink"):
+for _handle in ("rstx_options", "rstx_render_options", "rstx_document", "rstx_buffer", "rstx_file_sink", "rstx_xref_sink"):
     TYPES[f"{_handle} *"] = _HANDLE
     TYPES[f"const {_handle} *"] = _HANDLE
     TYPES[f"{_handle} **"] = _HANDLE_OUT
@@ -99,6 +118,9 @@ FUNCTIONS: Dict[str, Tuple[str, List[str]]] = {
     "rstx_options_set_file_root": ("rstx_status", ["rstx_options *", "const char *", "size_t"]),
     "rstx_file_sink_write": ("rstx_status", ["rstx_file_sink *", "const char *", "size_t"]),
     "rstx_file_sink_set_error": ("rstx_status", ["rstx_file_sink *", "const char *", "size_t"]),
+    "rstx_options_set_xref_resolver": ("rstx_status", ["rstx_options *", "rstx_xref_resolver", "void *"]),
+    "rstx_xref_sink_set_uri": ("rstx_status", ["rstx_xref_sink *", "const char *", "size_t"]),
+    "rstx_xref_sink_set_title": ("rstx_status", ["rstx_xref_sink *", "const char *", "size_t"]),
     "rstx_parse": ("rstx_status", ["const char *", "size_t", "const rstx_options *", "rstx_document **"]),
     "rstx_document_free": ("void", ["rstx_document *"]),
     "rstx_document_root": ("rstx_status", ["const rstx_document *", "uint32_t *"]),

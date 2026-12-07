@@ -92,6 +92,41 @@ class DocumentTest(unittest.TestCase):
         with self.assertRaises(KeyError):
             rstx.parse("x\n", dialect="markdown")
 
+    def test_xrefs(self) -> None:
+        asked = []
+
+        def xrefs(domain: str, kind: str, target: str, title: "str | None") -> "str | tuple[str, str] | None":
+            asked.append((domain, kind, target, title))
+            if target == "elsewhere":
+                return ("other.html#elsewhere", "Elsewhere")
+            if target == "pkg.f":
+                return "api.html#pkg.f"
+            if target == "broken":
+                raise ValueError("not a crash")
+            return None
+
+        src = ":ref:`elsewhere`, :ref:`Mine <elsewhere>`, :func:`pkg.f`, :ref:`broken`, :ref:`missing`\n"
+        doc = rstx.parse(src, dialect="sphinx", xrefs=xrefs)
+        html = doc.render()
+        self.assertIn('href="other.html#elsewhere"', html)
+        self.assertIn(">Elsewhere<", html)
+        self.assertIn(">Mine<", html)
+        self.assertIn('href="api.html#pkg.f"', html)
+        self.assertEqual(
+            asked,
+            [
+                ("std", "ref", "elsewhere", None),
+                ("std", "ref", "elsewhere", "Mine"),
+                ("py", "func", "pkg.f", None),
+                ("std", "ref", "broken", None),
+                ("std", "ref", "missing", None),
+            ],
+        )
+        self.assertEqual(
+            [d.message for d in doc.diagnostics],
+            ["undefined label: 'broken'", "undefined label: 'missing'"],
+        )
+
     def test_node_limit(self) -> None:
         # A table of contents for each of many sections: far more nodes
         # than the input has bytes.

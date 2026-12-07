@@ -392,6 +392,10 @@ typedef struct rstx_options rstx_options;
 // `rstx_render_options_free`.
 typedef struct rstx_render_options rstx_render_options;
 
+// Where a cross-reference resolver writes what it found:
+// `rstx_xref_sink_set_uri` and `rstx_xref_sink_set_title`.
+typedef struct rstx_xref_sink rstx_xref_sink;
+
 // The result of a function that can fail.
 typedef int32_t rstx_status;
 
@@ -423,6 +427,29 @@ typedef int32_t rstx_format;
 // A render option id, for `rstx_render_options_set_int` and
 // `rstx_render_options_set_str`.
 typedef int32_t rstx_render_option;
+
+// The result of a cross-reference resolver.
+typedef int32_t rstx_xref_result;
+
+// A cross-reference resolver: where the reference of type `kind` (such as
+// `ref` or `func`) in `domain` (such as `std` or `py`; empty for `any`) to
+// `target` leads. `title` is the title written with the reference, or
+// `NULL` (with length 0) if there is none; all strings are UTF-8 and not
+// NUL-terminated. It sets the URI with `rstx_xref_sink_set_uri` (and a
+// title to show instead of the target with `rstx_xref_sink_set_title`)
+// and returns `RSTX_XREF_FOUND`, or returns `RSTX_XREF_NOT_FOUND`. It is
+// called on the thread that called `rstx_parse`, during the call, and
+// must not unwind (throw C++ exceptions) into the library.
+typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
+                                               const char *domain,
+                                               size_t domain_len,
+                                               const char *kind,
+                                               size_t kind_len,
+                                               const char *target,
+                                               size_t target_len,
+                                               const char *title,
+                                               size_t title_len,
+                                               rstx_xref_sink *sink);
 
 // Success.
 #define RSTX_OK 0
@@ -642,6 +669,12 @@ typedef int32_t rstx_render_option;
 // string option), instead of embedding docutils' stylesheets; an empty
 // string leaves stylesheets out.
 #define RSTX_RENDER_STYLESHEET_LINKS 12
+
+// The resolver does not know the target.
+#define RSTX_XREF_NOT_FOUND 0
+
+// The resolver set the target's URI (and maybe a title) in the sink.
+#define RSTX_XREF_FOUND 1
 
 #ifdef __cplusplus
 extern "C" {
@@ -1048,6 +1081,36 @@ rstx_status rstx_render_options_set_str(rstx_render_options *options,
                                         rstx_render_option option,
                                         const char *value,
                                         size_t len);
+
+// Lets `resolver`, which receives `user_data` first, resolve the
+// cross-references the document cannot resolve itself (in the Sphinx
+// dialect, `RSTX_OPT_DIALECT`). `NULL` removes the resolver.
+//
+// # Safety
+//
+// `options` must be live options; `resolver` must be `NULL` or callable
+// with `user_data` for as long as documents are parsed with these options.
+rstx_status rstx_options_set_xref_resolver(rstx_options *options,
+                                           rstx_xref_resolver resolver,
+                                           void *user_data);
+
+// Sets the URI (`len` bytes of UTF-8) a cross-reference leads to. Call it
+// from a resolver before it returns `RSTX_XREF_FOUND`.
+//
+// # Safety
+//
+// `sink` must be the sink the resolver was called with, and `uri` must
+// point to `len` readable bytes.
+rstx_status rstx_xref_sink_set_uri(rstx_xref_sink *sink, const char *uri, size_t len);
+
+// Sets the text (`len` bytes of UTF-8) a cross-reference without a title
+// of its own shows, such as the title of the section it refers to.
+//
+// # Safety
+//
+// `sink` must be the sink the resolver was called with, and `title` must
+// point to `len` readable bytes.
+rstx_status rstx_xref_sink_set_title(rstx_xref_sink *sink, const char *title, size_t len);
 
 #ifdef __cplusplus
 }  // extern "C"

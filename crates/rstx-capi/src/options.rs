@@ -16,6 +16,8 @@ pub struct rstx_options {
     pub(crate) opts: rstx::ParseOptions,
     /// What directives read files with, if anything.
     pub(crate) files: Option<crate::files::Files>,
+    /// What resolves cross-references the document cannot, if anything.
+    pub(crate) xrefs: Option<crate::xrefs::Resolver>,
 }
 
 /// An option id, for `rstx_options_set_int` and `rstx_options_set_str`.
@@ -129,6 +131,7 @@ pub unsafe extern "C" fn rstx_options_new(out: *mut *mut rstx_options) -> rstx_s
         let handle = Box::into_raw(Box::new(rstx_options {
             opts: rstx::ParseOptions::default(),
             files: None,
+            xrefs: None,
         }));
         // SAFETY: `out` is non-NULL and the caller guarantees it is
         // writable.

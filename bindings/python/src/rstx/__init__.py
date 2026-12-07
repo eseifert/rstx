@@ -151,6 +151,9 @@ def version() -> str:
 
 
 FileReader = Callable[[str, str], Union[str, bytes]]
+#: ``xrefs(domain, kind, target, title)``: where a cross-reference leads, as
+#: a URI or a ``(uri, title)`` pair, or ``None``.
+XrefResolver = Callable[[str, str, str, Optional[str]], Union[None, str, Tuple[str, str]]]
 
 
 def _int_value(name: str, value: OptionValue) -> int:
@@ -168,13 +171,20 @@ def _int_value(name: str, value: OptionValue) -> int:
 class _Options:
     """An ``rstx_options`` handle with the keyword arguments of ``parse``."""
 
-    def __init__(self, options: Dict[str, OptionValue], files: Optional[FileReader], file_root: Optional[str]) -> None:
+    def __init__(
+        self,
+        options: Dict[str, OptionValue],
+        files: Optional[FileReader],
+        file_root: Optional[str],
+        xrefs: Optional[XrefResolver] = None,
+    ) -> None:
         handle = ctypes.c_void_p()
         _check(lib.rstx_options_new(ctypes.byref(handle)))
         self.handle = handle
         self._finalizer = weakref.finalize(self, lib.rstx_options_free, handle)
-        # The callback object, which must live as long as the handle.
+        # The callback objects, which must live as long as the handle.
         self._reader: Optional[object] = None
+        self._resolver: Optional[object] = None
         for name, value in options.items():
             if name not in _OPTIONS:
                 raise TypeError(f"unknown option {name!r}")
@@ -189,6 +199,47 @@ class _Options:
             _check(lib.rstx_options_set_file_root(handle, path, len(path)))
         if files is not None:
             self._set_reader(files)
+        if xrefs is not None:
+            self._set_resolver(xrefs)
+
+    def _set_resolver(self, xrefs: XrefResolver) -> None:
+        def text(ptr: Optional[int], length: int) -> str:
+            return ctypes.string_at(ptr, length).decode("utf-8") if ptr and length else ""
+
+        def trampoline(
+            _user_data: Optional[int],
+            domain: int,
+            domain_len: int,
+            kind: int,
+            kind_len: int,
+            target: int,
+            target_len: int,
+            title: Optional[int],
+            title_len: int,
+            sink: int,
+        ) -> int:
+            # No exception may cross into the library: one means "not found".
+            try:
+                found = xrefs(
+                    text(domain, domain_len),
+                    text(kind, kind_len),
+                    text(target, target_len),
+                    text(title, title_len) if title else None,
+                )
+                if found is None:
+                    return _ffi.XREF_NOT_FOUND
+                uri, shown = (found, None) if isinstance(found, str) else found
+                data = _encode(uri)
+                lib.rstx_xref_sink_set_uri(sink, data, len(data))
+                if shown is not None:
+                    data = _encode(shown)
+                    lib.rstx_xref_sink_set_title(sink, data, len(data))
+                return _ffi.XREF_FOUND
+            except BaseException:  # noqa: BLE001 - not raised into C
+                return _ffi.XREF_NOT_FOUND
+
+        self._resolver = _ffi.XREF_RESOLVER(trampoline)
+        _check(lib.rstx_options_set_xref_resolver(self.handle, self._resolver, None))
 
     def _set_reader(self, files: FileReader) -> None:
         def trampoline(
@@ -224,6 +275,7 @@ def parse(
     *,
     files: Optional[FileReader] = None,
     file_root: Optional[str] = None,
+    xrefs: Optional[XrefResolver] = None,
     **options: OptionValue,
 ) -> Document:
     """Parses reStructuredText.
@@ -237,10 +289,14 @@ def parse(
     ``files(path, directive)`` that returns the text or bytes of a file for
     directives such as ``include`` (raise ``FileNotFoundError``,
     ``PermissionError`` or ``FileNotAllowed`` to refuse it); ``file_root``
-    instead lets the library read the files below a directory.
+    instead lets the library read the files below a directory. ``xrefs``
+    is a function ``xrefs(domain, kind, target, title)`` that says where a
+    cross-reference the document cannot resolve itself leads (in the
+    ``"sphinx"`` dialect): a URI, a ``(uri, title)`` pair, or ``None``.
     """
     data = _encode(text)
-    opts = _Options(options, files, file_root) if (options or files or file_root is not None) else None
+    needed = options or files or file_root is not None or xrefs is not None
+    opts = _Options(options, files, file_root, xrefs) if needed else None
     handle = ctypes.c_void_p()
     _check(lib.rstx_parse(data, len(data), opts.handle if opts else None, ctypes.byref(handle)))
     return Document(handle)
