@@ -1,0 +1,40 @@
+<document source="<string>">
+    <math_block label="True" no-wrap="0" nowrap="0" number="True" xml:space="preserve">
+        e^{i\pi} + 1 = 0
+    <target refid="equation-euler">
+    <math_block ids="equation-euler" label="euler" no-wrap="0" nowrap="0" number="1" xml:space="preserve">
+        e^{i\pi} = -1
+    <math_block label="True" no-wrap="1" nowrap="1" number="True" xml:space="preserve">
+        \begin{equation} x \end{equation}
+    <paragraph>
+        See 
+        <reference internal="1" refid="equation-euler">
+            (1)
+         and 
+        <reference internal="1" refid="equation-euler">
+            (1)
+        .
+    <figure ids="fig" names="fig">
+        <image uri="picture.png">
+        <caption>
+            The 
+            <emphasis>
+                caption
+            .
+        <legend>
+            <paragraph>
+                A legend.
+    <rubric heading-level="3">
+        A rubric
+    <literal_block force="0" highlight_args="{}" language="none" linenos="0" xml:space="preserve">
+        print("hi")
+    <literal_block force="0" highlight_args="{}" language="none" linenos="0" xml:space="preserve">
+        plain
+    <paragraph>
+        Inline 
+        <literal classes="code" language="">
+            x = 1
+         and 
+        <math>
+            a^2
+        .

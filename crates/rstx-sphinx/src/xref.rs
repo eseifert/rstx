@@ -171,11 +171,57 @@ pub(crate) fn register(extensions: &mut Extensions) {
         }
     }
     extensions.add_role("any", XrefRole::new("", "any", Link::Plain).warn());
+    // `MathReferenceRole`s, whose references belong to the math domain.
+    extensions.add_role("math:numref", XrefRole::new("math", "numref", Link::Plain));
+    extensions.add_role("eq", XrefRole::new("", "eq", Link::Plain).warn());
     extensions.add_role(
         "download",
         XrefRole::new("", "download", Link::Plain).download(),
     );
     extensions.add_transform(ReferencesResolver);
+}
+
+impl XrefRole {
+    /// `process_link`: adjusts the title and target as the domain's role
+    /// does; whether the target is specific (Python's leading dot).
+    fn process_link(&self, explicit: bool, title: &mut String, target: &mut String) -> bool {
+        let mut specific = false;
+        match self.link {
+            Link::Plain => *target = collapse_whitespace(target),
+            Link::Python => {
+                if !explicit {
+                    *title = String::from(title.trim_start_matches('.'));
+                    *target = String::from(target.trim_start_matches('~'));
+                    if let Some(rest) = title.strip_prefix('~') {
+                        *title = String::from(last_part(rest, '.'));
+                    }
+                }
+                if let Some(rest) = target.strip_prefix('.') {
+                    *target = String::from(rest);
+                    specific = true;
+                }
+            }
+            Link::C => {
+                if !explicit {
+                    *title = anonymous_names(title);
+                    *target = String::from(target.trim_start_matches('~'));
+                    if let Some(rest) = title.strip_prefix('~') {
+                        *title = String::from(last_part(rest, '.'));
+                    }
+                }
+            }
+            Link::Token => {
+                *target = String::from(target.trim_start_matches('~'));
+                if !explicit && let Some(rest) = title.strip_prefix('~') {
+                    *title = match rest.split_once(':') {
+                        Some((_, after)) => after.to_owned(),
+                        None => rest.to_owned(),
+                    };
+                }
+            }
+        }
+        specific
+    }
 }
 
 impl Role for XrefRole {
@@ -213,41 +259,7 @@ impl Role for XrefRole {
                 target = String::from(stripped);
             }
         }
-        let mut specific = false;
-        match self.link {
-            Link::Plain => target = collapse_whitespace(&target),
-            Link::Python => {
-                if !explicit {
-                    title = String::from(title.trim_start_matches('.'));
-                    target = String::from(target.trim_start_matches('~'));
-                    if let Some(rest) = title.strip_prefix('~') {
-                        title = String::from(last_part(rest, '.'));
-                    }
-                }
-                if let Some(rest) = target.strip_prefix('.') {
-                    target = String::from(rest);
-                    specific = true;
-                }
-            }
-            Link::C => {
-                if !explicit {
-                    title = anonymous_names(&title);
-                    target = String::from(target.trim_start_matches('~'));
-                    if let Some(rest) = title.strip_prefix('~') {
-                        title = String::from(last_part(rest, '.'));
-                    }
-                }
-            }
-            Link::Token => {
-                target = String::from(target.trim_start_matches('~'));
-                if !explicit && let Some(rest) = title.strip_prefix('~') {
-                    title = match rest.split_once(':') {
-                        Some((_, after)) => after.to_owned(),
-                        None => rest.to_owned(),
-                    };
-                }
-            }
-        }
+        let specific = self.process_link(explicit, &mut title, &mut target);
         if self.domain == "py" && self.kind == "deco" {
             // `_PyDecoXRefRole`
             title = format!("@{title}");
@@ -255,7 +267,13 @@ impl Role for XrefRole {
         let Some(node) = cx.new_element(self.node) else {
             return Ok(Vec::new());
         };
-        cx.set_attr(node, "refdomain", AttrValue::Str(self.domain.to_owned()));
+        // `MathReferenceRole.result_nodes`: `eq` is of the math domain.
+        let refdomain = if self.kind == "eq" {
+            "math"
+        } else {
+            self.domain
+        };
+        cx.set_attr(node, "refdomain", AttrValue::Str(refdomain.to_owned()));
         cx.set_attr(node, "reftype", AttrValue::Str(self.kind.to_owned()));
         cx.set_attr(node, "refexplicit", AttrValue::Bool(explicit));
         cx.set_attr(node, "refwarn", AttrValue::Bool(self.warn_dangling));
@@ -511,6 +529,8 @@ enum Resolution {
         refid: String,
         title: Option<String>,
     },
+    /// A reference to the equation `refid`, with its number as `text`.
+    Equation { refid: String, text: String },
     /// The shown text, without a reference or warning.
     Text,
 }
@@ -605,6 +625,14 @@ fn resolve(cx: &mut TransformContext<'_>, labels: &Labels, xref: &Pending) {
                 title: Some(format!("{} {objtype}", xref.target)),
             })
         }
+        ("math", "numref" | "eq") => cx
+            .with_data(|equations: &mut crate::patches::Equations| {
+                equations.numbers.get(&xref.target).copied()
+            })
+            .map(|number| Resolution::Equation {
+                refid: crate::patches::equation_id(&xref.target),
+                text: format!("({number})"),
+            }),
         ("std", "token") => cx
             .with_data(|tokens: &mut crate::productions::Tokens| {
                 tokens.ids.get(&xref.target).cloned()
@@ -755,6 +783,15 @@ fn apply(cx: &mut TransformContext<'_>, xref: &Pending, resolution: Resolution, 
             cx.remove(content);
             content
         }
+        Resolution::Equation { refid, text } => {
+            let Some(reference) = internal_reference(cx, &refid, span) else {
+                return;
+            };
+            if let Some(text) = cx.new_text(&text, span) {
+                cx.append_child(reference, text);
+            }
+            reference
+        }
         Resolution::Content { refid, title } => {
             let Some(reference) = internal_reference(cx, &refid, span) else {
                 return;
@@ -849,6 +886,7 @@ fn missing_message(labels: &Labels, xref: &Pending) -> String {
         ("std", "keyword") => format!("unknown keyword: {target}"),
         ("std", "doc") => format!("unknown document: {target}"),
         ("std", "option") => format!("unknown option: {target}"),
+        ("math", "eq") => format!("equation not found: {}", xref.target),
         ("" | "std", kind) => format!("{} reference target not found: {}", repr(kind), xref.target),
         (domain, kind) => format!(
             "{domain}:{kind} reference target not found: {}",

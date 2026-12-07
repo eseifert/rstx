@@ -1414,6 +1414,10 @@ impl<'a> Translator<'a> {
                     self.push("<code>");
                 }
             }
+            K::Math | K::MathBlock if self.sphinx() => {
+                self.visit_sphinx_math(id, kind == K::MathBlock);
+                return Flow::SkipChildren;
+            }
             K::Math | K::MathBlock => {
                 self.visit_math(id, kind == K::MathBlock);
                 return Flow::SkipChildren;
@@ -1578,7 +1582,12 @@ impl<'a> Translator<'a> {
                 self.columns.insert(id, 0);
             }
             K::Rubric => {
-                let tag = self.start(id, "p", "", Tag::class("rubric"));
+                // Sphinx's rubrics may be headings.
+                let tagname = match self.int(id, "heading-level") {
+                    Some(level @ 1..=6) if self.sphinx() => format!("h{level}"),
+                    _ => "p".to_owned(),
+                };
+                let tag = self.start(id, &tagname, "", Tag::class("rubric"));
                 self.push(tag);
             }
             K::Section => {
@@ -2048,6 +2057,67 @@ impl<'a> Translator<'a> {
         self.push(format!("</{tagname}>{suffix}"));
     }
 
+    /// Math as Sphinx's default renderer, `sphinx.ext.mathjax`, writes it:
+    /// inline in `\(...\)`, displayed in `\[...\]` with the number of a
+    /// labelled equation before it.
+    fn visit_sphinx_math(&mut self, id: NodeId, block: bool) {
+        let text = self.astext(id);
+        let class = Tag::class("math notranslate nohighlight");
+        if !block {
+            let tag = self.start(id, "span", "", class);
+            self.push(format!("{tag}\\({}\\)</span>", encode(&text)));
+            return;
+        }
+        let mut out = self.start(id, "div", "\n", class);
+        let no_wrap = ["no-wrap", "nowrap"].iter().any(|name| {
+            matches!(
+                self.node(id).and_then(|n| n.attr(name)),
+                Some(AttrValue::Bool(true))
+            )
+        });
+        if no_wrap {
+            out.push_str(&encode(&text));
+            out.push_str("</div>");
+            self.push(out);
+            return;
+        }
+        if let Some(number) = self.int(id, "number") {
+            let _ = write!(out, "<span class=\"eqno\">({number})");
+            if let Some(first) = self.list(id, "ids").first() {
+                let href = self.attval(first);
+                let _ = write!(
+                    out,
+                    "<a class=\"headerlink\" href=\"#{href}\" title=\"Link to this equation\">\u{b6}</a>"
+                );
+            }
+            out.push_str("</span>");
+        }
+        out.push_str("\\[");
+        let parts: Vec<&str> = text
+            .split("\n\n")
+            .filter(|p| !p.trim().is_empty())
+            .collect();
+        if parts.len() > 1 {
+            out.push_str(" \\begin{align}\\begin{aligned}");
+        }
+        for (i, part) in parts.iter().enumerate() {
+            let part = encode(part);
+            if part.contains("\\\\") {
+                let _ = write!(out, "\\begin{{split}}{part}\\end{{split}}");
+            } else {
+                out.push_str(&part);
+            }
+            if i + 1 < parts.len() {
+                out.push_str("\\\\");
+            }
+        }
+        if parts.len() > 1 {
+            out.push_str("\\end{aligned}\\end{align} ");
+        }
+        out.push_str("\\]</div>\n");
+        self.push(out);
+    }
+
     fn visit_system_message(&mut self, id: NodeId) {
         let tag = self.start(id, "aside", "\n", Tag::class("system-message"));
         self.push(tag);
@@ -2425,6 +2495,10 @@ impl<'a> Translator<'a> {
                 let link = self.permalink(parent, "Link to this image");
                 self.push(format!("</span>{link}</p>\n"));
             }
+            K::Rubric if self.sphinx() => match self.int(id, "heading-level") {
+                Some(level @ 1..=6) => self.push(format!("</h{level}>\n")),
+                _ => self.push("</p>\n"),
+            },
             K::Caption | K::Rubric => self.push("</p>\n"),
             K::Section => {
                 self.section_level = self.section_level.saturating_sub(1);

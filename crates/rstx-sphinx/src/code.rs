@@ -65,6 +65,12 @@ impl Directive for Highlight {
     }
 }
 
+/// The language of the last `highlight` directive, or Sphinx's default.
+pub(crate) fn current_language(cx: &mut DirectiveContext<'_>) -> String {
+    cx.with_data(|current: &mut CurrentLanguage| current.0.clone())
+        .unwrap_or_else(|| DEFAULT_LANGUAGE.to_owned())
+}
+
 /// Sphinx's `CodeBlock`: a literal block with a language, line numbers,
 /// emphasised lines and a caption.
 struct CodeBlock;

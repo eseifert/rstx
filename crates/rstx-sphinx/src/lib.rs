@@ -41,6 +41,7 @@ mod literalinclude;
 mod objects;
 mod only;
 mod other;
+mod patches;
 mod productions;
 mod roles;
 mod rst_domain;
@@ -68,6 +69,7 @@ pub fn extensions() -> &'static Extensions {
         literalinclude::register(&mut extensions);
         only::register(&mut extensions);
         other::register(&mut extensions);
+        patches::register(&mut extensions);
         productions::register(&mut extensions);
         roles::register(&mut extensions);
         rst_domain::register(&mut extensions);

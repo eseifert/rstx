@@ -17,8 +17,9 @@ before committing.
 
 Sphinx keeps bookkeeping in the tree that rstx has no use for, so the output
 is normalised: the document element is written as rstx writes it, and the
-``translatable`` attributes and the ``candidates`` of images (which Sphinx's
-environment adds for its builders) are left out.
+``translatable`` attributes, the ``candidates`` of images and the
+``docname`` of equations (which Sphinx's environment adds for its builders)
+are left out.
 
 The fixtures were generated with Sphinx 9.2.0, which this script requires,
 so that the output does not depend on the machine. Sphinx is not needed to
@@ -79,6 +80,7 @@ def normalise(pxml: str) -> str:
         raise ValueError(f"unexpected first line: {first!r}")
     rest = re.sub(r' translatable="[^"]*"', "", rest)
     rest = re.sub(r' candidates="[^"]*"', "", rest)
+    rest = re.sub(r' docname="[^"]*"', "", rest)
     return '<document source="<string>">\n' + rest
 
 
