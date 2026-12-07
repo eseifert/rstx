@@ -38,7 +38,7 @@ impl<'s> Parser<'s, '_> {
     /// substitution definition, this includes the `alt` preset.)
     pub(super) fn set_option_attrs(&mut self, node: NodeId, call: &Call) {
         for (name, value) in &call.options {
-            let (name, value) = match (*name, value) {
+            let (name, value) = match (name.as_ref(), value) {
                 ("name", _) => continue,
                 ("class", value) => ("classes", value),
                 (name, value) => (name, value),

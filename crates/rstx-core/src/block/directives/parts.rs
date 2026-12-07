@@ -68,7 +68,7 @@ fn details(call: &Call) -> Vec<(String, Detail)> {
                 // No option of these directives has such values.
                 OptValue::IntList(_) => return None,
             };
-            Some(((*name).to_owned(), detail))
+            Some((name.to_string(), detail))
         })
         .collect()
 }

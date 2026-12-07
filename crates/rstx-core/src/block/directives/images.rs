@@ -75,7 +75,7 @@ impl<'s> Parser<'s, '_> {
             options: call
                 .options
                 .iter()
-                .filter(|(name, _)| !FIGURE_OPTIONS.contains(name))
+                .filter(|(name, _)| !FIGURE_OPTIONS.contains(&name.as_ref()))
                 .cloned()
                 .collect(),
             ..call.clone()

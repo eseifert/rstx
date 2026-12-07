@@ -19,6 +19,8 @@ pub(crate) mod options;
 mod parts;
 mod tables;
 
+use std::borrow::Cow;
+
 use super::explicit::{After, Construct};
 use super::{Block, Indented, Machine, Parser, State, join_lines, lines_span, patterns};
 use crate::diagnostics::Level;
@@ -45,6 +47,53 @@ pub(super) struct Spec {
     pub(super) content: bool,
 }
 
+/// The name of an option: from a directive's spec, which is static for the
+/// standard directives.
+pub(super) type OptName = Cow<'static, str>;
+
+/// What `parse_directive_block` needs to know of a directive: docutils'
+/// `Directive` class attributes.
+pub(super) trait Signature {
+    /// Numbers of required and optional arguments, and whether the final
+    /// argument may contain whitespace.
+    fn arguments(&self) -> (usize, usize, bool);
+    /// Whether content is allowed.
+    fn content(&self) -> bool;
+    /// Whether the directive has options.
+    fn has_options(&self) -> bool;
+    /// For a known option `name`, the name it is kept under and its
+    /// converted `value` (`Err`: the message of docutils' `ValueError`);
+    /// `None` for an unknown option.
+    fn convert_option(
+        &self,
+        name: &str,
+        value: Option<&str>,
+    ) -> Option<(OptName, Result<OptValue, String>)>;
+}
+
+impl Signature for Spec {
+    fn arguments(&self) -> (usize, usize, bool) {
+        (self.required, self.optional, self.final_whitespace)
+    }
+
+    fn content(&self) -> bool {
+        self.content
+    }
+
+    fn has_options(&self) -> bool {
+        !self.options.is_empty()
+    }
+
+    fn convert_option(
+        &self,
+        name: &str,
+        value: Option<&str>,
+    ) -> Option<(OptName, Result<OptValue, String>)> {
+        let &(key, conv) = self.options.iter().find(|(n, _)| *n == name)?;
+        Some((Cow::Borrowed(key), conv.convert(value)))
+    }
+}
+
 /// The parsed parts of a directive, as docutils passes them to a
 /// `Directive` instance.
 #[derive(Debug, Clone)]
@@ -53,7 +102,7 @@ pub(super) struct Call {
     pub(super) name: String,
     pub(super) arguments: Vec<String>,
     /// Options in the order they were given.
-    pub(super) options: Vec<(&'static str, OptValue)>,
+    pub(super) options: Vec<(OptName, OptValue)>,
     pub(super) content: Block,
     /// Absolute line offset of the content.
     pub(super) content_offset: isize,
@@ -409,9 +458,9 @@ impl<'s> Parser<'s, '_> {
         let source = self.lines(m.input).get(initial..last).unwrap_or_default();
         let block_text = join_lines(source);
         let span = lines_span(source);
-        let presets: Vec<(&'static str, OptValue)> = substitution
+        let presets: Vec<(OptName, OptValue)> = substitution
             .iter()
-            .map(|name| ("alt", OptValue::Str(name.clone())))
+            .map(|name| (Cow::Borrowed("alt"), OptValue::Str(name.clone())))
             .collect();
         let parsed = self.parse_directive_block(m, indented, line_offset, kind.spec(), presets);
         let (arguments, options, content, content_offset) = match parsed {
@@ -542,9 +591,9 @@ impl<'s> Parser<'s, '_> {
         m: &Machine<'s>,
         indented: Block,
         mut line_offset: isize,
-        spec: &Spec,
-        presets: Vec<(&'static str, OptValue)>,
-    ) -> Result<(Vec<String>, Vec<(&'static str, OptValue)>, Block, isize), String> {
+        spec: &dyn Signature,
+        presets: Vec<(OptName, OptValue)>,
+    ) -> Result<(Vec<String>, Vec<(OptName, OptValue)>, Block, isize), String> {
         let mut indented = indented;
         if self.lines(indented).first().is_some_and(Line::is_blank) {
             indented = indented.slice(1, indented.len());
@@ -557,8 +606,9 @@ impl<'s> Parser<'s, '_> {
             .take_while(|l| l.is_blank())
             .count();
         indented = indented.slice(0, indented.len() - trailing);
-        let takes_arguments = spec.required > 0 || spec.optional > 0;
-        let has_options = !spec.options.is_empty();
+        let (required, optional, _) = spec.arguments();
+        let takes_arguments = required > 0 || optional > 0;
+        let has_options = spec.has_options();
         let (mut arg_block, mut content, mut content_offset, split) =
             if !indented.is_empty() && (takes_arguments || has_options) {
                 let i = self
@@ -616,7 +666,7 @@ impl<'s> Parser<'s, '_> {
         } else {
             Vec::new()
         };
-        if !content.is_empty() && !spec.content {
+        if !content.is_empty() && !spec.content() {
             return Err("no content permitted".into());
         }
         Ok((arguments, options, content, content_offset))
@@ -630,8 +680,8 @@ impl<'s> Parser<'s, '_> {
         &mut self,
         m: &Machine<'s>,
         block: Block,
-        spec: &Spec,
-    ) -> Result<Vec<(&'static str, OptValue)>, String> {
+        spec: &dyn Signature,
+    ) -> Result<Vec<(OptName, OptValue)>, String> {
         let lines: Vec<Line<'s>> = self.lines(block).to_vec();
         let mut fields: Vec<(String, Vec<Vec<String>>, bool)> = Vec::new();
         let mut blank_finish = true;
@@ -703,15 +753,15 @@ impl<'s> Parser<'s, '_> {
             list.push((name, data));
         }
         // `utils.assemble_option_dict`
-        let mut options: Vec<(&'static str, OptValue)> = Vec::new();
+        let mut options: Vec<(OptName, OptValue)> = Vec::new();
         for (name, value) in list {
-            let Some(&(key, conv)) = spec.options.iter().find(|(n, _)| *n == name) else {
+            let Some((key, converted)) = spec.convert_option(&name, value.as_deref()) else {
                 return Err(format!("unknown option: \"{name}\""));
             };
             if options.iter().any(|(n, _)| *n == key) {
                 return Err(format!("invalid option data: duplicate option \"{name}\""));
             }
-            let converted = conv.convert(value.as_deref()).map_err(|detail| {
+            let converted = converted.map_err(|detail| {
                 let value = value
                     .as_deref()
                     .map_or_else(|| "None".into(), crate::py::repr);
@@ -756,14 +806,14 @@ impl<'s> Parser<'s, '_> {
 
 /// `Body.parse_directive_arguments`. `Err` is the detail of the
 /// `MarkupError`.
-fn parse_directive_arguments(spec: &Spec, arg_text: &str) -> Result<Vec<String>, String> {
-    let (required, optional) = (spec.required, spec.optional);
+fn parse_directive_arguments(spec: &dyn Signature, arg_text: &str) -> Result<Vec<String>, String> {
+    let (required, optional, final_whitespace) = spec.arguments();
     let count = crate::py::split(arg_text).count();
     if count < required {
         return Err(format!("{required} argument(s) required, {count} supplied"));
     }
     if count > required + optional {
-        if !spec.final_whitespace {
+        if !final_whitespace {
             return Err(format!(
                 "maximum {} argument(s) allowed, {count} supplied",
                 required + optional
