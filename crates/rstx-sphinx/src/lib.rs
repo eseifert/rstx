@@ -13,7 +13,8 @@
 //! host-supplied resolver. So far it has the version directives
 //! (`versionadded`, `versionchanged`, `deprecated`, `versionremoved`),
 //! `seealso`, `centered`, `code-block` (`sourcecode`), `highlight` and
-//! `glossary`, `index`, `only`, `hlist`, `acks` and `tabularcolumns`,
+//! `glossary`, `index`, `only`, `hlist`, `acks` and `tabularcolumns`, the
+//! object directives of the Python and C domains,
 //! cross-references, and
 //! the text roles that do not refer to anything (`abbr`, `kbd`, `samp`,
 //! `guilabel`, `menuselection`, `file`, `command`, `manpage`, ...).
@@ -29,6 +30,7 @@ use std::sync::OnceLock;
 
 mod changes;
 mod code;
+mod domains;
 mod glossary;
 mod index;
 mod only;
@@ -50,6 +52,7 @@ pub fn extensions() -> &'static Extensions {
         let mut extensions = Extensions::new();
         changes::register(&mut extensions);
         code::register(&mut extensions);
+        domains::register(&mut extensions);
         glossary::register(&mut extensions);
         index::register(&mut extensions);
         only::register(&mut extensions);

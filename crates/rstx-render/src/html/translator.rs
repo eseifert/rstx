@@ -1463,6 +1463,10 @@ impl<'a> Translator<'a> {
                 {
                     tag.classes.push("image-reference".to_owned());
                 }
+                // Sphinx's references to described objects.
+                if let Some(title) = self.attr(id, "reftitle") {
+                    tag = tag.att("title", title);
+                }
                 let suffix = if parent_kind.is_some_and(is_text_element) {
                     ""
                 } else {

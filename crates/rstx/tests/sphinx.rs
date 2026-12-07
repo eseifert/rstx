@@ -236,3 +236,41 @@ fn unknown_roles_are_kept() {
         "See {issue}`12`.\n"
     );
 }
+
+#[test]
+fn objects_are_described_and_referred_to() {
+    let src = "\
+.. py:module:: pkg
+
+.. py:function:: func(a, b=1) -> int
+                 func2()
+
+   Does *things*.
+
+.. class:: Thing(x)
+
+   .. method:: run()
+
+See :py:func:`pkg.func`, :func:`func`, :meth:`Thing.run`, :class:`Thing`,
+:c:func:`c_func` and :func:`missing`.
+
+.. c:function:: int c_func(int a)
+";
+    let doc = parse(src);
+    let tree = rstx::pseudoxml::to_string(&doc);
+    assert!(tree.contains(
+        "<desc_signature classes=\"sig sig-object py\" fullname=\"Thing.run\" ids=\"pkg.Thing.run\" module=\"pkg\">\n                    run()"
+    ), "{tree}");
+    let html = rstx::html::parts(&doc, &rstx::html::HtmlOptions::default()).body;
+    for expected in [
+        "<dl class=\"py function\" id=\"module-pkg\">\n<dt class=\"sig sig-object py\" id=\"pkg.func\">\nfunc(a, b=1) -&gt; int<a class=\"headerlink\" href=\"#pkg.func\" title=\"Link to this definition\">\u{b6}</a></dt>",
+        "<a class=\"reference internal\" href=\"#pkg.func\" title=\"pkg.func\"><span class=\"xref py py-func docutils literal\">func()</span></a>",
+        "href=\"#pkg.Thing.run\"",
+        "href=\"#pkg.Thing\"",
+        "href=\"#c.c_func\"",
+    ] {
+        assert!(html.contains(expected), "{expected}\n{html}");
+    }
+    // An unknown object is not a reference and, as in Sphinx, no warning.
+    assert!(html.contains("<span class=\"xref py py-func docutils literal\">missing()</span>"));
+}

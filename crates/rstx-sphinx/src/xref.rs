@@ -483,7 +483,11 @@ enum Resolution {
         classes: Vec<&'static str>,
     },
     /// A reference to `refid` around the shown text.
-    Content { refid: String },
+    /// `title` is the `reftitle`: the full name of a described object.
+    Content {
+        refid: String,
+        title: Option<String>,
+    },
     /// The shown text, without a reference or warning.
     Text,
 }
@@ -541,16 +545,24 @@ fn resolve(cx: &mut TransformContext<'_>, labels: &Labels, xref: &Pending) {
                     .or_else(|| terms.lower.get(&xref.target.to_lowercase()))
                     .cloned()
             })
-            .map(|refid| Resolution::Content { refid }),
+            .map(|refid| Resolution::Content { refid, title: None }),
         ("std", "keyword") => {
             labels
                 .named
                 .get(&xref.target)
                 .map(|(refid, _)| Resolution::Content {
                     refid: refid.clone(),
+                    title: None,
                 })
         }
         ("", "any") => resolve_ref(labels, &lowercased(xref), &shown),
+        // Objects the document describes.
+        (domain @ ("py" | "c"), _) => cx
+            .with_data(|objects: &mut crate::domains::Objects| objects.find(domain, &xref.target))
+            .map(|(name, refid)| Resolution::Content {
+                refid,
+                title: Some(name),
+            }),
         _ => None,
     };
     if let Some(resolution) = resolution {
@@ -642,10 +654,13 @@ fn apply(cx: &mut TransformContext<'_>, xref: &Pending, resolution: Resolution, 
             cx.remove(content);
             content
         }
-        Resolution::Content { refid } => {
+        Resolution::Content { refid, title } => {
             let Some(reference) = internal_reference(cx, &refid, span) else {
                 return;
             };
+            if let Some(title) = title {
+                cx.set_attr(reference, "reftitle", AttrValue::Str(title));
+            }
             if let Some(content) = xref.content {
                 cx.remove(content);
                 cx.append_child(reference, content);
