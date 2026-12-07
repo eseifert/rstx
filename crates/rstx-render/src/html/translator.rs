@@ -149,7 +149,11 @@ fn specific_admonition(kind: NodeKind) -> Option<&'static str> {
 fn is_invisible(kind: NodeKind) -> bool {
     matches!(
         kind,
-        NodeKind::Comment | NodeKind::Pending | NodeKind::SubstitutionDefinition | NodeKind::Target
+        NodeKind::Comment
+            | NodeKind::Pending
+            | NodeKind::SubstitutionDefinition
+            | NodeKind::Target
+            | NodeKind::Index
     )
 }
 
@@ -1495,7 +1499,8 @@ impl<'a> Translator<'a> {
                 let tag = self.start(id, "sup", "", Tag::default());
                 self.push(tag);
             }
-            K::SubstitutionDefinition | K::Pending => return Flow::SkipNode,
+            // Sphinx's index entries are not shown.
+            K::SubstitutionDefinition | K::Pending | K::Index => return Flow::SkipNode,
             K::Subtitle => {
                 let class = match parent_kind {
                     Some(K::Sidebar) => "sidebar-subtitle",

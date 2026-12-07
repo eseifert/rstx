@@ -124,6 +124,7 @@ macro_rules! node_kinds {
                         | NodeKind::LiteralStrong
                         | NodeKind::Manpage
                         | NodeKind::PendingXref
+                        | NodeKind::Index
                         | NodeKind::Image
                         | NodeKind::Inline
                         | NodeKind::Literal
@@ -269,6 +270,8 @@ node_kinds! {
     LiteralStrong => "literal_strong",
     Manpage => "manpage",
     PendingXref => "pending_xref",
+    Glossary => "glossary",
+    Index => "index",
 }
 
 /// Value of a node attribute, following docutils' attribute types.

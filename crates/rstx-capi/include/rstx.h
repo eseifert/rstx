@@ -340,6 +340,12 @@
 // Sphinx's `pending_xref` element: a cross-reference to resolve.
 #define RSTX_NODE_PENDING_XREF 107
 
+// Sphinx's `glossary` element.
+#define RSTX_NODE_GLOSSARY 108
+
+// Sphinx's `index` element: entries for an index, not shown.
+#define RSTX_NODE_INDEX 109
+
 // The node id that stands for "no node" (for example the parent of the
 // root, or the first child of a node without children).
 #define RSTX_NO_NODE UINT32_MAX

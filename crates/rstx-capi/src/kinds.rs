@@ -221,6 +221,10 @@ pub const RSTX_NODE_LITERAL_STRONG: i32 = 105;
 pub const RSTX_NODE_MANPAGE: i32 = 106;
 /// Sphinx's `pending_xref` element: a cross-reference to resolve.
 pub const RSTX_NODE_PENDING_XREF: i32 = 107;
+/// Sphinx's `glossary` element.
+pub const RSTX_NODE_GLOSSARY: i32 = 108;
+/// Sphinx's `index` element: entries for an index, not shown.
+pub const RSTX_NODE_INDEX: i32 = 109;
 
 #[cfg(test)]
 mod tests {
@@ -352,6 +356,8 @@ mod tests {
             (super::RSTX_NODE_LITERAL_STRONG, NodeKind::LiteralStrong),
             (super::RSTX_NODE_MANPAGE, NodeKind::Manpage),
             (super::RSTX_NODE_PENDING_XREF, NodeKind::PendingXref),
+            (super::RSTX_NODE_GLOSSARY, NodeKind::Glossary),
+            (super::RSTX_NODE_INDEX, NodeKind::Index),
         ];
         assert_eq!(constants.len(), NodeKind::ALL.len());
         for (constant, kind) in constants {

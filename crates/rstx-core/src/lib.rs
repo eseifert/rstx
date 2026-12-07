@@ -190,6 +190,22 @@ pub mod __private {
         crate::py::split(s)
     }
 
+    /// Sphinx's `_make_id`: docutils' `make_id` keeping uppercase
+    /// letters, dots and underscores.
+    pub fn sphinx_make_id(name: &str) -> String {
+        crate::names::sphinx_make_id(name)
+    }
+
+    /// The ASCII characters of the NFKD decomposition of `c` (Python's
+    /// `normalize('NFKD', c).encode('ascii', 'ignore')`).
+    pub fn ascii_fold(c: char) -> String {
+        match crate::unicode::ascii_fold(c) {
+            Some(crate::unicode::FoldedChar::Ascii(a)) => a.to_string(),
+            Some(crate::unicode::FoldedChar::Str(s)) => s.to_owned(),
+            None => String::new(),
+        }
+    }
+
     /// Python's `str.strip()` without arguments.
     pub fn strip(s: &str) -> &str {
         crate::lines::py_strip(s)

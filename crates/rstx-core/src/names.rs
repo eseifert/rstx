@@ -61,47 +61,78 @@ pub(crate) fn simplename(s: &str) -> usize {
     }
 }
 
+/// docutils' `_non_id_translate_digraphs` and `_non_id_translate` of `c`,
+/// then the ASCII characters of its NFKD decomposition.
+fn push_id_ascii(ascii: &mut String, c: char) {
+    // _non_id_translate_digraphs, then _non_id_translate.
+    let mapped: Option<&str> = match c {
+        '\u{df}' => Some("sz"),
+        '\u{e6}' => Some("ae"),
+        '\u{153}' => Some("oe"),
+        '\u{238}' => Some("db"),
+        '\u{239}' => Some("qp"),
+        '\u{f8}' => Some("o"),
+        '\u{111}' | '\u{18c}' => Some("d"),
+        '\u{127}' => Some("h"),
+        '\u{131}' => Some("i"),
+        '\u{142}' | '\u{19a}' | '\u{234}' => Some("l"),
+        '\u{167}' | '\u{1ab}' | '\u{1ad}' | '\u{236}' => Some("t"),
+        '\u{180}' | '\u{183}' => Some("b"),
+        '\u{188}' | '\u{23c}' => Some("c"),
+        '\u{192}' => Some("f"),
+        '\u{199}' => Some("k"),
+        '\u{19e}' | '\u{235}' => Some("n"),
+        '\u{1a5}' => Some("p"),
+        '\u{1b4}' | '\u{24f}' => Some("y"),
+        '\u{1b6}' | '\u{225}' | '\u{240}' => Some("z"),
+        '\u{1e5}' => Some("g"),
+        '\u{237}' | '\u{249}' => Some("j"),
+        '\u{23f}' => Some("s"),
+        '\u{247}' => Some("e"),
+        '\u{24b}' => Some("q"),
+        '\u{24d}' => Some("r"),
+        _ => None,
+    };
+    match mapped {
+        Some(s) => ascii.push_str(s),
+        None => match ascii_fold(c) {
+            Some(FoldedChar::Ascii(a)) => ascii.push(a),
+            Some(FoldedChar::Str(s)) => ascii.push_str(s),
+            None => {}
+        },
+    }
+}
+
+/// Sphinx's `_make_id`: docutils' `make_id` that keeps uppercase letters,
+/// and dots and underscores after the first character.
+pub(crate) fn sphinx_make_id(name: &str) -> String {
+    let mut ascii = String::with_capacity(name.len());
+    for c in name.chars() {
+        push_id_ascii(&mut ascii, c);
+    }
+    // ' '.join(id.split()), then runs of [^a-zA-Z0-9._] become '-'.
+    let collapsed = whitespace_normalize_name(&ascii);
+    let mut id = String::with_capacity(collapsed.len());
+    let mut in_run = false;
+    for c in collapsed.chars() {
+        if c.is_ascii_alphanumeric() || c == '.' || c == '_' {
+            id.push(c);
+            in_run = false;
+        } else if !in_run {
+            id.push('-');
+            in_run = true;
+        }
+    }
+    // Leading [-0-9._]+ and trailing -+ are removed.
+    let id = id.trim_start_matches(|c: char| matches!(c, '-' | '.' | '_') || c.is_ascii_digit());
+    id.trim_end_matches('-').to_owned()
+}
+
 /// docutils' `make_id`: an identifier matching `[a-z](-?[a-z0-9]+)*`.
 pub(crate) fn make_id(name: &str) -> String {
     let mut ascii = String::with_capacity(name.len());
     for c in name.to_lowercase().chars() {
-        // _non_id_translate_digraphs, then _non_id_translate.
-        let mapped: Option<&str> = match c {
-            '\u{df}' => Some("sz"),
-            '\u{e6}' => Some("ae"),
-            '\u{153}' => Some("oe"),
-            '\u{238}' => Some("db"),
-            '\u{239}' => Some("qp"),
-            '\u{f8}' => Some("o"),
-            '\u{111}' | '\u{18c}' => Some("d"),
-            '\u{127}' => Some("h"),
-            '\u{131}' => Some("i"),
-            '\u{142}' | '\u{19a}' | '\u{234}' => Some("l"),
-            '\u{167}' | '\u{1ab}' | '\u{1ad}' | '\u{236}' => Some("t"),
-            '\u{180}' | '\u{183}' => Some("b"),
-            '\u{188}' | '\u{23c}' => Some("c"),
-            '\u{192}' => Some("f"),
-            '\u{199}' => Some("k"),
-            '\u{19e}' | '\u{235}' => Some("n"),
-            '\u{1a5}' => Some("p"),
-            '\u{1b4}' | '\u{24f}' => Some("y"),
-            '\u{1b6}' | '\u{225}' | '\u{240}' => Some("z"),
-            '\u{1e5}' => Some("g"),
-            '\u{237}' | '\u{249}' => Some("j"),
-            '\u{23f}' => Some("s"),
-            '\u{247}' => Some("e"),
-            '\u{24b}' => Some("q"),
-            '\u{24d}' => Some("r"),
-            _ => None,
-        };
-        match mapped {
-            Some(s) => ascii.push_str(s),
-            None => match ascii_fold(c) {
-                Some(FoldedChar::Ascii(a)) => ascii.push(a),
-                Some(FoldedChar::Str(s)) => ascii.push_str(s),
-                None => {}
-            },
-        }
+        push_id_ascii(&mut ascii, c);
     }
     // ' '.join(id.split()), then runs of [^a-z0-9] become '-'.
     let collapsed = whitespace_normalize_name(&ascii);
@@ -730,6 +761,14 @@ impl Document {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn sphinx_ids_keep_case_dots_and_underscores() {
+        assert_eq!(sphinx_make_id("term-Föö Bar_x.y"), "term-Foo-Bar_x.y");
+        assert_eq!(sphinx_make_id("term-\u{b6}"), "term");
+        assert_eq!(sphinx_make_id("1._x Y!"), "x-Y");
+        assert_eq!(sphinx_make_id("Straße"), "Strasze");
+    }
     use super::*;
 
     #[test]

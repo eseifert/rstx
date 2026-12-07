@@ -804,6 +804,18 @@ impl DirectiveContext<'_> {
         self.ops.system_message(level, message)
     }
 
+    /// Registers the ids of the element `node`, which the directive made
+    /// (giving it one if it has none, as
+    /// [`TransformContext::set_id`] does), so that references can find
+    /// it and ids used twice are reported. Returns its last id.
+    pub fn set_id(&mut self, node: NodeId) -> Option<String> {
+        if !self.build.is_new_element(self.ops.doc(), node) {
+            return None;
+        }
+        let line = self.build.line;
+        Some(self.ops.doc_mut().set_id(node, None, line))
+    }
+
     /// Records a diagnostic about the directive that is not a system
     /// message in the document, as Sphinx's logged warnings are.
     pub fn diagnostic(&mut self, level: Level, message: &str) {
