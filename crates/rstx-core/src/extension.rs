@@ -1270,6 +1270,36 @@ impl TransformContext<'_> {
         self.doc.remove_attr(node, name);
     }
 
+    /// Moves the `ids` and `names` of the element `from` to the element
+    /// `to`, which becomes the element of those ids, as Sphinx's `figure`
+    /// takes the name that docutils gives its image.
+    pub fn move_ids(&mut self, from: NodeId, to: NodeId) {
+        let is_element =
+            |doc: &Document, id| doc.get(id).is_some_and(|n| n.kind() != NodeKind::Text);
+        if from == to || !is_element(self.doc, from) || !is_element(self.doc, to) {
+            return;
+        }
+        for name in ["ids", "names"] {
+            let Some(AttrValue::List(moved)) =
+                self.doc.get(from).and_then(|n| n.attr(name)).cloned()
+            else {
+                continue;
+            };
+            let mut list = match self.doc.get(to).and_then(|n| n.attr(name)) {
+                Some(AttrValue::List(list)) => list.clone(),
+                _ => Vec::new(),
+            };
+            list.extend(moved.iter().cloned());
+            self.doc.set_attr(to, name, AttrValue::List(list));
+            self.doc.remove_attr(from, name);
+            if name == "ids" {
+                for id in &moved {
+                    self.doc.set_id_owner(id, to);
+                }
+            }
+        }
+    }
+
     /// Adds `class` to the `classes` of the element `node`.
     pub fn add_class(&mut self, node: NodeId, class: &str) {
         if self

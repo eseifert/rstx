@@ -6,6 +6,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- `TransformContext::move_ids`, which moves the ids and names of an element to another, as Sphinx's `figure` takes its image's name.
 - `AttrValue::None` (C: `RSTX_ATTR_NONE`; Python: `None`), Python's `None` as an attribute value, which Sphinx gives some attributes; the pseudo-XML writer writes it as docutils does (`True`), the JSON writer as `null`.
 - `Extensions::add_directive_alias`: another name of a standard directive, such as Sphinx's `rst-class` of `class`.
 - `DirectiveContext::read_file` and `file_path`: directives the host registers can read files through the host's `FileResolver`, as `include` does (only with `file_insertion_enabled`, counted against `max_input_bytes`; errors as `ReadFileError`), and the option kind `OptionKind::Encoding`.

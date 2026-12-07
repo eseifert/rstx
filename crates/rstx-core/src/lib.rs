@@ -190,6 +190,11 @@ pub mod __private {
         crate::py::split(s)
     }
 
+    /// docutils' `nodes.make_id`.
+    pub fn make_id(name: &str) -> String {
+        crate::names::make_id(name)
+    }
+
     /// Sphinx's `_make_id`: docutils' `make_id` keeping uppercase
     /// letters, dots and underscores.
     pub fn sphinx_make_id(name: &str) -> String {

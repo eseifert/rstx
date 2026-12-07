@@ -911,3 +911,49 @@ fn attributes_can_have_no_value() {
     assert!(rstx::pseudoxml::to_string(&doc).contains("<container label=\"True\">"));
     assert!(rstx::json::to_string(&doc).contains("\"label\":null"));
 }
+
+/// Moves the ids and names of each image to its parent.
+struct Lift;
+
+impl DocumentTransform for Lift {
+    fn priority(&self) -> u32 {
+        100
+    }
+
+    fn apply(&self, cx: &mut TransformContext<'_>) {
+        let doc = cx.document();
+        let mut images = Vec::new();
+        let mut stack = vec![doc.root()];
+        while let Some(id) = stack.pop() {
+            let node = doc.get(id).unwrap();
+            if node.kind() == NodeKind::Image {
+                images.push((id, node.parent().unwrap()));
+            }
+            stack.extend(doc.children(id));
+        }
+        for (image, parent) in images {
+            cx.move_ids(image, parent);
+        }
+    }
+}
+
+#[test]
+fn transforms_move_ids() {
+    let mut extensions = Extensions::new();
+    extensions.add_transform(Lift);
+    let mut host = rstx::Host::default();
+    host.extensions = Some(&extensions);
+    let src = ".. figure:: a.png\n   :name: pic\n\n   Caption.\n\nSee pic_.\n";
+    let doc = rstx::parse_with(src, &ParseOptions::default(), &host).unwrap();
+    let tree = rstx::pseudoxml::to_string(&doc);
+    assert!(
+        tree.contains("<figure ids=\"pic\" names=\"pic\">\n        <image uri=\"a.png\">"),
+        "{tree}"
+    );
+    assert!(
+        tree.contains("<reference name=\"pic\" refid=\"pic\">"),
+        "{tree}"
+    );
+    let owner = doc.element_with_id("pic").and_then(|id| doc.get(id));
+    assert_eq!(owner.map(rstx::Node::kind), Some(NodeKind::Figure));
+}
