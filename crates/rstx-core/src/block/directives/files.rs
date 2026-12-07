@@ -55,14 +55,30 @@ impl<'s> Parser<'s, '_> {
         call: &Call,
         path: &str,
     ) -> (String, Result<String, ReadError>) {
-        let path = adapt_path(path, &self.current_source(m));
+        let encoding = match call.option("encoding") {
+            Some(OptValue::Str(encoding)) => encoding.clone(),
+            _ => "utf-8".to_owned(),
+        };
+        self.read_file_as(m, &call.name, path, &encoding)
+    }
+
+    /// Reads the file `path` for the directive `name`, as
+    /// [`Parser::read_file`] does, decoded with `encoding`.
+    pub(super) fn read_file_as(
+        &mut self,
+        m: &Machine<'s>,
+        name: &str,
+        path: &str,
+        encoding: &str,
+    ) -> (String, Result<String, ReadError>) {
+        let path = self.file_path(m, path);
         let Some(resolver) = self.host.files else {
             let error = FileError::Other("no file resolver is available".into());
             return (path, Err(ReadError::File(error)));
         };
         let request = FileRequest {
             path: &path,
-            directive: &call.name,
+            directive: name,
             max_bytes: self
                 .opts
                 .limits
@@ -76,13 +92,15 @@ impl<'s> Parser<'s, '_> {
                 error => ReadError::File(error),
             })
             .and_then(|data| self.take_input(data.len()).map(|()| data));
-        let encoding = match call.option("encoding") {
-            Some(OptValue::Str(encoding)) => encoding.as_str(),
-            _ => "utf-8",
-        };
         let text = result
             .and_then(|data| crate::py::read_text(&data, encoding).map_err(ReadError::Decode));
         (path, text)
+    }
+
+    /// The path a directive in `m` gives as `path`, as the host's resolver
+    /// gets it: relative to the directory of the current source.
+    pub(super) fn file_path(&self, m: &Machine<'s>, path: &str) -> String {
+        adapt_path(path, &self.current_source(m))
     }
 
     /// Counts `len` more bytes of input, which the document and the files

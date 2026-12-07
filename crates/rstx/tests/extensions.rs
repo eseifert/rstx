@@ -793,3 +793,77 @@ fn a_fallback_takes_unknown_roles() {
     assert!(out.contains("<emphasis>"));
     assert!(!out.contains("Unknown interpreted text role"));
 }
+
+/// `.. show:: PATH`: a literal block with the file's text, or a paragraph
+/// with the error.
+struct Show;
+
+impl Directive for Show {
+    fn spec(&self) -> DirectiveSpec {
+        DirectiveSpec::new()
+            .arguments(1, 0)
+            .option("encoding", OptionKind::Encoding)
+    }
+
+    fn run(&self, cx: &mut DirectiveContext<'_>) -> Result<Vec<NodeId>, DirectiveError> {
+        let path = cx.arguments()[0].clone();
+        let encoding = match cx.option("encoding") {
+            Some(OptionValue::Str(encoding)) => encoding.clone(),
+            _ => "utf-8".to_owned(),
+        };
+        let (kind, text) = match cx.read_file(&path, &encoding) {
+            Ok(text) => (NodeKind::LiteralBlock, text),
+            Err(error) => (
+                NodeKind::Paragraph,
+                format!("{}: {error}", cx.file_path(&path)),
+            ),
+        };
+        let node = cx.new_element(kind).unwrap();
+        cx.append_text(node, &text);
+        Ok(vec![node])
+    }
+}
+
+/// Files in memory.
+struct Files;
+
+impl rstx::FileResolver for Files {
+    fn read(&self, request: &rstx::FileRequest<'_>) -> Result<Vec<u8>, rstx::FileError> {
+        match request.path {
+            "dir/code.py" => Ok(b"print(1)\n".to_vec()),
+            "dir/latin.txt" => Ok(b"caf\xe9\n".to_vec()),
+            _ => Err(rstx::FileError::NotFound),
+        }
+    }
+}
+
+#[test]
+fn directives_read_files_through_the_host() {
+    let mut extensions = Extensions::new();
+    extensions.add_directive("show", Show);
+    let mut host = rstx::Host::default();
+    host.extensions = Some(&extensions);
+    host.files = Some(&Files);
+    let src = ".. show:: code.py\n\n.. show:: latin.txt\n   :encoding: latin-1\n\n.. show:: latin.txt\n\n.. show:: none.txt\n\n.. show:: x\n   :encoding: nope\n";
+    let mut opts = ParseOptions::default();
+    opts.source_name = "dir/doc.rst".into();
+    // Off by default.
+    let out = rstx::pseudoxml::to_string(&rstx::parse_with(src, &opts, &host).unwrap());
+    assert!(
+        out.contains("dir/code.py: file insertion disabled"),
+        "{out}"
+    );
+    opts.file_insertion_enabled = true;
+    let out = rstx::pseudoxml::to_string(&rstx::parse_with(src, &opts, &host).unwrap());
+    assert!(out.contains("<literal_block>\n        print(1)"), "{out}");
+    assert!(out.contains("café"), "{out}");
+    assert!(
+        out.contains("'utf-8' codec can't decode byte 0xe9"),
+        "{out}"
+    );
+    assert!(
+        out.contains("dir/none.txt: no such file or directory"),
+        "{out}"
+    );
+    assert!(out.contains("unknown encoding: \"nope\""), "{out}");
+}

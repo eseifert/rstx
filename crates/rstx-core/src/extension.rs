@@ -337,7 +337,41 @@ pub enum OptionKind {
     /// One of the values, given in lowercase (`directives.choice`); the
     /// option's value is lowercased: [`OptionValue::Str`].
     Choice(Vec<String>),
+    /// The name of a text encoding Python knows (`directives.encoding`):
+    /// [`OptionValue::Str`].
+    Encoding,
 }
+
+/// Why [`DirectiveContext::read_file`] could not read a file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ReadFileError {
+    /// Directives may not read files
+    /// ([`ParseOptions::file_insertion_enabled`](crate::ParseOptions::file_insertion_enabled)
+    /// is off).
+    Disabled,
+    /// The host's resolver did not read the file, or there is none.
+    File(crate::FileError),
+    /// The file is not text in the encoding: the message of Python's
+    /// `UnicodeDecodeError`, or that rstx does not know the encoding.
+    Decode(String),
+    /// Reading the file would exceed
+    /// [`Limits::max_input_bytes`](crate::Limits::max_input_bytes).
+    TooLarge,
+}
+
+impl fmt::Display for ReadFileError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ReadFileError::Disabled => f.write_str("file insertion disabled"),
+            ReadFileError::File(error) => error.fmt(f),
+            ReadFileError::Decode(message) => f.write_str(message),
+            ReadFileError::TooLarge => f.write_str("the input size limit is exceeded"),
+        }
+    }
+}
+
+impl std::error::Error for ReadFileError {}
 
 /// The value of an option, converted according to its [`OptionKind`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -487,6 +521,10 @@ pub(crate) trait Ops {
     fn add_name(&mut self, node: NodeId);
     /// docutils' `document.note_explicit_target`.
     fn note_explicit_target(&mut self, node: NodeId);
+    /// The path of a file the directive gives, as the resolver gets it.
+    fn file_path(&self, path: &str) -> String;
+    /// Reads a file through the host's resolver.
+    fn read_file(&mut self, path: &str, encoding: &str) -> Result<String, ReadFileError>;
     /// A diagnostic about the directive, without a system message.
     fn diagnostic(&mut self, level: Level, message: &str);
     /// A diagnostic about line `index` of the content, without a system
@@ -899,6 +937,29 @@ impl DirectiveContext<'_> {
     /// message in the document, as Sphinx's logged warnings are.
     pub fn diagnostic(&mut self, level: Level, message: &str) {
         self.ops.diagnostic(level, message);
+    }
+
+    /// The path of the file `path` that the directive names, as the host's
+    /// [`FileResolver`](crate::FileResolver) gets it (relative to the
+    /// directory of the source the directive is in, as docutils'
+    /// `adapt_path` makes it), for messages about it.
+    pub fn file_path(&self, path: &str) -> String {
+        self.ops.file_path(path)
+    }
+
+    /// Reads the file `path` that the directive names through the host's
+    /// [`FileResolver`](crate::FileResolver), as `include` does, and
+    /// decodes it with `encoding` (a Python codec name; UTF-8, its `-sig`
+    /// variant, ASCII and Latin-1 are supported). It fails unless
+    /// [`ParseOptions::file_insertion_enabled`](crate::ParseOptions::file_insertion_enabled)
+    /// is set, and its bytes count against
+    /// [`Limits::max_input_bytes`](crate::Limits::max_input_bytes).
+    ///
+    /// # Errors
+    ///
+    /// A [`ReadFileError`] if the file cannot or may not be read.
+    pub fn read_file(&mut self, path: &str, encoding: &str) -> Result<String, ReadFileError> {
+        self.ops.read_file(path, encoding)
     }
 
     /// Runs `f` with this document's value of type `T` (made with

@@ -7,13 +7,14 @@
 use std::borrow::Cow;
 
 use super::super::section::TitleStyle;
+use super::files::ReadError;
 use super::options::{Conv, OptValue, choice};
 use super::{After, Call, DirectiveError, OptName, Run, Signature};
 use crate::block::{Machine, Parser, lines_span};
 use crate::diagnostics::Level;
 use crate::extension::{
     Builder, Data, Directive, DirectiveContext, DirectiveSpec, Finish, FinishContext, Ops,
-    OptionKind, OptionValue,
+    OptionKind, OptionValue, ReadFileError,
 };
 use crate::tree::{Document, NodeId};
 
@@ -54,6 +55,7 @@ impl Signature for DirectiveSpec {
             OptionKind::LengthOrUnitless => Conv::LengthOrUnitless,
             OptionKind::LengthOrPercentageOrUnitless => Conv::LengthOrPercentageOrUnitless,
             OptionKind::Percentage => Conv::Percentage,
+            OptionKind::Encoding => Conv::Encoding,
             OptionKind::Choice(values) => {
                 let values: Vec<&str> = values.iter().map(String::as_str).collect();
                 return Some((Cow::Owned(key.clone()), choice(value, &values)));
@@ -140,6 +142,24 @@ impl Ops for Bridge<'_, '_, '_> {
 
     fn data(&mut self) -> &mut Data {
         self.parser.data
+    }
+
+    fn file_path(&self, path: &str) -> String {
+        self.parser.file_path(self.m, path)
+    }
+
+    fn read_file(&mut self, path: &str, encoding: &str) -> Result<String, ReadFileError> {
+        if !self.parser.opts.file_insertion_enabled {
+            return Err(ReadFileError::Disabled);
+        }
+        let (_, result) = self
+            .parser
+            .read_file_as(self.m, &self.call.name, path, encoding);
+        result.map_err(|error| match error {
+            ReadError::File(error) => ReadFileError::File(error),
+            ReadError::Decode(message) => ReadFileError::Decode(message),
+            ReadError::TooLarge => ReadFileError::TooLarge,
+        })
     }
 }
 
