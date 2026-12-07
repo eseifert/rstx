@@ -1208,6 +1208,8 @@ pub struct FinishContext<'a> {
     pub(crate) doc: &'a mut Document,
     pub(crate) data: &'a mut Data,
     pub(crate) build: Builder,
+    /// The directive's nodes to leave out.
+    pub(crate) discarded: Vec<NodeId>,
 }
 
 impl FinishContext<'_> {
@@ -1240,6 +1242,19 @@ impl FinishContext<'_> {
     /// Removes `node` from its parent; it can be attached elsewhere.
     pub fn remove(&mut self, node: NodeId) {
         self.build.remove(self.doc, node);
+    }
+
+    /// Records a diagnostic about the directive that is not a system
+    /// message in the document (see [`DirectiveContext::diagnostic`]).
+    pub fn diagnostic(&mut self, level: Level, message: &str) {
+        self.doc
+            .diagnostic(level, message, self.build.line, self.build.span);
+    }
+
+    /// Leaves `node`, one of the nodes the directive returned, out of the
+    /// document.
+    pub fn discard(&mut self, node: NodeId) {
+        self.discarded.push(node);
     }
 
     /// Sets attribute `name` of the element `node`.

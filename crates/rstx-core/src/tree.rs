@@ -272,6 +272,10 @@ node_kinds! {
     PendingXref => "pending_xref",
     Glossary => "glossary",
     Index => "index",
+    Hlist => "hlist",
+    Hlistcol => "hlistcol",
+    Acks => "acks",
+    TabularColSpec => "tabular_col_spec",
 }
 
 /// Value of a node attribute, following docutils' attribute types.

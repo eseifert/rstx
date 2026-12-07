@@ -769,7 +769,7 @@ impl<'a> Writer<'a> {
                 }
             }
             K::Table => Out::Blocks(vec![self.table(id)]),
-            K::SubstitutionDefinition | K::Pending | K::Meta | K::Index => {
+            K::SubstitutionDefinition | K::Pending | K::Meta | K::Index | K::TabularColSpec => {
                 Out::Inline(String::new())
             }
             K::Target => {

@@ -225,6 +225,14 @@ pub const RSTX_NODE_PENDING_XREF: i32 = 107;
 pub const RSTX_NODE_GLOSSARY: i32 = 108;
 /// Sphinx's `index` element: entries for an index, not shown.
 pub const RSTX_NODE_INDEX: i32 = 109;
+/// Sphinx's `hlist` element: a list in columns.
+pub const RSTX_NODE_HLIST: i32 = 110;
+/// Sphinx's `hlistcol` element: a column of an `hlist`.
+pub const RSTX_NODE_HLISTCOL: i32 = 111;
+/// Sphinx's `acks` element: a list of acknowledged people.
+pub const RSTX_NODE_ACKS: i32 = 112;
+/// Sphinx's `tabular_col_spec` element: LaTeX column specifications.
+pub const RSTX_NODE_TABULAR_COL_SPEC: i32 = 113;
 
 #[cfg(test)]
 mod tests {
@@ -358,6 +366,10 @@ mod tests {
             (super::RSTX_NODE_PENDING_XREF, NodeKind::PendingXref),
             (super::RSTX_NODE_GLOSSARY, NodeKind::Glossary),
             (super::RSTX_NODE_INDEX, NodeKind::Index),
+            (super::RSTX_NODE_HLIST, NodeKind::Hlist),
+            (super::RSTX_NODE_HLISTCOL, NodeKind::Hlistcol),
+            (super::RSTX_NODE_ACKS, NodeKind::Acks),
+            (super::RSTX_NODE_TABULAR_COL_SPEC, NodeKind::TabularColSpec),
         ];
         assert_eq!(constants.len(), NodeKind::ALL.len());
         for (constant, kind) in constants {

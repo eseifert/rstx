@@ -1500,7 +1500,11 @@ impl<'a> Translator<'a> {
                 self.push(tag);
             }
             // Sphinx's index entries are not shown.
-            K::SubstitutionDefinition | K::Pending | K::Index => return Flow::SkipNode,
+            K::SubstitutionDefinition | K::Pending | K::Index | K::TabularColSpec => {
+                return Flow::SkipNode;
+            }
+            K::Hlist => self.push("<table class=\"hlist\"><tr>"),
+            K::Hlistcol => self.push("<td>"),
             K::Subtitle => {
                 let class = match parent_kind {
                     Some(K::Sidebar) => "sidebar-subtitle",
@@ -2155,6 +2159,8 @@ impl<'a> Translator<'a> {
                 self.push("</div>\n");
             }
             K::Centered => self.push("</strong></p>"),
+            K::Hlist => self.push("</tr></table>\n"),
+            K::Hlistcol => self.push("</td>"),
             K::ListItem => self.push("</li>\n"),
             K::LiteralBlock => {
                 if self.has_class(Some(id), "code") {

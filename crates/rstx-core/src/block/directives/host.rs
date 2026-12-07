@@ -251,13 +251,21 @@ impl<'s> Parser<'s, '_> {
             build,
             finish,
         } = after;
+        let mut discarded = Vec::new();
         if let Some(finish) = finish {
-            finish(&mut FinishContext {
+            let mut fx = FinishContext {
                 doc: self.doc,
                 data: self.data,
                 build,
-            });
+                discarded: Vec::new(),
+            };
+            finish(&mut fx);
+            discarded = fx.discarded;
         }
+        let nodes = nodes
+            .into_iter()
+            .filter(|n| !discarded.contains(n))
+            .collect();
         build.outputs(self.doc, nodes)
     }
 }

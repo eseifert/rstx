@@ -346,6 +346,18 @@
 // Sphinx's `index` element: entries for an index, not shown.
 #define RSTX_NODE_INDEX 109
 
+// Sphinx's `hlist` element: a list in columns.
+#define RSTX_NODE_HLIST 110
+
+// Sphinx's `hlistcol` element: a column of an `hlist`.
+#define RSTX_NODE_HLISTCOL 111
+
+// Sphinx's `acks` element: a list of acknowledged people.
+#define RSTX_NODE_ACKS 112
+
+// Sphinx's `tabular_col_spec` element: LaTeX column specifications.
+#define RSTX_NODE_TABULAR_COL_SPEC 113
+
 // The node id that stands for "no node" (for example the parent of the
 // root, or the first child of a node without children).
 #define RSTX_NO_NODE UINT32_MAX
