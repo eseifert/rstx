@@ -58,7 +58,7 @@ How rstx compares with docutils 0.23 and Sphinx, which builds on docutils. ✓ m
 | `raw` | enabled by default | enabled | disabled by default |
 | Network access (`url` options) | ✓ | ✓ | never |
 | Resource limits | line length | line length | also input size, nesting depth, nodes, substitutions, includes and table cells |
-| Throughput (parsing the Linux kernel's documentation) | 0.33 MB/s | — | 17 MiB/s, about 50 times docutils |
+| Throughput (parsing the Linux kernel's documentation) | 0.33 MB/s | — | 19 MiB/s, about 60 times docutils |
 | Interfaces | Python | Python | Rust, C, C++ and Python (`ctypes`), other languages through C |
 | Editors | — | third-party language servers | the language server `rstx-lsp` ([docs/editors.md](docs/editors.md)) |
 

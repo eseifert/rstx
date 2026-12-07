@@ -86,7 +86,7 @@ rstx/
 ---
 
 ## Performance plan
-- Target at least 50–100× docutils throughput on real corpora. On the Linux kernel's `Documentation/` (version 5.15, 2,900 files of reStructuredText), parsing with the standard transforms runs at about 16 MiB/s, about 50× docutils 0.23 on the same files, and the HTML writer at about 39 MiB/s.
+- Target at least 50–100× docutils throughput on real corpora. On the Linux kernel's `Documentation/` (version 5.15, 2,900 files of reStructuredText), parsing with the standard transforms runs at about 19 MiB/s, about 60× docutils 0.23 on the same files, and the HTML writer at about 41 MiB/s.
 - Techniques: `memchr` scanning for line splits and markup characters, an arena with no per-node `Box`, small-string or span text, interned names (labels, ids), no intermediate string building during block parsing, and writers that stream into a `fmt::Write`/`io::Write` sink.
 - Benchmarks: `criterion` plus a corpus of CPython `Doc/`, Linux `Documentation/`, and the docutils and Sphinx docs. CI publishes the numbers for each release.
 

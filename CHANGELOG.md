@@ -17,6 +17,8 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - The labels of symbol footnotes stop growing after the 100th symbol footnote, at ten symbols. docutils repeats the symbol once more for every ten footnotes, so their text grew with the square of their number: 3 MB of symbol footnotes would have made terabytes of labels.
 - `DirResolver` (also behind `--root` and the C API's `rstx_options_set_file_root`) reads only regular files, and no more than the input size limit leaves: a named pipe below the root made the parser wait forever. In the C API, `rstx_file_sink_write` fails with `RSTX_ERROR_TOO_LARGE` once a file is larger than the limit leaves.
 
+- Parsing is about 10% faster: text without inline markup is not scanned for it, and standalone hyperlinks are looked for only in text that may have one.
+
 ### Fixed
 
 - The limit `max_substitution_depth` is enforced; it was ignored. Substitution definitions that refer to each other and are given more than once, which docutils' check for circular definitions misses, expanded until the node limit was reached: 12 seconds and over a gigabyte of memory for a document of 120 bytes. Such expansions now end at the limit with an error.
