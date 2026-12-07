@@ -50,6 +50,7 @@ __all__ = [
     "ParseOptions",
     "RenderOptions",
     "Span",
+    "TargetName",
     "XrefResolver",
     "convert",
     "parse",
@@ -870,9 +871,23 @@ def _kind_name(kind: int) -> str:
 
 
 _NONE = 0xFFFFFFFF
-_HEADER = struct.Struct("<8s9I")
+_HEADER = struct.Struct("<8s10I")
 _NODE = struct.Struct("<12I")
 _ATTR = struct.Struct("<4I")
+
+
+class TargetName(NamedTuple):
+    """The name of a target in a document, as docutils' ``nameids`` and
+    ``nametypes`` hold them."""
+
+    name: str
+    """The name, normalised (lowercase, whitespace collapsed)."""
+    explicit: bool
+    """Whether it is an explicit target's name (as ``.. _name:``), unlike a
+    section title."""
+    id: str | None
+    """The id of the element it names; ``None`` if several elements have
+    the name."""
 
 
 class _Tree:
@@ -880,10 +895,10 @@ class _Tree:
     ``rstx_document_serialize`` (``docs/serialization.md``): per-node
     tuples, indexed by the nodes' positions in document order."""
 
-    __slots__ = ("attrs", "index", "items", "nodes", "strings")
+    __slots__ = ("attrs", "index", "items", "names", "nodes", "strings")
 
     def __init__(self, data: bytes) -> None:
-        magic, version, header_size, node_size, attr_size, nodes, attrs, items, strings, string_bytes = (
+        magic, version, header_size, node_size, attr_size, nodes, attrs, items, strings, string_bytes, names = (
             _HEADER.unpack_from(data)
         )
         if magic != b"RSTXTREE" or version != _ffi.SERIAL_BINARY_VERSION:
@@ -899,6 +914,8 @@ class _Tree:
         offset += attrs * attr_size
         self.items: tuple[int, ...] = struct.unpack_from(f"<{items}I", view, offset)
         offset += items * 4
+        found = struct.unpack_from(f"<{3 * names}I", view, offset)
+        offset += names * 12
         table = struct.unpack_from(f"<{2 * strings}I", view, offset)
         offset += strings * 8
         text = bytes(view[offset : offset + string_bytes])
@@ -906,6 +923,10 @@ class _Tree:
             text[table[k] : table[k] + table[k + 1]].decode("utf-8") for k in range(0, 2 * strings, 2)
         ]
         self.index: dict[int, int] = {node[0]: i for i, node in enumerate(self.nodes)}
+        self.names: list[TargetName] = [
+            TargetName(self.strings[name], bool(explicit), None if id == _NONE else self.strings[id])
+            for name, explicit, id in zip(found[0::3], found[1::3], found[2::3], strict=True)
+        ]
 
     def attribute(self, k: int) -> Attribute | None:
         name, kind, a, b = self.attrs[k]
@@ -987,6 +1008,11 @@ class Document:
         length = ctypes.c_size_t()
         _check(lib.rstx_document_source(self.handle, ctypes.byref(ptr), ctypes.byref(length)))
         return _string(ptr, length)
+
+    @property
+    def target_names(self) -> list[TargetName]:
+        """The names of the document's targets, sorted."""
+        return list(self._tree.names)
 
     @property
     def diagnostics(self) -> list[Diagnostic]:

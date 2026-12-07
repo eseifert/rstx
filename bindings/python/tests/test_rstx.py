@@ -157,6 +157,17 @@ class DocumentTest(unittest.TestCase):
         self.assertEqual(para.span, rstx.Span(0, 31))
         self.assertEqual(doc.source[slice(*para.span)], "A `b <https://b.org>`_ and *c*.")
 
+    def test_target_names(self) -> None:
+        doc = rstx.parse(".. _a:\n\nSection\n=======\n\nText\n-----\n\n`Text`_\n\nText\n----\n")
+        self.assertEqual(
+            doc.target_names,
+            [
+                rstx.TargetName("a", True, "a"),
+                rstx.TargetName("section", False, "section"),
+                rstx.TargetName("text", False, None),
+            ],
+        )
+
     def test_nodes_keep_the_document_alive(self) -> None:
         node = rstx.parse("Some text.\n").root.children[0]
         gc.collect()

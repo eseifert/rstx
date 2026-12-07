@@ -2,7 +2,7 @@
 
 `rstx_document_serialize(doc, RSTX_SERIAL_BINARY, &buffer)` exports the whole tree of a document in one call, as flat arrays that a binding reads without a call per node: the Python package decodes it with `struct` and builds its nodes from it. `RSTX_SERIAL_JSON` gives the same tree as JSON instead (see [json.md](json.md)).
 
-The tree is the one the C API's node functions walk: the nodes below the root, with the same kinds, attributes, text and spans. Diagnostics and the source are not part of it (`rstx_document_diagnostic`, `rstx_document_source`), nor are the details of `pending` nodes (the JSON has them).
+The tree is the one the C API's node functions walk: the nodes below the root, with the same kinds, attributes, text and spans. With it come the names of the document's targets, docutils' `nameids` and `nametypes`. Diagnostics and the source are not part of it (`rstx_document_diagnostic`, `rstx_document_source`), nor are the details of `pending` nodes (the JSON has them).
 
 ## Versions
 
@@ -20,6 +20,7 @@ The buffer consists of these parts, one after the other, with no padding:
 | Nodes | `node_count × node_size` |
 | Attributes | `attr_count × attr_size` |
 | List items | `list_item_count × 4` |
+| Names | `name_count × 12` |
 | String table | `string_count × 8` |
 | String data | `string_bytes` |
 
@@ -29,7 +30,7 @@ The buffer consists of these parts, one after the other, with no padding:
 |---|---|---|
 | 0 | magic | The 8 bytes `RSTXTREE` |
 | 8 | `version` | `1` (`RSTX_SERIAL_BINARY_VERSION`) |
-| 12 | `header_size` | `44` in version 1 |
+| 12 | `header_size` | `48` in version 1 |
 | 16 | `node_size` | `48` in version 1 |
 | 20 | `attr_size` | `16` in version 1 |
 | 24 | `node_count` | The number of nodes |
@@ -37,6 +38,7 @@ The buffer consists of these parts, one after the other, with no padding:
 | 32 | `list_item_count` | The number of items of all list attributes |
 | 36 | `string_count` | The number of strings |
 | 40 | `string_bytes` | The size of the string data |
+| 44 | `name_count` | The number of names |
 
 ### Nodes
 
@@ -79,6 +81,16 @@ A node's attributes in the order they were set, as `rstx_node_attr` lists them (
 ### List items
 
 Each item is the index of a string in the string table. The items of a list follow each other.
+
+### Names
+
+The names of the document's targets, sorted by their bytes, as docutils' `document.nameids` and `document.nametypes` hold them: names of explicit targets (`.. _name:`, footnotes, citations) and implicit ones (section titles), normalised (lowercase, whitespace collapsed).
+
+| Offset | Field | Value |
+|---|---|---|
+| 0 | `name` | The index of the name in the string table |
+| 4 | `explicit` | 1 for the name of an explicit target, 0 for an implicit one |
+| 8 | `id` | The index of the id of the element it names in the string table, or none if several elements have the name |
 
 ### Strings
 

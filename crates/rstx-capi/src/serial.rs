@@ -37,7 +37,7 @@ const MAGIC: &[u8; 8] = b"RSTXTREE";
 /// "No record" in the node and string indexes of the binary format.
 const NONE: u32 = u32::MAX;
 /// The sizes of the header and the records, in bytes.
-const HEADER_SIZE: u32 = 44;
+const HEADER_SIZE: u32 = 48;
 const NODE_SIZE: u32 = 48;
 const ATTR_SIZE: u32 = 16;
 
@@ -174,6 +174,16 @@ pub(crate) fn binary(doc: &Document) -> Result<Vec<u8>, Error> {
         root[2] = NONE;
         root[4] = NONE;
     }
+    // docutils' `nametypes` and `nameids`: name, explicit, id.
+    let mut names: Vec<[u32; 3]> = Vec::new();
+    for target in doc.target_names() {
+        let id = target.id.map(|id| strings.add(id)).transpose()?;
+        names.push([
+            strings.add(target.name)?,
+            u32::from(target.explicit),
+            id.unwrap_or(NONE),
+        ]);
+    }
     let header = [
         RSTX_SERIAL_BINARY_VERSION,
         HEADER_SIZE,
@@ -184,11 +194,13 @@ pub(crate) fn binary(doc: &Document) -> Result<Vec<u8>, Error> {
         u32_of(items.len())?,
         u32_of(strings.table.len())?,
         u32_of(strings.data.len())?,
+        u32_of(names.len())?,
     ];
     let size = HEADER_SIZE as usize
         + nodes.len() * NODE_SIZE as usize
         + attrs.len() * ATTR_SIZE as usize
         + items.len() * 4
+        + names.len() * 12
         + strings.table.len() * 8
         + strings.data.len();
     let mut out = Vec::with_capacity(size);
@@ -198,6 +210,7 @@ pub(crate) fn binary(doc: &Document) -> Result<Vec<u8>, Error> {
         .chain(nodes.iter().flatten())
         .chain(attrs.iter().flatten())
         .chain(&items)
+        .chain(names.iter().flatten())
         .chain(strings.table.iter().flatten());
     for word in words {
         out.extend_from_slice(&word.to_le_bytes());
@@ -256,6 +269,8 @@ mod tests {
         nodes: usize,
         attrs: usize,
         items: usize,
+        names: usize,
+        name_count: usize,
         table: usize,
         strings: usize,
     }
@@ -273,8 +288,10 @@ mod tests {
                 word(data, 36) as usize,
             );
             let attrs = header + n * node_size;
+            let name_count = word(data, 44) as usize;
             let items = attrs + a * attr_size;
-            let table = items + i * 4;
+            let names = items + i * 4;
+            let table = names + name_count * 12;
             let strings = table + s * 8;
             assert_eq!(data.len(), strings + word(data, 40) as usize);
             Reader {
@@ -282,6 +299,8 @@ mod tests {
                 nodes: header,
                 attrs,
                 items,
+                names,
+                name_count,
                 table,
                 strings,
             }
@@ -289,6 +308,16 @@ mod tests {
 
         fn node(&self, i: u32) -> [u32; 12] {
             std::array::from_fn(|k| word(self.data, self.nodes + i as usize * 48 + k * 4))
+        }
+
+        fn names(&self) -> Vec<(&str, u32, Option<&str>)> {
+            (0..self.name_count)
+                .map(|k| {
+                    let at = |f: usize| word(self.data, self.names + k * 12 + f * 4);
+                    let id = (at(2) != NONE).then(|| self.string(at(2)));
+                    (self.string(at(0)), at(1), id)
+                })
+                .collect()
         }
 
         fn string(&self, i: u32) -> &str {
@@ -388,9 +417,25 @@ mod tests {
              \x20   <paragraph> 37-39 6:10\n\
              \x20     \"Hi\"\n"
         );
+        assert_eq!(reader.names(), [("title", 0, Some("title"))]);
         // The root has no relatives outside the tree; ids are the C API's.
         let root = reader.node(0);
         assert_eq!((root[0], root[2], root[4]), (0, NONE, NONE));
+    }
+
+    #[test]
+    fn target_names() {
+        let src = ".. _a:\n\nSection\n=======\n\nText\n-----\n\n`Text`_\n\nText\n----\n";
+        let data = serialize(src, RSTX_SERIAL_BINARY);
+        let reader = Reader::new(&data);
+        assert_eq!(
+            reader.names(),
+            [
+                ("a", 1, Some("a")),
+                ("section", 0, Some("section")),
+                ("text", 0, None)
+            ]
+        );
     }
 
     #[test]
