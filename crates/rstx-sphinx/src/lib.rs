@@ -10,12 +10,17 @@
 //! `glossary`, `hlist`, `only`, `toctree` (rendered as a list), domain
 //! object directives (signatures kept as text), the common text roles, and
 //! cross-reference roles that resolve within the document or through a
-//! host-supplied resolver; so far it is empty.
+//! host-supplied resolver. So far it has the version directives
+//! (`versionadded`, `versionchanged`, `deprecated`, `versionremoved`),
+//! `seealso` and `centered`.
 //!
 //! By design it never reads `conf.py` or any other project file and has no
 //! notion of a multi-document project.
 
 use std::sync::OnceLock;
+
+mod changes;
+mod other;
 
 pub use rstx_core::Dialect;
 use rstx_core::extension::Extensions;
@@ -23,5 +28,10 @@ use rstx_core::extension::Extensions;
 /// The directives, roles and transforms of the Sphinx subset.
 pub fn extensions() -> &'static Extensions {
     static EXTENSIONS: OnceLock<Extensions> = OnceLock::new();
-    EXTENSIONS.get_or_init(Extensions::new)
+    EXTENSIONS.get_or_init(|| {
+        let mut extensions = Extensions::new();
+        changes::register(&mut extensions);
+        other::register(&mut extensions);
+        extensions
+    })
 }

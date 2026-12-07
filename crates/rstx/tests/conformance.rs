@@ -12,7 +12,10 @@
 //! * `docutils-directives`: the parser alone (docutils' directive test cases);
 //! * `docutils-transforms`: the parser, then the transforms and with the
 //!   settings that the fixture's `GROUP.meta` lists (docutils' transform
-//!   test cases).
+//!   test cases);
+//! * `sphinx`: the Sphinx subset, compared with the document Sphinx makes
+//!   of the fixture as the only document of a project, after all its
+//!   transforms (`scripts/gen_sphinx_expected.py`).
 //!
 //! The parser and directive corpora also have `NAME.publish.pxml`, the
 //! output of docutils' full publisher, which the default pipeline (with the
@@ -177,6 +180,15 @@ fn docutils_transforms_pseudoxml() {
             |doc| rstx::pseudoxml::to_string(&doc),
         )
     });
+}
+
+/// The Sphinx subset with Sphinx's settings that differ from rstx's.
+#[test]
+fn sphinx_pseudoxml() {
+    let mut opts = rstx::ParseOptions::default();
+    opts.dialect = rstx::Dialect::SphinxSubset;
+    opts.doctitle_xform = false;
+    check_corpus("sphinx", &opts);
 }
 
 #[test]

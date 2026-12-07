@@ -1,0 +1,20 @@
+<document source="<string>">
+    <section ids="see-also" names="see\ also">
+        <title>
+            See also
+        <seealso>
+            <paragraph>
+                Module zipfile.
+        <seealso classes="special" ids="see" names="see">
+            <paragraph>
+                Item one.
+            <paragraph>
+                Item two.
+        <centered>
+            A 
+            <emphasis>
+                centered
+             line
+        <centered>
+            Two
+            lines

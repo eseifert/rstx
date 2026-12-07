@@ -2,7 +2,7 @@
 
 rstx is Copyright 2026 Erich Seifert and licensed under either the Apache License, Version 2.0 (`LICENSE-APACHE`) or the MIT license (`LICENSE-MIT`), at your option.
 
-Some of its code and data are ported or generated from docutils and from the Unicode Character Database, and keep their licenses besides. Each source file names its licenses in its SPDX header (or in `REUSE.toml`), and the license texts are in `LICENSES/`. The C library, the binaries and the Python package's wheels contain all of the code below.
+Some of its code and data are ported or generated from docutils, Sphinx and the Unicode Character Database, and keep their licenses besides. Each source file names its licenses in its SPDX header (or in `REUSE.toml`), and the license texts are in `LICENSES/`. The C library, the binaries and the Python package's wheels contain all of the code below.
 
 | Files | Derived from | Copyright | License |
 |---|---|---|---|
@@ -10,6 +10,7 @@ Some of its code and data are ported or generated from docutils and from the Uni
 | `crates/rstx-core/src/inline/chars.rs` | docutils' `utils/punctuation_chars.py` | 2011, 2017 Günter Milde | BSD-2-Clause |
 | `crates/rstx-core/data/include/html-roles.txt` | docutils' standard include files | 2025 Günter Milde | BSD-2-Clause |
 | `crates/rstx-render/src/html/mod.rs`, `translator.rs` | docutils' `writers/_html_base.py` and `writers/html5_polyglot` | 2016 David Goodger, Günter Milde | BSD-2-Clause |
+| `crates/rstx-sphinx/src/changes.rs`, `other.rs` | Sphinx's `domains/changeset.py`, `directives/other.py` and `directives/admonitions.py` | 2007-2026 the Sphinx team | BSD-2-Clause |
 | `crates/rstx-render/data/*.css` | docutils' stylesheets | 2015, 2021 Günter Milde | BSD-2-Clause |
 | `crates/rstx-core/src/unicode_tables.rs` | the Unicode Character Database | 1991-2026 Unicode, Inc. | Unicode-3.0 |
 | `crates/rstx-core/src/language_tables.rs`, the other files of `crates/rstx-core/data/include`, `crates/rstx-render/src/html/uni2tex.rs` | docutils' language modules, standard include files and `utils/math/unichar2tex.py` | David Goodger and the Docutils contributors | public domain (`LicenseRef-Docutils-Public-Domain`) |

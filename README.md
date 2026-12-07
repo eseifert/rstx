@@ -33,7 +33,7 @@ How rstx compares with docutils 0.23 and Sphinx, which builds on docutils. ✓ m
 | Localised directive names, labels and smart quotes of 29 languages | ✓ | ✓ | ✓ |
 | Syntax highlighting of code | ✓ (Pygments) | ✓ (Pygments) | —; the language is kept as a class |
 | New directives and roles written in code | ✓ (Python) | ✓ (extensions) | directives, roles and transforms in Rust (`rstx::extension`); in C and Python planned |
-| Sphinx directives and roles (`versionadded`, `glossary`, `toctree`, `:ref:`, domains, ...) | — | ✓ | — (a single-document subset is planned) |
+| Sphinx directives and roles (`versionadded`, `glossary`, `toctree`, `:ref:`, domains, ...) | — | ✓ | a single-document subset, in progress: the version directives, `seealso` and `centered`, with the same document tree as Sphinx |
 | Projects of several documents, `conf.py`, a global `toctree`, intersphinx | — | ✓ | — by design; references to other documents will go through a callback of the host |
 | Python docstrings in the Google and NumPy styles | — | ✓ (napoleon) | — (planned) |
 | Configuration | `docutils.conf` files | `conf.py` | options set through the API; no files are read |
@@ -97,6 +97,7 @@ html = rstx.to_html("Hello, *world*!\n")
 | `tests/corpus/docutils-parser` | docutils' parser test cases, checked against docutils' parser output, its full publisher's output and its HTML |
 | `tests/corpus/docutils-directives` | docutils' directive test cases, checked the same way |
 | `tests/corpus/docutils-transforms` | docutils' transform test cases, checked against docutils' output after the same transforms |
+| `tests/corpus/sphinx` | Fixtures of the Sphinx subset, checked against the document tree Sphinx makes of them |
 | `fuzz` | cargo-fuzz targets |
 | `examples/c`, `examples/cpp` | C and C++ examples, built against the installed library and run with sanitizers in CI |
 
@@ -136,6 +137,6 @@ Licensed under either of
 
 at your option.
 
-Code ported from docutils and tables generated from Unicode data keep their licenses besides (BSD-2-Clause, Unicode-3.0 and docutils' public domain dedication): [COPYRIGHT.md](COPYRIGHT.md) lists them, and every crate, archive and Python package includes it with the license texts.
+Code ported from docutils and Sphinx and tables generated from Unicode data keep their licenses besides (BSD-2-Clause, Unicode-3.0 and docutils' public domain dedication): [COPYRIGHT.md](COPYRIGHT.md) lists them, and every crate, archive and Python package includes it with the license texts.
 
 Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this project by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
