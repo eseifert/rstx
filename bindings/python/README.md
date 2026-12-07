@@ -11,9 +11,10 @@ markdown = rstx.to_markdown("Hello, *world*!\n")
 doc = rstx.parse(text, language_code="de", smart_quotes=True)
 for diagnostic in doc.diagnostics:
     print(diagnostic.line, diagnostic.message)
-for node in doc.root.children:
+for node in doc.root:
     print(node.kind_name, node.get("ids"))
-words = sum(len(n.text.split()) for n in doc.root.walk() if n.is_text)
+links = [ref["refuri"] for ref in doc.root.iter("reference") if "refuri" in ref]
+words = len(doc.root.astext().split())
 page = doc.render("html-page", initial_header_level=2)
 ```
 

@@ -74,7 +74,7 @@ class DocumentTest(unittest.TestCase):
         )
         doc = rstx.parse(src, dialect="sphinx")
         handle, lib = doc.handle, _ffi.lib
-        nodes = list(doc.root.walk())
+        nodes = list(doc.root.iter())
         self.assertGreater(len(nodes), 20)
         kinds = set()
         for node in nodes:
@@ -123,6 +123,35 @@ class DocumentTest(unittest.TestCase):
         self.assertEqual([n.kind_name for n in nodes[:3]], ["document", "title", "#text"])
         self.assertEqual(doc.root.astext(), "".join(n.text or "" for n in nodes))
 
+    def test_nodes_are_containers(self) -> None:
+        doc = rstx.parse("A `b <https://b.org>`_ and *c*.\n\n- one\n- two\n")
+        para, bullets = doc.root
+        self.assertEqual(len(doc.root), 2)
+        self.assertEqual(len(bullets), 2)
+        self.assertEqual(
+            [child.kind_name for child in para], ["#text", "reference", "target", "#text", "emphasis", "#text"]
+        )
+        self.assertEqual(para[1]["refuri"], "https://b.org")
+        self.assertEqual(para[-2].astext(), "c")
+        self.assertEqual([n.kind_name for n in para[1:3]], ["reference", "target"])
+        self.assertIn("refuri", para[1])
+        self.assertNotIn("refid", para[1])
+        self.assertIn(para[1], para)
+        self.assertNotIn(bullets[0], para)
+        self.assertTrue(para[0][:] == [] and para[0])
+        with self.assertRaises(IndexError):
+            para[7]
+        with self.assertRaises(KeyError):
+            para["refuri"]
+        self.assertEqual([n["refuri"] for n in doc.root.iter("reference")], ["https://b.org"])
+        self.assertEqual([n.astext() for n in bullets.iter("list_item")], ["one", "two"])
+        self.assertEqual("".join(bullets.itertext()), "onetwo")
+        self.assertEqual(next(para.iter("#text")).text, "A ")
+        with self.assertRaises(ValueError):
+            list(para.iter("no_such_kind"))
+        self.assertEqual(para.span, rstx.Span(0, 31))
+        self.assertEqual(doc.source[slice(*para.span)], "A `b <https://b.org>`_ and *c*.")
+
     def test_nodes_keep_the_document_alive(self) -> None:
         node = rstx.parse("Some text.\n").root.children[0]
         gc.collect()
@@ -130,7 +159,12 @@ class DocumentTest(unittest.TestCase):
 
     def test_close(self) -> None:
         with rstx.parse("Hi\n") as doc:
-            self.assertEqual(doc.root.kind_name, "document")
+            node = doc.root
+            self.assertEqual(node.kind_name, "document")
+            self.assertFalse(doc.closed)
+        self.assertTrue(doc.closed)
+        with self.assertRaises(ValueError):
+            _ = node.kind
         with self.assertRaises(ValueError):
             _ = doc.root
 

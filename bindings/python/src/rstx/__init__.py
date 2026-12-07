@@ -26,7 +26,7 @@ import os
 import struct
 import weakref
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
-from typing import Any, Literal, TypeAlias, TypedDict, Unpack, get_args
+from typing import Any, Literal, NamedTuple, Self, SupportsIndex, TypeAlias, TypedDict, Unpack, get_args, overload
 
 from . import _ffi
 from ._ffi import lib
@@ -48,6 +48,7 @@ __all__ = [
     "Node",
     "ParseOptions",
     "RenderOptions",
+    "Span",
     "XrefResolver",
     "convert",
     "parse",
@@ -942,12 +943,19 @@ class Document:
             raise ValueError("the document is closed")
         return self._handle
 
+    @property
+    def closed(self) -> bool:
+        """Whether the document was closed."""
+        return self._handle is None
+
     def close(self) -> None:
-        """Frees the document; its nodes cannot be used any more."""
+        """Frees the document; its nodes cannot be used any more. Closing
+        it again does nothing."""
         self._handle = None
+        self._decoded = None
         self._finalizer()
 
-    def __enter__(self) -> Document:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_: object) -> None:
@@ -1023,8 +1031,22 @@ class Document:
         return parts
 
 
+class Span(NamedTuple):
+    """The source of a node: byte offsets (UTF-8) into
+    :attr:`Document.source`."""
+
+    start: int
+    end: int
+
+
 class Node:
-    """A node of a document. It keeps its document alive.
+    """A node of a document, which it keeps alive.
+
+    A node is a container of its children, as docutils' nodes and
+    ``xml.etree.ElementTree`` elements are: ``len(node)``, ``node[0]``,
+    ``node[1:]`` and ``for child in node`` see the children, while a string
+    index reads an attribute (``node["ids"]``, as in docutils) and ``in``
+    tests for an attribute name or a child. A node is always true.
 
     Nodes read the document's tree, which the library exports in one call
     when a node is first used."""
@@ -1034,6 +1056,7 @@ class Node:
     def __init__(self, document: Document, id: int) -> None:
         self.document = document
         self.id = id
+        """The node's id in the C API (``rstx_node_*``)."""
 
     def __eq__(self, other: object) -> bool:
         return isinstance(other, Node) and other.document is self.document and other.id == self.id
@@ -1064,7 +1087,8 @@ class Node:
 
     @property
     def kind_name(self) -> str:
-        """The docutils name of the kind, such as ``paragraph`` or ``#text``."""
+        """The docutils name of the kind (docutils' ``tagname``), such as
+        ``"paragraph"``, or ``"#text"`` for text."""
         return _kind_name(self.kind)
 
     @property
@@ -1092,9 +1116,10 @@ class Node:
 
     @property
     def children(self) -> list[Node]:
-        return list(self.iter_children())
+        return list(self)
 
-    def iter_children(self) -> Iterator[Node]:
+    def __iter__(self) -> Iterator[Node]:
+        """The children."""
         tree, i = self._record()
         child = tree.nodes[i][3]
         while child != _NONE:
@@ -1102,35 +1127,48 @@ class Node:
             yield Node(self.document, node[0])
             child = node[4]
 
-    def walk(self) -> Iterator[Node]:
-        """The node and its descendants, in document order."""
-        tree, i = self._record()
-        nodes = tree.nodes
-        # Descendants follow their ancestor in document order, and their
-        # parents are the node or come after it: the subtree ends at the
-        # first node whose parent comes before the node.
-        yield self
-        for k in range(i + 1, len(nodes)):
-            parent = nodes[k][2]
-            if parent < i or parent == _NONE:
-                break
-            yield Node(self.document, nodes[k][0])
+    def __len__(self) -> int:
+        """The number of children."""
+        return sum(1 for _ in self)
 
-    def astext(self) -> str:
-        """The text of the node and its descendants."""
-        return "".join(node.text or "" for node in self.walk())
+    def __bool__(self) -> bool:
+        return True
 
-    @property
-    def span(self) -> tuple[int, int]:
-        """The byte offsets of the node's source."""
-        tree, i = self._record()
-        return tree.nodes[i][8], tree.nodes[i][9]
+    @overload
+    def __getitem__(self, key: str) -> AttributeValue: ...
+    @overload
+    def __getitem__(self, key: SupportsIndex) -> Node: ...
+    @overload
+    def __getitem__(self, key: slice) -> list[Node]: ...
 
-    @property
-    def line(self) -> int:
-        """The 1-based line of the start of the node's source."""
-        tree, i = self._record()
-        return tree.nodes[i][10]
+    def __getitem__(self, key: str | SupportsIndex | slice) -> AttributeValue | Node | list[Node]:
+        """The attribute named ``key``, as docutils' ``node[name]``, or the
+        children at an index or slice."""
+        if isinstance(key, str):
+            tree, i = self._record()
+            for attribute in tree.attributes(i):
+                if attribute.name == key:
+                    return attribute.value
+            # docutils' elements always have these lists, empty by default.
+            if key in _LIST_ATTRIBUTES and not self.is_text:
+                return []
+            raise KeyError(key)
+        return self.children[key]
+
+    def __contains__(self, key: object) -> bool:
+        """Whether the node has the attribute ``key`` (a string) or the
+        child ``key`` (a node), as in docutils."""
+        if isinstance(key, str):
+            tree, i = self._record()
+            return any(attribute.name == key for attribute in tree.attributes(i))
+        return isinstance(key, Node) and key.parent == self
+
+    def get(self, key: str, default: AttributeValue = None) -> AttributeValue:
+        """The attribute ``key``, or ``default``."""
+        try:
+            return self[key]
+        except KeyError:
+            return default
 
     @property
     def attributes(self) -> dict[str, AttributeValue]:
@@ -1138,22 +1176,47 @@ class Node:
         tree, i = self._record()
         return {a.name: a.value for a in tree.attributes(i)}
 
-    def __getitem__(self, name: str) -> AttributeValue:
-        """The attribute ``name``, like docutils' ``node[name]``."""
+    def iter(self, kind_name: str | None = None) -> Iterator[Node]:
+        """The node and its descendants in document order, as
+        ``ElementTree``'s ``Element.iter``: those of kind ``kind_name``
+        (such as ``"reference"``, or ``"#text"``; ``ValueError`` if there
+        is no such kind), or all of them."""
         tree, i = self._record()
-        for attribute in tree.attributes(i):
-            if attribute.name == name:
-                return attribute.value
-        # docutils' elements always have these lists, empty by default.
-        if name in _LIST_ATTRIBUTES and not self.is_text:
-            return []
-        raise KeyError(name)
+        nodes = tree.nodes
+        kind = None if kind_name is None else _kind_number(kind_name)
+        # Descendants follow their ancestor in document order, and their
+        # parents are the node or come after it: the subtree ends at the
+        # first node whose parent comes before the node.
+        for k in range(i, len(nodes)):
+            record = nodes[k]
+            parent = record[2]
+            if k > i and (parent < i or parent == _NONE):
+                break
+            if kind is None or record[1] == kind:
+                yield Node(self.document, record[0])
 
-    def get(self, name: str, default: AttributeValue = None) -> AttributeValue:
-        try:
-            return self[name]
-        except KeyError:
-            return default
+    def itertext(self) -> Iterator[str]:
+        """The text of the node and its descendants, as ``ElementTree``'s
+        ``Element.itertext``."""
+        for node in self.iter("#text"):
+            yield node.text or ""
+
+    def astext(self) -> str:
+        """The text of the node and its descendants, as docutils'
+        ``astext``."""
+        return "".join(self.itertext())
+
+    @property
+    def span(self) -> Span:
+        """The node's source."""
+        tree, i = self._record()
+        return Span(tree.nodes[i][8], tree.nodes[i][9])
+
+    @property
+    def line(self) -> int:
+        """The 1-based line of the start of the node's source."""
+        tree, i = self._record()
+        return tree.nodes[i][10]
 
 
 def convert(text: str | bytes, format: Format = "html") -> str:
