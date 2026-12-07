@@ -441,7 +441,8 @@ struct LineSource {
     first: usize,
     /// The first line's number in its source.
     line: usize,
-    source: String,
+    /// The source's name; `None` for the document itself.
+    source: Option<String>,
     /// The directive that inserted the lines.
     span: Span,
 }
@@ -472,6 +473,18 @@ pub struct Document {
     /// inserted), sorted by offset. Lines before the first entry are the
     /// document's.
     line_sources: Vec<LineSource>,
+    /// The next free internal line offset (see [`Document::reserve_lines`]).
+    next_line_offset: usize,
+    /// The nodes that have a line but, unlike docutils' nodes usually, no
+    /// source yet, with docutils' number of that line: docutils' reporter
+    /// takes such a number for a line of the root state machine's input
+    /// (the `line` here is that line), and attaching the node to the
+    /// document gives it the current source (see `setup_child`).
+    unsourced_lines: std::collections::HashMap<NodeId, usize>,
+    /// Nodes the parser has attached but docutils would not have yet,
+    /// while their content is parsed: nodes below them are not attached to
+    /// the document for `setup_child`.
+    building: std::collections::HashSet<NodeId>,
     /// Every system message, in the order they were made (docutils'
     /// `parse_messages` and `transform_messages`).
     messages: Vec<NodeId>,
@@ -549,6 +562,9 @@ impl Document {
             scratch: Vec::new(),
             pending: BTreeMap::new(),
             line_sources: Vec::new(),
+            next_line_offset: 0,
+            unsourced_lines: std::collections::HashMap::new(),
+            building: std::collections::HashSet::new(),
             messages: Vec::new(),
             parse_message_count: None,
             raw_sources: std::collections::HashMap::new(),
@@ -802,18 +818,42 @@ impl Document {
         self.current_line = line;
     }
 
+    /// Marks `id` as being built (see `building`), or no longer.
+    pub(crate) fn set_building(&mut self, id: NodeId, building: bool) {
+        if building {
+            self.building.insert(id);
+        } else {
+            self.building.remove(&id);
+        }
+    }
+
     /// docutils' `setup_child`: a node attached to the document without a
-    /// line gets the current line.
+    /// line gets the current line, and one with a line but no source the
+    /// current source, with which its line number is reported from then on.
     fn setup_child(&mut self, parent: NodeId, child: NodeId) {
-        if self.get(child).is_some_and(|n| n.line.is_some()) {
+        let unsourced = self.unsourced_lines.contains_key(&child);
+        if !unsourced && self.get(child).is_some_and(|n| n.line.is_some()) {
             return;
         }
         let mut cur = Some(parent);
         while let Some(id) = cur {
+            if self.building.contains(&id) {
+                return;
+            }
             if id == NodeId::ROOT {
                 let line = self.current_line;
-                if let Some(n) = self.nodes.get_mut(child.index()) {
-                    n.line = line;
+                if !unsourced {
+                    if let Some(n) = self.nodes.get_mut(child.index()) {
+                        n.line = line;
+                    }
+                } else if let Some(current) = line
+                    && let Some(number) = self.unsourced_lines.remove(&child)
+                {
+                    // Past the end of the input, docutils has no current
+                    // source either.
+                    let source = self.locate_line(current).0.map(str::to_owned);
+                    let line = self.line_of_source(source, number, self.span_of(child));
+                    self.set_line(child, Some(line));
                 }
                 return;
             }
@@ -1366,9 +1406,52 @@ impl Document {
         self.line_sources.push(LineSource {
             first,
             line,
+            source: Some(source),
+            span,
+        });
+    }
+
+    /// Reserves `count` internal line offsets, followed by a gap, and
+    /// returns the first. The document's own lines take the first ones;
+    /// inserted text takes later ones, so that offsets increase.
+    pub(crate) fn reserve_lines(&mut self, count: usize) -> usize {
+        let first = self.next_line_offset;
+        self.next_line_offset = first
+            .saturating_add(count)
+            .saturating_add(crate::block::LINE_OFFSET_GAP);
+        first
+    }
+
+    /// An internal line number that stands for line `line` of `source`
+    /// (`None`: the document itself), whatever the lines around it are;
+    /// `span` is what the line is reported at.
+    pub(crate) fn line_of_source(
+        &mut self,
+        source: Option<String>,
+        line: usize,
+        span: Span,
+    ) -> usize {
+        let first = self.reserve_lines(1);
+        self.line_sources.push(LineSource {
+            first,
+            line,
             source,
             span,
         });
+        first + 1
+    }
+
+    /// Sets the line of `id` as docutils does for nodes without a source:
+    /// `number` is docutils' line number, and `line` the internal line
+    /// number of the line of the root state machine's input it stands for
+    /// (`None`: there is none).
+    pub(crate) fn set_unsourced_line(&mut self, id: NodeId, number: usize, line: Option<usize>) {
+        let span = self.span_of(id);
+        // docutils' reporter takes a number past the end of the input for
+        // a line of the document.
+        let line = line.unwrap_or_else(|| self.line_of_source(None, number, span));
+        self.set_line(id, Some(line));
+        self.unsourced_lines.insert(id, number);
     }
 
     /// The inserted run of lines that internal line number `line` (1-based)
@@ -1384,7 +1467,7 @@ impl Document {
     pub(crate) fn locate_line(&self, line: usize) -> (Option<&str>, usize) {
         match self.line_source(line) {
             Some(s) => (
-                Some(s.source.as_str()),
+                s.source.as_deref(),
                 s.line + (line.saturating_sub(1) - s.first),
             ),
             None => (None, line),

@@ -573,9 +573,10 @@ impl<'s> Parser<'s, '_> {
             )));
         }
         // The lines are numbered as lines of the file, from 1.
-        let first = self.next_line_offset;
         let span = call.span;
-        let lines: Vec<Line<'s>> = crate::lines::split_lines(text, 0, self.opts.tab_width)
+        let split = crate::lines::split_lines(text, 0, self.opts.tab_width);
+        let first = self.doc.reserve_lines(split.len());
+        let lines: Vec<Line<'s>> = split
             .into_iter()
             .enumerate()
             .map(|(i, l)| Line {
@@ -585,7 +586,6 @@ impl<'s> Parser<'s, '_> {
                 offset: first + i,
             })
             .collect();
-        self.next_line_offset = first + lines.len() + crate::block::LINE_OFFSET_GAP;
         self.doc.add_line_source(first, 1, path.to_owned(), span);
         let Some(root) = self.doc.new_node(NodeKind::Generic, span) else {
             return Ok(Run::Done(Vec::new()));
@@ -666,9 +666,8 @@ impl<'s> Parser<'s, '_> {
         // Line numbers: the blank line before is line 0 of "internal padding
         // before PATH", the text and the comment are lines 1 and following
         // of PATH, and the blank line after is "internal padding after PATH".
-        let first = self.next_line_offset;
         let count = text_lines.len();
-        self.next_line_offset = first + count + 2 + crate::block::LINE_OFFSET_GAP;
+        let first = self.doc.reserve_lines(count + 2);
         let span = call.span;
         self.doc
             .add_line_source(first, 0, format!("internal padding before {path}"), span);
@@ -710,8 +709,9 @@ impl<'s> Parser<'s, '_> {
             Some(OptValue::Int(n)) => *n,
             _ => 0,
         };
-        self.doc
-            .set_line(node, usize::try_from(start_line + 1).ok());
+        if let Ok(number) = usize::try_from(start_line + 1) {
+            self.set_unsourced_line(m, node, number);
+        }
         self.add_name(m, node, call);
         match call.option("number-lines") {
             Some(first) => {

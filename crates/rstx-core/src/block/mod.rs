@@ -86,7 +86,7 @@ pub(crate) fn parse_document(
         ..inline::Context::default()
     };
     let mut parser = Parser::new(doc, opts, host, data, NodeId::ROOT, lines, inline);
-    parser.next_line_offset = len + LINE_OFFSET_GAP;
+    parser.doc.reserve_lines(len);
     if let Some(name) = &opts.default_role {
         parser.set_default_role(name);
     }
@@ -141,7 +141,6 @@ impl<'s, 'd> Parser<'s, 'd> {
             include_log: Vec::new(),
             insert_budget: opts.limits.max_input_bytes / 16,
             meta_last: None,
-            next_line_offset: 0,
             // Generous: docutils looks at each line a few times per nesting
             // level.
             step_budget: (len + 16).saturating_mul(64 + 16 * depth),
@@ -217,12 +216,10 @@ impl<'s, 'd> Parser<'s, 'd> {
         sub.base_depth = depth;
         sub.include_log = std::mem::take(&mut self.include_log);
         sub.insert_budget = self.insert_budget;
-        sub.next_line_offset = self.next_line_offset;
         sub.run_root();
         self.inline = std::mem::take(&mut sub.inline);
         self.include_log = std::mem::take(&mut sub.include_log);
         self.insert_budget = sub.insert_budget;
-        self.next_line_offset = sub.next_line_offset;
         self.doc.swap_own_registry(own);
     }
 }
@@ -461,6 +458,11 @@ struct Machine<'s> {
     /// Set when the machine moved without updating the document's current
     /// line (see `Parser::sync_line`).
     moved: bool,
+    /// Whether docutils parses into a node that is not attached to the
+    /// document yet (as a list item's body, a directive's content); rstx
+    /// attaches some such nodes before, so the document marks them as
+    /// being built while the machine runs (see `Document::set_building`).
+    detached: bool,
 }
 
 impl Machine<'_> {
@@ -483,12 +485,15 @@ impl Machine<'_> {
             enum_state: None,
             connected: true,
             moved: false,
+            detached: false,
         }
     }
 
     /// Creates a nested machine (docutils' `nested_parse`) over `block`.
     fn nested(block: Block, input_offset: isize, node: NodeId, state: State) -> Box<Self> {
-        Box::new(Machine::new(block, input_offset, state, node))
+        let mut machine = Machine::new(block, input_offset, state, node);
+        machine.detached = true;
+        Box::new(machine)
     }
 
     /// A nested machine over the rest of the input after the current line
@@ -574,8 +579,6 @@ struct Parser<'s, 'd> {
     /// docutils' `document.include_log`: the files being included, with
     /// their clipping options, the document first.
     include_log: Vec<(String, IncludeClip)>,
-    /// The internal line offset for the next inserted lines.
-    next_line_offset: usize,
     /// How many more lines inserting input may copy: each insertion copies
     /// the inputs of the machines that see the lines.
     insert_budget: usize,
@@ -591,7 +594,7 @@ type IncludeClip = (Option<i64>, Option<i64>, Option<String>, Option<String>);
 
 /// The gap between the internal line offsets of inserted runs of lines, so
 /// that line numbers computed relative to a line stay in its run.
-pub(super) const LINE_OFFSET_GAP: usize = 16;
+pub(crate) const LINE_OFFSET_GAP: usize = 16;
 
 impl<'s> Parser<'s, '_> {
     /// Runs `root` and every machine it spawns to completion.
@@ -621,6 +624,9 @@ impl<'s> Parser<'s, '_> {
             match self.apply(&mut m, outcome) {
                 Flow::Continue => {}
                 Flow::Push(child) => {
+                    if child.detached {
+                        self.doc.set_building(child.node, true);
+                    }
                     let parent = std::mem::replace(&mut m, *child);
                     self.stack.push(parent);
                 }
@@ -630,6 +636,9 @@ impl<'s> Parser<'s, '_> {
                         // machine's last position).
                         let line = info_line(self.lines(m.input), m.abs_line_offset());
                         self.doc.set_end_line(line);
+                    }
+                    if m.detached {
+                        self.doc.set_building(m.node, false);
                     }
                     finished = Some(ChildResult {
                         abs_line_offset: m.abs_line_offset(),
@@ -1063,6 +1072,20 @@ impl<'s> Parser<'s, '_> {
             .machine_line(m)
             .and_then(|line| self.doc.locate_line(line).0);
         source.unwrap_or(&self.opts.source_name).to_owned()
+    }
+
+    /// Sets the line of `id` to docutils' line number `number` without a
+    /// source, as docutils sets some (such as `target.line = lineno`): its
+    /// reporter takes the number for an absolute line number of the root
+    /// state machine, unless attaching the node to the document gives it a
+    /// source.
+    fn set_unsourced_line(&mut self, m: &Machine<'s>, id: NodeId, number: usize) {
+        let root = self.stack.first().unwrap_or(m);
+        let line = info_line(
+            self.lines(root.input),
+            number.cast_signed() - root.input_offset - 1,
+        );
+        self.doc.set_unsourced_line(id, number, line);
     }
 
     /// `get_source_and_line(lineno)` of machine `m` itself (not the root

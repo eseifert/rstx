@@ -412,6 +412,66 @@ fn file_insertion() {
     );
 }
 
+/// The lines of messages about nodes from included files. docutils gives
+/// targets (and parsed literals and doctest blocks) a line number without a
+/// source: one in a list item is taken for a line of the whole input; one
+/// attached to the document at once gets the included file as its source,
+/// but keeps the number. The expected output is docutils' full publisher's.
+#[test]
+fn included_lines() {
+    let mut opts = ParseOptions::default();
+    opts.file_insertion_enabled = true;
+    opts.legacy_ids = false;
+    opts.report_level = 1;
+    "main.rst".clone_into(&mut opts.source_name);
+    let files = Files(&[(
+        "a.rst",
+        b"Para.\n\n.. _top:\n\n- Item.\n\n  .. _nested:\n\n.. parsed-literal::\n\n   See ref_.\n\n>>> 1\n",
+    )]);
+    let mut host = Host::default();
+    host.files = Some(&files);
+    let src = "Intro.\n\n.. include:: a.rst\n\n.. _after:\n\nEnd.\n";
+    let doc = parse_with(src, &opts, &host).unwrap();
+    let expected = r#"<document source="main.rst">
+    <paragraph>
+        Intro.
+    <paragraph>
+        Para.
+    <target refid="top">
+    <bullet_list bullet="-" ids="top" names="top">
+        <list_item>
+            <paragraph>
+                Item.
+            <target refid="nested">
+    <literal_block ids="nested" names="nested" xml:space="preserve">
+        See 
+        <problematic ids="problematic-1" refid="system-message-1">
+            ref_
+        .
+    <doctest_block xml:space="preserve">
+        >>> 1
+    <target refid="after">
+    <paragraph ids="after" names="after">
+        End.
+    <section classes="system-messages">
+        <title>
+            Docutils System Messages
+        <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="16" source="a.rst" type="ERROR">
+            <paragraph>
+                Unknown target name: "ref".
+        <system_message level="1" line="8" source="a.rst" type="INFO">
+            <paragraph>
+                Hyperlink target "top" is not referenced.
+        <system_message level="1" line="7" source="a.rst" type="INFO">
+            <paragraph>
+                Hyperlink target "nested" is not referenced.
+        <system_message level="1" line="22" source="main.rst" type="INFO">
+            <paragraph>
+                Hyperlink target "after" is not referenced.
+"#;
+    assert_eq!(pseudoxml::to_string(&doc), expected);
+}
+
 /// The localised names and labels of `language_code`; the expected output
 /// is docutils' full publisher's for the same settings.
 #[test]

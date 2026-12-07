@@ -97,12 +97,14 @@ impl<'s> Parser<'s, '_> {
             // `QuotedLiteralBlock` state, starting at the current line.
             let from = usize::try_from(m.line_offset).unwrap_or(0);
             let input = m.input.slice(from, m.input.len());
-            let child = Machine::nested(
+            let mut child = Machine::nested(
                 input,
                 m.abs_line_offset(),
                 m.node,
                 State::QuotedLiteralBlock,
             );
+            // Its node is the current one.
+            child.detached = false;
             return Outcome::Push(child, Resume::QuotedLiteral { next });
         }
         let lines = lines.get(..content).unwrap_or_default();

@@ -7,6 +7,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 ### Fixed
 
 - Roles derived from `raw` with the `role` directive and its `format` option (such as `.. role:: html(raw)`) make raw nodes, as in docutils, when `raw_enabled` is on; they always reported that no format was associated with them.
+- System messages about targets, parsed literals and doctest blocks in included files have docutils' source and line. They had the line of the whole input, which differs once a file was included before them.
 
 ## [0.2.0] - 2026-12-07
 

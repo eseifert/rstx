@@ -504,7 +504,11 @@ impl<'s> Parser<'s, '_> {
         let span = lines_span(lines);
         self.next_line(m, len.cast_signed() - 1);
         if let Some(node) = self.text_element(NodeKind::DoctestBlock, &data, span) {
-            self.doc.set_line(node, line);
+            // docutils sets the document's current line, without a source.
+            if let Some(line) = line {
+                let number = self.doc.locate_line(line).1;
+                self.set_unsourced_line(m, node, number);
+            }
             self.doc.append_child(m.node, node);
         }
         Outcome::Next(m.state)

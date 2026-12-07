@@ -325,8 +325,9 @@ impl<'s> Parser<'s, '_> {
         let line = self.source_line(m, Some(call.lineno));
         let messages = self.inline_lines(m, node, &text, &lines, call.span, line);
         self.set_option_attrs(node, call);
-        self.doc
-            .set_line(node, usize::try_from(call.content_offset + 1).ok());
+        if let Ok(number) = usize::try_from(call.content_offset + 1) {
+            self.set_unsourced_line(m, node, number);
+        }
         self.add_name(m, node, call);
         let mut nodes = vec![node];
         nodes.extend(messages);

@@ -112,9 +112,11 @@ impl<'s> Parser<'s, '_> {
     ) -> Option<NodeId> {
         let target = self.doc.new_node(NodeKind::Target, span)?;
         self.doc.set_rawsource(target, raw);
-        let line = usize::try_from(lineno).ok();
         // `add_target`
-        self.doc.set_line(target, line);
+        if let Ok(number) = usize::try_from(lineno) {
+            self.set_unsourced_line(m, target, number);
+        }
+        let line = self.doc.get(target).and_then(crate::tree::Node::line);
         let indirect = matches!(parse_target(block), TargetKind::Refname(_));
         let refuri = match parse_target(block) {
             TargetKind::Refname(refname) => {
