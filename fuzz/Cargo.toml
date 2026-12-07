@@ -23,6 +23,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "docstring"
+path = "fuzz_targets/docstring.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "options"
 path = "fuzz_targets/options.rs"
 test = false

@@ -80,6 +80,7 @@ name = "rstx"
 version = "0.1.0"
 dependencies = [
  "rstx-core",
+ "rstx-docstring",
  "rstx-render",
  "rstx-sphinx",
 ]
@@ -87,6 +88,13 @@ dependencies = [
 [[package]]
 name = "rstx-core"
 version = "0.1.0"
+
+[[package]]
+name = "rstx-docstring"
+version = "0.1.0"
+dependencies = [
+ "rstx-core",
+]
 
 [[package]]
 name = "rstx-fuzz"
