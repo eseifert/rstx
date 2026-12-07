@@ -63,6 +63,8 @@ const PIECES: &[&[u8]] = &[
     b"seealso::",
     b"centered:: ",
     b"productionlist:: ",
+    b"literalinclude:: ",
+    b"   :lines: ",
     b": `",
     b":token:`~",
     b"unknown:: ",

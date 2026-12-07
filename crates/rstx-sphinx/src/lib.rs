@@ -14,7 +14,7 @@
 //! (`versionadded`, `versionchanged`, `deprecated`, `versionremoved`),
 //! `seealso`, `centered`, `code-block` (`sourcecode`), `highlight` and
 //! `glossary`, `index`, `only`, `toctree`, `hlist`, `acks`,
-//! `tabularcolumns` and `productionlist`, the
+//! `tabularcolumns`, `productionlist` and `literalinclude`, the
 //! object directives of the Python and C domains,
 //! cross-references, and
 //! the text roles that do not refer to anything (`abbr`, `kbd`, `samp`,
@@ -34,6 +34,7 @@ mod code;
 mod domains;
 mod glossary;
 mod index;
+mod literalinclude;
 mod only;
 mod other;
 mod productions;
@@ -58,6 +59,7 @@ pub fn extensions() -> &'static Extensions {
         domains::register(&mut extensions);
         glossary::register(&mut extensions);
         index::register(&mut extensions);
+        literalinclude::register(&mut extensions);
         only::register(&mut extensions);
         other::register(&mut extensions);
         productions::register(&mut extensions);

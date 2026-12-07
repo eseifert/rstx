@@ -10,7 +10,9 @@ document Sphinx makes of it as the only document of a project, after all of
 Sphinx's transforms, written by its ``pseudoxml`` builder. FILE.html is the
 body of the HTML page Sphinx makes of it (from its ``json`` builder). The
 project's ``conf.py`` turns smart quotes off, rstx's default, and sets the
-tag ``mytag`` for ``only`` (fixtures use no tags of Sphinx's builders). Review the diff
+tag ``mytag`` for ``only`` (fixtures use no tags of Sphinx's builders). The
+files in tests/corpus/sphinx/files are copied into the project, for
+directives that include them. Review the diff
 before committing.
 
 Sphinx keeps bookkeeping in the tree that rstx has no use for, so the output
@@ -27,6 +29,7 @@ import io
 import json
 import pathlib
 import re
+import shutil
 import sys
 import tempfile
 
@@ -35,6 +38,8 @@ from sphinx.application import Sphinx
 
 SPHINX_VERSION = "9.2.0"
 CORPUS = pathlib.Path("tests/corpus/sphinx")
+# The files the fixtures include, copied into the project.
+FILES = CORPUS / "files"
 CONF = "smartquotes = False\ntags.add('mytag')\n"
 
 
@@ -46,6 +51,7 @@ def build(source: bytes, builder: str) -> str:
         (root / "src").mkdir()
         (root / "src" / "conf.py").write_text(CONF)
         (root / "src" / "index.rst").write_bytes(source)
+        shutil.copytree(FILES, root / "src" / "files")
         app = Sphinx(
             str(root / "src"),
             str(root / "src"),
@@ -59,8 +65,11 @@ def build(source: bytes, builder: str) -> str:
         app.build()
         if builder == "json":
             page = json.loads((root / "out" / "index.fjson").read_text(encoding="utf-8"))
-            return page["body"]
-        return (root / "out" / "index.pseudoxml").read_text(encoding="utf-8")
+            output = page["body"]
+        else:
+            output = (root / "out" / "index.pseudoxml").read_text(encoding="utf-8")
+        # Paths of included files relative to the project, as rstx gives them.
+        return output.replace(str(root / "src") + "/", "")
 
 
 def normalise(pxml: str) -> str:

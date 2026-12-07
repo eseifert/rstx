@@ -177,14 +177,14 @@ impl Directive for CodeBlock {
 }
 
 /// The first `n` characters of `line`.
-fn prefix(line: &str, n: usize) -> &str {
+pub(crate) fn prefix(line: &str, n: usize) -> &str {
     let end = line.char_indices().nth(n).map_or(line.len(), |(i, _)| i);
     line.get(..end).unwrap_or(line)
 }
 
 /// Python's `textwrap.dedent`: removes the leading whitespace all lines
 /// with text have in common; lines of only whitespace become empty.
-fn dedent(lines: &mut [String]) {
+pub(crate) fn dedent(lines: &mut [String]) {
     let is_space = |c: char| c == ' ' || c == '\t';
     let mut margin: Option<&str> = None;
     for line in lines.iter() {
@@ -219,7 +219,7 @@ fn dedent(lines: &mut [String]) {
 /// Sphinx's `parse_line_num_spec`: the 0-based line numbers of a spec such
 /// as `1,3-5` (`0` and negative numbers give negative ones, which no line
 /// has), or `None` if it is invalid.
-fn parse_line_num_spec(spec: &str, total: usize) -> Option<Vec<i64>> {
+pub(crate) fn parse_line_num_spec(spec: &str, total: usize) -> Option<Vec<i64>> {
     let number = |s: &str| int(s).and_then(|n| i64::try_from(n).ok());
     let mut items = Vec::new();
     for part in spec.split(',') {
@@ -250,7 +250,7 @@ fn parse_line_num_spec(spec: &str, total: usize) -> Option<Vec<i64>> {
 
 /// Sphinx's `container_wrapper`: a `literal-block-wrapper` container with
 /// the caption, parsed for inline markup, and the literal block.
-fn container_wrapper(
+pub(crate) fn container_wrapper(
     cx: &mut DirectiveContext<'_>,
     literal: NodeId,
     caption: &str,

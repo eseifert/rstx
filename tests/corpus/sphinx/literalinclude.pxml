@@ -1,0 +1,51 @@
+<document source="<string>">
+    <literal_block force="0" highlight_args="{'linenostart': 1}" language="none" linenos="0" source="files/example.py" xml:space="preserve">
+        # A module.
+        import os
+        
+        
+        class Greeter:
+        	"""Greets."""
+        
+            def greet(self, name):
+                return f"Hello, {name}!"
+        
+        
+        def main():
+            print(Greeter().greet("world"))
+    <container classes="literal-block-wrapper" ids="greeter" literal_block="1" names="greeter">
+        <caption>
+            files/example.py
+        <literal_block force="0" highlight_args="{'hl_lines': [2, 4], 'linenostart': 3}" language="none" linenos="1" source="files/example.py" xml:space="preserve">
+            
+            
+            class Greeter:
+                """Greets."""
+            
+                def greet(self, name):
+                    return f"Hello, {name}!"
+            
+            
+    <literal_block classes="tight" force="0" highlight_args="{'linenostart': 1}" language="none" linenos="0" source="files/example.py" xml:space="preserve">
+        # start
+        def greet(self, name):
+            return f"Hello, {name}!"
+        main():
+        print(Greeter().greet("world"))
+        # end
+    <container classes="literal-block-wrapper" ids="id1" literal_block="1">
+        <caption>
+            The 
+            <emphasis>
+                greet
+             method
+        <literal_block force="0" highlight_args="{'linenostart': 10}" language="none" linenos="1" source="files/example.py" xml:space="preserve">
+            def greet(self, name):
+                return f"Hello, {name}!"
+    <literal_block force="0" highlight_args="{'linenostart': 1}" language="none" linenos="0" source="files/latin1.txt" xml:space="preserve">
+        café
+    <paragraph>
+        See 
+        <literal classes="xref std std-numref">
+            greeter
+        .

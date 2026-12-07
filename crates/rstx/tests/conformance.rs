@@ -186,6 +186,8 @@ fn docutils_transforms_pseudoxml() {
 /// The Sphinx subset with Sphinx's settings that differ from rstx's.
 fn sphinx_options() -> rstx::ParseOptions {
     let mut opts = rstx::ParseOptions::default();
+    // Sphinx's default.
+    opts.file_insertion_enabled = true;
     opts.dialect = rstx::Dialect::SphinxSubset;
     opts.doctitle_xform = false;
     "id".clone_into(&mut opts.auto_id_prefix);
@@ -194,9 +196,35 @@ fn sphinx_options() -> rstx::ParseOptions {
     opts
 }
 
+/// The files of the Sphinx corpus, below `tests/corpus/sphinx`, which the
+/// generator copies into its project.
+struct SphinxFiles;
+
+impl rstx::FileResolver for SphinxFiles {
+    fn read(&self, request: &rstx::FileRequest<'_>) -> Result<Vec<u8>, rstx::FileError> {
+        if request.path.starts_with('/') || request.path.split('/').any(|p| p == "..") {
+            return Err(rstx::FileError::NotAllowed);
+        }
+        let path = corpus_dir("sphinx").join(request.path);
+        fs::read(path).map_err(|_| rstx::FileError::NotFound)
+    }
+}
+
+/// The document Sphinx makes of `input`, with the corpus' files.
+fn sphinx_parse(input: &[u8]) -> Result<rstx::Document, rstx::InputError> {
+    let mut host = rstx::Host::default();
+    host.files = Some(&SphinxFiles);
+    rstx::parse_bytes_with(input, &sphinx_options(), &host)
+}
+
 #[test]
 fn sphinx_pseudoxml() {
-    check_corpus("sphinx", &sphinx_options());
+    check_corpus_with("sphinx", Expect::Pxml, |_, input| {
+        sphinx_parse(input).map_or_else(
+            |e| format!("<input error: {e}>\n"),
+            |doc| rstx::pseudoxml::to_string(&doc),
+        )
+    });
 }
 
 /// The body of the HTML page (docutils' `body` part, which Sphinx's
@@ -208,7 +236,7 @@ fn sphinx_html() {
     html_opts.flavor = rstx::html::HtmlFlavor::Sphinx;
     html_opts.initial_header_level = 1;
     check_corpus_with("sphinx", Expect::Html, |_, input| {
-        rstx::parse_bytes(input, &sphinx_options()).map_or_else(
+        sphinx_parse(input).map_or_else(
             |e| format!("<input error: {e}>\n"),
             |doc| rstx::html::parts(&doc, &html_opts).body,
         )
