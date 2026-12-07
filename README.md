@@ -4,7 +4,7 @@
 
 rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into a docutils-compatible document tree. It converts that tree to HTML, Markdown and other formats. It is built to be embedded: editors, viewers and tools in any language can use it through the C ABI, the C++ header or the Python package.
 
-> **Status: early.** Version 0.1 parses, transforms and converts reStructuredText as docutils does, checked against docutils' own tests. The Sphinx subset and the docstring mode are still to come, and the interfaces may change before 1.0. See [Compatibility](#compatibility) for what is supported.
+> **Status: early.** Version 0.1 parses, transforms and converts reStructuredText as docutils does, checked against docutils' own tests. The Sphinx subset and the docstring mode are in progress, and the interfaces may change before 1.0. See [Compatibility](#compatibility) for what is supported.
 
 ## Goals
 
@@ -35,7 +35,7 @@ How rstx compares with docutils 0.23 and Sphinx, which builds on docutils. ✓ m
 | New directives and roles written in code | ✓ (Python) | ✓ (extensions) | directives, roles and transforms in Rust (`rstx::extension`), directives and roles in C, C++ and Python |
 | Sphinx directives and roles (`versionadded`, `glossary`, `toctree`, `:ref:`, domains, ...) | — | ✓ | a single-document subset, in progress: the version directives, `seealso`, `centered`, `code-block`, `highlight`, the text roles such as `kbd`, `samp` and `abbr`, `glossary`, `index`, `only`, `toctree` (as a list; other documents through a resolver of the host), `hlist`, `productionlist`, `literalinclude` (without `pyobject` and `diff`), `option`, `envvar`, `confval`, `program`, `describe`, the reStructuredText domain, Sphinx's versions of `math` (numbered equations, `:eq:`), `figure`, `rubric` and `code`, Python object descriptions with Sphinx's signatures (parameters, defaults and annotations) and doc fields (`:param:`, `:rtype:`, ...), C object descriptions (signatures kept as text), and cross-references (`:ref:` and `:term:` within the document, others through a resolver of the host), with the same document tree as Sphinx |
 | Projects of several documents, `conf.py`, a global `toctree`, intersphinx | — | ✓ | — by design; references to other documents go through a callback of the host |
-| Python docstrings in the Google and NumPy styles | — | ✓ (napoleon) | — (planned) |
+| Python docstrings in the Google and NumPy styles | — | ✓ (napoleon) | ✓ (`rstx::docstring`, C `rstx_parse_docstring`, Python `parse_docstring`, CLI `--docstring`): napoleon's conversion, ported and checked against its tests, with positions in the docstring |
 | Configuration | `docutils.conf` files | `conf.py` | options set through the API; no files are read |
 
 ### Output
@@ -89,6 +89,7 @@ html = rstx.to_html("Hello, *world*!\n")
 | `crates/rstx-core` | Parser, document tree, transforms (`#![forbid(unsafe_code)]`, no I/O) |
 | `crates/rstx-render` | Output writers |
 | `crates/rstx-sphinx` | Single-document Sphinx subset |
+| `crates/rstx-docstring` | Python docstrings: the Google and NumPy conventions as reStructuredText, as Sphinx's napoleon converts them |
 | `crates/rstx-capi` | C ABI: `librstx`, `include/rstx.h` and the header-only C++17 API `include/rstx.hpp` (built and installed with cargo-c) |
 | `crates/rstx-cli` | `rstx` command-line tool |
 | `bindings/python` | The Python package `rstx`: pure Python over `librstx` with `ctypes` |

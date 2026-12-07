@@ -23,6 +23,10 @@ in SOURCE_DATE_EPOCH, or else the current time, in UTC.
 Options:
   --dialect NAME   The directives and roles: sphinx (the default; docutils'
                    and a single-document subset of Sphinx's) or docutils
+  --docstring STYLE
+                   Read FILE as a Python docstring: auto (Google's and
+                   NumPy's conventions, as Sphinx's napoleon converts
+                   them), google, numpy or rest
   --default-role NAME
                    The role of interpreted text without one, such as
                    literal or py:obj (Sphinx's default_role)
@@ -61,81 +65,14 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Some(cmd @ ("convert" | "tree" | "check")) => {
-            let mut root = None;
-            let mut dialect = rstx::Dialect::SphinxSubset;
-            let mut default_role = None;
-            let mut flavor = rstx::html::HtmlFlavor::Docutils;
-            let mut path = None;
-            let mut format = Format::Html;
-            let mut rest = args.iter().skip(1);
-            while let Some(arg) = rest.next() {
-                match arg.as_str() {
-                    "--root" => root = rest.next().map(String::as_str),
-                    "--flavor" if cmd == "convert" => {
-                        flavor = match rest.next().map(String::as_str) {
-                            Some("docutils") => rstx::html::HtmlFlavor::Docutils,
-                            Some("sphinx") => rstx::html::HtmlFlavor::Sphinx,
-                            other => {
-                                let other = other.unwrap_or_default();
-                                eprintln!("rstx: unknown flavor '{other}'\n\n{USAGE}");
-                                return ExitCode::from(2);
-                            }
-                        };
-                    }
-                    "--default-role" => {
-                        let Some(name) = rest.next() else {
-                            eprintln!("rstx: --default-role needs a role\n\n{USAGE}");
-                            return ExitCode::from(2);
-                        };
-                        default_role = Some(name.clone());
-                    }
-                    "--dialect" => {
-                        dialect = match rest.next().map(String::as_str) {
-                            Some("sphinx") => rstx::Dialect::SphinxSubset,
-                            Some("docutils") => rstx::Dialect::Docutils,
-                            other => {
-                                let other = other.unwrap_or_default();
-                                eprintln!("rstx: unknown dialect '{other}'\n\n{USAGE}");
-                                return ExitCode::from(2);
-                            }
-                        };
-                    }
-                    "--to" if cmd == "convert" => {
-                        format = match rest.next().map(String::as_str) {
-                            Some("html") => Format::Html,
-                            Some("html-body") => Format::HtmlBody,
-                            Some("json") => Format::Json,
-                            Some("markdown") => Format::Markdown(rstx::markdown::Flavor::Gfm),
-                            Some("myst") => Format::Markdown(rstx::markdown::Flavor::Myst),
-                            Some("commonmark") => {
-                                Format::Markdown(rstx::markdown::Flavor::CommonMark)
-                            }
-                            Some("pseudoxml") => Format::PseudoXml,
-                            Some("text") => Format::Text,
-                            other => {
-                                let other = other.unwrap_or_default();
-                                eprintln!("rstx: unknown format '{other}'\n\n{USAGE}");
-                                return ExitCode::from(2);
-                            }
-                        };
-                    }
-                    _ if path.is_none() => path = Some(arg.as_str()),
-                    _ => {
-                        eprintln!("rstx: unexpected argument '{arg}'\n\n{USAGE}");
-                        return ExitCode::from(2);
-                    }
-                }
-            }
-            let path = path.unwrap_or("-");
-            let format = match cmd {
-                "tree" => Some(Format::PseudoXml),
-                "convert" => Some(format),
-                _ => None,
+            let command = match command(cmd, args.get(1..).unwrap_or_default()) {
+                Ok(command) => command,
+                Err(code) => return code,
             };
-            match run(format, path, root, dialect, default_role, flavor) {
+            match run(&command) {
                 Ok(code) => code,
                 Err(e) => {
-                    eprintln!("rstx: {path}: {e}");
+                    eprintln!("rstx: {}: {e}", command.input.path);
                     ExitCode::from(2)
                 }
             }
@@ -162,19 +99,147 @@ fn date() -> Result<i64, Box<dyn std::error::Error>> {
 
 /// Parses the file at `path` and writes it in `format`, or with no format
 /// reports its diagnostics.
-fn run(
+/// The command `cmd` (`convert`, `tree` or `check`) with its arguments
+/// `args`, or the exit code after an error about them.
+fn command<'a>(cmd: &str, args: &'a [String]) -> Result<Command<'a>, ExitCode> {
+    let mut root = None;
+    let mut dialect = rstx::Dialect::SphinxSubset;
+    let mut default_role = None;
+    let mut docstring = None;
+    let mut flavor = rstx::html::HtmlFlavor::Docutils;
+    let mut path = None;
+    let mut format = Format::Html;
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        match arg.as_str() {
+            "--root" => root = rest.next().map(String::as_str),
+            "--flavor" if cmd == "convert" => {
+                let flavors = [
+                    ("docutils", rstx::html::HtmlFlavor::Docutils),
+                    ("sphinx", rstx::html::HtmlFlavor::Sphinx),
+                ];
+                flavor = choice(rest.next(), "flavor", &flavors)?;
+            }
+            "--docstring" => {
+                use rstx::docstring::DocstringStyle as S;
+                let styles = [
+                    ("auto", S::Auto),
+                    ("google", S::Google),
+                    ("numpy", S::Numpy),
+                    ("rest", S::Rest),
+                ];
+                docstring = Some(choice(rest.next(), "docstring style", &styles)?);
+            }
+            "--default-role" => {
+                let Some(name) = rest.next() else {
+                    eprintln!("rstx: --default-role needs a role\n\n{USAGE}");
+                    return Err(ExitCode::from(2));
+                };
+                default_role = Some(name.clone());
+            }
+            "--dialect" => {
+                let dialects = [
+                    ("sphinx", rstx::Dialect::SphinxSubset),
+                    ("docutils", rstx::Dialect::Docutils),
+                ];
+                dialect = choice(rest.next(), "dialect", &dialects)?;
+            }
+            "--to" if cmd == "convert" => {
+                format = match rest.next().map(String::as_str) {
+                    Some("html") => Format::Html,
+                    Some("html-body") => Format::HtmlBody,
+                    Some("json") => Format::Json,
+                    Some("markdown") => Format::Markdown(rstx::markdown::Flavor::Gfm),
+                    Some("myst") => Format::Markdown(rstx::markdown::Flavor::Myst),
+                    Some("commonmark") => Format::Markdown(rstx::markdown::Flavor::CommonMark),
+                    Some("pseudoxml") => Format::PseudoXml,
+                    Some("text") => Format::Text,
+                    other => {
+                        let other = other.unwrap_or_default();
+                        eprintln!("rstx: unknown format '{other}'\n\n{USAGE}");
+                        return Err(ExitCode::from(2));
+                    }
+                };
+            }
+            _ if path.is_none() => path = Some(arg.as_str()),
+            _ => {
+                eprintln!("rstx: unexpected argument '{arg}'\n\n{USAGE}");
+                return Err(ExitCode::from(2));
+            }
+        }
+    }
+    let path = path.unwrap_or("-");
+    let format = match cmd {
+        "tree" => Some(Format::PseudoXml),
+        "convert" => Some(format),
+        _ => None,
+    };
+    Ok(Command {
+        format,
+        input: Input {
+            path,
+            root,
+            docstring,
+        },
+        dialect,
+        default_role,
+        flavor,
+    })
+}
+
+/// A command to run.
+struct Command<'a> {
     format: Option<Format>,
-    path: &str,
-    root: Option<&str>,
+    input: Input<'a>,
     dialect: rstx::Dialect,
     default_role: Option<String>,
     flavor: rstx::html::HtmlFlavor,
-) -> Result<ExitCode, Box<dyn std::error::Error>> {
+}
+
+/// The value of `choices` named by `value`, or the exit code after the
+/// error about it.
+fn choice<T: Copy>(
+    value: Option<&String>,
+    what: &str,
+    choices: &[(&str, T)],
+) -> Result<T, ExitCode> {
+    let value = value.map_or("", String::as_str);
+    choices
+        .iter()
+        .find(|(name, _)| *name == value)
+        .map(|&(_, choice)| choice)
+        .ok_or_else(|| {
+            eprintln!("rstx: unknown {what} '{value}'\n\n{USAGE}");
+            ExitCode::from(2)
+        })
+}
+
+/// What to parse: the file, the root of the files it may read, and
+/// whether it is a docstring.
+struct Input<'a> {
+    path: &'a str,
+    root: Option<&'a str>,
+    docstring: Option<rstx::docstring::DocstringStyle>,
+}
+
+fn run(command: &Command<'_>) -> Result<ExitCode, Box<dyn std::error::Error>> {
+    let Command {
+        format,
+        input: ref input_spec,
+        dialect,
+        ref default_role,
+        flavor,
+    } = *command;
     let mut input = Vec::new();
     let mut opts = rstx::ParseOptions::default();
     opts.dialect = dialect;
-    opts.default_role = default_role;
+    opts.default_role.clone_from(default_role);
     opts.date = Some(date()?);
+    let Input {
+        path,
+        root,
+        docstring,
+    } = *input_spec;
     let files = root
         .map(rstx::fs::DirResolver::new)
         .transpose()
@@ -190,7 +255,15 @@ fn run(
         input = std::fs::read(path)?;
         path.clone_into(&mut opts.source_name);
     }
-    let doc = rstx::parse_bytes_with(&input, &opts, &host)?;
+    let doc = match docstring {
+        Some(style) => {
+            let text = String::from_utf8(input).map_err(|e| format!("{path}: {e}"))?;
+            let mut options = rstx::docstring::DocstringOptions::default();
+            options.style = style;
+            rstx::docstring::parse_with(&text, &options, &opts, &host)?
+        }
+        None => rstx::parse_bytes_with(&input, &opts, &host)?,
+    };
     if let Some(format) = format {
         let mut html = rstx::html::HtmlOptions::default();
         if flavor == rstx::html::HtmlFlavor::Sphinx {

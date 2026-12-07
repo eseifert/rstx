@@ -16,7 +16,9 @@
 //! first workspace folder. In the Sphinx dialect, the server indexes the
 //! labels and titles of the `.rst` files below it (unless `workspaceIndex`
 //! is `false`), so that `:ref:` and `:doc:` find other documents, as in a
-//! Sphinx project, and definitions lead there.
+//! Sphinx project, and definitions lead there. The request
+//! `rstx/docstring` gives a Python docstring as Markdown, for hovers in
+//! Python code.
 
 mod analysis;
 mod index;
@@ -173,6 +175,9 @@ pub fn run(connection: &Connection) -> Result<(), BoxError> {
     }
     Ok(())
 }
+
+/// The request for a docstring as Markdown (see `Server::docstring`).
+const DOCSTRING_REQUEST: &str = "rstx/docstring";
 
 /// How long the server waits after a change for another one that replaces
 /// it (see [`superseded`]).
@@ -395,6 +400,7 @@ impl Server {
             HoverRequest::METHOD => self.hover(request.params),
             References::METHOD => self.references(request.params),
             DocumentLinkRequest::METHOD => self.links(request.params),
+            DOCSTRING_REQUEST => self.docstring(&request.params),
             _ => {
                 return Response::new_err(
                     id,
@@ -487,6 +493,33 @@ impl Server {
                 .collect()
         });
         Ok(serde_json::to_value(links)?)
+    }
+
+    /// `rstx/docstring`: a Python docstring (`docstring`, in the
+    /// convention `style`: `auto`, `google`, `numpy` or `rest`) as
+    /// Markdown, for a client's hover over Python code.
+    fn docstring(&self, params: &serde_json::Value) -> Result<serde_json::Value, BoxError> {
+        use rstx::docstring::{DocstringOptions, DocstringStyle};
+        let text = params
+            .get("docstring")
+            .and_then(serde_json::Value::as_str)
+            .ok_or("missing docstring")?;
+        let mut options = DocstringOptions::default();
+        options.style = match params.get("style").and_then(serde_json::Value::as_str) {
+            None | Some("auto") => DocstringStyle::Auto,
+            Some("google") => DocstringStyle::Google,
+            Some("numpy") => DocstringStyle::Numpy,
+            Some("rest") => DocstringStyle::Rest,
+            Some(other) => return Err(format!("unknown docstring style {other}").into()),
+        };
+        let mut opts = rstx::ParseOptions::default();
+        opts.language_code.clone_from(&self.settings.language_code);
+        opts.dialect = rstx::Dialect::SphinxSubset;
+        opts.doctitle_xform = false;
+        opts.default_role.clone_from(&self.settings.default_role);
+        let doc = rstx::docstring::parse(text, &options, &opts)?;
+        let markdown = rstx::markdown::to_string(&doc, &rstx::markdown::MarkdownOptions::default());
+        Ok(serde_json::json!({ "markdown": markdown }))
     }
 
     fn hover(&self, params: serde_json::Value) -> Result<serde_json::Value, BoxError> {

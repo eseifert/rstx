@@ -353,3 +353,22 @@ fn references_reach_other_documents() {
     client.notify("exit", &Value::Null);
     client.child.wait().unwrap();
 }
+
+#[test]
+fn docstrings_become_markdown() {
+    let mut client = Client::start();
+    client.request(
+        "initialize",
+        &json!({"capabilities": {}, "processId": null, "rootUri": null}),
+    );
+    client.notify("initialized", &json!({}));
+    let result = client.request(
+        "rstx/docstring",
+        &json!({"docstring": "Say *hello*.\n\n    Returns:\n        str: The greeting.\n", "style": "rest"}),
+    );
+    let markdown = result["markdown"].as_str().unwrap();
+    assert!(markdown.starts_with("Say *hello*."), "{markdown}");
+    client.request("shutdown", &Value::Null);
+    client.notify("exit", &Value::Null);
+    client.child.wait().unwrap();
+}

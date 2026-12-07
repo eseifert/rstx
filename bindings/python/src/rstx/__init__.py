@@ -36,6 +36,7 @@ __all__ = [
     "Node",
     "convert",
     "parse",
+    "parse_docstring",
     "to_html",
     "to_json",
     "to_markdown",
@@ -525,6 +526,90 @@ class Extensions:
             return function
 
         return register
+
+
+# Docstring options (RSTX_DOCSTRING_*): name -> (id, is a string).
+_DOCSTRING_OPTIONS: Dict[str, Tuple[int, bool]] = {
+    "what": (1, True),
+    "name": (2, True),
+    "use_admonition_for_examples": (3, False),
+    "use_admonition_for_notes": (4, False),
+    "use_admonition_for_references": (5, False),
+    "use_ivar": (6, False),
+    "use_param": (7, False),
+    "use_rtype": (8, False),
+    "use_keyword": (9, False),
+    "preprocess_types": (10, False),
+    "markdown_fences": (11, False),
+}
+
+_DOCSTRING_STYLES = {"auto": 0, "rest": 1, "google": 2, "numpy": 3}
+
+
+class _DocstringOptions:
+    """An ``rstx_docstring_options`` handle."""
+
+    def __init__(
+        self,
+        style: str,
+        options: Dict[str, OptionValue],
+        type_aliases: Optional[Dict[str, str]],
+        custom_sections: Optional[Sequence[Union[str, Tuple[str, str]]]],
+    ) -> None:
+        handle = ctypes.c_void_p()
+        _check(lib.rstx_docstring_options_new(ctypes.byref(handle)))
+        self.handle = handle
+        self._finalizer = weakref.finalize(self, lib.rstx_docstring_options_free, handle)
+        if style not in _DOCSTRING_STYLES:
+            raise ValueError(f"unknown docstring style {style!r}")
+        _check(lib.rstx_docstring_options_set_int(handle, 0, _DOCSTRING_STYLES[style]))
+        for name, value in options.items():
+            option, is_string = _DOCSTRING_OPTIONS[name]
+            if is_string:
+                data = _encode(str(value))
+                _check(lib.rstx_docstring_options_set_str(handle, option, data, len(data)))
+            else:
+                _check(lib.rstx_docstring_options_set_int(handle, option, int(bool(value))))
+        for alias, target in (type_aliases or {}).items():
+            a, t = _encode(alias), _encode(target)
+            _check(lib.rstx_docstring_options_add_type_alias(handle, a, len(a), t, len(t)))
+        for section in custom_sections or []:
+            name, like = (section, "") if isinstance(section, str) else section
+            n, k = _encode(name), _encode(like)
+            _check(lib.rstx_docstring_options_add_section(handle, n, len(n), k, len(k)))
+
+
+def parse_docstring(
+    text: Union[str, bytes],
+    *,
+    style: str = "auto",
+    type_aliases: Optional[Dict[str, str]] = None,
+    custom_sections: Optional[Sequence[Union[str, Tuple[str, str]]]] = None,
+    files: Optional[FileReader] = None,
+    file_root: Optional[str] = None,
+    xrefs: Optional[XrefResolver] = None,
+    extensions: Optional["Extensions"] = None,
+    **options: OptionValue,
+) -> Document:
+    """Parses a Python docstring: its indentation removed, the sections of
+    the Google and NumPy conventions converted as Sphinx's napoleon does
+    (``style`` is ``"auto"``, ``"google"``, ``"numpy"`` or ``"rest"``),
+    and parsed in the Sphinx dialect unless ``dialect`` says otherwise. The
+    keyword arguments ``what``, ``name``, ``use_param``, ``use_rtype``,
+    ``use_keyword``, ``use_ivar``, ``use_admonition_for_examples``,
+    ``use_admonition_for_notes``, ``use_admonition_for_references``,
+    ``preprocess_types`` and ``markdown_fences`` set napoleon's settings
+    (``type_aliases`` and ``custom_sections`` too); the others are parser
+    options as for :func:`parse`. Positions in the document point into
+    ``text``."""
+    data = _encode(text)
+    docstring = {k: options.pop(k) for k in list(options) if k in _DOCSTRING_OPTIONS}
+    options.setdefault("dialect", "sphinx")
+    docstring_options = _DocstringOptions(style, docstring, type_aliases, custom_sections)
+    opts = _Options(options, files, file_root, xrefs, extensions)
+    handle = ctypes.c_void_p()
+    _check(lib.rstx_parse_docstring(data, len(data), docstring_options.handle, opts.handle, ctypes.byref(handle)))
+    return Document(handle)
 
 
 def _render_options(options: Dict[str, RenderValue]) -> Optional[ctypes.c_void_p]:

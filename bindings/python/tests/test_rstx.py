@@ -231,3 +231,21 @@ class DefaultRoleTest(unittest.TestCase):
     def test_default_role(self) -> None:
         tree = rstx.parse("A `b`.\n", default_role="literal").render("pseudoxml")
         self.assertIn("<literal>", tree)
+
+
+class DocstringTest(unittest.TestCase):
+    def test_parse_docstring(self) -> None:
+        text = "Sum.\n\n    Args:\n        a (int): The first.\n    Returns:\n        int: The sum.\n"
+        doc = rstx.parse_docstring(text)
+        html = doc.render()
+        self.assertIn("Parameters", html)
+        self.assertIn("The first.", html)
+        # Positions point into the docstring.
+        paragraphs = [n for n in doc.root.children if n.kind_name == "paragraph"]
+        self.assertTrue(paragraphs)
+        start, end = paragraphs[0].span
+        self.assertEqual(text[start:end], "Sum.")
+        rest = rstx.parse_docstring("A `b`.", style="rest", dialect="docutils")
+        self.assertIn("<title_reference>", rest.render("pseudoxml"))
+        with self.assertRaises(ValueError):
+            rstx.parse_docstring("x", style="markdown")

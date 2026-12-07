@@ -28,6 +28,7 @@
 
 mod attrs;
 mod diagnostics;
+mod docstring;
 mod extensions;
 mod files;
 mod guard;
@@ -39,6 +40,7 @@ mod xrefs;
 
 pub use attrs::*;
 pub use diagnostics::*;
+pub use docstring::*;
 pub use extensions::*;
 pub use files::*;
 pub use guard::rstx_last_error;
@@ -154,16 +156,7 @@ pub unsafe extern "C" fn rstx_parse(
         // SAFETY: the caller guarantees `options` is NULL or live.
         let options = unsafe { options.as_ref() };
         let opts = options.map_or(&defaults, |o| &o.opts);
-        let mut host = rstx::Host::default();
-        if let Some(files) = options.and_then(|o| o.files.as_ref()) {
-            host.files = Some(files);
-        }
-        if let Some(xrefs) = options.and_then(|o| o.xrefs.as_ref()) {
-            host.xrefs = Some(xrefs);
-        }
-        if let Some(extensions) = options.and_then(|o| o.extensions.as_ref()) {
-            host.extensions = Some(extensions);
-        }
+        let host = host_of(options);
         let doc = rstx::parse_bytes_with(input, opts, &host).map_err(Error::Input)?;
         let handle = Box::into_raw(Box::new(rstx_document { doc }));
         // SAFETY: `out` is non-NULL and valid for writing (checked above
@@ -171,6 +164,22 @@ pub unsafe extern "C" fn rstx_parse(
         unsafe { out.write(handle) };
         Ok(())
     })
+}
+
+/// What the options supply to the parser: files, cross-references and
+/// extensions.
+pub(crate) fn host_of(options: Option<&rstx_options>) -> rstx::Host<'_> {
+    let mut host = rstx::Host::default();
+    if let Some(files) = options.and_then(|o| o.files.as_ref()) {
+        host.files = Some(files);
+    }
+    if let Some(xrefs) = options.and_then(|o| o.xrefs.as_ref()) {
+        host.xrefs = Some(xrefs);
+    }
+    if let Some(extensions) = options.and_then(|o| o.extensions.as_ref()) {
+        host.extensions = Some(extensions);
+    }
+    host
 }
 
 /// Frees a document. `NULL` is ignored.

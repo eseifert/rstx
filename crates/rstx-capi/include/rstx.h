@@ -16,6 +16,18 @@
 // 1.0 (every 0.x release may break the ABI), `librstx.so.<major>` from 1.0 on.
 #define RSTX_ABI_VERSION 1
 
+// `RSTX_DOCSTRING_STYLE`: Google's and NumPy's conventions.
+#define RSTX_DOCSTRING_STYLE_AUTO 0
+
+// `RSTX_DOCSTRING_STYLE`: plain reStructuredText.
+#define RSTX_DOCSTRING_STYLE_REST 1
+
+// `RSTX_DOCSTRING_STYLE`: Google's convention.
+#define RSTX_DOCSTRING_STYLE_GOOGLE 2
+
+// `RSTX_DOCSTRING_STYLE`: NumPy's convention.
+#define RSTX_DOCSTRING_STYLE_NUMPY 3
+
 // `rstx_extensions_add_directive` flags: the final argument may contain
 // whitespace.
 #define RSTX_DIRECTIVE_FINAL_ARGUMENT_WHITESPACE 1
@@ -494,6 +506,10 @@
 // free it with `rstx_buffer_free`.
 typedef struct rstx_buffer rstx_buffer;
 
+// How docstrings are converted. Create it with
+// `rstx_docstring_options_new`, free it with `rstx_docstring_options_free`.
+typedef struct rstx_docstring_options rstx_docstring_options;
+
 // A parsed document. Create it with `rstx_parse`, free it with
 // `rstx_document_free`.
 typedef struct rstx_document rstx_document;
@@ -530,6 +546,9 @@ typedef int32_t rstx_status;
 
 // An attribute type, as `rstx_node_attr` reports it.
 typedef int32_t rstx_attr_type;
+
+// An option of `rstx_docstring_options` (`RSTX_DOCSTRING_*`).
+typedef int32_t rstx_docstring_option;
 
 // A directive or role callback: builds its nodes with the functions
 // `rstx_context_*` on `cx` and returns `RSTX_OK`, or returns another
@@ -626,6 +645,44 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // No value (Python's `None`, as Sphinx gives the `label` of an equation
 // without one).
 #define RSTX_ATTR_NONE 4
+
+// The convention: `RSTX_DOCSTRING_STYLE_AUTO` (the default, Google's and
+// NumPy's), `_REST`, `_GOOGLE` or `_NUMPY`.
+#define RSTX_DOCSTRING_STYLE 0
+
+// What the docstring documents (a string: `function`, `class`, ...;
+// napoleon's `what`).
+#define RSTX_DOCSTRING_WHAT 1
+
+// The name of what it documents (a string).
+#define RSTX_DOCSTRING_NAME 2
+
+// `Examples` sections as admonitions (0 or 1; default 0).
+#define RSTX_DOCSTRING_USE_ADMONITION_FOR_EXAMPLES 3
+
+// `Notes` sections as admonitions (0 or 1; default 0).
+#define RSTX_DOCSTRING_USE_ADMONITION_FOR_NOTES 4
+
+// `References` sections as admonitions (0 or 1; default 0).
+#define RSTX_DOCSTRING_USE_ADMONITION_FOR_REFERENCES 5
+
+// Attributes as `:ivar:` fields (0 or 1; default 0).
+#define RSTX_DOCSTRING_USE_IVAR 6
+
+// Parameters as `:param:` fields (0 or 1; default 1).
+#define RSTX_DOCSTRING_USE_PARAM 7
+
+// Return types as `:rtype:` fields (0 or 1; default 1).
+#define RSTX_DOCSTRING_USE_RTYPE 8
+
+// Keyword arguments as `:keyword:` fields (0 or 1; default 1).
+#define RSTX_DOCSTRING_USE_KEYWORD 9
+
+// Types as cross-references (0 or 1; default 0).
+#define RSTX_DOCSTRING_PREPROCESS_TYPES 10
+
+// Markdown code fences as `code-block` directives (0 or 1; default 0).
+#define RSTX_DOCSTRING_MARKDOWN_FENCES 11
 
 // The file was read into the sink.
 #define RSTX_FILE_OK 0
@@ -987,6 +1044,84 @@ rstx_status rstx_document_diagnostic_source(const rstx_document *doc,
                                             size_t index,
                                             const char **ptr,
                                             size_t *len);
+
+// Creates options with the defaults and stores them in `*out`.
+//
+// # Safety
+//
+// `out` must be valid for writing a pointer.
+rstx_status rstx_docstring_options_new(rstx_docstring_options **out);
+
+// Frees options. `NULL` is ignored.
+//
+// # Safety
+//
+// `options` must be `NULL` or options from `rstx_docstring_options_new`
+// that were not freed before.
+void rstx_docstring_options_free(rstx_docstring_options *options);
+
+// Sets an integer or flag option.
+//
+// # Safety
+//
+// `options` must be live options.
+rstx_status rstx_docstring_options_set_int(rstx_docstring_options *options,
+                                           rstx_docstring_option option,
+                                           int64_t value);
+
+// Sets a string option (`len` bytes of UTF-8).
+//
+// # Safety
+//
+// `options` must be live options and `value` must point to `len` readable
+// bytes.
+rstx_status rstx_docstring_options_set_str(rstx_docstring_options *options,
+                                           rstx_docstring_option option,
+                                           const char *value,
+                                           size_t len);
+
+// Adds a type alias: `name` is written as `target` (napoleon's
+// `napoleon_type_aliases`).
+//
+// # Safety
+//
+// `options` must be live options; `name` and `target` must point to
+// readable bytes of their lengths.
+rstx_status rstx_docstring_options_add_type_alias(rstx_docstring_options *options,
+                                                  const char *name,
+                                                  size_t name_len,
+                                                  const char *target,
+                                                  size_t target_len);
+
+// Adds a section (napoleon's `napoleon_custom_sections`): `name`, parsed
+// as the section `like` (a known section, `params_style` or
+// `returns_style`), or a generic section if `like_len` is 0.
+//
+// # Safety
+//
+// `options` must be live options; `name` and `like` must point to
+// readable bytes of their lengths (`like` may be `NULL` if `like_len` is
+// 0).
+rstx_status rstx_docstring_options_add_section(rstx_docstring_options *options,
+                                               const char *name,
+                                               size_t name_len,
+                                               const char *like,
+                                               size_t like_len);
+
+// Parses the docstring of `len` bytes of UTF-8 at `src`, converted with
+// `docstring_options` and parsed with `options` (either `NULL` for the
+// defaults; set `RSTX_OPT_DIALECT` to `RSTX_DIALECT_SPHINX` for Sphinx's
+// fields and roles, as docstrings usually need), and stores the document
+// in `*out`. Its spans and diagnostics point into `src`.
+//
+// # Safety
+//
+// As `rstx_parse`; `docstring_options` must be `NULL` or live.
+rstx_status rstx_parse_docstring(const char *src,
+                                 size_t len,
+                                 const rstx_docstring_options *docstring_options,
+                                 const rstx_options *options,
+                                 rstx_document **out);
 
 // Creates an empty registry and stores it in `*out`.
 //

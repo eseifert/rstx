@@ -26,6 +26,10 @@ The client may pass initialization options:
 | `defaultRole` | The role of interpreted text without one, such as `literal` or `py:obj` (Sphinx's `default_role`); docutils' `title-reference` by default. |
 | `maxDiagnostics` | The most diagnostics shown for a document (default 1000; 0 shows all): the most severe ones, and then one that says how many more there are, which `rstx check` lists. |
 
+## Docstrings
+
+Besides the standard requests, the server answers `rstx/docstring` with a Python docstring as Markdown, for a client that shows hovers over Python code: the parameters are `docstring` (the text, as in the source or cleaned) and `style` (`auto`, the default, for the Google and NumPy conventions as Sphinx's napoleon converts them, `google`, `numpy` or `rest`); the result is `{"markdown": "..."}`. The docstring is read in the Sphinx dialect with the server's `languageCode` and `defaultRole`.
+
 ## Kate
 
 In *Settings → Configure Kate → LSP Client → User Server Settings*, add:

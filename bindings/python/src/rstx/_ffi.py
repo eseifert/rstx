@@ -87,6 +87,7 @@ TYPES: Dict[str, Any] = {
     "rstx_status": _INT32,
     "rstx_option": _INT32,
     "rstx_render_option": _INT32,
+    "rstx_docstring_option": _INT32,
     "rstx_format": _INT32,
     "rstx_attr_type": _INT32,
     "rstx_file_result": _INT32,
@@ -107,7 +108,7 @@ TYPES: Dict[str, Any] = {
     "rstx_xref_resolver": XREF_RESOLVER,
     "rstx_extension_fn": EXTENSION_FN,
 }
-for _handle in ("rstx_options", "rstx_render_options", "rstx_document", "rstx_buffer", "rstx_file_sink", "rstx_xref_sink", "rstx_extensions", "rstx_extension_context"):
+for _handle in ("rstx_options", "rstx_render_options", "rstx_document", "rstx_buffer", "rstx_file_sink", "rstx_xref_sink", "rstx_extensions", "rstx_extension_context", "rstx_docstring_options"):
     TYPES[f"{_handle} *"] = _HANDLE
     TYPES[f"const {_handle} *"] = _HANDLE
     TYPES[f"{_handle} **"] = _HANDLE_OUT
@@ -162,6 +163,28 @@ FUNCTIONS: Dict[str, Tuple[str, List[str]]] = {
     "rstx_context_emit": ("rstx_status", ["rstx_extension_context *", "uint32_t"]),
     "rstx_context_set_error": ("rstx_status", ["rstx_extension_context *", "int32_t", "const char *", "size_t"]),
     "rstx_parse": ("rstx_status", ["const char *", "size_t", "const rstx_options *", "rstx_document **"]),
+    "rstx_docstring_options_new": ("rstx_status", ["rstx_docstring_options **"]),
+    "rstx_docstring_options_free": ("void", ["rstx_docstring_options *"]),
+    "rstx_docstring_options_set_int": (
+        "rstx_status",
+        ["rstx_docstring_options *", "rstx_docstring_option", "int64_t"],
+    ),
+    "rstx_docstring_options_set_str": (
+        "rstx_status",
+        ["rstx_docstring_options *", "rstx_docstring_option", "const char *", "size_t"],
+    ),
+    "rstx_docstring_options_add_type_alias": (
+        "rstx_status",
+        ["rstx_docstring_options *", "const char *", "size_t", "const char *", "size_t"],
+    ),
+    "rstx_docstring_options_add_section": (
+        "rstx_status",
+        ["rstx_docstring_options *", "const char *", "size_t", "const char *", "size_t"],
+    ),
+    "rstx_parse_docstring": (
+        "rstx_status",
+        ["const char *", "size_t", "const rstx_docstring_options *", "const rstx_options *", "rstx_document **"],
+    ),
     "rstx_document_free": ("void", ["rstx_document *"]),
     "rstx_document_root": ("rstx_status", ["const rstx_document *", "uint32_t *"]),
     "rstx_document_source": ("rstx_status", ["const rstx_document *", "const char **", "size_t *"]),

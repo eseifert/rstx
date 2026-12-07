@@ -70,7 +70,7 @@ def main() -> int:
             problems.append(f"{name}: in _ffi.py, not in rstx.h")
         elif (normalize(ffi[name][0]), [normalize(t) for t in ffi[name][1]]) != header[name]:
             problems.append(f"{name}: rstx.h has {header[name]}, _ffi.py has {ffi[name]}")
-    handles = ("rstx_options", "rstx_render_options", "rstx_document", "rstx_buffer", "rstx_file_sink", "rstx_xref_sink", "rstx_extensions", "rstx_extension_context")
+    handles = ("rstx_options", "rstx_render_options", "rstx_document", "rstx_buffer", "rstx_file_sink", "rstx_xref_sink", "rstx_extensions", "rstx_extension_context", "rstx_docstring_options")
     for restype, params in header.values():
         for ctype in [restype, *params]:
             base = ctype.replace("const ", "").replace(" *", "").replace("*", "").strip()
