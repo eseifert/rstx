@@ -129,6 +129,21 @@ macro_rules! node_kinds {
                         | NodeKind::DescAddname
                         | NodeKind::DescAnnotation
                         | NodeKind::DescInline
+                        | NodeKind::DescParameterlist
+                        | NodeKind::DescParameter
+                        | NodeKind::DescOptional
+                        | NodeKind::DescReturns
+                        | NodeKind::DescTypeParameterList
+                        | NodeKind::DescTypeParameter
+                        | NodeKind::DescSigSpace
+                        | NodeKind::DescSigName
+                        | NodeKind::DescSigOperator
+                        | NodeKind::DescSigPunctuation
+                        | NodeKind::DescSigKeyword
+                        | NodeKind::DescSigKeywordType
+                        | NodeKind::DescSigLiteralNumber
+                        | NodeKind::DescSigLiteralString
+                        | NodeKind::DescSigLiteralChar
                         | NodeKind::Index
                         | NodeKind::DownloadReference
                         | NodeKind::Image
@@ -295,6 +310,21 @@ node_kinds! {
     DescAddname => "desc_addname",
     DescAnnotation => "desc_annotation",
     DescInline => "desc_inline",
+    DescParameterlist => "desc_parameterlist",
+    DescParameter => "desc_parameter",
+    DescOptional => "desc_optional",
+    DescReturns => "desc_returns",
+    DescTypeParameterList => "desc_type_parameter_list",
+    DescTypeParameter => "desc_type_parameter",
+    DescSigSpace => "desc_sig_space",
+    DescSigName => "desc_sig_name",
+    DescSigOperator => "desc_sig_operator",
+    DescSigPunctuation => "desc_sig_punctuation",
+    DescSigKeyword => "desc_sig_keyword",
+    DescSigKeywordType => "desc_sig_keyword_type",
+    DescSigLiteralNumber => "desc_sig_literal_number",
+    DescSigLiteralString => "desc_sig_literal_string",
+    DescSigLiteralChar => "desc_sig_literal_char",
 }
 
 /// Value of a node attribute, following docutils' attribute types.

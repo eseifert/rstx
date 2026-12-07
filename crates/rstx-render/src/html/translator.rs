@@ -37,6 +37,22 @@ enum Ctx {
 }
 
 /// The keyword arguments of docutils' `starttag`.
+/// Sphinx's state of a parameter list being written
+/// (`_visit_sig_parameter_list`), on one line.
+struct ParamList {
+    /// Whether no parameter was written yet.
+    first: bool,
+    /// The depth of optional parameters.
+    optional: usize,
+    /// How many required parameters are left.
+    required_left: usize,
+    /// Whether each group (a required parameter or contiguous optional
+    /// ones) is a required parameter.
+    required: Vec<bool>,
+    /// The group being written.
+    group: usize,
+}
+
 #[derive(Default)]
 struct Tag {
     /// `classes`: classes before the node's.
@@ -86,6 +102,21 @@ fn is_text_element(kind: NodeKind) -> bool {
             | K::DescAddname
             | K::DescAnnotation
             | K::DescInline
+            | K::DescParameterlist
+            | K::DescParameter
+            | K::DescOptional
+            | K::DescReturns
+            | K::DescTypeParameterList
+            | K::DescTypeParameter
+            | K::DescSigSpace
+            | K::DescSigName
+            | K::DescSigOperator
+            | K::DescSigPunctuation
+            | K::DescSigKeyword
+            | K::DescSigKeywordType
+            | K::DescSigLiteralNumber
+            | K::DescSigLiteralString
+            | K::DescSigLiteralChar
             | K::DescSignature
             | K::VersionModified
             | K::Author
@@ -346,6 +377,8 @@ pub(super) struct Translator<'a> {
     /// Sphinx's `protect_literal_text`: the depth of literals whose words
     /// are kept from breaking.
     protect_literal: usize,
+    /// The open parameter lists of signatures.
+    params: Vec<ParamList>,
     /// Sphinx's `_table_row_indices`: the rows of the open tables.
     table_rows: Vec<usize>,
     colspecs: Vec<NodeId>,
@@ -427,6 +460,7 @@ impl<'a> Translator<'a> {
             in_document_title: 0,
             in_mailto: false,
             protect_literal: 0,
+            params: Vec::new(),
             table_rows: Vec::new(),
             colspecs: Vec::new(),
             stubs: IdMap::default(),
@@ -1634,7 +1668,67 @@ impl<'a> Translator<'a> {
                 let tag = self.start(id, "pre", "\n", Tag::default());
                 self.push(tag);
             }
-            K::DescName | K::DescAddname | K::DescInline => {
+            K::DescParameterlist | K::DescTypeParameterList => {
+                let (parameter, open) = if kind == K::DescParameterlist {
+                    (K::DescParameter, "(")
+                } else {
+                    (K::DescTypeParameter, "[")
+                };
+                let required: Vec<bool> = self
+                    .children(id)
+                    .into_iter()
+                    .map(|c| self.kind(Some(c)) == Some(parameter))
+                    .collect();
+                self.params.push(ParamList {
+                    first: true,
+                    optional: 0,
+                    required_left: required.iter().filter(|&&r| r).count(),
+                    required,
+                    group: 0,
+                });
+                self.push(format!("<span class=\"sig-paren\">{open}</span>"));
+            }
+            K::DescParameter | K::DescTypeParameter => {
+                let mut separator = false;
+                if let Some(list) = self.params.last_mut() {
+                    if list.first {
+                        list.first = false;
+                    } else if list.required_left == 0 {
+                        separator = true;
+                    }
+                    if list.optional == 0 {
+                        list.required_left = list.required_left.saturating_sub(1);
+                    }
+                }
+                if separator {
+                    self.push(", ");
+                }
+                if !self.has_attr(id, "noemph") {
+                    self.push("<em class=\"sig-param\">");
+                }
+            }
+            K::DescOptional => {
+                if let Some(list) = self.params.last_mut() {
+                    list.optional += 1;
+                }
+                self.push("<span class=\"optional\">[</span>");
+            }
+            K::DescReturns => self.push(
+                " <span class=\"sig-return\"><span class=\"sig-return-icon\">&#x2192;</span> \
+                 <span class=\"sig-return-typehint\">",
+            ),
+            K::DescName
+            | K::DescAddname
+            | K::DescInline
+            | K::DescSigSpace
+            | K::DescSigName
+            | K::DescSigOperator
+            | K::DescSigPunctuation
+            | K::DescSigKeyword
+            | K::DescSigKeywordType
+            | K::DescSigLiteralNumber
+            | K::DescSigLiteralString
+            | K::DescSigLiteralChar => {
                 let tag = self.start(id, "span", "", Tag::default());
                 self.push(tag);
             }
@@ -2441,9 +2535,56 @@ impl<'a> Translator<'a> {
             K::DescContent => self.push("</dd>"),
             K::Hlistcol => self.push("</td>"),
             K::Productionlist => self.push("</pre>\n"),
-            K::DescName | K::DescAddname | K::DescAnnotation | K::DescInline => {
+            K::DescName
+            | K::DescAddname
+            | K::DescAnnotation
+            | K::DescInline
+            | K::DescSigSpace
+            | K::DescSigName
+            | K::DescSigOperator
+            | K::DescSigPunctuation
+            | K::DescSigKeyword
+            | K::DescSigKeywordType
+            | K::DescSigLiteralNumber
+            | K::DescSigLiteralString
+            | K::DescSigLiteralChar => {
                 self.push("</span>");
             }
+            K::DescParameterlist | K::DescTypeParameterList => {
+                self.params.pop();
+                let close = if kind == K::DescParameterlist {
+                    ")"
+                } else {
+                    "]"
+                };
+                self.push(format!("<span class=\"sig-paren\">{close}</span>"));
+            }
+            K::DescParameter | K::DescTypeParameter => {
+                if !self.has_attr(id, "noemph") {
+                    self.push("</em>");
+                }
+                let mut separator = false;
+                if let Some(list) = self.params.last_mut() {
+                    let required = list.required.get(list.group).copied().unwrap_or(false);
+                    separator = list.required_left > 0;
+                    if required {
+                        list.group += 1;
+                    }
+                }
+                if separator {
+                    self.push(", ");
+                }
+            }
+            K::DescOptional => {
+                if let Some(list) = self.params.last_mut() {
+                    list.optional = list.optional.saturating_sub(1);
+                    if list.optional == 0 {
+                        list.group += 1;
+                    }
+                }
+                self.push("<span class=\"optional\">]</span>");
+            }
+            K::DescReturns => self.push("</span></span>"),
             K::ListItem => self.push("</li>\n"),
             K::LiteralBlock => {
                 if self.has_class(Some(id), "code") {

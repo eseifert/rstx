@@ -141,6 +141,7 @@ fn leaf(doc: &Document, id: NodeId) -> Option<Out> {
             }
             Out::Inline(String::new())
         }
+        K::DescSignature => Out::Blocks(vec![vec![crate::signature_text(doc, id)]]),
         K::LiteralBlock | K::DoctestBlock | K::MathBlock | K::Productionlist => {
             // Each production ends with a line break.
             let lines = astext(doc, id)

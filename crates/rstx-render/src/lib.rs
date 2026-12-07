@@ -15,3 +15,23 @@ pub mod json;
 pub mod markdown;
 pub mod pseudoxml;
 pub mod text;
+
+/// The text of a Sphinx signature `id`, as Sphinx's nodes give it
+/// (`astext`): parameters in parentheses and separated by commas, optional
+/// ones in brackets, and the return annotation after `->`.
+pub(crate) fn signature_text(doc: &rstx_core::Document, id: rstx_core::NodeId) -> String {
+    use rstx_core::NodeKind as K;
+    let Some(node) = doc.get(id) else {
+        return String::new();
+    };
+    let children = || doc.children(id).map(|c| signature_text(doc, c));
+    match node.kind() {
+        K::Text => node.text().unwrap_or_default().to_owned(),
+        K::DescParameterlist => format!("({})", children().collect::<Vec<_>>().join(", ")),
+        K::DescTypeParameterList | K::DescOptional => {
+            format!("[{}]", children().collect::<Vec<_>>().join(", "))
+        }
+        K::DescReturns => format!(" -> {}", children().collect::<String>()),
+        _ => children().collect(),
+    }
+}

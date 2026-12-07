@@ -1027,7 +1027,7 @@ impl<'a> Writer<'a> {
             )]),
             K::DescSignature => Out::Blocks(vec![paragraph(&format!(
                 "**{}**",
-                code_span(&self.astext(id))
+                code_span(&crate::signature_text(self.doc, id))
             ))]),
             K::Subtitle | K::Rubric | K::Centered => Out::Blocks(vec![paragraph(&format!(
                 "**{}**",

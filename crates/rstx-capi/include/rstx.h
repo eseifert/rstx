@@ -409,6 +409,51 @@
 // Sphinx's `desc_inline` element: a signature or an expression in text.
 #define RSTX_NODE_DESC_INLINE 126
 
+// Sphinx's `desc_parameterlist` element: a signature's parameter list.
+#define RSTX_NODE_DESC_PARAMETERLIST 127
+
+// Sphinx's `desc_parameter` element: a parameter of a signature.
+#define RSTX_NODE_DESC_PARAMETER 128
+
+// Sphinx's `desc_optional` element: optional parameters of a signature.
+#define RSTX_NODE_DESC_OPTIONAL 129
+
+// Sphinx's `desc_returns` element: a signature's return annotation.
+#define RSTX_NODE_DESC_RETURNS 130
+
+// Sphinx's `desc_type_parameter_list` element: a signature's type parameter list.
+#define RSTX_NODE_DESC_TYPE_PARAMETER_LIST 131
+
+// Sphinx's `desc_type_parameter` element: a type parameter of a signature.
+#define RSTX_NODE_DESC_TYPE_PARAMETER 132
+
+// Sphinx's `desc_sig_space` element: whitespace in a signature.
+#define RSTX_NODE_DESC_SIG_SPACE 133
+
+// Sphinx's `desc_sig_name` element: a name in a signature.
+#define RSTX_NODE_DESC_SIG_NAME 134
+
+// Sphinx's `desc_sig_operator` element: an operator in a signature.
+#define RSTX_NODE_DESC_SIG_OPERATOR 135
+
+// Sphinx's `desc_sig_punctuation` element: punctuation in a signature.
+#define RSTX_NODE_DESC_SIG_PUNCTUATION 136
+
+// Sphinx's `desc_sig_keyword` element: a keyword in a signature.
+#define RSTX_NODE_DESC_SIG_KEYWORD 137
+
+// Sphinx's `desc_sig_keyword_type` element: a keyword that is a type in a signature.
+#define RSTX_NODE_DESC_SIG_KEYWORD_TYPE 138
+
+// Sphinx's `desc_sig_literal_number` element: a number in a signature.
+#define RSTX_NODE_DESC_SIG_LITERAL_NUMBER 139
+
+// Sphinx's `desc_sig_literal_string` element: a string in a signature.
+#define RSTX_NODE_DESC_SIG_LITERAL_STRING 140
+
+// Sphinx's `desc_sig_literal_char` element: a character literal in a signature.
+#define RSTX_NODE_DESC_SIG_LITERAL_CHAR 141
+
 // The node id that stands for "no node" (for example the parent of the
 // root, or the first child of a node without children).
 #define RSTX_NO_NODE UINT32_MAX
