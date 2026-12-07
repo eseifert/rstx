@@ -845,6 +845,14 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // docutils' pseudo-XML.
 #define RSTX_FORMAT_PSEUDOXML 7
 
+// The parts of an HTML page, as docutils' `publish_parts` returns them: a
+// JSON object of strings with the keys `whole`, `head_prefix`, `head`,
+// `stylesheet`, `body_prefix`, `body_pre_docinfo`, `body_suffix`,
+// `html_body`, `body`, `html_title`, `html_subtitle`, `title`,
+// `subtitle`, `docinfo`, `header`, `footer` and `meta` (more may be
+// added).
+#define RSTX_FORMAT_HTML_PARTS 8
+
 // HTML: only harmless URLs, no `<meta http-equiv>` (0 or 1; default 1).
 #define RSTX_RENDER_SAFE 1
 

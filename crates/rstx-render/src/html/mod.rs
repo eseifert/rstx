@@ -241,6 +241,44 @@ pub struct Parts {
     pub meta: String,
 }
 
+impl Parts {
+    /// The parts as one JSON object, keyed by docutils' names of the parts
+    /// (the names of the fields), in the order of the fields.
+    pub fn to_json(&self) -> String {
+        let parts = [
+            ("whole", &self.whole),
+            ("head_prefix", &self.head_prefix),
+            ("head", &self.head),
+            ("stylesheet", &self.stylesheet),
+            ("body_prefix", &self.body_prefix),
+            ("body_pre_docinfo", &self.body_pre_docinfo),
+            ("body_suffix", &self.body_suffix),
+            ("html_body", &self.html_body),
+            ("body", &self.body),
+            ("html_title", &self.html_title),
+            ("html_subtitle", &self.html_subtitle),
+            ("title", &self.title),
+            ("subtitle", &self.subtitle),
+            ("docinfo", &self.docinfo),
+            ("header", &self.header),
+            ("footer", &self.footer),
+            ("meta", &self.meta),
+        ];
+        let mut out = String::from("{");
+        for (i, (name, value)) in parts.into_iter().enumerate() {
+            if i > 0 {
+                out.push(',');
+            }
+            // Writing to a `String` cannot fail.
+            let _ = crate::json::write_str(name, &mut out);
+            out.push(':');
+            let _ = crate::json::write_str(value, &mut out);
+        }
+        out.push('}');
+        out
+    }
+}
+
 /// Renders `doc` as HTML5 and returns its parts.
 pub fn parts(doc: &Document, opts: &HtmlOptions) -> Parts {
     translator::Translator::new(doc, opts).run()

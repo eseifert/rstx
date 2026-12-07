@@ -168,7 +168,7 @@ fn write_list(items: &[String], out: &mut impl Write) -> fmt::Result {
 }
 
 /// A JSON string, escaped as `serde_json` escapes it.
-fn write_str(s: &str, out: &mut impl Write) -> fmt::Result {
+pub(crate) fn write_str(s: &str, out: &mut impl Write) -> fmt::Result {
     out.write_char('"')?;
     let mut start = 0;
     for (i, c) in s.char_indices() {

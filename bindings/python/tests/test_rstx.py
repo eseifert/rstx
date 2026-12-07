@@ -201,6 +201,14 @@ class DocumentTest(unittest.TestCase):
         doc = rstx.parse(src, max_nodes_per_input_byte=0)
         self.assertNotIn("node limit", " ".join(d.message for d in doc.diagnostics))
 
+    def test_html_parts(self) -> None:
+        doc = rstx.parse("Title\n=====\n\nSome *text*.\n")
+        parts = doc.html_parts(initial_header_level=3)
+        self.assertEqual(parts["title"], "Title")
+        self.assertEqual(parts["body"], "<p>Some <em>text</em>.</p>\n")
+        self.assertEqual(parts["whole"], doc.render("html-page", initial_header_level=3))
+        self.assertTrue(parts["html_body"].startswith("<main id=\"title\">\n<h1 class=\"title\">Title</h1>"))
+
     def test_render_options(self) -> None:
         doc = rstx.parse("Title\n=====\n\nIntro.\n\nSection\n-------\n\nText.\n")
         page = doc.render("html-page", initial_header_level=3, stylesheet_links=["a.css"])

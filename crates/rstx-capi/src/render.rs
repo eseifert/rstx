@@ -38,6 +38,13 @@ pub const RSTX_FORMAT_MYST: rstx_format = 5;
 pub const RSTX_FORMAT_TEXT: rstx_format = 6;
 /// docutils' pseudo-XML.
 pub const RSTX_FORMAT_PSEUDOXML: rstx_format = 7;
+/// The parts of an HTML page, as docutils' `publish_parts` returns them: a
+/// JSON object of strings with the keys `whole`, `head_prefix`, `head`,
+/// `stylesheet`, `body_prefix`, `body_pre_docinfo`, `body_suffix`,
+/// `html_body`, `body`, `html_title`, `html_subtitle`, `title`,
+/// `subtitle`, `docinfo`, `header`, `footer` and `meta` (more may be
+/// added).
+pub const RSTX_FORMAT_HTML_PARTS: rstx_format = 8;
 
 /// Options of the writers. Create them with `rstx_render_options_new`
 /// (the defaults, safe for untrusted input), free them with
@@ -106,6 +113,7 @@ fn render(doc: &rstx::Document, format: rstx_format, opts: &HtmlOptions) -> Resu
         RSTX_FORMAT_MYST => markdown(Flavor::Myst),
         RSTX_FORMAT_TEXT => rstx::text::to_string(doc),
         RSTX_FORMAT_PSEUDOXML => rstx::pseudoxml::to_string(doc),
+        RSTX_FORMAT_HTML_PARTS => rstx::html::parts(doc, opts).to_json(),
         _ => return Err(Error::InvalidArgument(format!("unknown format {format}"))),
     })
 }
@@ -401,6 +409,27 @@ mod tests {
                 RSTX_OK
             );
             assert_eq!(take(buffer), "Hi *there*\n");
+            let src = "Title\n=====\n\nHi \"*there*\"\n";
+            assert_eq!(
+                rstx_convert(
+                    src.as_ptr().cast(),
+                    src.len(),
+                    RSTX_FORMAT_HTML_PARTS,
+                    &raw mut buffer
+                ),
+                RSTX_OK
+            );
+            let parts = take(buffer);
+            assert!(
+                parts.starts_with("{\"whole\":\"<!DOCTYPE html>\\n"),
+                "{parts}"
+            );
+            assert!(
+                parts.contains(",\"body\":\"<p>Hi &quot;<em>there</em>&quot;</p>\\n\","),
+                "{parts}"
+            );
+            assert!(parts.contains(",\"title\":\"Title\","), "{parts}");
+            assert!(parts.contains(",\"meta\":\"<meta charset="), "{parts}");
             assert_eq!(
                 rstx_convert(src.as_ptr().cast(), src.len(), 99, &raw mut buffer),
                 RSTX_ERROR_INVALID_ARGUMENT

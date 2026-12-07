@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import ctypes
 import dataclasses
+import json
 import struct
 import weakref
 from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple, Union
@@ -55,6 +56,7 @@ FORMATS: Dict[str, int] = {
     "myst": 5,
     "text": 6,
     "pseudoxml": 7,
+    "html-parts": 8,
 }
 
 # Parser options (RSTX_OPT_*): keyword argument -> (id, is a string).
@@ -856,7 +858,8 @@ class Document:
     def render(self, format: str = "html", **options: RenderValue) -> str:
         """Renders the document: ``format`` is ``html`` (the body of a page),
         ``html-page``, ``json``, ``markdown``, ``commonmark``, ``myst``,
-        ``text`` or ``pseudoxml``. Keyword arguments set the options of the
+        ``text``, ``pseudoxml`` or ``html-parts`` (see ``html_parts``).
+        Keyword arguments set the options of the
         HTML writer (``safe``, ``initial_header_level``, ``mathjax_url``,
         ``stylesheet_links``, ``flavor`` (``"docutils"`` or ``"sphinx"``)
         and the others of ``RSTX_RENDER_*``)."""
@@ -868,6 +871,14 @@ class Document:
         finally:
             if handle is not None:
                 lib.rstx_render_options_free(handle)
+
+    def html_parts(self, **options: RenderValue) -> Dict[str, str]:
+        """The parts of the document's HTML page, as docutils'
+        ``publish_parts`` returns them: ``whole``, ``head``, ``body``,
+        ``html_body``, ``title`` and the others. Keyword arguments are
+        options of the HTML writer, as for ``render``."""
+        parts: Dict[str, str] = json.loads(self.render("html-parts", **options))
+        return parts
 
 
 class Node:
