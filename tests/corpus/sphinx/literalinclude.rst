@@ -51,4 +51,30 @@
    :start-at: x
    :start-after: y
 
+.. literalinclude:: files/shapes.py
+   :pyobject: Square.area
+
+.. literalinclude:: files/shapes.py
+   :pyobject: Square
+   :lineno-match:
+   :end-before: def area
+
+.. literalinclude:: files/shapes.py
+   :pyobject: describe
+   :emphasize-lines: 3
+
+.. literalinclude:: files/shapes.py
+   :pyobject: Shape.Kind
+   :dedent:
+
+.. literalinclude:: files/shapes.py
+   :pyobject: helper
+
+.. literalinclude:: files/example.py
+   :pyobject: Greeter
+
+.. literalinclude:: files/shapes.py
+   :pyobject: Square
+   :diff: files/example.py
+
 See :numref:`greeter`.

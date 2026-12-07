@@ -6,10 +6,10 @@
 //! text of a file, or of the part of it its options select.
 //!
 //! The file is read through the host's resolver, as `include` reads its
-//! file, and only with file insertion enabled. The option `pyobject`,
-//! which needs a Python parser, is not supported. `diff` shows the
-//! difference to another file as Python's `difflib.unified_diff` does,
-//! unless working it out takes too long.
+//! file, and only with file insertion enabled. `pyobject` finds classes
+//! and functions as Sphinx's `ModuleAnalyzer` does (`pycode.rs`), and
+//! `diff` shows the difference to another file as Python's
+//! `difflib.unified_diff` does, unless working it out takes too long.
 
 use rstx_core::__private::repr;
 use rstx_core::extension::{
@@ -19,7 +19,7 @@ use rstx_core::extension::{
 use rstx_core::{AttrValue, Level, NodeId, NodeKind};
 
 use crate::code::{container_wrapper, dedent, parse_line_num_spec, prefix};
-use crate::difflib;
+use crate::{difflib, pycode};
 
 /// Registers the directive.
 pub(crate) fn register(extensions: &mut Extensions) {
@@ -120,11 +120,9 @@ fn include(cx: &mut DirectiveContext<'_>) -> Result<Option<NodeId>, String> {
     if let Some((a, b)) = INVALID_PAIRS.iter().find(|(a, b)| has(cx, a) && has(cx, b)) {
         return Err(format!("Cannot use both \"{a}\" and \"{b}\" options"));
     }
-    if has(cx, "pyobject") {
-        return Err("The \"pyobject\" option of \"literalinclude\" is not supported.".into());
-    }
+    let content = read.map_err(|error| read_error(&error, &encoding, &path))?;
     let mut reader = Reader {
-        lines: file_lines(cx, read, &encoding, &path)?,
+        lines: lines_of(cx, &content),
         lineno_start: integer(cx, "lineno-start").unwrap_or(1),
         lineno_match: has(cx, "lineno-match"),
         path,
@@ -134,8 +132,10 @@ fn include(cx: &mut DirectiveContext<'_>) -> Result<Option<NodeId>, String> {
         // `show_diff`: the other options that select lines cannot be used
         // with `diff`, and the others are ignored.
         let old_path = cx.file_path(old);
-        let read = cx.read_file(old, &encoding);
-        let old_lines = file_lines(cx, read, &encoding, &old_path)?;
+        let old_text = cx
+            .read_file(old, &encoding)
+            .map_err(|error| read_error(&error, &encoding, &old_path))?;
+        let old_lines = lines_of(cx, &old_text);
         reader.lines = difflib::unified_diff(&old_lines, &reader.lines, &old_path, &reader.path)
             .map_err(|difflib::TooCostly| {
                 format!(
@@ -144,6 +144,7 @@ fn include(cx: &mut DirectiveContext<'_>) -> Result<Option<NodeId>, String> {
                 )
             })?;
     } else {
+        reader.pyobject_filter(cx, &argument, &encoding, &content)?;
         reader.start_filter(cx)?;
         reader.end_filter(cx)?;
         reader.lines_filter(cx)?;
@@ -201,27 +202,60 @@ fn include(cx: &mut DirectiveContext<'_>) -> Result<Option<NodeId>, String> {
     Ok(Some(node))
 }
 
-/// `read_file`: the lines of the file at `path` (read as `read`), with
-/// their line ends and tabs expanded as `tab-width` says, or Sphinx's
-/// message.
-fn file_lines(
-    cx: &DirectiveContext<'_>,
-    read: Result<String, ReadFileError>,
-    encoding: &str,
-    path: &str,
-) -> Result<Vec<String>, String> {
-    let mut text = read.map_err(|error| match error {
+/// Sphinx's message when `read_file` fails to read the file at `path`.
+fn read_error(error: &ReadFileError, encoding: &str, path: &str) -> String {
+    match error {
         ReadFileError::Decode(_) => format!(
             "Encoding {} used for reading included file '{path}' seems to be wrong, try \
              giving an :encoding: option",
             repr(encoding)
         ),
         _ => format!("Include file '{path}' not found or reading it failed"),
-    })?;
-    if let Some(width) = integer(cx, "tab-width") {
-        text = expand_tabs(&text, width);
     }
-    Ok(splitlines(&text))
+}
+
+/// The lines of a file's `text` as `read_file` gives them: with their
+/// line ends, and tabs expanded as `tab-width` says.
+fn lines_of(cx: &DirectiveContext<'_>, text: &str) -> Vec<String> {
+    match integer(cx, "tab-width") {
+        Some(width) => splitlines(&expand_tabs(text, width)),
+        None => splitlines(text),
+    }
+}
+
+/// The source code of the file `argument` as `ModuleAnalyzer.for_file`
+/// reads it (`tokenize.open`): in the encoding its coding cookie names,
+/// else UTF-8, without a byte order mark. `text` is the file read in
+/// `encoding`, which is used again if the encodings agree.
+fn source_code(
+    cx: &mut DirectiveContext<'_>,
+    argument: &str,
+    encoding: &str,
+    text: &str,
+    path: &str,
+) -> Result<String, String> {
+    let wanted = pycode::coding_cookie(text).unwrap_or_else(|| "utf-8".to_owned());
+    let code = if pycode::normal_name(&wanted) == pycode::normal_name(encoding) {
+        text.to_owned()
+    } else {
+        let read_as = if wanted == "utf-8" {
+            "utf-8-sig"
+        } else {
+            &wanted
+        };
+        cx.read_file(argument, read_as).map_err(|error| {
+            let reason = match error {
+                ReadFileError::Decode(message) => message,
+                ReadFileError::TooLarge => "the file is too large".to_owned(),
+                _ => "the file could not be read".to_owned(),
+            };
+            format!("error opening {} (exception was: {reason})", repr(path))
+        })?
+    };
+    Ok(match code.strip_prefix('\u{feff}') {
+        Some(rest) => rest.to_owned(),
+        None => code,
+    })
 }
 
 /// The numbers of the lines `emphasize-lines` lists among the `count`
@@ -267,6 +301,39 @@ impl Reader {
                 .lineno_start
                 .saturating_add(i64::try_from(n).unwrap_or(i64::MAX));
         }
+    }
+
+    /// `pyobject_filter`: the lines of the class, function or method
+    /// `pyobject` names (dotted, such as `Class.method`), with its
+    /// decorators.
+    fn pyobject_filter(
+        &mut self,
+        cx: &mut DirectiveContext<'_>,
+        argument: &str,
+        encoding: &str,
+        text: &str,
+    ) -> Result<(), String> {
+        let Some(object) = self::text(cx, "pyobject") else {
+            return Ok(());
+        };
+        let code = source_code(cx, argument, encoding, text, &self.path)?;
+        let tags = pycode::find_tags(&code)
+            .map_err(|error| format!("parsing {} failed: {error}", repr(&self.path)))?;
+        let Some(definition) = tags.get(&object) else {
+            return Err(format!(
+                "Object named {} not found in include file {}",
+                repr(&object),
+                repr(&self.path)
+            ));
+        };
+        // `lines[start - 1:end]`.
+        let end = definition.end.min(self.lines.len());
+        let start = definition.start.saturating_sub(1).min(end);
+        self.lines = self.lines.get(start..end).unwrap_or_default().to_vec();
+        if self.lineno_match {
+            self.lineno_start = i64::try_from(definition.start).unwrap_or(i64::MAX);
+        }
+        Ok(())
     }
 
     /// `start_filter`: the lines from (`start-at`) or after

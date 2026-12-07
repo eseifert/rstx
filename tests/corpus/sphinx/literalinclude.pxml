@@ -44,6 +44,28 @@
                 return f"Hello, {name}!"
     <literal_block force="0" highlight_args="{'linenostart': 1}" language="none" linenos="0" source="files/latin1.txt" xml:space="preserve">
         café
+    <literal_block force="0" highlight_args="{'linenostart': 1}" language="none" linenos="0" source="files/shapes.py" xml:space="preserve">
+            @property
+            def area(self) -> float:
+                def helper(x):
+                    return x * x
+        
+                return helper(self.side)
+    <literal_block force="0" highlight_args="{'linenostart': 17}" language="none" linenos="1" source="files/shapes.py" xml:space="preserve">
+        @dataclasses.dataclass(
+            frozen=True,
+        )
+        class Square(Shape):
+            side: float = 1.0
+        
+            @property
+    <literal_block force="0" highlight_args="{'hl_lines': [3], 'linenostart': 1}" language="none" linenos="0" source="files/shapes.py" xml:space="preserve">
+        def describe(shape: Shape,
+                     unit: str = "m²") -> str:
+            return f"{shape.area:{'.2f'}} {unit}"  # formatted
+    <literal_block force="0" highlight_args="{'linenostart': 1}" language="none" linenos="0" source="files/shapes.py" xml:space="preserve">
+        class Kind:
+            name = "shape"
     <paragraph>
         See 
         <literal classes="xref std std-numref">

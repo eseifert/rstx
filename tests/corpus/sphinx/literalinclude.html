@@ -45,4 +45,30 @@ print(Greeter().greet("world"))
 <div class="highlight-none notranslate"><div class="highlight"><pre><span></span>café
 </pre></div>
 </div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>    @property
+    def area(self) -&gt; float:
+        def helper(x):
+            return x * x
+
+        return helper(self.side)
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span><span class="linenos">17</span>@dataclasses.dataclass(
+<span class="linenos">18</span>    frozen=True,
+<span class="linenos">19</span>)
+<span class="linenos">20</span>class Square(Shape):
+<span class="linenos">21</span>    side: float = 1.0
+<span class="linenos">22</span>
+<span class="linenos">23</span>    @property
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>def describe(shape: Shape,
+             unit: str = "m²") -&gt; str:
+<span class="hll">    return f"{shape.area:{'.2f'}} {unit}"  # formatted
+</span></pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>class Kind:
+    name = "shape"
+</pre></div>
+</div>
 <p>See <code class="xref std std-numref docutils literal notranslate"><span class="pre">greeter</span></code>.</p>
