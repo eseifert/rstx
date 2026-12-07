@@ -10,6 +10,7 @@ It offers:
 - go to definition and hover for hyperlink references (`name_`, `` `phrase`_ ``), footnote and citation references (`[label]_`) and substitution references (`|name|`);
 - find references: from a reference, a target, a section title, a footnote or a citation, the references to it;
 - links: external URLs can be opened from the document.
+- completion: directive names after `..`, the options of the directive being written, role names after `:`, labels in `` :ref:`...` `` and `` :numref:`...` ``, the workspace's documents in `` :doc:`...` ``, glossary terms in `` :term:`...` `` and substitution names after `|`; the names are those of the dialect and the document's language, in English too.
 
 Directives such as `include` read files below the first workspace folder, and no others.
 

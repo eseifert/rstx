@@ -318,6 +318,11 @@ fn references_reach_other_documents() {
     let document = client.request("textDocument/definition", &at(21));
     assert_eq!(document["uri"], format!("{root_uri}/a.rst"), "{document}");
     assert_eq!(document["range"]["start"]["line"], 0, "{document}");
+    // Completion offers the workspace's labels and documents.
+    let labels = labels_of(&client.request("textDocument/completion", &at(10)));
+    assert!(labels.contains(&"intro".to_owned()), "{labels:?}");
+    let documents = labels_of(&client.request("textDocument/completion", &at(24)));
+    assert_eq!(documents, ["/a"]);
     let links = client.request(
         "textDocument/documentLink",
         &json!({"textDocument": {"uri": b_uri}}),
@@ -348,6 +353,66 @@ fn references_reach_other_documents() {
         diagnostics["diagnostics"].as_array().unwrap().len(),
         4,
         "{diagnostics}"
+    );
+    client.request("shutdown", &Value::Null);
+    client.notify("exit", &Value::Null);
+    client.child.wait().unwrap();
+}
+
+/// The labels of a completion response.
+fn labels_of(items: &Value) -> Vec<String> {
+    items
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["label"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn completes_markup() {
+    let text =
+        ".. |sub| replace:: x\n\n.. ima\n\n.. image:: a.png\n   :alt: A\n   :\n\nSee :re and |s\n";
+    let mut client = Client::start();
+    client.request(
+        "initialize",
+        &json!({"capabilities": {}, "processId": null, "rootUri": null}),
+    );
+    client.notify("initialized", &json!({}));
+    client.notify(
+        "textDocument/didOpen",
+        &json!({"textDocument": {"uri": URI, "languageId": "rst", "version": 1, "text": text}}),
+    );
+    client.notification("textDocument/publishDiagnostics");
+    let complete = |client: &mut Client, line: u32, character: u32| {
+        client.request(
+            "textDocument/completion",
+            &json!({"textDocument": {"uri": URI}, "position": {"line": line, "character": character}}),
+        )
+    };
+    let directives = complete(&mut client, 2, 6);
+    let image = directives
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["label"] == "image")
+        .unwrap();
+    assert_eq!(image["textEdit"]["newText"], "image:: ");
+    assert_eq!(image["textEdit"]["range"]["start"]["character"], 3);
+    // The Sphinx subset's directives are there too.
+    assert!(labels_of(&directives).contains(&"code-block".to_owned()));
+    // `alt` is given already.
+    let options = labels_of(&complete(&mut client, 6, 4));
+    assert!(options.contains(&"width".to_owned()), "{options:?}");
+    assert!(!options.contains(&"alt".to_owned()), "{options:?}");
+    let roles = labels_of(&complete(&mut client, 8, 7));
+    assert!(roles.contains(&"ref".to_owned()), "{roles:?}");
+    assert!(roles.contains(&"emphasis".to_owned()), "{roles:?}");
+    assert_eq!(labels_of(&complete(&mut client, 8, 14)), ["sub"]);
+    // Nothing in plain text.
+    assert_eq!(
+        labels_of(&complete(&mut client, 8, 2)),
+        Vec::<String>::new()
     );
     client.request("shutdown", &Value::Null);
     client.notify("exit", &Value::Null);

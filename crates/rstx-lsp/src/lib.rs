@@ -6,7 +6,8 @@
 //! [`run`] serves one client over a connection (the `rstx-lsp` binary uses
 //! stdio): it keeps the open documents, parses each one on every change
 //! (whole-document sync), and answers with diagnostics, the outline,
-//! folding ranges, definitions, references, hovers and document links.
+//! folding ranges, definitions, references, hovers, document links and
+//! completions.
 //!
 //! The client may pass initialization options: `languageCode` (the
 //! documents' language, default `en`), `dialect` (`sphinx`, the default,
@@ -21,6 +22,7 @@
 //! Python code.
 
 mod analysis;
+mod completion;
 mod index;
 mod workspace;
 
@@ -35,20 +37,22 @@ use lsp_types::notification::{
     PublishDiagnostics,
 };
 use lsp_types::request::{
-    DocumentLinkRequest, DocumentSymbolRequest, FoldingRangeRequest, GotoDefinition, HoverRequest,
-    References, Request as _,
+    Completion, DocumentLinkRequest, DocumentSymbolRequest, FoldingRangeRequest, GotoDefinition,
+    HoverRequest, References, Request as _,
 };
 use lsp_types::{
-    DidChangeTextDocumentParams, DidCloseTextDocumentParams, DidOpenTextDocumentParams,
-    DocumentLink, DocumentLinkOptions, DocumentLinkParams, DocumentSymbolParams,
-    DocumentSymbolResponse, FoldingRangeParams, FoldingRangeProviderCapability,
-    GotoDefinitionParams, GotoDefinitionResponse, Hover, HoverContents, HoverParams,
-    HoverProviderCapability, InitializeParams, Location, MarkupContent, MarkupKind, OneOf,
-    PositionEncodingKind, PublishDiagnosticsParams, ReferenceParams, ServerCapabilities,
-    ServerInfo, TextDocumentSyncCapability, TextDocumentSyncKind, Uri, WorkDoneProgressOptions,
+    CompletionOptions, CompletionParams, CompletionResponse, DidChangeTextDocumentParams,
+    DidCloseTextDocumentParams, DidOpenTextDocumentParams, DocumentLink, DocumentLinkOptions,
+    DocumentLinkParams, DocumentSymbolParams, DocumentSymbolResponse, FoldingRangeParams,
+    FoldingRangeProviderCapability, GotoDefinitionParams, GotoDefinitionResponse, Hover,
+    HoverContents, HoverParams, HoverProviderCapability, InitializeParams, Location, MarkupContent,
+    MarkupKind, OneOf, PositionEncodingKind, PublishDiagnosticsParams, ReferenceParams,
+    ServerCapabilities, ServerInfo, TextDocumentSyncCapability, TextDocumentSyncKind, Uri,
+    WorkDoneProgressOptions,
 };
 
 use analysis::Analysis;
+use completion::Catalog;
 use index::{Encoding, LineIndex};
 use workspace::Workspace;
 
@@ -81,6 +85,8 @@ struct Server {
     documents: HashMap<String, Analysis>,
     /// The workspace's documents, if indexed.
     workspace: Option<Workspace>,
+    /// The directives and roles, for completion.
+    catalog: Catalog,
 }
 
 /// Serves one client on `connection` until it shuts down.
@@ -109,6 +115,10 @@ pub fn run(connection: &Connection) -> Result<(), BoxError> {
             resolve_provider: Some(false),
             work_done_progress_options: WorkDoneProgressOptions::default(),
         }),
+        completion_provider: Some(CompletionOptions {
+            trigger_characters: Some([":", "`", "<", "|"].map(str::to_owned).to_vec()),
+            ..CompletionOptions::default()
+        }),
         ..ServerCapabilities::default()
     };
     let result = serde_json::json!({
@@ -128,10 +138,12 @@ pub fn run(connection: &Connection) -> Result<(), BoxError> {
                 parse(&settings, Some(path), text, None)
             })
         });
+    let catalog = Catalog::new(&options(&settings));
     let mut server = Server {
         settings,
         documents: HashMap::new(),
         workspace,
+        catalog,
     };
     // Messages received but not handled yet.
     let mut queue = VecDeque::new();
@@ -306,14 +318,7 @@ fn parse(
     text: &str,
     xrefs: Option<&dyn rstx::XrefResolver>,
 ) -> Option<rstx::Document> {
-    let mut opts = rstx::ParseOptions::default();
-    opts.language_code.clone_from(&settings.language_code);
-    opts.dialect = settings.dialect;
-    // Sphinx keeps the first section a section (its `doctitle_xform` is
-    // off), so that it is in the outline and labels name it.
-    opts.doctitle_xform = settings.dialect != rstx::Dialect::SphinxSubset;
-    opts.tags.clone_from(&settings.tags);
-    opts.default_role.clone_from(&settings.default_role);
+    let mut opts = options(settings);
     if let Some(path) = path.and_then(Path::to_str) {
         path.clone_into(&mut opts.source_name);
     }
@@ -324,6 +329,19 @@ fn parse(
     }
     host.xrefs = xrefs;
     rstx::parse_with(text, &opts, &host).ok()
+}
+
+/// The parser options of the settings.
+fn options(settings: &Settings) -> rstx::ParseOptions {
+    let mut opts = rstx::ParseOptions::default();
+    opts.language_code.clone_from(&settings.language_code);
+    opts.dialect = settings.dialect;
+    // Sphinx keeps the first section a section (its `doctitle_xform` is
+    // off), so that it is in the outline and labels name it.
+    opts.doctitle_xform = settings.dialect != rstx::Dialect::SphinxSubset;
+    opts.tags.clone_from(&settings.tags);
+    opts.default_role.clone_from(&settings.default_role);
+    opts
 }
 
 impl Server {
@@ -400,6 +418,7 @@ impl Server {
             HoverRequest::METHOD => self.hover(request.params),
             References::METHOD => self.references(request.params),
             DocumentLinkRequest::METHOD => self.links(request.params),
+            Completion::METHOD => self.completion(request.params),
             DOCSTRING_REQUEST => self.docstring(&request.params),
             _ => {
                 return Response::new_err(
@@ -493,6 +512,20 @@ impl Server {
                 .collect()
         });
         Ok(serde_json::to_value(links)?)
+    }
+
+    fn completion(&self, params: serde_json::Value) -> Result<serde_json::Value, BoxError> {
+        let params: CompletionParams = serde_json::from_value(params)?;
+        let position = params.text_document_position;
+        let uri = position.text_document.uri;
+        let items = self.document(&uri).map(|a| {
+            let offset = a.index.offset(&a.text, position.position);
+            let workspace = self.workspace.as_ref();
+            let docname = file_path(&uri).and_then(|p| workspace?.docname(&p));
+            let docname = docname.as_deref();
+            completion::complete(a, offset, &self.catalog, workspace, docname)
+        });
+        Ok(serde_json::to_value(items.map(CompletionResponse::Array))?)
     }
 
     /// `rstx/docstring`: a Python docstring (`docstring`, in the

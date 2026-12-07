@@ -159,6 +159,21 @@ impl Workspace {
         self.docs.insert(docname, info);
     }
 
+    /// The labels of all documents, and the titles of what they name.
+    pub(crate) fn labels(&self) -> impl Iterator<Item = (&str, Option<&str>)> {
+        self.docs
+            .values()
+            .flat_map(|info| info.labels.iter())
+            .map(|(name, label)| (name.as_str(), label.title.as_deref()))
+    }
+
+    /// The docnames of the documents, and their titles.
+    pub(crate) fn docnames(&self) -> impl Iterator<Item = (&str, Option<&str>)> {
+        self.docs
+            .iter()
+            .map(|(name, info)| (name.as_str(), info.title.as_deref()))
+    }
+
     /// The resolver of the cross-references of the document `docname`.
     pub(crate) fn resolver<'a>(&'a self, docname: &'a str) -> Resolver<'a> {
         Resolver {

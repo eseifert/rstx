@@ -694,6 +694,11 @@ mod tests {
             ".. |s| replace:: x",
             "::",
             ":ref:",
+            ":ref:`",
+            ":doc:`a <",
+            "``",
+            "   :",
+            ".. image:: ",
             "- ",
             "1. ",
             "===",
@@ -710,6 +715,7 @@ mod tests {
             "x@y.org",
             "\u{a0}",
         ];
+        let catalog = crate::completion::Catalog::new(&rstx::ParseOptions::default());
         let mut state = 0x2545_f491_4f6c_dd1d_u64;
         let mut next = move || {
             state ^= state >> 12;
@@ -739,6 +745,7 @@ mod tests {
                         let _ = a.describe(node);
                     }
                     let _ = a.references(offset, true);
+                    let _ = crate::completion::complete(&a, offset, &catalog, None, None);
                 }
             }
         }
