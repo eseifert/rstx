@@ -1,18 +1,20 @@
 // SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Directives of extensions the subset does not know: kept as they are,
-//! not reported as errors as docutils and Sphinx do, since a document for
-//! Sphinx often uses extensions.
+//! Directives and roles of extensions the subset does not know: kept as
+//! they are, not reported as errors as docutils and Sphinx do, since a
+//! document for Sphinx often uses extensions.
 
 use rstx_core::extension::{
-    Directive, DirectiveContext, DirectiveError, DirectiveSpec, Extensions, OptionValue,
+    Directive, DirectiveContext, DirectiveError, DirectiveSpec, Extensions, OptionValue, Role,
+    RoleContext, RoleError,
 };
 use rstx_core::{AttrValue, Level, NodeId, NodeKind};
 
 /// Registers the fallback directive.
 pub(crate) fn register(extensions: &mut Extensions) {
     extensions.set_fallback_directive(Unknown);
+    extensions.set_fallback_role(UnknownRole);
 }
 
 /// An unknown directive: a `generic` element with the directive's name
@@ -65,6 +67,27 @@ impl Directive for Unknown {
                 cx.append_text(literal, &content);
             }
         }
+        Ok(vec![node])
+    }
+}
+
+/// An unknown role: an `inline` element with the role's name (`role`) and
+/// its text, with an info diagnostic.
+struct UnknownRole;
+
+impl Role for UnknownRole {
+    fn run(&self, cx: &mut RoleContext<'_>) -> Result<Vec<NodeId>, RoleError> {
+        let name = cx.name().to_owned();
+        cx.diagnostic(
+            Level::Info,
+            &format!("Unknown interpreted text role \"{name}\"; kept as it is."),
+        );
+        let Some(node) = cx.new_element(NodeKind::Inline) else {
+            return Ok(Vec::new());
+        };
+        cx.set_attr(node, "role", AttrValue::Str(name));
+        let text = cx.text().to_owned();
+        cx.append_text(node, &text);
         Ok(vec![node])
     }
 }

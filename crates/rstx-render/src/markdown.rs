@@ -629,6 +629,11 @@ impl<'a> Writer<'a> {
                 Out::Inline(escape(text, self.opts.flavor, in_table))
             }
             K::Literal => Out::Inline(code_span(&self.astext(id))),
+            // A role the Sphinx subset does not know, as it was.
+            K::Inline if self.myst() && self.attr(id, "role").is_some() => {
+                let role = self.attr(id, "role").unwrap_or_default();
+                Out::Inline(format!("{{{role}}}{}", code_span(&self.astext(id))))
+            }
             // The label of a version directive, which `MyST` writes as the
             // directive.
             K::Inline

@@ -205,3 +205,34 @@ fn the_host_resolves_references_to_elsewhere() {
     let html = rstx::html::to_string(&doc, &rstx::html::HtmlOptions::default());
     assert!(html.contains("<a class=\"reference external\" href=\"api.html#pkg.f\">"));
 }
+
+#[test]
+fn unknown_roles_are_kept() {
+    let doc = parse("See :issue:`12` and :gh:`34`.\n");
+    assert_eq!(
+        rstx::pseudoxml::to_string(&doc),
+        "\
+<document source=\"<string>\">
+    <paragraph>
+        See \n        <inline role=\"issue\">
+            12
+         and \n        <inline role=\"gh\">
+            34
+        .
+"
+    );
+    let messages: Vec<&str> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.message.as_str())
+        .collect();
+    assert_eq!(messages.len(), 4, "{messages:?}");
+    assert_eq!(
+        messages[1],
+        "Unknown interpreted text role \"issue\"; kept as it is."
+    );
+    assert_eq!(
+        markdown("See :issue:`12`.\n", Flavor::Myst),
+        "See {issue}`12`.\n"
+    );
+}
