@@ -56,6 +56,9 @@ pub(super) enum After {
         element: NodeId,
         classes: Vec<String>,
     },
+    /// A directive the host registered, after the parses it requested:
+    /// its nodes.
+    Nodes(Vec<NodeId>),
 }
 
 impl After {
@@ -165,6 +168,7 @@ impl<'s> Parser<'s, '_> {
             After::Class { element, classes } => {
                 (self.finish_class(element, &classes), blank_finish)
             }
+            After::Nodes(nodes) => (nodes, blank_finish),
         };
         for id in nodes {
             self.doc.append_child(m.node, id);

@@ -7,7 +7,7 @@
 use std::borrow::Cow;
 
 use super::options::{Conv, OptValue, choice};
-use super::{Call, DirectiveError, OptName, Run, Signature};
+use super::{After, Call, DirectiveError, OptName, Run, Signature};
 use crate::block::{Machine, Parser, lines_span};
 use crate::diagnostics::Level;
 use crate::extension::{
@@ -135,23 +135,45 @@ impl<'s> Parser<'s, '_> {
             content_span,
             substitution: call.substitution.as_deref(),
             build,
-            content_into: None,
+            parses: Vec::new(),
         };
         let result = directive.run(&mut cx);
-        let content_into = cx.content_into;
+        let parses = std::mem::take(&mut cx.parses);
         let nodes = result.map_err(|error| DirectiveError {
             level: error.level,
             message: error.message,
         })?;
         let nodes = build.outputs(self.doc, nodes);
-        Ok(match content_into {
-            Some(node) => Run::Nested {
+        if let [parse] = parses.as_slice()
+            && parse.whole
+        {
+            return Ok(Run::Nested {
                 nodes,
-                node,
+                node: parse.node,
                 content: call.content,
                 offset: call.content_offset,
-            },
-            None => Run::Done(nodes),
+            });
+        }
+        if parses.is_empty() {
+            return Ok(Run::Done(nodes));
+        }
+        let cells = parses
+            .into_iter()
+            .map(|parse| {
+                let (start, end) = (parse.lines.start, parse.lines.end);
+                let block = if parse.dedent == 0 {
+                    call.content.slice(start, end)
+                } else {
+                    let lines = self.lines(call.content.slice(start, end));
+                    let lines = lines.iter().map(|l| l.skip_chars(parse.dedent)).collect();
+                    self.add_buffer(lines)
+                };
+                (parse.node, block, call.content_offset + start.cast_signed())
+            })
+            .collect();
+        Ok(Run::Cells {
+            cells,
+            after: After::Nodes(nodes),
         })
     }
 }

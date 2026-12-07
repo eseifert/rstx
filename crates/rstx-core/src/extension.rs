@@ -49,6 +49,7 @@
 
 use std::collections::HashMap;
 use std::fmt;
+use std::ops::Range;
 
 use crate::diagnostics::Level;
 use crate::tree::{AttrValue, Document, Node, NodeId, NodeKind, Span};
@@ -482,8 +483,21 @@ pub struct DirectiveContext<'a> {
     pub(crate) content_span: Span,
     pub(crate) substitution: Option<&'a str>,
     pub(crate) build: Builder,
-    /// The node the content is parsed into, if requested.
-    pub(crate) content_into: Option<NodeId>,
+    /// The parses of the content requested, in order.
+    pub(crate) parses: Vec<ContentParse>,
+}
+
+/// A parse of content lines into a node that a directive requested.
+#[derive(Debug, Clone)]
+pub(crate) struct ContentParse {
+    pub(crate) node: NodeId,
+    /// The content lines.
+    pub(crate) lines: Range<usize>,
+    /// The characters removed from the start of each line.
+    pub(crate) dedent: usize,
+    /// Whether this is the whole content as it is
+    /// ([`DirectiveContext::parse_content`]).
+    pub(crate) whole: bool,
 }
 
 impl DirectiveContext<'_> {
@@ -601,11 +615,32 @@ impl DirectiveContext<'_> {
     }
 
     /// Has the content parsed as reStructuredText into `node` after the
-    /// directive ran (docutils' `state.nested_parse` of `self.content`). A
-    /// second call replaces the node of the first.
+    /// directive ran (docutils' `state.nested_parse` of `self.content`).
     pub fn parse_content(&mut self, node: NodeId) {
+        self.request(node, 0..self.content.len(), 0, true);
+    }
+
+    /// Has content lines `lines` (indices into
+    /// [`DirectiveContext::content`]) parsed as reStructuredText into
+    /// `node` after the directive ran, with `dedent` characters removed
+    /// from the start of each line (Python's `line[dedent:]`), as a
+    /// separate piece of text: `include` in it does not insert lines after
+    /// it. A directive can request several parses (as Sphinx's `glossary`
+    /// does, one for each definition); they run in the order requested.
+    pub fn parse_lines(&mut self, node: NodeId, lines: Range<usize>, dedent: usize) {
+        self.request(node, lines, dedent, false);
+    }
+
+    fn request(&mut self, node: NodeId, lines: Range<usize>, dedent: usize, whole: bool) {
+        let end = lines.end.min(self.content.len());
+        let lines = lines.start.min(end)..end;
         if self.build.is_new_element(self.ops.doc(), node) {
-            self.content_into = Some(node);
+            self.parses.push(ContentParse {
+                node,
+                lines,
+                dedent,
+                whole,
+            });
         }
     }
 

@@ -3,7 +3,7 @@
 
 //! Directives the host registers.
 
-#![allow(clippy::unwrap_used)]
+#![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use rstx::extension::{
     Directive, DirectiveContext, DirectiveError, DirectiveSpec, OptionKind, OptionValue, Role,
@@ -295,4 +295,102 @@ fn roles_can_be_based_on_and_be_the_default() {
     assert!(out.contains("<literal>\n                B\n"));
     // The standard roles are still there.
     assert!(tree(":emphasis:`x`\n", &keys()).contains("<emphasis>"));
+}
+
+/// `.. defs::`: a definition list of terms (unindented lines) and their
+/// definitions (the indented lines after them), as Sphinx's `glossary`.
+struct Defs;
+
+impl Directive for Defs {
+    fn spec(&self) -> DirectiveSpec {
+        DirectiveSpec::new().content(true)
+    }
+
+    fn run(&self, cx: &mut DirectiveContext<'_>) -> Result<Vec<NodeId>, DirectiveError> {
+        let list = cx.new_element(NodeKind::DefinitionList).unwrap();
+        let lines = cx.content().to_vec();
+        let mut i = 0;
+        while i < lines.len() {
+            if lines[i].trim().is_empty() {
+                i += 1;
+                continue;
+            }
+            let item = cx
+                .append_element(list, NodeKind::DefinitionListItem)
+                .unwrap();
+            let term = cx.append_element(item, NodeKind::Term).unwrap();
+            cx.append_text(term, &lines[i]);
+            let start = i + 1;
+            let mut end = start;
+            while lines
+                .get(end)
+                .is_some_and(|l| l.is_empty() || l.starts_with(' '))
+            {
+                end += 1;
+            }
+            let dedent = lines
+                .get(start)
+                .map_or(0, |l| l.len() - l.trim_start().len());
+            let definition = cx.append_element(item, NodeKind::Definition).unwrap();
+            cx.parse_lines(definition, start..end, dedent);
+            i = end;
+        }
+        Ok(vec![list])
+    }
+}
+
+#[test]
+fn directives_can_parse_parts_of_their_content() {
+    let mut extensions = Extensions::new();
+    extensions.add_directive("defs", Defs);
+    let src = "\
+.. defs::
+
+   one
+      Definition *one*.
+
+      More.
+   two
+      Definition two.
+
+After.
+";
+    assert_eq!(
+        tree(src, &extensions),
+        "\
+<document source=\"<string>\">
+    <definition_list>
+        <definition_list_item>
+            <term>
+                one
+            <definition>
+                <paragraph>
+                    Definition \n                    <emphasis>
+                        one
+                    .
+                <paragraph>
+                    More.
+        <definition_list_item>
+            <term>
+                two
+            <definition>
+                <paragraph>
+                    Definition two.
+    <paragraph>
+        After.
+"
+    );
+    // Messages have the lines of the definitions.
+    let doc = rstx::parse_with(
+        ".. defs::\n\n   one\n      *open\n",
+        &ParseOptions::default(),
+        &{
+            let mut host = rstx::Host::default();
+            host.extensions = Some(&extensions);
+            host
+        },
+    )
+    .unwrap();
+    let lines: Vec<_> = doc.diagnostics().iter().map(|d| d.line).collect();
+    assert_eq!(lines, vec![Some(4)]);
 }
