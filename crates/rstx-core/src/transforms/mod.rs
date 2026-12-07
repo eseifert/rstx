@@ -13,6 +13,7 @@
 
 use std::collections::HashMap;
 
+use crate::extension::{DocumentTransform, Extensions, TransformContext};
 use crate::options::ParseOptions;
 use crate::pending::Transform;
 use crate::tree::{Document, NodeId};
@@ -220,21 +221,23 @@ fn run_pending(doc: &mut Document, node: NodeId, transform: Transform, lookups: 
 }
 
 /// What the transformer runs.
-#[derive(Debug, Clone, Copy)]
-enum Job {
+#[derive(Clone, Copy)]
+enum Job<'h> {
     Step(Step),
     Pending(NodeId, Transform),
+    /// A transform of the host.
+    Host(&'h dyn DocumentTransform),
 }
 
 /// docutils' `Transformer`: transforms waiting to be applied, by priority
 /// and then in the order they were added.
-#[derive(Debug, Default)]
-struct Transformer {
-    queue: Vec<(u32, u32, Job)>,
+#[derive(Default)]
+struct Transformer<'h> {
+    queue: Vec<(u32, u32, Job<'h>)>,
     serial: u32,
 }
 
-impl Transformer {
+impl<'h> Transformer<'h> {
     /// A transformer with the transforms of the pending nodes of `doc`
     /// (docutils adds them while parsing, so before any other).
     fn new(doc: &Document) -> Self {
@@ -246,7 +249,7 @@ impl Transformer {
         transformer
     }
 
-    fn add(&mut self, priority: u32, job: Job) {
+    fn add(&mut self, priority: u32, job: Job<'h>) {
         self.serial += 1;
         self.queue.push((priority, self.serial, job));
     }
@@ -270,17 +273,24 @@ impl Transformer {
                     step.run(doc, opts);
                 }
                 Job::Pending(node, transform) => run_pending(doc, node, transform, &mut lookups),
+                Job::Host(transform) => {
+                    lookups = Lookups::default();
+                    transform.apply(&mut TransformContext { doc, opts });
+                }
             }
         }
     }
 }
 
-/// Applies the standard transforms, and those of the pending nodes, to
-/// `doc`, as docutils' publisher does.
-pub(crate) fn apply(doc: &mut Document, opts: &ParseOptions) {
+/// Applies the standard transforms, those of the pending nodes, and
+/// those of `extensions`, to `doc`, as docutils' publisher does.
+pub(crate) fn apply(doc: &mut Document, opts: &ParseOptions, extensions: Option<&Extensions>) {
     let mut transformer = Transformer::new(doc);
     for &step in STANDARD {
         transformer.add(step.priority(), Job::Step(step));
+    }
+    for transform in extensions.into_iter().flat_map(Extensions::transforms) {
+        transformer.add(transform.priority(), Job::Host(transform));
     }
     transformer.run(doc, opts);
 }

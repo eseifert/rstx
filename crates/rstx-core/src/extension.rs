@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Directives and roles that the host defines: the [`Directive`] and
-//! [`Role`] traits and the [`Extensions`] registry the host passes in its
-//! [`Host`](crate::Host).
+//! Directives, roles and transforms that the host defines: the
+//! [`Directive`], [`Role`] and [`DocumentTransform`] traits and the
+//! [`Extensions`] registry the host passes in its [`Host`](crate::Host).
 //!
 //! A directive works as in docutils: the parser splits its block into
 //! arguments, options and content according to the directive's
@@ -13,7 +13,8 @@
 //! document; it can parse text for inline markup and have its content
 //! parsed as reStructuredText into one of its nodes. A role gets the text
 //! of interpreted text (`` :name:`text` ``) and builds its inline nodes
-//! through a [`RoleContext`].
+//! through a [`RoleContext`]. A transform changes the whole document after
+//! parsing, among the standard transforms, through a [`TransformContext`].
 //!
 //! ```
 //! use rstx_core::extension::{Directive, DirectiveContext, DirectiveError, DirectiveSpec, Extensions};
@@ -67,6 +68,7 @@ use crate::tree::{AttrValue, Document, Node, NodeId, NodeKind, Span};
 pub struct Extensions {
     directives: HashMap<String, Box<dyn Directive>>,
     roles: HashMap<String, Box<dyn Role>>,
+    transforms: Vec<Box<dyn DocumentTransform>>,
 }
 
 impl Extensions {
@@ -86,6 +88,18 @@ impl Extensions {
     /// that name before.
     pub fn add_role(&mut self, name: &str, role: impl Role + 'static) {
         self.roles.insert(name.to_lowercase(), Box::new(role));
+    }
+
+    /// Adds `transform`, which runs after parsing if
+    /// [`ParseOptions::apply_transforms`](crate::ParseOptions::apply_transforms)
+    /// is set.
+    pub fn add_transform(&mut self, transform: impl DocumentTransform + 'static) {
+        self.transforms.push(Box::new(transform));
+    }
+
+    /// The transforms, in the order they were added.
+    pub(crate) fn transforms(&self) -> impl Iterator<Item = &dyn DocumentTransform> {
+        self.transforms.iter().map(Box::as_ref)
     }
 
     /// The directive registered under the lowercase `name`.
@@ -108,6 +122,7 @@ impl fmt::Debug for Extensions {
         f.debug_struct("Extensions")
             .field("directives", &names)
             .field("roles", &roles)
+            .field("transforms", &self.transforms.len())
             .finish()
     }
 }
@@ -146,6 +161,27 @@ pub trait Role: Send + Sync {
     /// A [`RoleError`] becomes a system message of its level, and the
     /// interpreted text a `problematic` node that links to it.
     fn run(&self, cx: &mut RoleContext<'_>) -> Result<Vec<NodeId>, RoleError>;
+}
+
+/// A transform the host defines (a docutils `Transform` class): it changes
+/// the parsed document.
+///
+/// Transforms run in the order of their priorities, as in docutils; one
+/// of the same priority as a standard transform runs after it, and host
+/// transforms of the same priority run in the order they were added. Some
+/// of docutils' priorities: substitutions 220, the document title 320,
+/// hyperlink references 440 to 660, the table of contents 720, the
+/// collection of messages not in the tree 860 (a transform that reports
+/// messages should run before it), the filtering of messages below the
+/// report level 870.
+///
+/// Implementations must not panic.
+pub trait DocumentTransform: Send + Sync {
+    /// The priority (docutils' `default_priority`): lower runs earlier.
+    fn priority(&self) -> u32;
+
+    /// Changes the document.
+    fn apply(&self, cx: &mut TransformContext<'_>);
 }
 
 /// What a directive takes (docutils' `required_arguments`,
@@ -758,5 +794,176 @@ impl RoleContext<'_> {
             .doc
             .system_message(level, message, self.build.line, self.build.span);
         self.messages.extend(msg);
+    }
+}
+
+/// The document a [`DocumentTransform`] changes, passed to
+/// [`DocumentTransform::apply`].
+///
+/// The methods keep the tree a tree: a node gets a parent only if it has
+/// none, the root never does, and no node becomes its own ancestor; the
+/// tree cannot grow deeper than four times the nesting depth limit (plus
+/// 32). Methods given an invalid id do nothing.
+pub struct TransformContext<'a> {
+    pub(crate) doc: &'a mut Document,
+    pub(crate) opts: &'a crate::ParseOptions,
+}
+
+impl TransformContext<'_> {
+    /// The document.
+    pub fn document(&self) -> &Document {
+        self.doc
+    }
+
+    /// The options of the parse.
+    pub fn options(&self) -> &crate::ParseOptions {
+        self.opts
+    }
+
+    /// The bound of the depth of the tree.
+    fn max_depth(&self) -> usize {
+        (self.opts.limits.max_nesting_depth as usize)
+            .saturating_mul(4)
+            .saturating_add(32)
+    }
+
+    /// A new element of `kind` with `span`, not attached to the tree yet;
+    /// `None` once the node limit is reached, and for the kinds that need
+    /// more than an element (text, the document, pending nodes and system
+    /// messages).
+    pub fn new_element(&mut self, kind: NodeKind, span: Span) -> Option<NodeId> {
+        if matches!(
+            kind,
+            NodeKind::Text | NodeKind::Document | NodeKind::Pending | NodeKind::SystemMessage
+        ) {
+            return None;
+        }
+        self.doc.new_node(kind, span)
+    }
+
+    /// A new text node with `text` and `span`, not attached to the tree
+    /// yet.
+    pub fn new_text(&mut self, text: &str, span: Span) -> Option<NodeId> {
+        self.doc.new_text(text.to_owned(), span)
+    }
+
+    /// Whether `child` can become a child of `parent`.
+    fn can_attach(&self, parent: NodeId, child: NodeId) -> bool {
+        let doc = &*self.doc;
+        if child == NodeId::ROOT
+            || doc.get(child).is_none_or(|n| n.parent().is_some())
+            || doc.get(parent).is_none_or(|n| n.kind() == NodeKind::Text)
+        {
+            return false;
+        }
+        let max = self.max_depth();
+        let mut depth = 0;
+        let mut ancestor = Some(parent);
+        while let Some(id) = ancestor {
+            if id == child || depth >= max {
+                return false;
+            }
+            depth += 1;
+            ancestor = doc.get(id).and_then(Node::parent);
+        }
+        depth + height(doc, child, max) <= max
+    }
+
+    /// Appends `child`, which has no parent, to `parent`. `false` if it
+    /// was not appended.
+    pub fn append_child(&mut self, parent: NodeId, child: NodeId) -> bool {
+        if !self.can_attach(parent, child) {
+            return false;
+        }
+        self.doc.append_child(parent, child);
+        true
+    }
+
+    /// Inserts `child`, which has no parent, before `next`, a child of
+    /// another node. `false` if it was not inserted.
+    pub fn insert_before(&mut self, next: NodeId, child: NodeId) -> bool {
+        let Some(parent) = self.doc.get(next).and_then(Node::parent) else {
+            return false;
+        };
+        if !self.can_attach(parent, child) {
+            return false;
+        }
+        self.doc.insert_before(parent, next, child);
+        true
+    }
+
+    /// Removes `node` from its parent; it can be attached elsewhere.
+    pub fn remove(&mut self, node: NodeId) {
+        self.doc.detach(node);
+    }
+
+    /// Replaces `old` with the nodes `new`, which have no parent (docutils'
+    /// `replace_self`): if the first is an element, it gets the `ids`,
+    /// `names`, `dupnames` and `classes` of `old`. New nodes that cannot
+    /// take the place of `old` are left out.
+    pub fn replace(&mut self, old: NodeId, new: &[NodeId]) {
+        let Some(parent) = self.doc.get(old).and_then(Node::parent) else {
+            return;
+        };
+        let mut seen = std::collections::HashSet::new();
+        let new: Vec<NodeId> = new
+            .iter()
+            .copied()
+            .filter(|&n| n != old && self.can_attach(parent, n) && seen.insert(n))
+            .collect();
+        self.doc.replace_self(old, &new);
+    }
+
+    /// Sets attribute `name` of the element `node`, replacing an earlier
+    /// value.
+    pub fn set_attr(&mut self, node: NodeId, name: &str, value: AttrValue) {
+        if self
+            .doc
+            .get(node)
+            .is_some_and(|n| n.kind() != NodeKind::Text)
+        {
+            self.doc.set_attr(node, name, value);
+        }
+    }
+
+    /// Removes attribute `name` of `node`.
+    pub fn remove_attr(&mut self, node: NodeId, name: &str) {
+        self.doc.remove_attr(node, name);
+    }
+
+    /// Adds `class` to the `classes` of the element `node`.
+    pub fn add_class(&mut self, node: NodeId, class: &str) {
+        if self
+            .doc
+            .get(node)
+            .is_some_and(|n| n.kind() != NodeKind::Text)
+        {
+            let classes = self.doc.list_attr_mut(node, "classes");
+            if !classes.iter().any(|c| c == class) {
+                classes.push(class.to_owned());
+            }
+        }
+    }
+
+    /// Replaces the text of the text node `node`.
+    pub fn set_text(&mut self, node: NodeId, text: &str) {
+        if self
+            .doc
+            .get(node)
+            .is_some_and(|n| n.kind() == NodeKind::Text)
+        {
+            self.doc.set_text(node, text.to_owned());
+        }
+    }
+
+    /// Reports a problem with `base`, a node of the document (docutils'
+    /// `reporter.system_message` with `base_node`): a system message with
+    /// its line and span, also one of the document's diagnostics. A
+    /// message that is not placed in the tree is collected at the end of
+    /// the document, unless the transform runs after that (priority 860).
+    pub fn system_message(&mut self, level: Level, message: &str, base: NodeId) -> Option<NodeId> {
+        let line = self.doc.source_line_of(base);
+        let span = self.doc.get(base).map(Node::span).unwrap_or_default();
+        self.doc.system_message(level, message, line, span)
     }
 }

@@ -69,7 +69,7 @@ rstx/
 |---|---|---|
 | Tree | AST arena plus spans | Lossless CST (rowan): roughly twice the complexity. The spans together with the `rst` writer cover formatting needs. |
 | Errors | Never panic. Problems become `system_message` nodes with docutils levels 0–4 and are also returned as a diagnostics list | `Result`-only: loses partial trees, which editors need |
-| Extensibility | `Directive`/`Role` traits in a registry (`rstx::extension::Extensions`, passed in the `Host`). A directive gets its parsed arguments, options and content and builds its nodes through a context that only lets it combine nodes it made (no cycles, no changes to the rest of the tree, bounded depth); its content is parsed after it returns, on the parser's explicit stack. Registration is also possible over C (callbacks) and Python (callables) | Hard-coded set: can't support third-party directives |
+| Extensibility | `Directive`/`Role`/`DocumentTransform` traits in a registry (`rstx::extension::Extensions`, passed in the `Host`). A directive gets its parsed arguments, options and content and builds its nodes through a context that only lets it combine nodes it made (no cycles, no changes to the rest of the tree, bounded depth); its content is parsed after it returns, on the parser's explicit stack. Registration is also possible over C (callbacks) and Python (callables) | Hard-coded set: can't support third-party directives |
 | Incremental | v1 reparses the whole file (a 1 MB file should take ~10 ms). Later, top-level blocks are reused | Incremental from the start: premature |
 | Concurrency | A document is immutable after transforms, so it is `Send + Sync`. Hosts may parse many files in parallel; the library keeps no global state | — |
 

@@ -119,7 +119,7 @@ pub fn parse_with(src: &str, opts: &ParseOptions, host: &Host<'_>) -> Result<Doc
     let lines = lines::split_lines(src, start, opts.tab_width);
     block::parse_document(&mut doc, lines, opts, *host);
     if opts.apply_transforms {
-        transforms::apply(&mut doc, opts);
+        transforms::apply(&mut doc, opts, host.extensions);
     }
     Ok(doc)
 }

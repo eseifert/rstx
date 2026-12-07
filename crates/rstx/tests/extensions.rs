@@ -6,8 +6,8 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use rstx::extension::{
-    Directive, DirectiveContext, DirectiveError, DirectiveSpec, OptionKind, OptionValue, Role,
-    RoleContext, RoleError,
+    Directive, DirectiveContext, DirectiveError, DirectiveSpec, DocumentTransform, OptionKind,
+    OptionValue, Role, RoleContext, RoleError, TransformContext,
 };
 use rstx::{AttrValue, Extensions, Level, NodeId, NodeKind, ParseOptions};
 
@@ -393,4 +393,77 @@ After.
     .unwrap();
     let lines: Vec<_> = doc.diagnostics().iter().map(|d| d.line).collect();
     assert_eq!(lines, vec![Some(4)]);
+}
+
+/// Wraps paragraphs that start with `TODO` in a container, with a warning.
+struct Todos;
+
+impl DocumentTransform for Todos {
+    fn priority(&self) -> u32 {
+        500
+    }
+
+    fn apply(&self, cx: &mut TransformContext<'_>) {
+        let doc = cx.document();
+        let todos: Vec<NodeId> = doc
+            .children(doc.root())
+            .filter(|&id| {
+                let node = doc.get(id).unwrap();
+                node.kind() == NodeKind::Paragraph
+                    && doc
+                        .children(id)
+                        .next()
+                        .and_then(|t| doc.get(t).unwrap().text())
+                        .is_some_and(|t| t.starts_with("TODO"))
+            })
+            .collect();
+        for paragraph in todos {
+            let span = cx.document().get(paragraph).unwrap().span();
+            let container = cx.new_element(NodeKind::Container, span).unwrap();
+            cx.add_class(container, "todo");
+            cx.replace(paragraph, &[container]);
+            assert!(cx.append_child(container, paragraph));
+            cx.system_message(Level::Warning, "Something to do.", paragraph);
+            // The tree stays a tree.
+            let root = cx.document().root();
+            assert!(!cx.append_child(container, root));
+            assert!(!cx.append_child(paragraph, container));
+            assert!(!cx.insert_before(paragraph, container));
+        }
+    }
+}
+
+#[test]
+fn transforms_change_the_document() {
+    let mut extensions = Extensions::new();
+    extensions.add_transform(Todos);
+    let mut host = rstx::Host::default();
+    host.extensions = Some(&extensions);
+    let src = "Title\n=====\n\nTODO: write.\n\nDone.\n";
+    let doc = rstx::parse_with(src, &ParseOptions::default(), &host).unwrap();
+    assert_eq!(
+        rstx::pseudoxml::to_string(&doc),
+        "\
+<document ids=\"title\" names=\"title\" source=\"<string>\" title=\"Title\">
+    <title>
+        Title
+    <container classes=\"todo\">
+        <paragraph>
+            TODO: write.
+    <paragraph>
+        Done.
+    <section classes=\"system-messages\">
+        <title>
+            Docutils System Messages
+        <system_message level=\"2\" line=\"4\" source=\"<string>\" type=\"WARNING\">
+            <paragraph>
+                Something to do.
+"
+    );
+    assert_eq!(doc.diagnostics().len(), 1);
+    // Without transforms, host transforms do not run either.
+    let mut opts = ParseOptions::default();
+    opts.apply_transforms = false;
+    let doc = rstx::parse_with(src, &opts, &host).unwrap();
+    assert!(!rstx::pseudoxml::to_string(&doc).contains("todo"));
 }
