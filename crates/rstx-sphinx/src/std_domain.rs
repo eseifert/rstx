@@ -16,17 +16,18 @@ use rstx_core::{AttrValue, Level, NodeId, NodeKind};
 
 use crate::ids::make_id;
 use crate::index::entry_repr;
+use crate::objects::{Describe, FLAGS, Flags, Object, append_name};
 
 /// Registers the directives.
 pub(crate) fn register(extensions: &mut Extensions) {
     extensions.add_directive("program", Program);
     for name in ["option", "cmdoption"] {
-        extensions.add_directive(name, Object::new("std", name, Kind::Option));
+        extensions.add_directive(name, StdObject::new("std", name, Kind::Option));
     }
-    extensions.add_directive("envvar", Object::new("std", "envvar", Kind::EnvVar));
-    extensions.add_directive("confval", Object::new("std", "confval", Kind::ConfVal));
+    extensions.add_directive("envvar", StdObject::new("std", "envvar", Kind::EnvVar));
+    extensions.add_directive("confval", StdObject::new("std", "confval", Kind::ConfVal));
     for name in ["describe", "object"] {
-        extensions.add_directive(name, Object::new("", name, Kind::Generic));
+        extensions.add_directive(name, StdObject::new("", name, Kind::Generic));
     }
 }
 
@@ -81,7 +82,7 @@ impl Directive for Program {
     }
 }
 
-/// What an object directive describes.
+/// What an object directive of the standard domain describes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     /// `Cmdoption`: command line options.
@@ -94,151 +95,44 @@ enum Kind {
     Generic,
 }
 
-/// An object directive (Sphinx's `ObjectDescription`): an `index` with the
-/// object's index entries and a `desc` with a `desc_signature` for each
-/// line of the argument and the content in a `desc_content`.
+/// An object of the standard domain (or of none, for `describe`).
 #[derive(Debug, Clone, Copy)]
-struct Object {
+struct StdObject {
     domain: &'static str,
     objtype: &'static str,
     kind: Kind,
 }
 
-impl Object {
-    const fn new(domain: &'static str, objtype: &'static str, kind: Kind) -> Self {
-        Object {
+impl StdObject {
+    const fn new(domain: &'static str, objtype: &'static str, kind: Kind) -> Object<Self> {
+        Object(StdObject {
             domain,
             objtype,
             kind,
-        }
+        })
     }
 }
 
-/// The flags of `ObjectDescription`, with their old names.
-const FLAGS: &[&str] = &[
-    "no-index",
-    "no-index-entry",
-    "no-contents-entry",
-    "no-typesetting",
-    "noindex",
-    "noindexentry",
-    "nocontentsentry",
-];
-
-impl Directive for Object {
-    fn spec(&self) -> DirectiveSpec {
-        let mut spec = DirectiveSpec::new()
-            .arguments(1, 0)
-            .final_argument_whitespace(true)
-            .content(true);
-        if self.kind == Kind::ConfVal {
-            // `ConfigurationValue` has no old names.
-            for flag in FLAGS.iter().take(4) {
-                spec = spec.option(flag, OptionKind::Flag);
-            }
-            spec = spec
-                .option("type", OptionKind::UnchangedRequired)
-                .option("default", OptionKind::UnchangedRequired);
-        } else {
-            for flag in FLAGS {
-                spec = spec.option(flag, OptionKind::Flag);
-            }
-        }
-        spec
+impl Describe for StdObject {
+    fn names(&self) -> (&'static str, &'static str) {
+        (self.domain, self.objtype)
     }
 
-    fn run(&self, cx: &mut DirectiveContext<'_>) -> Result<Vec<NodeId>, DirectiveError> {
-        let (Some(index), Some(desc)) = (
-            cx.new_element(NodeKind::Index),
-            cx.new_element(NodeKind::Desc),
-        ) else {
-            return Ok(Vec::new());
-        };
-        let flag = |cx: &DirectiveContext<'_>, new: &str, old: &str| {
-            cx.option(new).is_some() || cx.option(old).is_some()
-        };
-        let no_index = flag(cx, "no-index", "noindex");
-        let no_typesetting = cx.option("no-typesetting").is_some();
-        let flags = [
-            ("no-index", "noindex", no_index),
-            (
-                "no-index-entry",
-                "noindexentry",
-                flag(cx, "no-index-entry", "noindexentry"),
-            ),
-            (
-                "no-contents-entry",
-                "nocontentsentry",
-                flag(cx, "no-contents-entry", "nocontentsentry"),
-            ),
-        ];
-        cx.set_attr(desc, "domain", AttrValue::Str(self.domain.to_owned()));
-        cx.set_attr(desc, "objtype", AttrValue::Str(self.objtype.to_owned()));
-        cx.set_attr(desc, "desctype", AttrValue::Str(self.objtype.to_owned()));
-        for (new, old, value) in flags {
-            cx.set_attr(desc, new, AttrValue::Bool(value));
-            cx.set_attr(desc, old, AttrValue::Bool(value));
+    fn spec(&self, spec: DirectiveSpec) -> DirectiveSpec {
+        if self.kind != Kind::ConfVal {
+            return FLAGS
+                .iter()
+                .fold(spec, |spec, flag| spec.option(flag, OptionKind::Flag));
         }
-        cx.set_attr(desc, "no-typesetting", AttrValue::Bool(no_typesetting));
-        if !self.domain.is_empty() {
-            cx.add_class(desc, self.domain);
-        }
-        cx.add_class(desc, self.objtype);
-        let mut entries = Vec::new();
-        let mut names: Vec<String> = Vec::new();
-        let argument = cx.arguments().first().cloned().unwrap_or_default();
-        for signature in argument.replace("\\\n", "").split('\n') {
-            let signature = strip(signature);
-            let Some(node) = cx.append_element(desc, NodeKind::DescSignature) else {
-                break;
-            };
-            for class in ["sig", "sig-object", self.domain] {
-                if !class.is_empty() {
-                    cx.add_class(node, class);
-                }
-            }
-            let name = self.handle_signature(cx, node, signature);
-            // The parts of the name for tables of contents.
-            let parts = match (&name, self.kind) {
-                (Some(name), Kind::ConfVal) => AttrValue::List(vec![name.clone()]),
-                _ => AttrValue::Str(String::new()),
-            };
-            let toc_name = match (&name, self.kind) {
-                (Some(name), Kind::ConfVal) => name.clone(),
-                _ => String::new(),
-            };
-            cx.set_attr(node, "_toc_parts", parts);
-            cx.set_attr(node, "_toc_name", AttrValue::Str(toc_name));
-            let Some(name) = name else {
-                // `signode.clear(); signode += desc_name(sig, sig)`.
-                append_name(cx, node, NodeKind::DescName, signature);
-                continue;
-            };
-            if !names.contains(&name) {
-                if !no_index {
-                    self.add_target_and_index(cx, node, &name, &mut entries);
-                }
-                names.push(name);
-            }
-        }
-        cx.set_attr(index, "entries", AttrValue::List(entries));
-        let Some(content) = cx.append_element(desc, NodeKind::DescContent) else {
-            return Ok(vec![index, desc]);
-        };
-        if self.kind == Kind::ConfVal {
-            Self::fields(cx, content);
-        }
-        cx.parse_content(content);
-        if no_typesetting {
-            return Ok(no_typesetting_nodes(cx, index, desc));
-        }
-        Ok(vec![index, desc])
+        // `ConfigurationValue` has no old names of the flags.
+        FLAGS
+            .iter()
+            .take(4)
+            .fold(spec, |spec, flag| spec.option(flag, OptionKind::Flag))
+            .option("type", OptionKind::UnchangedRequired)
+            .option("default", OptionKind::UnchangedRequired)
     }
-}
 
-impl Object {
-    /// `handle_signature`: fills the signature node and returns the
-    /// object's name, or `None` for Sphinx's `ValueError`.
     fn handle_signature(
         &self,
         cx: &mut DirectiveContext<'_>,
@@ -259,13 +153,20 @@ impl Object {
         }
     }
 
-    /// `add_target_and_index`: the ids of the signature, its index entries
-    /// and the noted object.
+    fn toc(&self, cx: &mut DirectiveContext<'_>, node: NodeId) -> (Vec<String>, String) {
+        let fullname = match cx.document().get(node).and_then(|n| n.attr("fullname")) {
+            Some(AttrValue::Str(name)) if self.kind == Kind::ConfVal => name.clone(),
+            _ => return (Vec::new(), String::new()),
+        };
+        (vec![fullname.clone()], fullname)
+    }
+
     fn add_target_and_index(
         &self,
         cx: &mut DirectiveContext<'_>,
         node: NodeId,
         name: &str,
+        _flags: Flags,
         entries: &mut Vec<String>,
     ) {
         if self.kind == Kind::Option {
@@ -299,7 +200,10 @@ impl Object {
 
     /// `ConfigurationValue.transform_content`: the `type` and `default`
     /// options as a field list at the start of the content.
-    fn fields(cx: &mut DirectiveContext<'_>, content: NodeId) {
+    fn content_start(&self, cx: &mut DirectiveContext<'_>, content: NodeId) {
+        if self.kind != Kind::ConfVal {
+            return;
+        }
         let fields: Vec<(&str, String)> = [("Type", "type"), ("Default", "default")]
             .into_iter()
             .filter_map(|(label, option)| match cx.option(option) {
@@ -326,25 +230,6 @@ impl Object {
                 }
             }
         }
-    }
-}
-
-/// Appends a `desc_name` or `desc_addname` with `text` to `node`.
-fn append_name(cx: &mut DirectiveContext<'_>, node: NodeId, kind: NodeKind, text: &str) {
-    let Some(name) = cx.append_element(node, kind) else {
-        return;
-    };
-    let class = if kind == NodeKind::DescName {
-        ["sig-name", "descname"]
-    } else {
-        ["sig-prename", "descclassname"]
-    };
-    for class in class {
-        cx.add_class(name, class);
-    }
-    cx.set_attr(name, "xml:space", AttrValue::Str("preserve".to_owned()));
-    if !text.is_empty() {
-        cx.append_text(name, text);
     }
 }
 
@@ -434,27 +319,4 @@ fn option_targets(cx: &mut DirectiveContext<'_>, node: NodeId, entries: &mut Vec
             None,
         )));
     }
-}
-
-/// The nodes of a `no-typesetting` description: the index and a target
-/// with the ids of the description, if it has any.
-fn no_typesetting_nodes(cx: &mut DirectiveContext<'_>, index: NodeId, desc: NodeId) -> Vec<NodeId> {
-    let doc = cx.document();
-    let mut ids = Vec::new();
-    let mut stack = vec![desc];
-    while let Some(id) = stack.pop() {
-        if let Some(AttrValue::List(own)) = doc.get(id).and_then(|n| n.attr("ids")) {
-            ids.extend(own.iter().cloned());
-        }
-        let children: Vec<NodeId> = doc.children(id).collect();
-        stack.extend(children.into_iter().rev());
-    }
-    if ids.is_empty() {
-        return vec![index];
-    }
-    let Some(target) = cx.new_element(NodeKind::Target) else {
-        return vec![index];
-    };
-    cx.set_attr(target, "ids", AttrValue::List(ids));
-    vec![index, target]
 }

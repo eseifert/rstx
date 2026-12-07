@@ -38,6 +38,7 @@ mod glossary;
 mod ids;
 mod index;
 mod literalinclude;
+mod objects;
 mod only;
 mod other;
 mod productions;
