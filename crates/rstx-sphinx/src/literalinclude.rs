@@ -516,7 +516,7 @@ mod tests {
     fn splits_lines_as_python() {
         assert_eq!(splitlines("a\nb\r\nc\rd"), ["a\n", "b\r\n", "c\r", "d"]);
         assert_eq!(splitlines("a\n"), ["a\n"]);
-        assert!(splitlines("").is_empty());
+        assert_eq!(splitlines(""), [] as [String; 0]);
     }
 
     #[test]

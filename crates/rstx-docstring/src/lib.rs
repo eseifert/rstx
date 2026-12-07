@@ -462,7 +462,7 @@ mod tests {
         assert_eq!(texts(&lines), ["Summary.", "", "More.", "  Indented."]);
         assert_eq!(lines.first().map(|l| l.source), Some(2));
         assert_eq!(lines.get(2).map(|l| l.source), Some(16));
-        assert!(cleandoc("\n \n").is_empty());
+        assert_eq!(cleandoc("\n \n"), [] as [CleanLine; 0]);
         assert_eq!(texts(&cleandoc("\n\n  a\n  b")), ["a", "b"]);
     }
 

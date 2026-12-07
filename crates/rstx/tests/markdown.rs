@@ -125,7 +125,7 @@ line two
 Text with $`x^2`$ and *a|b*.
 ";
     assert_eq!(markdown.text, expected);
-    assert!(markdown.losses.is_empty(), "{:?}", markdown.losses);
+    assert_eq!(markdown.losses, [] as [rstx::markdown::Loss; 0]);
 }
 
 #[test]
@@ -438,7 +438,7 @@ Custom text.
 % comment here
 ";
     assert_eq!(markdown.text, expected);
-    assert!(markdown.losses.is_empty(), "{:?}", markdown.losses);
+    assert_eq!(markdown.losses, [] as [rstx::markdown::Loss; 0]);
 }
 
 /// A table with spanning cells keeps its source in MyST, dedented.

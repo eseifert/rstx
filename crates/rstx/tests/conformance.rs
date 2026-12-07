@@ -389,5 +389,5 @@ fn check_corpus_with(corpus: &str, expect: Expect, run: impl Fn(&Path, &[u8]) ->
         fs::write(dir.join(xfail_file), list).unwrap();
         return;
     }
-    assert!(problems.is_empty(), "\n{problems}");
+    assert_eq!(problems, "", "\n{problems}");
 }

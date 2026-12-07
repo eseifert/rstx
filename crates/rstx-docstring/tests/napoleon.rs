@@ -98,5 +98,5 @@ fn napoleon_cases() {
         cases.len() - failures.len(),
         cases.len()
     );
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_eq!(failures, [] as [String; 0], "{}", failures.join("\n"));
 }
