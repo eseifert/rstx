@@ -21,7 +21,8 @@ import dataclasses
 import json
 import struct
 import weakref
-from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple, Union
+from collections.abc import Callable, Iterator, Sequence
+from typing import Any, TypeAlias
 
 from . import _ffi
 from ._ffi import lib
@@ -31,9 +32,9 @@ __all__ = [
     "Diagnostic",
     "Document",
     "Error",
+    "ExtensionContext",
     "ExtensionError",
     "Extensions",
-    "ExtensionContext",
     "FileNotAllowed",
     "Node",
     "convert",
@@ -47,7 +48,7 @@ __all__ = [
 ]
 
 # Output formats (RSTX_FORMAT_*).
-FORMATS: Dict[str, int] = {
+FORMATS: dict[str, int] = {
     "html": 0,
     "html-page": 1,
     "json": 2,
@@ -60,7 +61,7 @@ FORMATS: Dict[str, int] = {
 }
 
 # Parser options (RSTX_OPT_*): keyword argument -> (id, is a string).
-_OPTIONS: Dict[str, Tuple[int, bool]] = {
+_OPTIONS: dict[str, tuple[int, bool]] = {
     "raw_enabled": (1, False),
     "file_insertion_enabled": (2, False),
     "lossy_utf8": (3, False),
@@ -98,7 +99,7 @@ _SYNTAX_HIGHLIGHT = {"none": 0, "long": 1, "short": 2}
 _DIALECTS = {"docutils": 0, "sphinx": 1}
 
 # Render options (RSTX_RENDER_*): keyword argument -> (id, is a string).
-_RENDER_OPTIONS: Dict[str, Tuple[int, bool]] = {
+_RENDER_OPTIONS: dict[str, tuple[int, bool]] = {
     "safe": (1, False),
     "initial_header_level": (2, False),
     "compact_lists": (3, False),
@@ -116,8 +117,8 @@ _RENDER_OPTIONS: Dict[str, Tuple[int, bool]] = {
 
 _HTML_FLAVORS = {"docutils": 0, "sphinx": 1}
 
-OptionValue = Union[bool, int, str, List[str]]
-RenderValue = Union[bool, int, str, Sequence[str]]
+OptionValue: TypeAlias = bool | int | str | list[str]
+RenderValue: TypeAlias = bool | int | str | Sequence[str]
 
 _LIST_ATTRIBUTES = frozenset(("ids", "classes", "names", "dupnames", "backrefs"))
 
@@ -152,7 +153,7 @@ def _string(ptr: ctypes.c_void_p, length: ctypes.c_size_t) -> str:
     return ctypes.string_at(ptr.value, length.value).decode("utf-8")
 
 
-def _encode(text: Union[str, bytes]) -> bytes:
+def _encode(text: str | bytes) -> bytes:
     return text.encode("utf-8") if isinstance(text, str) else text
 
 
@@ -162,10 +163,10 @@ def version() -> str:
     return f"{v >> 16}.{(v >> 8) & 0xFF}.{v & 0xFF}"
 
 
-FileReader = Callable[[str, str], Union[str, bytes]]
+FileReader: TypeAlias = Callable[[str, str], str | bytes]
 #: ``xrefs(domain, kind, target, title)``: where a cross-reference leads, as
 #: a URI or a ``(uri, title)`` pair, or ``None``.
-XrefResolver = Callable[[str, str, str, Optional[str]], Union[None, str, Tuple[str, str]]]
+XrefResolver: TypeAlias = Callable[[str, str, str, str | None], str | tuple[str, str] | None]
 
 
 def _int_value(name: str, value: OptionValue) -> int:
@@ -187,19 +188,19 @@ class _Options:
 
     def __init__(
         self,
-        options: Dict[str, OptionValue],
-        files: Optional[FileReader],
-        file_root: Optional[str],
-        xrefs: Optional[XrefResolver] = None,
-        extensions: Optional["Extensions"] = None,
+        options: dict[str, OptionValue],
+        files: FileReader | None,
+        file_root: str | None,
+        xrefs: XrefResolver | None = None,
+        extensions: Extensions | None = None,
     ) -> None:
         handle = ctypes.c_void_p()
         _check(lib.rstx_options_new(ctypes.byref(handle)))
         self.handle = handle
         self._finalizer = weakref.finalize(self, lib.rstx_options_free, handle)
         # The callback objects, which must live as long as the handle.
-        self._reader: Optional[object] = None
-        self._resolver: Optional[object] = None
+        self._reader: object | None = None
+        self._resolver: object | None = None
         # The extensions, whose callbacks the options use.
         self._extensions = extensions
         if extensions is not None:
@@ -224,18 +225,18 @@ class _Options:
             self._set_resolver(xrefs)
 
     def _set_resolver(self, xrefs: XrefResolver) -> None:
-        def text(ptr: Optional[int], length: int) -> str:
+        def text(ptr: int | None, length: int) -> str:
             return ctypes.string_at(ptr, length).decode("utf-8") if ptr and length else ""
 
         def trampoline(
-            _user_data: Optional[int],
+            _user_data: int | None,
             domain: int,
             domain_len: int,
             kind: int,
             kind_len: int,
             target: int,
             target_len: int,
-            title: Optional[int],
+            title: int | None,
             title_len: int,
             sink: int,
         ) -> int:
@@ -256,7 +257,7 @@ class _Options:
                     data = _encode(shown)
                     lib.rstx_xref_sink_set_title(sink, data, len(data))
                 return _ffi.XREF_FOUND
-            except BaseException:  # noqa: BLE001 - not raised into C
+            except BaseException:
                 return _ffi.XREF_NOT_FOUND
 
         self._resolver = _ffi.XREF_RESOLVER(trampoline)
@@ -264,7 +265,7 @@ class _Options:
 
     def _set_reader(self, files: FileReader) -> None:
         def trampoline(
-            _user_data: Optional[int], path: int, path_len: int, directive: int, directive_len: int, sink: int
+            _user_data: int | None, path: int, path_len: int, directive: int, directive_len: int, sink: int
         ) -> int:
             # No exception may cross into the library.
             try:
@@ -278,7 +279,7 @@ class _Options:
                 return _ffi.FILE_PERMISSION_DENIED
             except FileNotAllowed:
                 return _ffi.FILE_NOT_ALLOWED
-            except BaseException as error:  # noqa: BLE001 - reported, not raised
+            except BaseException as error:
                 message = _encode(str(error) or type(error).__name__)
                 lib.rstx_file_sink_set_error(sink, message, len(message))
                 return _ffi.FILE_ERROR
@@ -292,12 +293,12 @@ class _Options:
 
 
 def parse(
-    text: Union[str, bytes],
+    text: str | bytes,
     *,
-    files: Optional[FileReader] = None,
-    file_root: Optional[str] = None,
-    xrefs: Optional[XrefResolver] = None,
-    extensions: Optional["Extensions"] = None,
+    files: FileReader | None = None,
+    file_root: str | None = None,
+    xrefs: XrefResolver | None = None,
+    extensions: Extensions | None = None,
     **options: OptionValue,
 ) -> Document:
     """Parses reStructuredText.
@@ -339,7 +340,7 @@ class ExtensionError(Exception):
         self.level = level
 
 
-_KIND_NUMBERS: Dict[str, int] = {}
+_KIND_NUMBERS: dict[str, int] = {}
 
 
 def _kind_number(name: str) -> int:
@@ -377,13 +378,13 @@ class ExtensionContext:
         return self._str(lib.rstx_context_name)
 
     @property
-    def arguments(self) -> List[str]:
+    def arguments(self) -> list[str]:
         """A directive's arguments."""
         count = ctypes.c_uint32()
         _check(lib.rstx_context_argument_count(self._handle, ctypes.byref(count)))
         return [self._str(lib.rstx_context_argument, i) for i in range(count.value)]
 
-    def option(self, name: str) -> Optional[str]:
+    def option(self, name: str) -> str | None:
         """A directive's option ``name`` (empty without a value), or
         ``None`` if it was not given."""
         data = _encode(name)
@@ -446,7 +447,7 @@ class ExtensionContext:
         _check(lib.rstx_context_add_name(self._handle, node))
 
 
-ExtensionFunction = Callable[[ExtensionContext], Sequence[int]]
+ExtensionFunction: TypeAlias = Callable[[ExtensionContext], Sequence[int]]
 
 
 class Extensions:
@@ -469,10 +470,10 @@ class Extensions:
         self.handle = handle
         self._finalizer = weakref.finalize(self, lib.rstx_extensions_free, handle)
         # The callback objects, which must live as long as the registry.
-        self._callbacks: List[object] = []
+        self._callbacks: list[object] = []
 
     def _callback(self, function: ExtensionFunction) -> object:
-        def trampoline(_user_data: Optional[int], cx: int) -> int:
+        def trampoline(_user_data: int | None, cx: int) -> int:
             # No exception may cross into the library.
             context = ExtensionContext(cx)
             try:
@@ -481,7 +482,7 @@ class Extensions:
                 return _ffi.OK
             except ExtensionError as error:
                 level, message = error.level, error.message
-            except BaseException as error:  # noqa: BLE001 - reported, not raised
+            except BaseException as error:
                 level, message = 3, f"{type(error).__name__}: {error}"
             data = _encode(message)
             lib.rstx_context_set_error(cx, level if 0 <= level <= 4 else 3, data, len(data))
@@ -532,7 +533,7 @@ class Extensions:
 
 
 # Docstring options (RSTX_DOCSTRING_*): name -> (id, is a string).
-_DOCSTRING_OPTIONS: Dict[str, Tuple[int, bool]] = {
+_DOCSTRING_OPTIONS: dict[str, tuple[int, bool]] = {
     "what": (1, True),
     "name": (2, True),
     "use_admonition_for_examples": (3, False),
@@ -555,9 +556,9 @@ class _DocstringOptions:
     def __init__(
         self,
         style: str,
-        options: Dict[str, OptionValue],
-        type_aliases: Optional[Dict[str, str]],
-        custom_sections: Optional[Sequence[Union[str, Tuple[str, str]]]],
+        options: dict[str, OptionValue],
+        type_aliases: dict[str, str] | None,
+        custom_sections: Sequence[str | tuple[str, str]] | None,
     ) -> None:
         handle = ctypes.c_void_p()
         _check(lib.rstx_docstring_options_new(ctypes.byref(handle)))
@@ -583,15 +584,15 @@ class _DocstringOptions:
 
 
 def parse_docstring(
-    text: Union[str, bytes],
+    text: str | bytes,
     *,
     style: str = "auto",
-    type_aliases: Optional[Dict[str, str]] = None,
-    custom_sections: Optional[Sequence[Union[str, Tuple[str, str]]]] = None,
-    files: Optional[FileReader] = None,
-    file_root: Optional[str] = None,
-    xrefs: Optional[XrefResolver] = None,
-    extensions: Optional["Extensions"] = None,
+    type_aliases: dict[str, str] | None = None,
+    custom_sections: Sequence[str | tuple[str, str]] | None = None,
+    files: FileReader | None = None,
+    file_root: str | None = None,
+    xrefs: XrefResolver | None = None,
+    extensions: Extensions | None = None,
     **options: OptionValue,
 ) -> Document:
     """Parses a Python docstring: its indentation removed, the sections of
@@ -615,7 +616,7 @@ def parse_docstring(
     return Document(handle)
 
 
-def _render_options(options: Dict[str, RenderValue]) -> Optional[ctypes.c_void_p]:
+def _render_options(options: dict[str, RenderValue]) -> ctypes.c_void_p | None:
     """An ``rstx_render_options`` handle with ``options``, or ``None`` for
     the defaults; the caller frees it."""
     if not options:
@@ -676,15 +677,15 @@ class Diagnostic:
     start: int
     """Byte offset of the start of the source the problem is about."""
     end: int
-    line: Optional[int]
+    line: int | None
     """The line number docutils reports, if any."""
-    source: Optional[str]
+    source: str | None
     """The included file the line is in, if not the document."""
 
 
 # The value of an attribute (``None`` for Python's ``None``, which Sphinx
 # gives some attributes).
-AttributeValue = Union[str, int, bool, List[str], None]
+AttributeValue: TypeAlias = str | int | bool | list[str] | None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -695,7 +696,7 @@ class Attribute:
     value: AttributeValue
 
 
-_KIND_NAMES: Dict[int, str] = {}
+_KIND_NAMES: dict[int, str] = {}
 
 
 def _kind_name(kind: int) -> str:
@@ -719,36 +720,34 @@ class _Tree:
     ``rstx_document_serialize`` (``docs/serialization.md``): per-node
     tuples, indexed by the nodes' positions in document order."""
 
-    __slots__ = ("index", "nodes", "attrs", "items", "strings")
+    __slots__ = ("attrs", "index", "items", "nodes", "strings")
 
     def __init__(self, data: bytes) -> None:
-        magic, version, header_size, node_size, attr_size, nodes, attrs, items, strings, string_bytes = _HEADER.unpack_from(data)
+        magic, version, header_size, node_size, attr_size, nodes, attrs, items, strings, string_bytes = (
+            _HEADER.unpack_from(data)
+        )
         if magic != b"RSTXTREE" or version != _ffi.SERIAL_BINARY_VERSION:
             raise Error(_ffi.ERROR_INTERNAL, f"unknown serialization format (version {version})")
         view = memoryview(data)
         offset = header_size
         # id, kind, parent, first child, next sibling, text, attribute start
         # and count, span start and end, line, column.
-        self.nodes: List[Tuple[int, ...]] = [
-            _NODE.unpack_from(view, offset + i * node_size) for i in range(nodes)
-        ]
+        self.nodes: list[tuple[int, ...]] = [_NODE.unpack_from(view, offset + i * node_size) for i in range(nodes)]
         offset += nodes * node_size
         # name, type, a, b.
-        self.attrs: List[Tuple[int, ...]] = [
-            _ATTR.unpack_from(view, offset + i * attr_size) for i in range(attrs)
-        ]
+        self.attrs: list[tuple[int, ...]] = [_ATTR.unpack_from(view, offset + i * attr_size) for i in range(attrs)]
         offset += attrs * attr_size
-        self.items: Tuple[int, ...] = struct.unpack_from(f"<{items}I", view, offset)
+        self.items: tuple[int, ...] = struct.unpack_from(f"<{items}I", view, offset)
         offset += items * 4
         table = struct.unpack_from(f"<{2 * strings}I", view, offset)
         offset += strings * 8
         text = bytes(view[offset : offset + string_bytes])
-        self.strings: List[str] = [
+        self.strings: list[str] = [
             text[table[k] : table[k] + table[k + 1]].decode("utf-8") for k in range(0, 2 * strings, 2)
         ]
-        self.index: Dict[int, int] = {node[0]: i for i, node in enumerate(self.nodes)}
+        self.index: dict[int, int] = {node[0]: i for i, node in enumerate(self.nodes)}
 
-    def attribute(self, k: int) -> Optional[Attribute]:
+    def attribute(self, k: int) -> Attribute | None:
         name, kind, a, b = self.attrs[k]
         value: AttributeValue
         if kind == _ffi.ATTR_STRING:
@@ -767,7 +766,7 @@ class _Tree:
             return None  # a type of a later version
         return Attribute(self.strings[name], value)
 
-    def attributes(self, i: int) -> List[Attribute]:
+    def attributes(self, i: int) -> list[Attribute]:
         start, count = self.nodes[i][6:8]
         found = (self.attribute(k) for k in range(start, start + count))
         return [a for a in found if a is not None]
@@ -777,9 +776,9 @@ class Document:
     """A parsed document. Use it as a context manager to free it early."""
 
     def __init__(self, handle: ctypes.c_void_p) -> None:
-        self._handle: Optional[ctypes.c_void_p] = handle
+        self._handle: ctypes.c_void_p | None = handle
         self._finalizer = weakref.finalize(self, lib.rstx_document_free, handle)
-        self._decoded: Optional[_Tree] = None
+        self._decoded: _Tree | None = None
 
     @property
     def _tree(self) -> _Tree:
@@ -823,7 +822,7 @@ class Document:
         return _string(ptr, length)
 
     @property
-    def diagnostics(self) -> List[Diagnostic]:
+    def diagnostics(self) -> list[Diagnostic]:
         """Every problem found, also those below the report level."""
         count = ctypes.c_size_t()
         _check(lib.rstx_document_diagnostic_count(self.handle, ctypes.byref(count)))
@@ -850,9 +849,7 @@ class Document:
             message = _string(ptr, length)
             status = lib.rstx_document_diagnostic_source(self.handle, i, ctypes.byref(ptr), ctypes.byref(length))
             source = _string(ptr, length) if status == _ffi.OK else None
-            result.append(
-                Diagnostic(level.value, message, start.value, end.value, line.value or None, source)
-            )
+            result.append(Diagnostic(level.value, message, start.value, end.value, line.value or None, source))
         return result
 
     def render(self, format: str = "html", **options: RenderValue) -> str:
@@ -872,12 +869,12 @@ class Document:
             if handle is not None:
                 lib.rstx_render_options_free(handle)
 
-    def html_parts(self, **options: RenderValue) -> Dict[str, str]:
+    def html_parts(self, **options: RenderValue) -> dict[str, str]:
         """The parts of the document's HTML page, as docutils'
         ``publish_parts`` returns them: ``whole``, ``head``, ``body``,
         ``html_body``, ``title`` and the others. Keyword arguments are
         options of the HTML writer, as for ``render``."""
-        parts: Dict[str, str] = json.loads(self.render("html-parts", **options))
+        parts: dict[str, str] = json.loads(self.render("html-parts", **options))
         return parts
 
 
@@ -902,14 +899,14 @@ class Node:
     def __repr__(self) -> str:
         return f"<rstx.Node {self.kind_name} {self.id}>"
 
-    def _record(self) -> Tuple[_Tree, int]:
+    def _record(self) -> tuple[_Tree, int]:
         tree = self.document._tree
         index = tree.index.get(self.id)
         if index is None:
             raise Error(_ffi.ERROR_NOT_FOUND, f"no node {self.id}")
         return tree, index
 
-    def _related(self, field: int) -> Optional[Node]:
+    def _related(self, field: int) -> Node | None:
         tree, i = self._record()
         other = tree.nodes[i][field]
         return None if other == _NONE else Node(self.document, tree.nodes[other][0])
@@ -930,26 +927,26 @@ class Node:
         return self.kind == _ffi.NODE_TEXT
 
     @property
-    def text(self) -> Optional[str]:
+    def text(self) -> str | None:
         """The text of a text node; ``None`` for other nodes."""
         tree, i = self._record()
         text = tree.nodes[i][5]
         return None if text == _NONE else tree.strings[text]
 
     @property
-    def parent(self) -> Optional[Node]:
+    def parent(self) -> Node | None:
         return self._related(2)
 
     @property
-    def next_sibling(self) -> Optional[Node]:
+    def next_sibling(self) -> Node | None:
         return self._related(4)
 
     @property
-    def first_child(self) -> Optional[Node]:
+    def first_child(self) -> Node | None:
         return self._related(3)
 
     @property
-    def children(self) -> List[Node]:
+    def children(self) -> list[Node]:
         return list(self.iter_children())
 
     def iter_children(self) -> Iterator[Node]:
@@ -979,7 +976,7 @@ class Node:
         return "".join(node.text or "" for node in self.walk())
 
     @property
-    def span(self) -> Tuple[int, int]:
+    def span(self) -> tuple[int, int]:
         """The byte offsets of the node's source."""
         tree, i = self._record()
         return tree.nodes[i][8], tree.nodes[i][9]
@@ -991,7 +988,7 @@ class Node:
         return tree.nodes[i][10]
 
     @property
-    def attributes(self) -> Dict[str, AttributeValue]:
+    def attributes(self) -> dict[str, AttributeValue]:
         """The attributes, in the order they were set."""
         tree, i = self._record()
         return {a.name: a.value for a in tree.attributes(i)}
@@ -1014,7 +1011,7 @@ class Node:
             return default
 
 
-def convert(text: Union[str, bytes], format: str = "html") -> str:
+def convert(text: str | bytes, format: str = "html") -> str:
     """Converts reStructuredText to ``format`` (see ``Document.render``) in
     one call, with the secure defaults."""
     data = _encode(text)
@@ -1023,21 +1020,21 @@ def convert(text: Union[str, bytes], format: str = "html") -> str:
     return _take(buffer)
 
 
-def to_html(text: Union[str, bytes]) -> str:
+def to_html(text: str | bytes) -> str:
     """The body of an HTML page for ``text``, safe for untrusted input."""
     return convert(text, "html")
 
 
-def to_markdown(text: Union[str, bytes]) -> str:
+def to_markdown(text: str | bytes) -> str:
     """GitHub Flavored Markdown for ``text``."""
     return convert(text, "markdown")
 
 
-def to_text(text: Union[str, bytes]) -> str:
+def to_text(text: str | bytes) -> str:
     """The plain text of ``text``."""
     return convert(text, "text")
 
 
-def to_json(text: Union[str, bytes]) -> str:
+def to_json(text: str | bytes) -> str:
     """The document tree of ``text`` as JSON (see ``docs/json.md``)."""
     return convert(text, "json")

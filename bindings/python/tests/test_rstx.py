@@ -102,7 +102,9 @@ class DocumentTest(unittest.TestCase):
             self.assertEqual(count.value, len(node.attributes))
             for index, (name, value) in enumerate(node.attributes.items()):
                 attr_type = ctypes.c_int32()
-                lib.rstx_node_attr(handle, node.id, index, ctypes.byref(ptr), ctypes.byref(length), ctypes.byref(attr_type))
+                lib.rstx_node_attr(
+                    handle, node.id, index, ctypes.byref(ptr), ctypes.byref(length), ctypes.byref(attr_type)
+                )
                 self.assertEqual(ctypes.string_at(ptr.value or 0, length.value).decode(), name)
                 kinds.add(attr_type.value)
                 if attr_type.value in (_ffi.ATTR_INT, _ffi.ATTR_BOOL):
@@ -129,7 +131,7 @@ class DocumentTest(unittest.TestCase):
         with rstx.parse("Hi\n") as doc:
             self.assertEqual(doc.root.kind_name, "document")
         with self.assertRaises(ValueError):
-            doc.root
+            _ = doc.root
 
     def test_diagnostics(self) -> None:
         doc = rstx.parse("*oops\n")
@@ -207,7 +209,7 @@ class DocumentTest(unittest.TestCase):
         self.assertEqual(parts["title"], "Title")
         self.assertEqual(parts["body"], "<p>Some <em>text</em>.</p>\n")
         self.assertEqual(parts["whole"], doc.render("html-page", initial_header_level=3))
-        self.assertTrue(parts["html_body"].startswith("<main id=\"title\">\n<h1 class=\"title\">Title</h1>"))
+        self.assertTrue(parts["html_body"].startswith('<main id="title">\n<h1 class="title">Title</h1>'))
 
     def test_render_options(self) -> None:
         doc = rstx.parse("Title\n=====\n\nIntro.\n\nSection\n-------\n\nText.\n")
@@ -250,10 +252,6 @@ class DoctestTest(unittest.TestCase):
     def test_module_docstring(self) -> None:
         failures, _ = doctest.testmod(rstx)
         self.assertEqual(failures, 0)
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class ExtensionTest(unittest.TestCase):
@@ -316,3 +314,7 @@ class DocstringTest(unittest.TestCase):
         self.assertIn("<title_reference>", rest.render("pseudoxml"))
         with self.assertRaises(ValueError):
             rstx.parse_docstring("x", style="markdown")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -16,7 +16,7 @@ import ctypes.util
 import os
 import pathlib
 import sys
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 # The ABI revision this package was written for (RSTX_ABI_VERSION).
 ABI_VERSION = 1
@@ -86,7 +86,7 @@ _HANDLE = ctypes.c_void_p
 _HANDLE_OUT = ctypes.POINTER(ctypes.c_void_p)
 
 # C type (as written in rstx.h) -> ctypes type.
-TYPES: Dict[str, Any] = {
+TYPES: dict[str, Any] = {
     "void": None,
     "rstx_status": _INT32,
     "rstx_option": _INT32,
@@ -113,13 +113,23 @@ TYPES: Dict[str, Any] = {
     "rstx_xref_resolver": XREF_RESOLVER,
     "rstx_extension_fn": EXTENSION_FN,
 }
-for _handle in ("rstx_options", "rstx_render_options", "rstx_document", "rstx_buffer", "rstx_file_sink", "rstx_xref_sink", "rstx_extensions", "rstx_extension_context", "rstx_docstring_options"):
+for _handle in (
+    "rstx_options",
+    "rstx_render_options",
+    "rstx_document",
+    "rstx_buffer",
+    "rstx_file_sink",
+    "rstx_xref_sink",
+    "rstx_extensions",
+    "rstx_extension_context",
+    "rstx_docstring_options",
+):
     TYPES[f"{_handle} *"] = _HANDLE
     TYPES[f"const {_handle} *"] = _HANDLE
     TYPES[f"{_handle} **"] = _HANDLE_OUT
 
 # Every function of rstx.h: name -> (return type, parameter types).
-FUNCTIONS: Dict[str, Tuple[str, List[str]]] = {
+FUNCTIONS: dict[str, tuple[str, list[str]]] = {
     "rstx_version": ("uint32_t", []),
     "rstx_abi_version": ("uint32_t", []),
     "rstx_last_error": ("rstx_status", ["const char **", "size_t *"]),
@@ -138,7 +148,16 @@ FUNCTIONS: Dict[str, Tuple[str, List[str]]] = {
     "rstx_extensions_free": ("void", ["rstx_extensions *"]),
     "rstx_extensions_add_directive": (
         "rstx_status",
-        ["rstx_extensions *", "const char *", "size_t", "uint32_t", "uint32_t", "uint32_t", "rstx_extension_fn", "void *"],
+        [
+            "rstx_extensions *",
+            "const char *",
+            "size_t",
+            "uint32_t",
+            "uint32_t",
+            "uint32_t",
+            "rstx_extension_fn",
+            "void *",
+        ],
     ),
     "rstx_extensions_add_role": (
         "rstx_status",
@@ -265,7 +284,7 @@ FUNCTIONS: Dict[str, Tuple[str, List[str]]] = {
 }
 
 
-def _library_names() -> List[str]:
+def _library_names() -> list[str]:
     if sys.platform == "win32":
         return ["rstx.dll"]
     if sys.platform == "darwin":
@@ -284,9 +303,7 @@ def _find_library() -> str:
     found = ctypes.util.find_library("rstx")
     if found:
         return found
-    raise ImportError(
-        "librstx not found: set RSTX_LIBRARY, install a wheel with the library, or install librstx"
-    )
+    raise ImportError("librstx not found: set RSTX_LIBRARY, install a wheel with the library, or install librstx")
 
 
 def _load() -> ctypes.CDLL:
