@@ -15,9 +15,10 @@
 mod analysis;
 mod index;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::error::Error;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use lsp_server::{Connection, Message, Notification, Request, RequestId, Response};
 use lsp_types::notification::{
@@ -99,7 +100,30 @@ pub fn run(connection: &Connection) -> Result<(), BoxError> {
         settings,
         documents: HashMap::new(),
     };
-    for message in &connection.receiver {
+    // Messages received but not handled yet.
+    let mut queue = VecDeque::new();
+    loop {
+        let message = match queue.pop_front() {
+            Some(message) => message,
+            None => match connection.receiver.recv() {
+                Ok(message) => message,
+                Err(_) => break,
+            },
+        };
+        if let Message::Notification(notification) = &message
+            && notification.method == DidChangeTextDocument::METHOD
+        {
+            // The connection hands over one message at a time, so a change
+            // that follows is not waiting yet: wait for it a little.
+            if queue.is_empty()
+                && let Ok(next) = connection.receiver.recv_timeout(SETTLE)
+            {
+                queue.push_back(next);
+            }
+            if superseded(notification, queue.front()) {
+                continue;
+            }
+        }
         match message {
             Message::Request(request) => {
                 if connection.handle_shutdown(&request)? {
@@ -117,6 +141,28 @@ pub fn run(connection: &Connection) -> Result<(), BoxError> {
         }
     }
     Ok(())
+}
+
+/// How long the server waits after a change for another one that replaces
+/// it (see [`superseded`]).
+const SETTLE: Duration = Duration::from_millis(10);
+
+/// Whether the change `notification` is replaced by `next`, a change of
+/// the same document that comes right after it: with whole-document sync,
+/// only the last text matters, and nothing between them asks about this
+/// one. Parsing each of the changes an editor sends while the user types
+/// would put the server further and further behind on a document that
+/// takes long to parse.
+fn superseded(notification: &Notification, next: Option<&Message>) -> bool {
+    let uri = |n: &Notification| n.params.get("textDocument")?.get("uri").cloned();
+    match next {
+        Some(Message::Notification(next)) => {
+            next.method == DidChangeTextDocument::METHOD
+                && uri(notification).is_some()
+                && uri(notification) == uri(next)
+        }
+        _ => false,
+    }
 }
 
 /// The settings from the client's initialization.
@@ -376,4 +422,37 @@ fn invalid_params(id: RequestId, message: &str) -> Response {
         lsp_server::ErrorCode::InvalidParams as i32,
         message.to_owned(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn change(uri: &str) -> Notification {
+        Notification::new(
+            DidChangeTextDocument::METHOD.to_owned(),
+            serde_json::json!({"textDocument": {"uri": uri, "version": 1}, "contentChanges": []}),
+        )
+    }
+
+    #[test]
+    fn later_changes_supersede_earlier_ones() {
+        let next = |n: Notification| Some(Message::Notification(n));
+        assert!(superseded(
+            &change("file:///a"),
+            next(change("file:///a")).as_ref()
+        ));
+        assert!(!superseded(
+            &change("file:///a"),
+            next(change("file:///b")).as_ref()
+        ));
+        assert!(!superseded(&change("file:///a"), None));
+        // A request in between is about the earlier text.
+        let request = Message::Request(Request::new(
+            RequestId::from(1),
+            HoverRequest::METHOD.to_owned(),
+            serde_json::json!({}),
+        ));
+        assert!(!superseded(&change("file:///a"), Some(&request)));
+    }
 }
