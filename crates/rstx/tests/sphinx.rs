@@ -319,3 +319,72 @@ fn toctrees_list_the_documents_the_host_knows() {
         ["toctree contains reference to nonexisting document 'missing'"]
     );
 }
+
+#[test]
+fn c_objects_are_in_their_namespaces() {
+    let doc = parse(
+        "\
+.. c:function:: int f(void)
+
+.. c:namespace:: ns
+
+.. c:function:: int g(void)
+
+.. c:namespace-push:: inner
+
+.. c:struct:: s
+
+.. c:namespace-pop::
+
+.. c:var:: int v
+
+.. c:namespace-pop::
+
+.. c:namespace-pop::
+
+.. c:macro:: M
+
+.. c:namespace:: ns2
+
+.. c:namespace:: NULL
+
+.. c:macro:: N
+
+See :c:func:`f`, :c:func:`ns.g`, :c:struct:`ns.inner.s`, :c:expr:`a + b` and :c:texpr:`int *`.
+",
+    );
+    let tree = rstx::pseudoxml::to_string(&doc);
+    for id in ["c.f", "c.ns.g", "c.ns.inner.s", "c.ns.v", "c.M", "c.N"] {
+        assert!(tree.contains(&format!("ids=\"{id}\"")), "{id}: {tree}");
+    }
+    for refid in ["c.f", "c.ns.g", "c.ns.inner.s"] {
+        assert!(
+            tree.contains(&format!("refid=\"{refid}\"")),
+            "{refid}: {tree}"
+        );
+    }
+    assert!(
+        tree.contains(
+            "<desc_inline classes=\"c-expr sig sig-inline c\" domain=\"c\">\n            a + b"
+        ),
+        "{tree}"
+    );
+    assert!(
+        tree.contains("<desc_inline classes=\"c-texpr sig sig-inline c\" domain=\"c\">"),
+        "{tree}"
+    );
+    let warnings: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.message.as_str())
+        .collect();
+    assert_eq!(
+        warnings,
+        ["C namespace pop on empty stack. Defaulting to global scope."]
+    );
+    let html = rstx::html::to_string(&doc, &rstx::html::HtmlOptions::default());
+    assert!(
+        html.contains("<span class=\"c-expr sig sig-inline c\">a + b</span>"),
+        "{html}"
+    );
+}

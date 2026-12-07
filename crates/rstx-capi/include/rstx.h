@@ -406,6 +406,9 @@
 // as the argument of a directive's option.
 #define RSTX_NODE_DESC_ANNOTATION 125
 
+// Sphinx's `desc_inline` element: a signature or an expression in text.
+#define RSTX_NODE_DESC_INLINE 126
+
 // The node id that stands for "no node" (for example the parent of the
 // root, or the first child of a node without children).
 #define RSTX_NO_NODE UINT32_MAX

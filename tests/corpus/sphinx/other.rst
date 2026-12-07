@@ -13,3 +13,11 @@ Text.
    Inside.
 
 See :deco:`functools.cache`, :deco:`~functools.wraps` and :py:deco:`my <x.dec>`.
+
+.. c:namespace:: ns
+
+.. c:namespace-push:: inner
+
+.. c:namespace-pop::
+
+C that Sphinx cannot parse: :c:expr:`))` and :c:texpr:`int x`.

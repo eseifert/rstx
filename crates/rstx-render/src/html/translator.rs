@@ -85,6 +85,7 @@ fn is_text_element(kind: NodeKind) -> bool {
             | K::DescName
             | K::DescAddname
             | K::DescAnnotation
+            | K::DescInline
             | K::DescSignature
             | K::VersionModified
             | K::Author
@@ -1624,7 +1625,7 @@ impl<'a> Translator<'a> {
                 let tag = self.start(id, "pre", "\n", Tag::default());
                 self.push(tag);
             }
-            K::DescName | K::DescAddname => {
+            K::DescName | K::DescAddname | K::DescInline => {
                 let tag = self.start(id, "span", "", Tag::default());
                 self.push(tag);
             }
@@ -2370,7 +2371,9 @@ impl<'a> Translator<'a> {
             K::DescContent => self.push("</dd>"),
             K::Hlistcol => self.push("</td>"),
             K::Productionlist => self.push("</pre>\n"),
-            K::DescName | K::DescAddname | K::DescAnnotation => self.push("</span>"),
+            K::DescName | K::DescAddname | K::DescAnnotation | K::DescInline => {
+                self.push("</span>");
+            }
             K::ListItem => self.push("</li>\n"),
             K::LiteralBlock => {
                 if self.has_class(Some(id), "code") {

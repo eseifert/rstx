@@ -128,6 +128,7 @@ macro_rules! node_kinds {
                         | NodeKind::DescName
                         | NodeKind::DescAddname
                         | NodeKind::DescAnnotation
+                        | NodeKind::DescInline
                         | NodeKind::Index
                         | NodeKind::DownloadReference
                         | NodeKind::Image
@@ -293,6 +294,7 @@ node_kinds! {
     DescName => "desc_name",
     DescAddname => "desc_addname",
     DescAnnotation => "desc_annotation",
+    DescInline => "desc_inline",
 }
 
 /// Value of a node attribute, following docutils' attribute types.

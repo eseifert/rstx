@@ -401,6 +401,7 @@ fn is_inline(kind: NodeKind) -> bool {
             | K::DescName
             | K::DescAddname
             | K::DescAnnotation
+            | K::DescInline
             | K::PendingXref
             | K::DownloadReference
             | K::FootnoteReference

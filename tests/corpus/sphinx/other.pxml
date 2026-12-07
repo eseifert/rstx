@@ -14,3 +14,11 @@
         <literal classes="xref py py-deco">
             @my
         .
+    <paragraph>
+        C that Sphinx cannot parse: 
+        <desc_inline classes="c-expr sig sig-inline c" domain="c">
+            ))
+         and 
+        <desc_inline classes="c-texpr sig sig-inline c" domain="c">
+            int x
+        .

@@ -8,13 +8,17 @@
 //!
 //! Unlike Sphinx, rstx does not parse signatures: a signature is kept as
 //! text in a `desc_signature`, from which only the object's name is taken,
-//! for its id and for cross-references to it.
+//! for its id and for cross-references to it. For the same reason, the C
+//! expressions of `:c:expr:` and `:c:texpr:` are kept as text, as Sphinx
+//! keeps those it cannot parse.
 
 use std::collections::HashMap;
 
 use rstx_core::__private::{is_py_word, sphinx_make_id, strip};
+use rstx_core::Level;
 use rstx_core::extension::{
-    Directive, DirectiveContext, DirectiveError, DirectiveSpec, Extensions, OptionValue,
+    Directive, DirectiveContext, DirectiveError, DirectiveSpec, Extensions, OptionValue, Role,
+    RoleContext, RoleError,
 };
 use rstx_core::{AttrValue, NodeId, NodeKind};
 
@@ -74,6 +78,15 @@ pub(crate) fn register(extensions: &mut Extensions) {
         };
         extensions.add_directive(&format!("c:{objtype}"), directive);
     }
+    for (name, change) in [
+        ("c:namespace", Namespace::Set),
+        ("c:namespace-push", Namespace::Push),
+        ("c:namespace-pop", Namespace::Pop),
+    ] {
+        extensions.add_directive(name, change);
+    }
+    extensions.add_role("c:expr", CExpr("c-expr"));
+    extensions.add_role("c:texpr", CExpr("c-texpr"));
 }
 
 /// The objects the document describes and the Python context.
@@ -85,6 +98,11 @@ pub(crate) struct Objects {
     module: Option<String>,
     /// The classes whose members are being described.
     classes: Vec<String>,
+    /// The C namespaces pushed (`c_namespace_stack`), by full name.
+    c_namespaces: Vec<String>,
+    /// The C namespace of the objects described (`c_parent_symbol`), by
+    /// full name; `None` for the global scope.
+    c_namespace: Option<String>,
 }
 
 impl Objects {
@@ -174,6 +192,9 @@ impl Directive for Object {
             };
             let fullname = match (&module, self.domain) {
                 (Some(module), "py") => format!("{module}.{name}"),
+                (_, "c") => cx
+                    .with_data(|o: &mut Objects| o.c_namespace.clone())
+                    .map_or_else(|| name.clone(), |ns| format!("{ns}.{name}")),
                 _ => name.clone(),
             };
             if let Some(module) = module.as_ref().filter(|_| self.domain == "py") {
@@ -288,6 +309,79 @@ impl Directive for Module {
         cx.note_explicit_target(target);
         cx.with_data(|o: &mut Objects| o.ids.insert(("py", name), id));
         Ok(vec![target])
+    }
+}
+
+/// `c:namespace`, `c:namespace-push` and `c:namespace-pop`: the
+/// namespace of the C objects described after them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Namespace {
+    /// `CNamespaceObject`: the namespace (`NULL`, `0` or `nullptr` for the
+    /// global scope), forgetting those pushed.
+    Set,
+    /// `CNamespacePushObject`: a namespace within the current one.
+    Push,
+    /// `CNamespacePopObject`: back to the namespace before the last push.
+    Pop,
+}
+
+impl Directive for Namespace {
+    fn spec(&self) -> DirectiveSpec {
+        let arguments = usize::from(*self != Namespace::Pop);
+        DirectiveSpec::new()
+            .arguments(arguments, 0)
+            .final_argument_whitespace(true)
+    }
+
+    fn run(&self, cx: &mut DirectiveContext<'_>) -> Result<Vec<NodeId>, DirectiveError> {
+        let name = strip(cx.arguments().first().map_or("", String::as_str)).to_owned();
+        let global = matches!(name.as_str(), "NULL" | "0" | "nullptr");
+        let empty = cx.with_data(|o: &mut Objects| {
+            match self {
+                Namespace::Set if global => o.c_namespaces.clear(),
+                Namespace::Set => o.c_namespaces = vec![name],
+                Namespace::Push if global => return false,
+                Namespace::Push => {
+                    let full = o
+                        .c_namespace
+                        .as_ref()
+                        .map_or_else(|| name.clone(), |parent| format!("{parent}.{name}"));
+                    o.c_namespaces.push(full);
+                }
+                Namespace::Pop => {
+                    if o.c_namespaces.pop().is_none() {
+                        return true;
+                    }
+                }
+            }
+            o.c_namespace = o.c_namespaces.last().cloned();
+            false
+        });
+        if empty {
+            let message = "C namespace pop on empty stack. Defaulting to global scope.";
+            cx.diagnostic(Level::Warning, message);
+            cx.with_data(|o: &mut Objects| o.c_namespace = None);
+        }
+        Ok(Vec::new())
+    }
+}
+
+/// `CExprRole`: a C expression (`c-expr`) or type (`c-texpr`) in a
+/// `desc_inline`, as text.
+struct CExpr(&'static str);
+
+impl Role for CExpr {
+    fn run(&self, cx: &mut RoleContext<'_>) -> Result<Vec<NodeId>, RoleError> {
+        let Some(node) = cx.new_element(NodeKind::DescInline) else {
+            return Ok(Vec::new());
+        };
+        for class in [self.0, "sig", "sig-inline", "c"] {
+            cx.add_class(node, class);
+        }
+        cx.set_attr(node, "domain", AttrValue::Str("c".to_owned()));
+        let text = cx.text().to_owned();
+        cx.append_text(node, &text);
+        Ok(vec![node])
     }
 }
 

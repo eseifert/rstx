@@ -138,6 +138,7 @@ fn is_text_element(kind: NodeKind) -> bool {
             | K::DescName
             | K::DescAddname
             | K::DescAnnotation
+            | K::DescInline
             | K::Emphasis
             | K::LiteralEmphasis
             | K::LiteralStrong
@@ -634,7 +635,8 @@ impl<'a> Writer<'a> {
                 let text = self.node(id).and_then(Node::text).unwrap_or_default();
                 Out::Inline(escape(text, self.opts.flavor, in_table))
             }
-            K::Literal => Out::Inline(code_span(&self.astext(id))),
+            // Sphinx shows C and C++ expressions as code.
+            K::Literal | K::DescInline => Out::Inline(code_span(&self.astext(id))),
             // A role the Sphinx subset does not know, as it was.
             K::Inline if self.myst() && self.attr(id, "role").is_some() => {
                 let role = self.attr(id, "role").unwrap_or_default();
