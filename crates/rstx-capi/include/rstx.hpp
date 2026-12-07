@@ -10,14 +10,20 @@
  *
  * Handles are owned by RAII classes; text is returned as std::string_view
  * into the document (valid while the document lives) or as std::string
- * for rendered output. Failures throw rstx::Error. */
+ * for rendered output. Failures throw rstx::Error. Callbacks (file
+ * readers, cross-reference resolvers, directives and roles) are
+ * std::functions that the options keep alive; exceptions they throw are
+ * reported as their failure and never reach the library. */
 
 #ifndef RSTX_HPP
 #define RSTX_HPP
 
 #include <cstddef>
 #include <cstdint>
+#include <exception>
+#include <functional>
 #include <iterator>
+#include <list>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -79,6 +85,275 @@ inline std::string take(rstx_buffer *raw) {
 
 } // namespace detail
 
+/// What a file reader returns: the bytes of the file (status RSTX_FILE_OK)
+/// or why it cannot be read (another RSTX_FILE_*; for RSTX_FILE_ERROR,
+/// `data` is the message).
+struct FileResult {
+    rstx_file_result status = RSTX_FILE_OK;
+    std::string data;
+
+    /// The file's bytes.
+    static FileResult ok(std::string data) { return {RSTX_FILE_OK, std::move(data)}; }
+    /// A failure: RSTX_FILE_NOT_FOUND, ..., or RSTX_FILE_ERROR with a message.
+    static FileResult error(rstx_file_result status, std::string message = {}) {
+        return {status, std::move(message)};
+    }
+};
+
+/// Reads the file `path` (relative to the document's directory) for
+/// `directive`, such as include.
+using FileReader = std::function<FileResult(std::string_view path, std::string_view directive)>;
+
+/// A cross-reference the document cannot resolve itself (in the Sphinx
+/// dialect): see rstx_xref_resolver.
+struct XrefRequest {
+    std::string_view domain;
+    std::string_view kind;
+    std::string_view target;
+    std::optional<std::string_view> title;
+};
+
+/// Where a cross-reference leads, and the text to show if it has no title
+/// of its own.
+struct Xref {
+    std::string uri;
+    std::optional<std::string> title;
+};
+
+/// Resolves a cross-reference, or returns std::nullopt.
+using XrefResolver = std::function<std::optional<Xref>(const XrefRequest &request)>;
+
+/// Raised by a directive or role function: a system message of `level`
+/// (0 to 4, docutils' levels; 3, an error, by default) takes its place.
+class ExtensionError : public std::runtime_error {
+public:
+    explicit ExtensionError(const std::string &message, std::int32_t level = 3)
+        : std::runtime_error(message), level_(level) {}
+    std::int32_t level() const noexcept { return level_; }
+
+private:
+    std::int32_t level_;
+};
+
+/// What a directive or role function runs with (rstx_extension_context):
+/// its parts and the means to build its nodes, which are node ids. It is
+/// valid only during the call.
+class ExtensionContext {
+public:
+    explicit ExtensionContext(rstx_extension_context *cx) noexcept : cx_(cx) {}
+
+    /// The name of the directive or role, as written.
+    std::string_view name() const { return str(rstx_context_name); }
+
+    /// A directive's arguments.
+    std::vector<std::string_view> arguments() const {
+        std::uint32_t count = 0;
+        detail::check(rstx_context_argument_count(cx_, &count));
+        std::vector<std::string_view> result;
+        for (std::uint32_t i = 0; i < count; i++) {
+            const char *ptr = nullptr;
+            std::size_t len = 0;
+            detail::check(rstx_context_argument(cx_, i, &ptr, &len));
+            result.emplace_back(ptr, len);
+        }
+        return result;
+    }
+
+    /// A directive's option `name` (empty without a value), if given.
+    std::optional<std::string_view> option(std::string_view name) const {
+        const char *ptr = nullptr;
+        std::size_t len = 0;
+        rstx_status status = rstx_context_option(cx_, name.data(), name.size(), &ptr, &len);
+        if (status == RSTX_ERROR_NOT_FOUND)
+            return std::nullopt;
+        detail::check(status);
+        return std::string_view(ptr, len);
+    }
+
+    /// A directive's content, its lines joined.
+    std::string_view content() const { return str(rstx_context_content); }
+
+    /// A role's text, backslash escapes resolved.
+    std::string_view text() const { return str(rstx_context_text); }
+
+    /// A new element of `kind` (RSTX_NODE_*), not attached yet.
+    std::uint32_t new_element(std::int32_t kind) {
+        std::uint32_t id = 0;
+        detail::check(rstx_context_new_element(cx_, kind, &id));
+        return id;
+    }
+
+    /// Appends a text node to `parent`.
+    void append_text(std::uint32_t parent, std::string_view text) {
+        detail::check(rstx_context_append_text(cx_, parent, text.data(), text.size()));
+    }
+
+    /// Appends `child`, which has no parent, to `parent`.
+    void append_child(std::uint32_t parent, std::uint32_t child) {
+        detail::check(rstx_context_append_child(cx_, parent, child));
+    }
+
+    /// Sets the string attribute `name` of `node`.
+    void set_attribute(std::uint32_t node, std::string_view name, std::string_view value) {
+        detail::check(rstx_context_set_attribute(cx_, node, name.data(), name.size(),
+                                                 value.data(), value.size()));
+    }
+
+    /// Adds the class `cls` to `node`.
+    void add_class(std::uint32_t node, std::string_view cls) {
+        detail::check(rstx_context_add_class(cx_, node, cls.data(), cls.size()));
+    }
+
+    /// Parses `text` for inline markup into `parent` (in a directive).
+    void parse_inline(std::uint32_t parent, std::string_view text) {
+        detail::check(rstx_context_parse_inline(cx_, parent, text.data(), text.size()));
+    }
+
+    /// Has a directive's content parsed into `node`.
+    void parse_content(std::uint32_t node) { detail::check(rstx_context_parse_content(cx_, node)); }
+
+    /// Makes a directive's name option a name of `node`.
+    void add_name(std::uint32_t node) { detail::check(rstx_context_add_name(cx_, node)); }
+
+    /// Places `node` where the directive or role is.
+    void emit(std::uint32_t node) { detail::check(rstx_context_emit(cx_, node)); }
+
+private:
+    using StrFn = rstx_status (*)(rstx_extension_context *, const char **, std::size_t *);
+
+    std::string_view str(StrFn fn) const {
+        const char *ptr = nullptr;
+        std::size_t len = 0;
+        detail::check(fn(cx_, &ptr, &len));
+        return std::string_view(ptr, len);
+    }
+
+    rstx_extension_context *cx_;
+};
+
+/// A directive or role: builds its nodes with the context and places them
+/// with ExtensionContext::emit.
+using ExtensionFunction = std::function<void(ExtensionContext &cx)>;
+
+/// What a directive takes.
+struct DirectiveSpec {
+    std::uint32_t required_arguments = 0;
+    std::uint32_t optional_arguments = 0;
+    bool final_argument_whitespace = false;
+    bool content = false;
+};
+
+namespace detail {
+
+struct ExtensionsDeleter {
+    void operator()(rstx_extensions *ext) const noexcept { rstx_extensions_free(ext); }
+};
+
+/// The registry and the functions its callbacks call.
+struct ExtensionsState {
+    std::unique_ptr<rstx_extensions, ExtensionsDeleter> handle;
+    std::list<ExtensionFunction> functions; // stable addresses
+};
+
+inline rstx_status run_extension(void *user_data, rstx_extension_context *cx) noexcept {
+    std::int32_t level = 3;
+    std::string message;
+    try {
+        ExtensionContext context(cx);
+        (*static_cast<ExtensionFunction *>(user_data))(context);
+        return RSTX_OK;
+    } catch (const ExtensionError &e) {
+        level = e.level();
+        message = e.what();
+    } catch (const std::exception &e) {
+        message = e.what();
+    } catch (...) {
+        message = "unknown exception";
+    }
+    rstx_context_set_error(cx, level >= 0 && level <= 4 ? level : 3, message.data(),
+                           message.size());
+    return RSTX_ERROR_INVALID_ARGUMENT;
+}
+
+inline rstx_file_result read_file(void *user_data, const char *path, std::size_t path_len,
+                                  const char *directive, std::size_t directive_len,
+                                  rstx_file_sink *sink) noexcept {
+    try {
+        FileResult result = (*static_cast<FileReader *>(user_data))(
+            std::string_view(path, path_len), std::string_view(directive, directive_len));
+        if (result.status == RSTX_FILE_OK)
+            return rstx_file_sink_write(sink, result.data.data(), result.data.size()) == RSTX_OK
+                       ? RSTX_FILE_OK
+                       : RSTX_FILE_ERROR;
+        if (result.status == RSTX_FILE_ERROR)
+            rstx_file_sink_set_error(sink, result.data.data(), result.data.size());
+        return result.status;
+    } catch (const std::exception &e) {
+        std::string_view message = e.what();
+        rstx_file_sink_set_error(sink, message.data(), message.size());
+    } catch (...) {
+    }
+    return RSTX_FILE_ERROR;
+}
+
+inline rstx_xref_result resolve_xref(void *user_data, const char *domain, std::size_t domain_len,
+                                     const char *kind, std::size_t kind_len, const char *target,
+                                     std::size_t target_len, const char *title,
+                                     std::size_t title_len, rstx_xref_sink *sink) noexcept {
+    try {
+        XrefRequest request{std::string_view(domain, domain_len), std::string_view(kind, kind_len),
+                            std::string_view(target, target_len), std::nullopt};
+        if (title)
+            request.title = std::string_view(title, title_len);
+        std::optional<Xref> found = (*static_cast<XrefResolver *>(user_data))(request);
+        if (!found || rstx_xref_sink_set_uri(sink, found->uri.data(), found->uri.size()) != RSTX_OK)
+            return RSTX_XREF_NOT_FOUND;
+        if (found->title)
+            rstx_xref_sink_set_title(sink, found->title->data(), found->title->size());
+        return RSTX_XREF_FOUND;
+    } catch (...) {
+        return RSTX_XREF_NOT_FOUND;
+    }
+}
+
+} // namespace detail
+
+/// Directives and roles defined by C++ functions (rstx_extensions), for
+/// Options::extensions.
+class Extensions {
+public:
+    Extensions() : state_(std::make_shared<detail::ExtensionsState>()) {
+        rstx_extensions *raw = nullptr;
+        detail::check(rstx_extensions_new(&raw));
+        state_->handle.reset(raw);
+    }
+
+    /// Adds the directive `name`, which takes what `spec` says and any
+    /// options (as text). A directive registered under a name takes
+    /// precedence over a standard one.
+    Extensions &add_directive(std::string_view name, DirectiveSpec spec, ExtensionFunction run) {
+        ExtensionFunction &stored = state_->functions.emplace_back(std::move(run));
+        std::uint32_t flags = (spec.final_argument_whitespace ? RSTX_DIRECTIVE_FINAL_ARGUMENT_WHITESPACE : 0) |
+                              (spec.content ? RSTX_DIRECTIVE_CONTENT : 0);
+        detail::check(rstx_extensions_add_directive(
+            state_->handle.get(), name.data(), name.size(), spec.required_arguments,
+            spec.optional_arguments, flags, detail::run_extension, &stored));
+        return *this;
+    }
+
+    /// Adds the role `name`.
+    Extensions &add_role(std::string_view name, ExtensionFunction run) {
+        ExtensionFunction &stored = state_->functions.emplace_back(std::move(run));
+        detail::check(rstx_extensions_add_role(state_->handle.get(), name.data(), name.size(),
+                                               detail::run_extension, &stored));
+        return *this;
+    }
+
+private:
+    friend class Options;
+    std::shared_ptr<detail::ExtensionsState> state_;
+};
+
 /// Parser options (rstx_options). The defaults are safe for untrusted
 /// input.
 class Options {
@@ -107,11 +382,42 @@ public:
         return *this;
     }
 
+    /// Lets directives such as include read files with `reader`, and turns
+    /// file insertion on.
+    Options &file_reader(FileReader reader) {
+        auto stored = std::make_shared<FileReader>(std::move(reader));
+        detail::check(rstx_options_set_file_reader(handle_.get(), detail::read_file, stored.get()));
+        reader_ = std::move(stored);
+        return *this;
+    }
+
+    /// Lets `resolver` resolve the cross-references the document cannot
+    /// resolve itself (in the Sphinx dialect).
+    Options &xref_resolver(XrefResolver resolver) {
+        auto stored = std::make_shared<XrefResolver>(std::move(resolver));
+        detail::check(
+            rstx_options_set_xref_resolver(handle_.get(), detail::resolve_xref, stored.get()));
+        resolver_ = std::move(stored);
+        return *this;
+    }
+
+    /// Parses with the directives and roles of `ext` (as they are now; the
+    /// options keep its functions alive).
+    Options &extensions(const Extensions &ext) {
+        detail::check(rstx_options_set_extensions(handle_.get(), ext.state_->handle.get()));
+        extensions_ = ext.state_;
+        return *this;
+    }
+
     /// The C handle.
     const rstx_options *get() const noexcept { return handle_.get(); }
 
 private:
     std::unique_ptr<rstx_options, detail::OptionsDeleter> handle_;
+    // The callbacks the options call.
+    std::shared_ptr<FileReader> reader_;
+    std::shared_ptr<XrefResolver> resolver_;
+    std::shared_ptr<detail::ExtensionsState> extensions_;
 };
 
 /// Options of the writers (rstx_render_options).

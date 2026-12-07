@@ -6,6 +6,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- Callbacks in the C++ header: `rstx::Options::file_reader`, `xref_resolver` and `extensions`, with `rstx::Extensions` for directives and roles written as C++ functions (`ExtensionContext`, `ExtensionError`); the options keep the functions alive, and exceptions are reported as failures instead of reaching the library (`examples/cpp/extensions.cpp`).
 - `TransformContext::move_ids`, which moves the ids and names of an element to another, as Sphinx's `figure` takes its image's name.
 - `AttrValue::None` (C: `RSTX_ATTR_NONE`; Python: `None`), Python's `None` as an attribute value, which Sphinx gives some attributes; the pseudo-XML writer writes it as docutils does (`True`), the JSON writer as `null`.
 - `Extensions::add_directive_alias`: another name of a standard directive, such as Sphinx's `rst-class` of `class`.
