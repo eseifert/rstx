@@ -43,7 +43,7 @@ mod unicode;
 mod unicode_tables;
 
 pub use diagnostics::{Diagnostic, Level};
-pub use host::{FileError, FileRequest, FileResolver, Host};
+pub use host::{FileError, FileRequest, FileResolver, Host, Xref, XrefRequest, XrefResolver};
 pub use names::TargetName;
 pub use options::{Dialect, Limits, ParseOptions, SmartQuotes, SyntaxHighlight};
 pub use pending::{Detail, Pending, Transform};
@@ -124,7 +124,7 @@ pub fn parse_with(src: &str, opts: &ParseOptions, host: &Host<'_>) -> Result<Doc
     let mut data = extension::Data::default();
     block::parse_document(&mut doc, lines, opts, *host, &mut data);
     if opts.apply_transforms {
-        transforms::apply(&mut doc, opts, host.extensions, &mut data);
+        transforms::apply(&mut doc, opts, host, &mut data);
     }
     Ok(doc)
 }

@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! What the host application supplies to a parse: access to files, and
-//! directives of its own ([`crate::extension`]).
+//! What the host application supplies to a parse: access to files,
+//! directives of its own ([`crate::extension`]), and the resolution of
+//! cross-references to what is outside the document.
 //!
 //! rstx does no I/O itself. Directives that read files (`include`, and the
 //! `file` option of `raw` and `csv-table`) ask a [`FileResolver`] from the
@@ -110,6 +111,75 @@ pub trait FileResolver {
     fn read(&self, request: &FileRequest<'_>) -> Result<Vec<u8>, FileError>;
 }
 
+/// A cross-reference that the document cannot resolve itself, such as a
+/// reference to a label in another document of the host's project.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct XrefRequest<'a> {
+    /// The domain of the reference, as Sphinx names them: `std` for
+    /// `:ref:`, `:doc:`, `:term:` and the like, `py` for `:py:func:`
+    /// (also `:func:`), `c`, `cpp`, ...; empty for `:any:`.
+    pub domain: &'a str,
+    /// The type of the reference: the role's name without the domain,
+    /// such as `ref`, `doc` or `func`.
+    pub kind: &'a str,
+    /// The target, as the role normalises it (`:ref:` lowercases it).
+    pub target: &'a str,
+    /// The title written with the reference (`title <target>`), if any.
+    pub title: Option<&'a str>,
+}
+
+impl<'a> XrefRequest<'a> {
+    /// A request for `target` of `kind` in `domain`, without a title.
+    pub fn new(domain: &'a str, kind: &'a str, target: &'a str) -> Self {
+        XrefRequest {
+            domain,
+            kind,
+            target,
+            title: None,
+        }
+    }
+}
+
+/// Where a cross-reference leads, as the host resolves it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Xref {
+    /// The URI of the target, such as `other.html#label`.
+    pub uri: String,
+    /// The text of the reference when it has no title of its own, such as
+    /// the title of the section a `:ref:` refers to; `None` keeps the
+    /// target's text.
+    pub title: Option<String>,
+}
+
+impl Xref {
+    /// A reference to `uri`.
+    pub fn new(uri: impl Into<String>) -> Self {
+        Xref {
+            uri: uri.into(),
+            title: None,
+        }
+    }
+
+    /// A reference to `uri` shown as `title`.
+    pub fn with_title(uri: impl Into<String>, title: impl Into<String>) -> Self {
+        Xref {
+            uri: uri.into(),
+            title: Some(title.into()),
+        }
+    }
+}
+
+/// Resolves the cross-references a document cannot resolve itself (the
+/// part of a Sphinx project rstx does not have: other documents, objects
+/// described elsewhere, intersphinx).
+pub trait XrefResolver {
+    /// Where `request` leads, or `None` if it leads nowhere the host
+    /// knows.
+    fn resolve(&self, request: &XrefRequest<'_>) -> Option<Xref>;
+}
+
 /// Everything the host supplies to [`crate::parse_with`].
 ///
 /// Set the fields on `Host::default()`, which supplies nothing.
@@ -120,6 +190,9 @@ pub struct Host<'a> {
     pub files: Option<&'a dyn FileResolver>,
     /// Directives the host defines, in addition to the standard ones.
     pub extensions: Option<&'a crate::extension::Extensions>,
+    /// Resolves cross-references that the document cannot (used by the
+    /// Sphinx subset).
+    pub xrefs: Option<&'a dyn XrefResolver>,
 }
 
 impl fmt::Debug for Host<'_> {
@@ -127,6 +200,7 @@ impl fmt::Debug for Host<'_> {
         f.debug_struct("Host")
             .field("files", &self.files.map(|_| "FileResolver"))
             .field("extensions", &self.extensions)
+            .field("xrefs", &self.xrefs.map(|_| "XrefResolver"))
             .finish()
     }
 }

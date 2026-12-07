@@ -723,3 +723,48 @@ fn documents_list_their_target_names() {
     assert_eq!(doc.get(section).unwrap().kind(), NodeKind::Section);
     assert_eq!(doc.element_with_id("nothing"), None);
 }
+
+/// Resolves `std:ref` to `other` only.
+struct Labels;
+
+impl rstx::XrefResolver for Labels {
+    fn resolve(&self, request: &rstx::XrefRequest<'_>) -> Option<rstx::Xref> {
+        (request.domain == "std" && request.kind == "ref" && request.target == "other")
+            .then(|| rstx::Xref::with_title("other.html#other", "Other"))
+    }
+}
+
+/// Puts what the host resolves `other` and `missing` to on the document.
+struct AskHost;
+
+impl DocumentTransform for AskHost {
+    fn priority(&self) -> u32 {
+        900
+    }
+
+    fn apply(&self, cx: &mut TransformContext<'_>) {
+        for target in ["other", "missing"] {
+            let xref = cx.resolve_xref(&rstx::XrefRequest::new("std", "ref", target));
+            let root = cx.document().root();
+            cx.set_attr(root, target, AttrValue::Str(format!("{xref:?}")));
+        }
+    }
+}
+
+#[test]
+fn transforms_ask_the_host_for_cross_references() {
+    let mut extensions = Extensions::new();
+    extensions.add_transform(AskHost);
+    let mut host = rstx::Host::default();
+    host.extensions = Some(&extensions);
+    host.xrefs = Some(&Labels);
+    let doc = rstx::parse_with("Text.\n", &ParseOptions::default(), &host).unwrap();
+    let root = doc.get(doc.root()).unwrap();
+    assert_eq!(
+        root.attr("other"),
+        Some(&AttrValue::Str(
+            "Some(Xref { uri: \"other.html#other\", title: Some(\"Other\") })".to_owned()
+        ))
+    );
+    assert_eq!(root.attr("missing"), Some(&AttrValue::Str("None".to_owned())));
+}

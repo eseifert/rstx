@@ -5,6 +5,7 @@
 //! options and what the host supplies.
 
 use rstx_core::Level;
+use rstx_core::XrefResolver;
 use rstx_core::extension::Extensions;
 use rstx_core::{
     Diagnostic, Dialect, Document, FileResolver, Host, InputError, Limits, ParseOptions,
@@ -167,6 +168,14 @@ impl<'h> Parser<'h> {
     pub fn files(mut self, resolver: &'h dyn FileResolver) -> Self {
         self.host.files = Some(resolver);
         self.opts.file_insertion_enabled = true;
+        self
+    }
+
+    /// Lets `resolver` resolve the cross-references the document cannot
+    /// (in the Sphinx subset).
+    #[must_use]
+    pub fn xrefs(mut self, resolver: &'h dyn XrefResolver) -> Self {
+        self.host.xrefs = Some(resolver);
         self
     }
 

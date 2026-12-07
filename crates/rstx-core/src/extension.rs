@@ -949,6 +949,7 @@ pub struct TransformContext<'a> {
     pub(crate) doc: &'a mut Document,
     pub(crate) opts: &'a crate::ParseOptions,
     pub(crate) data: &'a mut Data,
+    pub(crate) xrefs: Option<&'a dyn crate::XrefResolver>,
 }
 
 impl TransformContext<'_> {
@@ -960,6 +961,12 @@ impl TransformContext<'_> {
     /// The options of the parse.
     pub fn options(&self) -> &crate::ParseOptions {
         self.opts
+    }
+
+    /// Asks the host's [`XrefResolver`](crate::XrefResolver), if it has
+    /// one, where a cross-reference leads.
+    pub fn resolve_xref(&self, request: &crate::XrefRequest<'_>) -> Option<crate::Xref> {
+        self.xrefs?.resolve(request)
     }
 
     /// The bound of the depth of the tree.

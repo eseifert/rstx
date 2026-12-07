@@ -34,7 +34,7 @@
 pub use rstx_core::{
     Attr, AttrValue, Children, Detail, Diagnostic, Dialect, Document, FileError, FileRequest,
     FileResolver, Host, InputError, Level, Limits, Node, NodeId, NodeKind, ParseOptions, Pending,
-    SmartQuotes, Span, SyntaxHighlight, TargetName, Transform,
+    SmartQuotes, Span, SyntaxHighlight, TargetName, Transform, Xref, XrefRequest, XrefResolver,
 };
 
 pub use rstx_core::extension;

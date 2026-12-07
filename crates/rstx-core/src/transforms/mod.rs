@@ -255,7 +255,13 @@ impl<'h> Transformer<'h> {
     }
 
     /// Applies the transforms in order.
-    fn run(&mut self, doc: &mut Document, opts: &ParseOptions, data: &mut Data) {
+    fn run(
+        &mut self,
+        doc: &mut Document,
+        opts: &ParseOptions,
+        data: &mut Data,
+        xrefs: Option<&dyn crate::XrefResolver>,
+    ) {
         doc.start_transforms();
         if !self.queue.is_empty() {
             // Each transform looks the language up when it is made.
@@ -275,7 +281,12 @@ impl<'h> Transformer<'h> {
                 Job::Pending(node, transform) => run_pending(doc, node, transform, &mut lookups),
                 Job::Host(transform) => {
                     lookups = Lookups::default();
-                    transform.apply(&mut TransformContext { doc, opts, data });
+                    transform.apply(&mut TransformContext {
+                        doc,
+                        opts,
+                        data,
+                        xrefs,
+                    });
                 }
             }
         }
@@ -287,9 +298,10 @@ impl<'h> Transformer<'h> {
 pub(crate) fn apply(
     doc: &mut Document,
     opts: &ParseOptions,
-    extensions: Option<&Extensions>,
+    host: &crate::Host<'_>,
     data: &mut Data,
 ) {
+    let extensions = host.extensions;
     let mut transformer = Transformer::new(doc);
     for &step in STANDARD {
         transformer.add(step.priority(), Job::Step(step));
@@ -297,7 +309,7 @@ pub(crate) fn apply(
     for transform in extensions.into_iter().flat_map(Extensions::transforms) {
         transformer.add(transform.priority(), Job::Host(transform));
     }
-    transformer.run(doc, opts, data);
+    transformer.run(doc, opts, data, host.xrefs);
 }
 
 /// Applies the transforms named like docutils' classes (for example
@@ -314,6 +326,6 @@ pub(crate) fn apply_named(
         let step = Step::from_name(name).ok_or_else(|| name.to_owned())?;
         transformer.add(priority.unwrap_or(step.priority()), Job::Step(step));
     }
-    transformer.run(doc, opts, &mut Data::default());
+    transformer.run(doc, opts, &mut Data::default(), None);
     Ok(())
 }
