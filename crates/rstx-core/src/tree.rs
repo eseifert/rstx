@@ -120,6 +120,9 @@ macro_rules! node_kinds {
                         | NodeKind::Emphasis
                         | NodeKind::FootnoteReference
                         | NodeKind::Generated
+                        | NodeKind::LiteralEmphasis
+                        | NodeKind::LiteralStrong
+                        | NodeKind::Manpage
                         | NodeKind::Image
                         | NodeKind::Inline
                         | NodeKind::Literal
@@ -261,6 +264,9 @@ node_kinds! {
     Seealso => "seealso",
     Centered => "centered",
     Highlightlang => "highlightlang",
+    LiteralEmphasis => "literal_emphasis",
+    LiteralStrong => "literal_strong",
+    Manpage => "manpage",
 }
 
 /// Value of a node attribute, following docutils' attribute types.

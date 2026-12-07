@@ -169,8 +169,7 @@ pub trait Directive: Send + Sync {
 pub trait Role: Send + Sync {
     /// Runs the role: the inline nodes that take the place of the
     /// interpreted text, in order. Only nodes made by this run that have no
-    /// parent are used. The classes of a role defined with the `role`
-    /// directive on top of this one are added to the elements among them.
+    /// parent are used.
     ///
     /// # Errors
     ///
@@ -806,6 +805,7 @@ pub struct RoleContext<'a> {
     pub(crate) raw_text: &'a str,
     pub(crate) text: &'a str,
     pub(crate) source_text: &'a str,
+    pub(crate) classes: &'a [String],
     pub(crate) build: Builder,
     pub(crate) messages: Vec<NodeId>,
 }
@@ -832,6 +832,13 @@ impl RoleContext<'_> {
     /// for roles that handle escapes themselves.
     pub fn source_text(&self) -> &str {
         self.source_text
+    }
+
+    /// The classes of a role defined with the `role` directive on top of
+    /// this one (its `class` option, or the role's name), if it was used;
+    /// docutils' roles give them to the elements they make.
+    pub fn classes(&self) -> Option<&[String]> {
+        (!self.classes.is_empty()).then_some(self.classes)
     }
 
     /// The line of the text block in the source (1-based), if known.

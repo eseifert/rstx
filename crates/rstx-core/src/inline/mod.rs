@@ -621,35 +621,21 @@ impl Inliner<'_> {
             raw_text: rawsource,
             text: &unescaped,
             source_text: &source_text,
+            classes,
             build,
             messages: Vec::new(),
         };
         let result = role.run(&mut cx);
         let messages = cx.messages;
-        let nodes = match result {
-            Ok(nodes) => build.outputs(self.doc, nodes),
+        match result {
+            Ok(nodes) => (build.outputs(self.doc, nodes), messages),
             Err(error) => {
                 let (prb, msg) = self.problem(rawsource, error.level(), error.message(), self.line);
                 let mut all = messages;
                 all.extend(msg);
-                return (prb.into_iter().collect(), all);
-            }
-        };
-        for &node in &nodes {
-            if self
-                .doc
-                .get(node)
-                .is_some_and(|n| n.kind() != NodeKind::Text)
-            {
-                let list = self.doc.list_attr_mut(node, "classes");
-                for class in classes {
-                    if !list.contains(class) {
-                        list.push(class.clone());
-                    }
-                }
+                (prb.into_iter().collect(), all)
             }
         }
-        (nodes, messages)
     }
 
     /// docutils' `quoted_start`: whether the start-string at `start..end`

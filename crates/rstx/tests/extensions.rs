@@ -229,6 +229,9 @@ impl Role for Keys {
         }
         let outer = cx.new_element(NodeKind::Inline).unwrap();
         cx.add_class(outer, "keys");
+        for class in cx.classes().unwrap_or_default().to_vec() {
+            cx.add_class(outer, &class);
+        }
         for (i, key) in text.split('+').enumerate() {
             if i > 0 {
                 cx.append_text(outer, "+");
