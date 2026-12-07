@@ -195,6 +195,12 @@ pub struct ParseOptions {
     /// evaluates its expression, such as `html`. `None` (the default)
     /// keeps the content of every `only`, with an info diagnostic.
     pub tags: Option<Vec<String>>,
+    /// The role of interpreted text without one at the start of the
+    /// document (Sphinx's `default_role` setting), such as `literal` or
+    /// `py:obj`, looked up by its English name; `None` (the default) keeps
+    /// docutils' `title-reference`. An unknown role is a warning
+    /// diagnostic. The `default-role` directive changes it.
+    pub default_role: Option<String>,
     /// docutils' `auto_id_prefix` (default `%`): the prefix of the ids
     /// made for elements without a name. A `%` at its end stands for the
     /// element's tag name and a hyphen (as in `figure-1`); Sphinx uses `id`
@@ -225,6 +231,7 @@ impl Default for ParseOptions {
             legacy_ids: true,
             auto_id_prefix: String::from("%"),
             tags: None,
+            default_role: None,
             line_length_limit: 10_000,
             strip_comments: false,
             strip_elements_with_classes: Vec::new(),

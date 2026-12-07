@@ -84,10 +84,31 @@ pub(crate) fn parse_document(
     };
     let mut parser = Parser::new(doc, opts, host, data, NodeId::ROOT, lines, inline);
     parser.next_line_offset = len + LINE_OFFSET_GAP;
+    if let Some(name) = &opts.default_role {
+        parser.set_default_role(name);
+    }
     parser.run_root();
 }
 
 impl<'s, 'd> Parser<'s, 'd> {
+    /// Sets the default role `name` as Sphinx's `default_role` setting
+    /// does: looked up in English without messages, else a warning.
+    fn set_default_role(&mut self, name: &str) {
+        let english = crate::languages::RstLanguage::english();
+        let (role, _) = self
+            .inline
+            .roles
+            .lookup(name, english, self.host.extensions);
+        // The fallback for unknown roles is not a role of that name.
+        if let Some(role) = role.filter(|r| *r != inline::Role::HostFallback) {
+            self.inline.roles.set_default(Some(role));
+        } else {
+            let message = format!("default role {name} not found");
+            self.doc
+                .diagnostic(Level::Warning, &message, None, Span::default());
+        }
+    }
+
     /// A parser for `lines` into `root` (the document, or the container of a
     /// separately parsed file).
     fn new(

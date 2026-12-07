@@ -403,3 +403,33 @@ fn module_content_follows_its_target() {
         "{tree}"
     );
 }
+
+#[test]
+fn the_default_role_can_be_set() {
+    let parse_with = |role: &str, src: &str| {
+        let mut opts = rstx::ParseOptions::default();
+        opts.dialect = rstx::Dialect::SphinxSubset;
+        opts.default_role = Some(role.to_owned());
+        rstx::parse(src, &opts).unwrap()
+    };
+    let tree = |doc: &rstx::Document| rstx::pseudoxml::to_string(doc);
+    let doc = parse_with("literal", "A `b`.\n\n.. default-role::\n\nA `c`.\n");
+    let out = tree(&doc);
+    assert!(out.contains("<literal>\n            b"), "{out}");
+    // The directive restores docutils' default.
+    assert!(out.contains("<title_reference>\n            c"), "{out}");
+    // Roles of the Sphinx subset, in English.
+    let out = tree(&parse_with("py:obj", "See `os.path`.\n"));
+    assert!(
+        out.contains("<literal classes=\"xref py py-obj\">"),
+        "{out}"
+    );
+    let doc = parse_with("nonsense", "A `b`.\n");
+    let messages: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.message.as_str())
+        .collect();
+    assert_eq!(messages, ["default role nonsense not found"]);
+    assert!(tree(&doc).contains("<title_reference>"));
+}

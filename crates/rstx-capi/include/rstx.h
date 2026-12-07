@@ -749,6 +749,11 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // keeps its content).
 #define RSTX_OPT_TAGS 29
 
+// The role of interpreted text without one (a string option; Sphinx's
+// `default_role`), such as `literal`; an empty string restores docutils'
+// default.
+#define RSTX_OPT_DEFAULT_ROLE 30
+
 // The body of an HTML page: a `<main>` element with the document (and the
 // header and footer, if any), as docutils' HTML5 writer writes it.
 #define RSTX_FORMAT_HTML 0

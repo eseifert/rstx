@@ -11,7 +11,7 @@
 //! The client may pass initialization options: `languageCode` (the
 //! documents' language, default `en`), `dialect` (`sphinx`, the default,
 //! for the single-document Sphinx subset, or `docutils`) and
-//! `tags` (Sphinx's tags for `only`), `maxDiagnostics` and
+//! `tags` (Sphinx's tags for `only`), `defaultRole`, `maxDiagnostics` and
 //! `workspaceIndex`. Directives such as `include` read files below the
 //! first workspace folder. In the Sphinx dialect, the server indexes the
 //! labels and titles of the `.rst` files below it (unless `workspaceIndex`
@@ -62,6 +62,8 @@ struct Settings {
     dialect: rstx::Dialect,
     /// Sphinx's tags for `only`, if the client gave them.
     tags: Option<Vec<String>>,
+    /// The default role, if the client gave one.
+    default_role: Option<String>,
     files: Option<rstx::fs::DirResolver>,
     /// The first workspace folder.
     root: Option<PathBuf>,
@@ -224,6 +226,11 @@ fn settings(params: &InitializeParams) -> Settings {
                 .map(str::to_owned)
                 .collect()
         });
+    let default_role = options
+        .and_then(|o| o.get("defaultRole"))
+        .and_then(serde_json::Value::as_str)
+        .filter(|r| !r.is_empty())
+        .map(str::to_owned);
     let workspace_index = options
         .and_then(|o| o.get("workspaceIndex"))
         .and_then(serde_json::Value::as_bool)
@@ -249,6 +256,7 @@ fn settings(params: &InitializeParams) -> Settings {
         language_code,
         dialect,
         tags,
+        default_role,
         files: root
             .as_ref()
             .and_then(|r| rstx::fs::DirResolver::new(r).ok()),
@@ -300,6 +308,7 @@ fn parse(
     // off), so that it is in the outline and labels name it.
     opts.doctitle_xform = settings.dialect != rstx::Dialect::SphinxSubset;
     opts.tags.clone_from(&settings.tags);
+    opts.default_role.clone_from(&settings.default_role);
     if let Some(path) = path.and_then(Path::to_str) {
         path.clone_into(&mut opts.source_name);
     }

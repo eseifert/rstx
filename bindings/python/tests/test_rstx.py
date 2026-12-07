@@ -225,3 +225,9 @@ class ExtensionTest(unittest.TestCase):
         messages = [d.message for d in doc.diagnostics]
         self.assertIn("No aside.", messages)
         self.assertIn("ValueError: oops", messages)
+
+
+class DefaultRoleTest(unittest.TestCase):
+    def test_default_role(self) -> None:
+        tree = rstx.parse("A `b`.\n", default_role="literal").render("pseudoxml")
+        self.assertIn("<literal>", tree)

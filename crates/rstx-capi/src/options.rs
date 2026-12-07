@@ -102,6 +102,10 @@ pub const RSTX_OPT_DIALECT: rstx_option = 28;
 /// whitespace (a string option; by default none are set, and `only`
 /// keeps its content).
 pub const RSTX_OPT_TAGS: rstx_option = 29;
+/// The role of interpreted text without one (a string option; Sphinx's
+/// `default_role`), such as `literal`; an empty string restores docutils'
+/// default.
+pub const RSTX_OPT_DEFAULT_ROLE: rstx_option = 30;
 
 /// `RSTX_OPT_DIALECT`: docutils' directives and roles.
 pub const RSTX_DIALECT_DOCUTILS: i64 = 0;
@@ -283,6 +287,9 @@ pub unsafe extern "C" fn rstx_options_set_str(
             RSTX_OPT_AUTO_ID_PREFIX => value.clone_into(&mut opts.auto_id_prefix),
             RSTX_OPT_TAGS => {
                 opts.tags = Some(value.split_whitespace().map(str::to_owned).collect());
+            }
+            RSTX_OPT_DEFAULT_ROLE => {
+                opts.default_role = (!value.is_empty()).then(|| value.to_owned());
             }
             _ => {
                 return Err(Error::InvalidArgument(format!(

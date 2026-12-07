@@ -23,6 +23,7 @@ The client may pass initialization options:
 | `tags` | Sphinx's tags (a list of names, such as `["html"]`) for `only` in the Sphinx dialect; without them the content of every `only` is shown. |
 | `dialect` | `sphinx` (the default): docutils' directives and roles and a single-document subset of Sphinx's, and directives of other extensions are kept without an error; the first section stays a section, as in Sphinx (docutils makes a document's only top section its title); `docutils`: docutils' only. |
 | `workspaceIndex` | Whether, in the Sphinx dialect, the server indexes the labels and titles of the `.rst` files below the workspace folder (default `true`; hidden directories and `_build` are left out), so that `:ref:` and `:doc:` to other documents resolve and go-to-definition leads there, as in a Sphinx project. The index follows the open documents as they change; other documents are re-checked when they change. |
+| `defaultRole` | The role of interpreted text without one, such as `literal` or `py:obj` (Sphinx's `default_role`); docutils' `title-reference` by default. |
 | `maxDiagnostics` | The most diagnostics shown for a document (default 1000; 0 shows all): the most severe ones, and then one that says how many more there are, which `rstx check` lists. |
 
 ## Kate

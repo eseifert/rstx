@@ -86,6 +86,7 @@ _OPTIONS: Dict[str, Tuple[int, bool]] = {
     "auto_id_prefix": (27, True),
     "dialect": (28, False),
     "tags": (29, True),
+    "default_role": (30, True),
 }
 
 _SMART_QUOTES_NAMES = {"off": 0, "on": 1, "alternative": 2}
@@ -302,7 +303,8 @@ def parse(
     ``False`` or ``"alternative"``), ``syntax_highlight`` (``"none"``,
     ``"long"`` or ``"short"``), ``dialect`` (``"docutils"`` or ``"sphinx"``,
     the single-document Sphinx subset), ``tags`` (Sphinx's tags for ``only``,
-    a list of names), the ``max_*`` limits and more (the
+    a list of names), ``default_role`` (the role of interpreted text without
+    one, such as ``"literal"``), the ``max_*`` limits and more (the
     ``RSTX_OPT_*`` options of ``rstx.h``). ``files`` is a function
     ``files(path, directive)`` that returns the text or bytes of a file for
     directives such as ``include`` (raise ``FileNotFoundError``,

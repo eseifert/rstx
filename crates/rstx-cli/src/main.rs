@@ -23,6 +23,9 @@ in SOURCE_DATE_EPOCH, or else the current time, in UTC.
 Options:
   --dialect NAME   The directives and roles: sphinx (the default; docutils'
                    and a single-document subset of Sphinx's) or docutils
+  --default-role NAME
+                   The role of interpreted text without one, such as
+                   literal or py:obj (Sphinx's default_role)
   --flavor NAME    The HTML of convert: docutils (the default) or sphinx
                    (Sphinx's HTML, for its themes; sections start at h1)
   --root DIR       Let directives such as include read files below DIR
@@ -60,6 +63,7 @@ fn main() -> ExitCode {
         Some(cmd @ ("convert" | "tree" | "check")) => {
             let mut root = None;
             let mut dialect = rstx::Dialect::SphinxSubset;
+            let mut default_role = None;
             let mut flavor = rstx::html::HtmlFlavor::Docutils;
             let mut path = None;
             let mut format = Format::Html;
@@ -77,6 +81,13 @@ fn main() -> ExitCode {
                                 return ExitCode::from(2);
                             }
                         };
+                    }
+                    "--default-role" => {
+                        let Some(name) = rest.next() else {
+                            eprintln!("rstx: --default-role needs a role\n\n{USAGE}");
+                            return ExitCode::from(2);
+                        };
+                        default_role = Some(name.clone());
                     }
                     "--dialect" => {
                         dialect = match rest.next().map(String::as_str) {
@@ -121,7 +132,7 @@ fn main() -> ExitCode {
                 "convert" => Some(format),
                 _ => None,
             };
-            match run(format, path, root, dialect, flavor) {
+            match run(format, path, root, dialect, default_role, flavor) {
                 Ok(code) => code,
                 Err(e) => {
                     eprintln!("rstx: {path}: {e}");
@@ -156,11 +167,13 @@ fn run(
     path: &str,
     root: Option<&str>,
     dialect: rstx::Dialect,
+    default_role: Option<String>,
     flavor: rstx::html::HtmlFlavor,
 ) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let mut input = Vec::new();
     let mut opts = rstx::ParseOptions::default();
     opts.dialect = dialect;
+    opts.default_role = default_role;
     opts.date = Some(date()?);
     let files = root
         .map(rstx::fs::DirResolver::new)
