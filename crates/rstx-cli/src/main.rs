@@ -23,6 +23,8 @@ in SOURCE_DATE_EPOCH, or else the current time, in UTC.
 Options:
   --dialect NAME   The directives and roles: sphinx (the default; docutils'
                    and a single-document subset of Sphinx's) or docutils
+  --flavor NAME    The HTML of convert: docutils (the default) or sphinx
+                   (Sphinx's HTML, for its themes; sections start at h1)
   --root DIR       Let directives such as include read files below DIR
   --to FORMAT      Output format of convert: html (a whole page, with
                    docutils' stylesheets), html-body (the content of the
@@ -58,12 +60,24 @@ fn main() -> ExitCode {
         Some(cmd @ ("convert" | "tree" | "check")) => {
             let mut root = None;
             let mut dialect = rstx::Dialect::SphinxSubset;
+            let mut flavor = rstx::html::HtmlFlavor::Docutils;
             let mut path = None;
             let mut format = Format::Html;
             let mut rest = args.iter().skip(1);
             while let Some(arg) = rest.next() {
                 match arg.as_str() {
                     "--root" => root = rest.next().map(String::as_str),
+                    "--flavor" if cmd == "convert" => {
+                        flavor = match rest.next().map(String::as_str) {
+                            Some("docutils") => rstx::html::HtmlFlavor::Docutils,
+                            Some("sphinx") => rstx::html::HtmlFlavor::Sphinx,
+                            other => {
+                                let other = other.unwrap_or_default();
+                                eprintln!("rstx: unknown flavor '{other}'\n\n{USAGE}");
+                                return ExitCode::from(2);
+                            }
+                        };
+                    }
                     "--dialect" => {
                         dialect = match rest.next().map(String::as_str) {
                             Some("sphinx") => rstx::Dialect::SphinxSubset,
@@ -107,7 +121,7 @@ fn main() -> ExitCode {
                 "convert" => Some(format),
                 _ => None,
             };
-            match run(format, path, root, dialect) {
+            match run(format, path, root, dialect, flavor) {
                 Ok(code) => code,
                 Err(e) => {
                     eprintln!("rstx: {path}: {e}");
@@ -142,6 +156,7 @@ fn run(
     path: &str,
     root: Option<&str>,
     dialect: rstx::Dialect,
+    flavor: rstx::html::HtmlFlavor,
 ) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let mut input = Vec::new();
     let mut opts = rstx::ParseOptions::default();
@@ -164,7 +179,11 @@ fn run(
     }
     let doc = rstx::parse_bytes_with(&input, &opts, &host)?;
     if let Some(format) = format {
-        let html = rstx::html::HtmlOptions::default();
+        let mut html = rstx::html::HtmlOptions::default();
+        if flavor == rstx::html::HtmlFlavor::Sphinx {
+            html.flavor = flavor;
+            html.initial_header_level = 1;
+        }
         let out = match format {
             Format::Html => rstx::html::to_string(&doc, &html),
             Format::HtmlBody => rstx::html::parts(&doc, &html).html_body,

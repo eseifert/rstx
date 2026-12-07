@@ -110,6 +110,8 @@ cargo test --workspace
 # Command-line tool: an HTML page, the page's body, or the document tree
 cargo run -p rstx-cli -- convert README.rst > README.html
 cargo run -p rstx-cli -- convert --to html-body README.rst
+# ... in Sphinx's HTML, for its themes
+cargo run -p rstx-cli -- convert --to html-body --flavor sphinx README.rst
 cargo run -p rstx-cli -- convert --to json README.rst
 cargo run -p rstx-cli -- convert --to markdown README.rst
 cargo run -p rstx-cli -- tree README.rst
