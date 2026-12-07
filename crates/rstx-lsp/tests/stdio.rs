@@ -94,6 +94,24 @@ impl Client {
 
 const URI: &str = "file:///tmp/rstx-lsp-test/doc.rst";
 
+/// The URI of a file, as clients write it (`file:///C:/dir` on Windows).
+fn file_uri(path: &std::path::Path) -> String {
+    use std::fmt::Write;
+    let path = path.to_string_lossy().replace('\\', "/");
+    let mut uri = String::from("file://");
+    if !path.starts_with('/') {
+        uri.push('/');
+    }
+    for byte in path.bytes() {
+        if byte.is_ascii_alphanumeric() || b"/-._~:".contains(&byte) {
+            uri.push(char::from(byte));
+        } else {
+            let _ = write!(uri, "%{byte:02X}");
+        }
+    }
+    uri
+}
+
 const TEXT: &str = "\
 Title
 =====
@@ -285,7 +303,7 @@ fn references_reach_other_documents() {
     std::fs::write(root.join("_build/c.rst"), ".. _built:\n\nBuilt\n=====\n").unwrap();
     let b = "B\n=\n\nSee :ref:`intro`, :doc:`../a`, :ref:`built` and :ref:`missing`.\n";
     std::fs::write(root.join("sub/b.rst"), b).unwrap();
-    let root_uri = format!("file://{}", root.display());
+    let root_uri = file_uri(&root);
     let b_uri = format!("{root_uri}/sub/b.rst");
 
     let mut client = Client::start();
@@ -500,4 +518,21 @@ fn docstrings_become_markdown() {
     client.request("shutdown", &Value::Null);
     client.notify("exit", &Value::Null);
     client.child.wait().unwrap();
+}
+
+#[test]
+fn a_root_that_is_no_uri_leaves_no_workspace() {
+    let mut client = Client::start();
+    let result = client.request(
+        "initialize",
+        &json!({"capabilities": {}, "processId": null, "rootUri": "file://C:\\dir"}),
+    );
+    assert!(result["capabilities"].is_object(), "{result}");
+    client.notify("initialized", &json!({}));
+    client.notify(
+        "textDocument/didOpen",
+        &json!({"textDocument": {"uri": URI, "languageId": "rst", "version": 1, "text": "Text *x\n"}}),
+    );
+    let diagnostics = client.notification("textDocument/publishDiagnostics");
+    assert_eq!(diagnostics["diagnostics"].as_array().map(Vec::len), Some(1));
 }

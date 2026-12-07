@@ -104,7 +104,7 @@ struct Server {
 /// initialization.
 pub fn run(connection: &Connection) -> Result<(), BoxError> {
     let (id, params) = connection.initialize_start()?;
-    let params: InitializeParams = serde_json::from_value(params)?;
+    let params = initialize_params(params)?;
     let settings = settings(&params);
     let encoding = match settings.encoding {
         Encoding::Utf8 => PositionEncodingKind::UTF8,
@@ -303,6 +303,23 @@ fn settings(params: &InitializeParams) -> Settings {
 }
 
 /// The path of a `file:` URI.
+/// The client's `initialize` parameters. A workspace root that is not a
+/// URI (such as `file://C:\\dir`) is left out instead of stopping the
+/// server: without it, there is no workspace.
+fn initialize_params(params: serde_json::Value) -> Result<InitializeParams, BoxError> {
+    match serde_json::from_value(params.clone()) {
+        Ok(params) => Ok(params),
+        Err(error) => {
+            let mut params = params;
+            if let Some(fields) = params.as_object_mut() {
+                fields.remove("rootUri");
+                fields.remove("workspaceFolders");
+            }
+            serde_json::from_value(params).map_err(|_| error.into())
+        }
+    }
+}
+
 fn file_path(uri: &Uri) -> Option<PathBuf> {
     let rest = uri.as_str().strip_prefix("file://")?;
     let bytes = rest.as_bytes();

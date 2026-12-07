@@ -94,6 +94,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
+- The language server no longer exits when the workspace root a client sends is not a URI (such as `file://C:\dir`); it runs without a workspace instead.
 - The limit `max_substitution_depth` is enforced; it was ignored. Substitution definitions that refer to each other and are given more than once, which docutils' check for circular definitions misses, expanded until the node limit was reached: 12 seconds and over a gigabyte of memory for a document of 120 bytes. Such expansions now end at the limit with an error.
 
 - The contents of table cells have the spans of their columns instead of whole table lines, and those of CSV tables the spans of their fields instead of the whole directive.
