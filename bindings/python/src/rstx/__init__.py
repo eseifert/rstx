@@ -153,6 +153,8 @@ class RenderOptions(TypedDict, total=False):
     xml_declaration: bool
     mathjax_url: str
     """Write math for the MathJax script at this URL."""
+    math_output: Literal["latex", "mathml"]
+    """Write math as LaTeX (the default) or as MathML (converted as docutils converts it)."""
     stylesheet_links: str | Sequence[str]
     """Link these stylesheets instead of embedding docutils'."""
     flavor: Literal["docutils", "sphinx"]
@@ -261,6 +263,7 @@ _RENDER_OPTIONS: dict[str, tuple[int, _Converter]] = {
     "stylesheet_links": (12, _comma_list),
     "flavor": (13, _choice({"docutils": 0, "sphinx": 1})),
     "profile": (14, _choice({"browser": 0, "qt": 1})),
+    "math_output": (15, _choice({"latex": 0, "mathml": 1})),
 }
 
 

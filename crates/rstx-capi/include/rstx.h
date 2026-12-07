@@ -508,6 +508,13 @@
 // `RSTX_RENDER_PROFILE`: Qt's rich text.
 #define RSTX_HTML_PROFILE_QT 1
 
+// `RSTX_RENDER_MATH_OUTPUT`: LaTeX source.
+#define RSTX_MATH_OUTPUT_LATEX 0
+
+// `RSTX_RENDER_MATH_OUTPUT`: `MathML`, converted from LaTeX as docutils
+// converts it.
+#define RSTX_MATH_OUTPUT_MATHML 1
+
 // The version of the binary format, the `uint32_t` after its magic bytes.
 // A reader of one version reads every later one with the same number;
 // later versions of the library may append fields to the records (see the
@@ -915,6 +922,11 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // with admonitions, field lists and footnotes as tables; whole pages and
 // the `stylesheet` part embed a stylesheet for Qt instead of docutils').
 #define RSTX_RENDER_PROFILE 14
+
+// HTML: how math is written, `RSTX_MATH_OUTPUT_LATEX` (the default) or
+// `RSTX_MATH_OUTPUT_MATHML`; `RSTX_RENDER_MATHJAX_URL` selects `MathJax`.
+// The option set last decides.
+#define RSTX_RENDER_MATH_OUTPUT 15
 
 // The binary format of `docs/serialization.md`: flat little-endian arrays
 // of nodes, attributes and strings, for bindings that read the whole tree

@@ -108,6 +108,17 @@ pub const RSTX_HTML_PROFILE_BROWSER: i64 = 0;
 /// `RSTX_RENDER_PROFILE`: Qt's rich text.
 pub const RSTX_HTML_PROFILE_QT: i64 = 1;
 
+/// HTML: how math is written, `RSTX_MATH_OUTPUT_LATEX` (the default) or
+/// `RSTX_MATH_OUTPUT_MATHML`; `RSTX_RENDER_MATHJAX_URL` selects `MathJax`.
+/// The option set last decides.
+pub const RSTX_RENDER_MATH_OUTPUT: rstx_render_option = 15;
+
+/// `RSTX_RENDER_MATH_OUTPUT`: LaTeX source.
+pub const RSTX_MATH_OUTPUT_LATEX: i64 = 0;
+/// `RSTX_RENDER_MATH_OUTPUT`: `MathML`, converted from LaTeX as docutils
+/// converts it.
+pub const RSTX_MATH_OUTPUT_MATHML: i64 = 1;
+
 /// Renders `doc` in `format` with `opts`.
 fn render(doc: &rstx::Document, format: rstx_format, opts: &HtmlOptions) -> Result<String, Error> {
     let markdown = |flavor| {
@@ -318,6 +329,13 @@ pub unsafe extern "C" fn rstx_render_options_set_int(
                     _ => return Err(invalid()),
                 };
             }
+            RSTX_RENDER_MATH_OUTPUT => {
+                html.math_output = match value {
+                    RSTX_MATH_OUTPUT_LATEX => MathOutput::Latex,
+                    RSTX_MATH_OUTPUT_MATHML => MathOutput::MathMl,
+                    _ => return Err(invalid()),
+                };
+            }
             RSTX_RENDER_PROFILE => {
                 html.profile = match value {
                     RSTX_HTML_PROFILE_BROWSER => rstx::html::HtmlProfile::Browser,
@@ -525,6 +543,23 @@ mod tests {
             let body = take(buffer);
             assert!(
                 body.starts_with("<div id=\"title\">\n<h1 class=\"title\">"),
+                "{body}"
+            );
+            assert_eq!(
+                rstx_render_options_set_int(
+                    options,
+                    RSTX_RENDER_MATH_OUTPUT,
+                    RSTX_MATH_OUTPUT_MATHML
+                ),
+                RSTX_OK
+            );
+            assert_eq!(
+                rstx_render(doc, RSTX_FORMAT_HTML, options, &raw mut buffer),
+                RSTX_OK
+            );
+            let body = take(buffer);
+            assert!(
+                body.contains("<msub>") || body.contains("<mi>x</mi>"),
                 "{body}"
             );
             rstx_render_options_free(options);

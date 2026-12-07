@@ -34,6 +34,8 @@ Options:
                    (Sphinx's HTML, for its themes; sections start at h1)
   --profile NAME   What renders the HTML of convert: browser (the default)
                    or qt (Qt's rich text, as in QTextBrowser)
+  --math FORMAT    Math in the HTML of convert: latex (the default) or
+                   mathml
   --root DIR       Let directives such as include read files below DIR
   --to FORMAT      Output format of convert: html (a whole page, with
                    docutils' stylesheets), html-body (the content of the
@@ -108,27 +110,15 @@ fn command<'a>(cmd: &str, args: &'a [String]) -> Result<Command<'a>, ExitCode> {
     let mut dialect = rstx::Dialect::SphinxSubset;
     let mut default_role = None;
     let mut docstring = None;
-    let mut flavor = rstx::html::HtmlFlavor::Docutils;
-    let mut profile = rstx::html::HtmlProfile::Browser;
+    let mut html = rstx::html::HtmlOptions::default();
     let mut path = None;
     let mut format = Format::Html;
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--root" => root = rest.next().map(String::as_str),
-            "--flavor" if cmd == "convert" => {
-                let flavors = [
-                    ("docutils", rstx::html::HtmlFlavor::Docutils),
-                    ("sphinx", rstx::html::HtmlFlavor::Sphinx),
-                ];
-                flavor = choice(rest.next(), "flavor", &flavors)?;
-            }
-            "--profile" if cmd == "convert" => {
-                let profiles = [
-                    ("browser", rstx::html::HtmlProfile::Browser),
-                    ("qt", rstx::html::HtmlProfile::QtRichText),
-                ];
-                profile = choice(rest.next(), "profile", &profiles)?;
+            "--flavor" | "--profile" | "--math" if cmd == "convert" => {
+                html_option(arg, rest.next(), &mut html)?;
             }
             "--docstring" => {
                 use rstx::docstring::DocstringStyle as S;
@@ -193,9 +183,49 @@ fn command<'a>(cmd: &str, args: &'a [String]) -> Result<Command<'a>, ExitCode> {
         },
         dialect,
         default_role,
-        flavor,
-        profile,
+        html,
     })
+}
+
+/// Sets the HTML option `arg` (`--flavor`, `--profile` or `--math`) to
+/// `value` in `html`, or returns the exit code after an error about it.
+fn html_option(
+    arg: &str,
+    value: Option<&String>,
+    html: &mut rstx::html::HtmlOptions,
+) -> Result<(), ExitCode> {
+    use rstx::html::{HtmlFlavor, HtmlProfile, MathOutput};
+    match arg {
+        "--flavor" => {
+            let flavors = [
+                ("docutils", HtmlFlavor::Docutils),
+                ("sphinx", HtmlFlavor::Sphinx),
+            ];
+            html.flavor = choice(value, "flavor", &flavors)?;
+            // Sphinx's sections start at h1.
+            html.initial_header_level = if html.flavor == HtmlFlavor::Sphinx {
+                1
+            } else {
+                2
+            };
+        }
+        "--profile" => {
+            let profiles = [
+                ("browser", HtmlProfile::Browser),
+                ("qt", HtmlProfile::QtRichText),
+            ];
+            html.profile = choice(value, "profile", &profiles)?;
+        }
+        _ => {
+            let mathml = choice(value, "math format", &[("latex", false), ("mathml", true)])?;
+            html.math_output = if mathml {
+                MathOutput::MathMl
+            } else {
+                MathOutput::Latex
+            };
+        }
+    }
+    Ok(())
 }
 
 /// A command to run.
@@ -204,8 +234,8 @@ struct Command<'a> {
     input: Input<'a>,
     dialect: rstx::Dialect,
     default_role: Option<String>,
-    flavor: rstx::html::HtmlFlavor,
-    profile: rstx::html::HtmlProfile,
+    /// The options of the HTML writer.
+    html: rstx::html::HtmlOptions,
 }
 
 /// The value of `choices` named by `value`, or the exit code after the
@@ -240,8 +270,7 @@ fn run(command: &Command<'_>) -> Result<ExitCode, Box<dyn std::error::Error>> {
         input: ref input_spec,
         dialect,
         ref default_role,
-        flavor,
-        profile,
+        ref html,
     } = *command;
     let mut input = Vec::new();
     let mut opts = rstx::ParseOptions::default();
@@ -278,15 +307,9 @@ fn run(command: &Command<'_>) -> Result<ExitCode, Box<dyn std::error::Error>> {
         None => rstx::parse_bytes_with(&input, &opts, &host)?,
     };
     if let Some(format) = format {
-        let mut html = rstx::html::HtmlOptions::default();
-        html.profile = profile;
-        if flavor == rstx::html::HtmlFlavor::Sphinx {
-            html.flavor = flavor;
-            html.initial_header_level = 1;
-        }
         let out = match format {
-            Format::Html => rstx::html::to_string(&doc, &html),
-            Format::HtmlBody => rstx::html::parts(&doc, &html).html_body,
+            Format::Html => rstx::html::to_string(&doc, html),
+            Format::HtmlBody => rstx::html::parts(&doc, html).html_body,
             Format::Json => {
                 let mut json = rstx::json::to_string(&doc);
                 json.push('\n');
