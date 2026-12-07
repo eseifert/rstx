@@ -21,6 +21,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 - The contents of table cells have the spans of their columns instead of whole table lines, and those of CSV tables the spans of their fields instead of the whole directive.
 - Finding the spans of inline nodes no longer takes time quadratic in the length of a paragraph, line block or parsed literal whose lines had tabs, or in the number of cells of a CSV table. Inline nodes in such blocks, and in the last column of tables, no longer get the span of an earlier occurrence of their text.
+- The language server converts byte offsets to UTF-16 positions in constant time; counting from the start of the line for each position took time quadratic in the length of lines that are not ASCII, for clients that use UTF-16 (the default of the protocol).
 - Finding the spans of inline nodes no longer takes time quadratic in the length of lines that are not ASCII: a paragraph of 200 lines, each with 3,300 unmatched `*` after a non-ASCII letter, took 29 seconds.
 - Replacing substitution references no longer takes time quadratic in their number: a paragraph that used a nested substitution 8,000 times took 35 seconds.
 - The transforms of the `class`, `contents` and `sectnum` directives, and the order in which the transforms of such directives run, no longer take time quadratic in the number of these directives.

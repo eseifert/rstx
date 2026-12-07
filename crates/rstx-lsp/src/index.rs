@@ -21,7 +21,16 @@ pub(crate) struct LineIndex {
     starts: Vec<usize>,
     len: usize,
     encoding: Encoding,
+    /// For UTF-16 positions in a text that is not ASCII: the UTF-16 code
+    /// units before the first character boundary at or after each multiple
+    /// of [`BLOCK`] bytes, and that boundary. Counting the units of a long
+    /// line from its start for each position took time quadratic in its
+    /// length; counting from the last checkpoint takes at most a block.
+    units: Vec<(usize, usize)>,
 }
+
+/// The distance in bytes of the checkpoints of [`LineIndex::units`].
+const BLOCK: usize = 64;
 
 impl LineIndex {
     pub(crate) fn new(text: &str, encoding: Encoding) -> Self {
@@ -41,11 +50,42 @@ impl LineIndex {
                 _ => {}
             }
         }
+        let mut units = Vec::new();
+        if encoding == Encoding::Utf16 && !text.is_ascii() {
+            units.reserve(text.len() / BLOCK + 1);
+            let mut count = 0;
+            let mut next = 0;
+            for (i, c) in text.char_indices() {
+                while next <= i {
+                    units.push((i, count));
+                    next += BLOCK;
+                }
+                count += c.len_utf16();
+            }
+        }
         LineIndex {
             starts,
             len: text.len(),
             encoding,
+            units,
         }
+    }
+
+    /// The UTF-16 code units of `text` before byte `offset`, a character
+    /// boundary.
+    fn units_before(&self, text: &str, offset: usize) -> usize {
+        let block = self
+            .units
+            .partition_point(|&(boundary, _)| boundary <= offset)
+            .checked_sub(1)
+            .and_then(|k| self.units.get(k));
+        let (from, count) = block.copied().unwrap_or((0, 0));
+        count
+            + text
+                .get(from..offset)
+                .unwrap_or_default()
+                .encode_utf16()
+                .count()
     }
 
     /// The position of byte offset `offset` (clamped to the text).
@@ -56,10 +96,11 @@ impl LineIndex {
             .partition_point(|&s| s <= offset)
             .saturating_sub(1);
         let start = self.starts.get(line).copied().unwrap_or(0);
-        let prefix = text.get(start..offset).unwrap_or_default();
-        let character = match self.encoding {
-            Encoding::Utf8 => prefix.len(),
-            Encoding::Utf16 => prefix.encode_utf16().count(),
+        // Without checkpoints, characters are bytes (UTF-8, or ASCII).
+        let character = match text.get(start..offset) {
+            None => 0,
+            Some(prefix) if self.units.is_empty() => prefix.len(),
+            Some(_) => self.units_before(text, offset) - self.units_before(text, start),
         };
         Position::new(to_u32(line), to_u32(character))
     }
@@ -141,5 +182,22 @@ mod tests {
         assert_eq!(utf8.position(text, 10), Position::new(1, 6));
         assert_eq!(utf8.position(text, 12), Position::new(2, 0));
         assert_eq!(utf8.line_range(text, 0), (0, 2));
+    }
+
+    #[test]
+    fn utf16_positions_in_long_lines() {
+        let line = "aä𝄞 ".repeat(100);
+        let text = format!("{line}\n{line}\r\nx");
+        let index = LineIndex::new(&text, Encoding::Utf16);
+        let mut start = 0;
+        for (offset, c) in text.char_indices() {
+            let expected = text[start..offset].encode_utf16().count();
+            let position = index.position(&text, offset);
+            assert_eq!(position.character as usize, expected, "{offset}");
+            assert_eq!(index.offset(&text, position), offset, "{offset}");
+            if c == '\n' {
+                start = offset + 1;
+            }
+        }
     }
 }
