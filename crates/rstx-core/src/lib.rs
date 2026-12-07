@@ -173,6 +173,26 @@ pub mod __private {
     pub fn length_or_percentage_or_unitless(argument: &str, default: &str) -> Option<String> {
         crate::block::length_or_percentage_or_unitless(argument, default)
     }
+
+    /// Python's `repr()` of a string.
+    pub fn repr(s: &str) -> String {
+        crate::py::repr(s)
+    }
+
+    /// Python's `int()` of a string, or `None` if it raises `ValueError`.
+    pub fn int(s: &str) -> Option<i128> {
+        crate::py::int(s)
+    }
+
+    /// Python's `str.split()` without arguments.
+    pub fn split(s: &str) -> impl Iterator<Item = &str> {
+        crate::py::split(s)
+    }
+
+    /// Python's `str.strip()` without arguments.
+    pub fn strip(s: &str) -> &str {
+        crate::lines::py_strip(s)
+    }
 }
 
 /// Hooks for rstx's own tests; not part of the API.

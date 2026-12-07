@@ -1,0 +1,64 @@
+<document source="<string>">
+    <paragraph>
+        Plain:
+    <literal_block force="0" language="default" linenos="0" xml:space="preserve">
+        literal
+    <literal_block force="0" highlight_args="{}" language="python" linenos="0" xml:space="preserve">
+        print(1)
+    <literal_block force="0" highlight_args="{}" language="default" linenos="0" xml:space="preserve">
+        no language
+    <paragraph>
+        Short:
+    <literal_block force="0" language="c" linenos="0" xml:space="preserve">
+        int x;
+    <paragraph>
+        Long:
+    <literal_block force="0" language="c" linenos="1" xml:space="preserve">
+        int a;
+        int b;
+        int c;
+    <container classes="literal-block-wrapper" ids="the-code" literal_block="1" names="the-code">
+        <caption>
+            The 
+            <emphasis>
+                caption
+        <literal_block classes="extra" force="1" highlight_args="{'hl_lines': [1, 3, 4], 'linenostart': 7}" language="c" linenos="1" xml:space="preserve">
+            a
+            b
+            c
+            d
+    <literal_block force="0" highlight_args="{'hl_lines': [2, 3]}" language="rst" linenos="1" xml:space="preserve">
+        one
+        two
+        three
+    <container classes="literal-block-wrapper" ids="id1" literal_block="1">
+        <caption>
+            Plain caption
+        <literal_block force="0" highlight_args="{}" language="python" linenos="0" xml:space="preserve">
+            x
+    <literal_block force="0" highlight_args="{}" language="text" linenos="0" xml:space="preserve">
+        indented
+          more
+    <literal_block force="0" highlight_args="{'hl_lines': [0]}" language="none" linenos="0" xml:space="preserve">
+        out of range
+    <literal_block force="1" language="python" linenos="0" xml:space="preserve">
+        <emphasis>
+            parsed
+    <table ids="id2">
+        <title>
+            A table
+        <tgroup cols="2">
+            <colspec colwidth="1">
+            <colspec colwidth="1">
+            <tbody>
+                <row>
+                    <entry>
+                        <paragraph>
+                            a
+                    <entry>
+                        <paragraph>
+                            b
+    <figure ids="id3">
+        <image uri="picture.png">
+        <caption>
+            A caption.

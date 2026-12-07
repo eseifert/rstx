@@ -12,7 +12,7 @@
 //! cross-reference roles that resolve within the document or through a
 //! host-supplied resolver. So far it has the version directives
 //! (`versionadded`, `versionchanged`, `deprecated`, `versionremoved`),
-//! `seealso` and `centered`.
+//! `seealso`, `centered`, `code-block` (`sourcecode`) and `highlight`.
 //!
 //! By design it never reads `conf.py` or any other project file and has no
 //! notion of a multi-document project.
@@ -20,7 +20,9 @@
 use std::sync::OnceLock;
 
 mod changes;
+mod code;
 mod other;
+mod transforms;
 
 pub use rstx_core::Dialect;
 use rstx_core::extension::Extensions;
@@ -31,7 +33,9 @@ pub fn extensions() -> &'static Extensions {
     EXTENSIONS.get_or_init(|| {
         let mut extensions = Extensions::new();
         changes::register(&mut extensions);
+        code::register(&mut extensions);
         other::register(&mut extensions);
+        transforms::register(&mut extensions);
         extensions
     })
 }

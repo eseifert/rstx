@@ -184,11 +184,14 @@ fn docutils_transforms_pseudoxml() {
 }
 
 /// The Sphinx subset with Sphinx's settings that differ from rstx's.
+/// Sphinx removes all system messages from the document (unless
+/// `keep_warnings` is on), as `report_level` 5 does.
 fn sphinx_options() -> rstx::ParseOptions {
     let mut opts = rstx::ParseOptions::default();
     opts.dialect = rstx::Dialect::SphinxSubset;
     opts.doctitle_xform = false;
     "id".clone_into(&mut opts.auto_id_prefix);
+    opts.report_level = 5;
     opts
 }
 

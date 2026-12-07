@@ -33,7 +33,7 @@ How rstx compares with docutils 0.23 and Sphinx, which builds on docutils. ✓ m
 | Localised directive names, labels and smart quotes of 29 languages | ✓ | ✓ | ✓ |
 | Syntax highlighting of code | ✓ (Pygments) | ✓ (Pygments) | —; the language is kept as a class |
 | New directives and roles written in code | ✓ (Python) | ✓ (extensions) | directives, roles and transforms in Rust (`rstx::extension`); in C and Python planned |
-| Sphinx directives and roles (`versionadded`, `glossary`, `toctree`, `:ref:`, domains, ...) | — | ✓ | a single-document subset, in progress: the version directives, `seealso` and `centered`, with the same document tree as Sphinx |
+| Sphinx directives and roles (`versionadded`, `glossary`, `toctree`, `:ref:`, domains, ...) | — | ✓ | a single-document subset, in progress: the version directives, `seealso`, `centered`, `code-block` and `highlight`, with the same document tree as Sphinx |
 | Projects of several documents, `conf.py`, a global `toctree`, intersphinx | — | ✓ | — by design; references to other documents will go through a callback of the host |
 | Python docstrings in the Google and NumPy styles | — | ✓ (napoleon) | — (planned) |
 | Configuration | `docutils.conf` files | `conf.py` | options set through the API; no files are read |
