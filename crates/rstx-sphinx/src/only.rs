@@ -22,8 +22,7 @@ pub(crate) fn register(extensions: &mut Extensions) {
 }
 
 /// Sphinx's `Only`: the content in an `only` element with the expression.
-/// Sections in the content are not lifted to the surrounding sections as
-/// Sphinx does; they are errors, as in other directives.
+/// Sections in the content join the document's sections of their level.
 struct Only;
 
 impl Directive for Only {
@@ -40,7 +39,7 @@ impl Directive for Only {
             return Ok(Vec::new());
         };
         cx.set_attr(node, "expr", AttrValue::Str(expr));
-        cx.parse_content(node);
+        cx.parse_content_with_sections(node);
         Ok(vec![node])
     }
 }

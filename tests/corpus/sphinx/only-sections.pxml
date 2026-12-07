@@ -1,0 +1,39 @@
+<document source="<string>">
+    <section ids="title" names="title">
+        <title>
+            Title
+        <paragraph>
+            Intro.
+        <section ids="part" names="part">
+            <title>
+                Part
+            <paragraph>
+                Text.
+            <paragraph>
+                After.
+        <section ids="second" names="second">
+            <title>
+                Second
+            <section ids="new-style" names="new\ style">
+                <title>
+                    New style
+                <paragraph>
+                    Text.
+        <section ids="deeper" names="deeper">
+            <title>
+                Deeper
+            <paragraph>
+                Deeper text.
+    <section ids="indices" names="indices">
+        <title>
+            Indices
+        <bullet_list bullet="*">
+            <list_item>
+                <paragraph>
+                    One.
+        <section ids="sub" names="sub">
+            <title>
+                Sub
+            <paragraph>
+                Sub text.
+    <comment xml:space="preserve">
