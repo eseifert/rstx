@@ -11,6 +11,9 @@ Some of its code and data are ported or generated from docutils, Sphinx and the 
 | `crates/rstx-core/data/include/html-roles.txt` | docutils' standard include files | 2025 Günter Milde | BSD-2-Clause |
 | `crates/rstx-render/src/html/mod.rs`, `translator.rs` | docutils' `writers/_html_base.py` and `writers/html5_polyglot` | 2016 David Goodger, Günter Milde | BSD-2-Clause |
 | `crates/rstx-sphinx/src/*.rs` | Sphinx's `domains/changeset.py`, `directives/other.py`, `directives/admonitions.py`, `directives/code.py`, `roles.py`, `domains/index.py`, `util/nodes.py`, `domains/std`, `domains/python`, `domains/c`, `util/docutils.py`, `transforms/__init__.py`, `transforms/post_transforms/__init__.py`, `environment/adapters/toctree.py` and `transforms/post_transforms/code.py` | 2007-2026 the Sphinx team | BSD-2-Clause |
+| `crates/rstx-docstring/src/**/*.rs`, `crates/rstx-sphinx/src/pyexpr.rs` | Sphinx's `ext/napoleon/docstring.py` and `pycode/ast.py` | 2007-2026 the Sphinx team | BSD-2-Clause |
+| `crates/rstx-docstring/src/napoleon/see_also.rs` | numpydoc's parser of "See Also" sections, as napoleon's `docstring.py` takes it | 2008 Stefan van der Walt, Pauli Virtanen | BSD-2-Clause |
+| `tests/corpus/napoleon/cases.json` | the docstrings of Sphinx's `tests/test_ext_napoleon/test_ext_napoleon_docstring.py` and napoleon's output for them | 2007-2026 the Sphinx team | BSD-2-Clause |
 | `crates/rstx-render/data/*.css` | docutils' stylesheets | 2015, 2021 Günter Milde | BSD-2-Clause |
 | `crates/rstx-core/src/unicode_tables.rs` | the Unicode Character Database | 1991-2026 Unicode, Inc. | Unicode-3.0 |
 | `crates/rstx-core/src/language_tables.rs`, the other files of `crates/rstx-core/data/include`, `crates/rstx-render/src/html/uni2tex.rs` | docutils' language modules, standard include files and `utils/math/unichar2tex.py` | David Goodger and the Docutils contributors | public domain (`LicenseRef-Docutils-Public-Domain`) |

@@ -341,6 +341,7 @@ version = "0.1.0"
 dependencies = [
  "criterion",
  "rstx-core",
+ "rstx-docstring",
  "rstx-render",
  "rstx-sphinx",
  "serde_json",
@@ -365,6 +366,14 @@ name = "rstx-core"
 version = "0.1.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "rstx-docstring"
+version = "0.1.0"
+dependencies = [
+ "rstx-core",
+ "serde_json",
 ]
 
 [[package]]

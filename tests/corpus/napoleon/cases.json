@@ -1,0 +1,3472 @@
+[
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_custom_sections": [
+    "Really Important Details",
+    [
+     "Sooper Warning",
+     "warns"
+    ],
+    [
+     "Params Style",
+     "params_style"
+    ],
+    [
+     "Returns Style",
+     "returns_style"
+    ]
+   ]
+  },
+  "input": "Params Style:\n    arg1 (int): Description of arg1\n    arg2 (str): Description of arg2\n\n",
+  "output": ":Params Style: * **arg1** (*int*) -- Description of arg1\n               * **arg2** (*str*) -- Description of arg2\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_custom_sections": [
+    "Really Important Details",
+    [
+     "Sooper Warning",
+     "warns"
+    ],
+    [
+     "Params Style",
+     "params_style"
+    ],
+    [
+     "Returns Style",
+     "returns_style"
+    ]
+   ]
+  },
+  "input": "Really Important Details:\n    You should listen to me!\n",
+  "output": ".. rubric:: Really Important Details\n\nYou should listen to me!\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_custom_sections": [
+    "Really Important Details",
+    [
+     "Sooper Warning",
+     "warns"
+    ],
+    [
+     "Params Style",
+     "params_style"
+    ],
+    [
+     "Returns Style",
+     "returns_style"
+    ]
+   ]
+  },
+  "input": "Returns Style:\n    description of custom section\n\n",
+  "output": ":Returns Style: description of custom section\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_custom_sections": [
+    "Really Important Details",
+    [
+     "Sooper Warning",
+     "warns"
+    ],
+    [
+     "Params Style",
+     "params_style"
+    ],
+    [
+     "Returns Style",
+     "returns_style"
+    ]
+   ]
+  },
+  "input": "Sooper Warning:\n    Stop hitting yourself!\n",
+  "output": ":Warns: **Stop hitting yourself!**\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_custom_sections": [
+    "Really Important Details",
+    [
+     "Sooper Warning",
+     "warns"
+    ],
+    [
+     "Params Style",
+     "params_style"
+    ],
+    [
+     "Returns Style",
+     "returns_style"
+    ]
+   ]
+  },
+  "input": [
+   ""
+  ],
+  "output": ""
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_custom_sections": [
+    "Really Important Details",
+    [
+     "Sooper Warning",
+     "warns"
+    ],
+    [
+     "Params Style",
+     "params_style"
+    ],
+    [
+     "Returns Style",
+     "returns_style"
+    ]
+   ]
+  },
+  "input": [
+   "Description of arg1"
+  ],
+  "output": "Description of arg1"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_custom_sections": [
+    "Really Important Details",
+    [
+     "Sooper Warning",
+     "warns"
+    ],
+    [
+     "Params Style",
+     "params_style"
+    ],
+    [
+     "Returns Style",
+     "returns_style"
+    ]
+   ]
+  },
+  "input": [
+   "Description of arg2",
+   ""
+  ],
+  "output": "Description of arg2\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_custom_sections": [
+    "Really Important Details",
+    [
+     "Sooper Warning",
+     "warns"
+    ],
+    [
+     "Params Style",
+     "params_style"
+    ],
+    [
+     "Returns Style",
+     "returns_style"
+    ]
+   ]
+  },
+  "input": [
+   "description of custom section",
+   ""
+  ],
+  "output": "description of custom section\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "CustomError": "package.CustomError",
+    "AnotherError": ":py:exc:`~package.AnotherError`"
+   }
+  },
+  "input": [
+   "",
+   "A setting wasn't specified, or was invalid."
+  ],
+  "output": "\nA setting wasn't specified, or was invalid."
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "CustomError": "package.CustomError",
+    "AnotherError": ":py:exc:`~package.AnotherError`"
+   }
+  },
+  "input": [
+   "",
+   "Something something value error.",
+   ""
+  ],
+  "output": "\nSomething something value error.\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "CustomError": "package.CustomError",
+    "AnotherError": ":py:exc:`~package.AnotherError`"
+   }
+  },
+  "input": [
+   ""
+  ],
+  "output": ""
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "CustomError": "package.CustomError",
+    "AnotherError": ":py:exc:`~package.AnotherError`"
+   }
+  },
+  "input": [
+   "If the arguments are invalid.",
+   ""
+  ],
+  "output": "If the arguments are invalid.\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "CustomError": "package.CustomError",
+    "AnotherError": ":py:exc:`~package.AnotherError`"
+   }
+  },
+  "input": [
+   "If the dimensions couldn't be parsed,",
+   "then a :class:`exc.InvalidDimensionsError` will be raised.",
+   ""
+  ],
+  "output": "If the dimensions couldn't be parsed,\nthen a :class:`exc.InvalidDimensionsError` will be raised.\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "CustomError": "package.CustomError",
+    "AnotherError": ":py:exc:`~package.AnotherError`"
+   }
+  },
+  "input": [
+   "If the dimensions couldn't be parsed.",
+   ""
+  ],
+  "output": "If the dimensions couldn't be parsed.\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "CustomError": "package.CustomError",
+    "AnotherError": ":py:exc:`~package.AnotherError`"
+   }
+  },
+  "input": [
+   "If the dimensions couldn't be parsed."
+  ],
+  "output": "If the dimensions couldn't be parsed."
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "CustomError": "package.CustomError",
+    "AnotherError": ":py:exc:`~package.AnotherError`"
+   }
+  },
+  "input": [
+   "With description",
+   ""
+  ],
+  "output": "With description\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "CustomError": "package.CustomError",
+    "AnotherError": ":py:exc:`~package.AnotherError`"
+   }
+  },
+  "input": [],
+  "output": ""
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "DataFrame": "~pandas.DataFrame"
+   }
+  },
+  "input": "\nReturns\n-------\nDataFrame\n    a dataframe\n",
+  "output": "\n:returns: a dataframe\n:rtype: :py:class:`~pandas.DataFrame`\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "DataFrame": "~pandas.DataFrame"
+   }
+  },
+  "input": [
+   "a dataframe"
+  ],
+  "output": "a dataframe"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "scalar": ":term:`scalar`",
+    "array-like": ":py:class:`array-like <numpy.ndarray>`"
+   }
+  },
+  "input": [
+   "The result of the computation"
+  ],
+  "output": "The result of the computation"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "dict-like": ":term:`dict-like <mapping>`",
+    "mapping": ":term:`mapping`",
+    "hashable": ":term:`hashable`"
+   }
+  },
+  "input": "Parameters\n----------\nparam1 : DataFrame\n    the data to work on\nparam2 : int or float or None, optional\n    a parameter with different types\nparam3 : dict-like, optional\n    a optional mapping\nparam4 : int or float or None, optional\n    a optional parameter with different types\nparam5 : {\"F\", \"C\", \"N\"}, optional\n    a optional parameter with fixed values\nparam6 : int, default None\n    different default format\nparam7 : mapping of hashable to str, optional\n    a optional mapping\nparam8 : ... or Ellipsis\n    ellipsis\nparam9 : tuple of list of int\n    a parameter with tuple of list of int\n",
+  "output": ":param param1: the data to work on\n:type param1: :py:class:`DataFrame`\n:param param2: a parameter with different types\n:type param2: :py:class:`int` or :py:class:`float` or :py:obj:`None`, *optional*\n:param param3: a optional mapping\n:type param3: :term:`dict-like <mapping>`, *optional*\n:param param4: a optional parameter with different types\n:type param4: :py:class:`int` or :py:class:`float` or :py:obj:`None`, *optional*\n:param param5: a optional parameter with fixed values\n:type param5: ``{\"F\", \"C\", \"N\"}``, *optional*\n:param param6: different default format\n:type param6: :py:class:`int`, *default* :py:obj:`None`\n:param param7: a optional mapping\n:type param7: :term:`mapping` of :term:`hashable` to :py:class:`str`, *optional*\n:param param8: ellipsis\n:type param8: :py:obj:`... <Ellipsis>` or :py:obj:`Ellipsis`\n:param param9: a parameter with tuple of list of int\n:type param9: :py:class:`tuple` of :py:class:`list` of :py:class:`int`\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "dict-like": ":term:`dict-like <mapping>`",
+    "mapping": ":term:`mapping`",
+    "hashable": ":term:`hashable`"
+   }
+  },
+  "input": [
+   "a optional mapping"
+  ],
+  "output": "a optional mapping"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "dict-like": ":term:`dict-like <mapping>`",
+    "mapping": ":term:`mapping`",
+    "hashable": ":term:`hashable`"
+   }
+  },
+  "input": [
+   "a optional parameter with different types"
+  ],
+  "output": "a optional parameter with different types"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "dict-like": ":term:`dict-like <mapping>`",
+    "mapping": ":term:`mapping`",
+    "hashable": ":term:`hashable`"
+   }
+  },
+  "input": [
+   "a optional parameter with fixed values"
+  ],
+  "output": "a optional parameter with fixed values"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "dict-like": ":term:`dict-like <mapping>`",
+    "mapping": ":term:`mapping`",
+    "hashable": ":term:`hashable`"
+   }
+  },
+  "input": [
+   "a parameter with different types"
+  ],
+  "output": "a parameter with different types"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "dict-like": ":term:`dict-like <mapping>`",
+    "mapping": ":term:`mapping`",
+    "hashable": ":term:`hashable`"
+   }
+  },
+  "input": [
+   "a parameter with tuple of list of int"
+  ],
+  "output": "a parameter with tuple of list of int"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "dict-like": ":term:`dict-like <mapping>`",
+    "mapping": ":term:`mapping`",
+    "hashable": ":term:`hashable`"
+   }
+  },
+  "input": [
+   "different default format"
+  ],
+  "output": "different default format"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "dict-like": ":term:`dict-like <mapping>`",
+    "mapping": ":term:`mapping`",
+    "hashable": ":term:`hashable`"
+   }
+  },
+  "input": [
+   "ellipsis"
+  ],
+  "output": "ellipsis"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true,
+   "napoleon_type_aliases": {
+    "dict-like": ":term:`dict-like <mapping>`",
+    "mapping": ":term:`mapping`",
+    "hashable": ":term:`hashable`"
+   }
+  },
+  "input": [
+   "the data to work on"
+  ],
+  "output": "the data to work on"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": "Single line summary",
+  "output": "Single line summary"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": "\nSingle line summary\n\nExtended description\n\n",
+  "output": "\nSingle line summary\n\nExtended description\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": "\nSingle line summary\n\nParameters\n----------\narg1:str\n     Extended description of arg1\n*args, **kwargs:\n    Variable length argument list and arbitrary keyword arguments.\n",
+  "output": "\nSingle line summary\n\n:Parameters: * **arg1** (:py:class:`str`) -- Extended description of arg1\n             * **\\*args, \\*\\*kwargs** -- Variable length argument list and arbitrary keyword arguments.\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": "\nSingle line summary\n\nParameters\n----------\narg1:str\n     Extended description of arg1\n*args:\n    Variable length argument list.\n**kwargs:\n    Arbitrary keyword arguments.\n",
+  "output": "\nSingle line summary\n\n:Parameters: * **arg1** (:py:class:`str`) -- Extended description of arg1\n             * **\\*args** -- Variable length argument list.\n             * **\\*\\*kwargs** -- Arbitrary keyword arguments.\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": "\nSingle line summary\n\nParameters\n----------\narg1:str\n    Extended\n    description of arg1\n",
+  "output": "\nSingle line summary\n\n:Parameters: **arg1** (:py:class:`str`) -- Extended\n             description of arg1\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": "\nSingle line summary\n\nParameters\n----------\narg1:str\n    Extended\n    description of arg1\narg2 : int\n    Extended\n    description of arg2\n\nKeyword Arguments\n-----------------\n  kwarg1:str\n      Extended\n      description of kwarg1\n  kwarg2 : int\n      Extended\n      description of kwarg2\n",
+  "output": "\nSingle line summary\n\n:Parameters: * **arg1** (:py:class:`str`) -- Extended\n               description of arg1\n             * **arg2** (:py:class:`int`) -- Extended\n               description of arg2\n\n:Keyword Arguments: * **kwarg1** (:py:class:`str`) -- Extended\n                      description of kwarg1\n                    * **kwarg2** (:py:class:`int`) -- Extended\n                      description of kwarg2\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": "\nSingle line summary\n\nReceive\n-------\narg1:str\n    Extended\n    description of arg1\narg2 : int\n    Extended\n    description of arg2\n",
+  "output": "\nSingle line summary\n\n:Receives: * **arg1** (:py:class:`str`) -- Extended\n             description of arg1\n           * **arg2** (:py:class:`int`) -- Extended\n             description of arg2\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": "\nSingle line summary\n\nReceives\n--------\narg1:str\n    Extended\n    description of arg1\narg2 : int\n    Extended\n    description of arg2\n",
+  "output": "\nSingle line summary\n\n:Receives: * **arg1** (:py:class:`str`) -- Extended\n             description of arg1\n           * **arg2** (:py:class:`int`) -- Extended\n             description of arg2\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": "\nSingle line summary\n\nReturn\n------\nstr\n    Extended\n    description of return value\n",
+  "output": "\nSingle line summary\n\n:returns: :py:class:`str` -- Extended\n          description of return value\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": "\nSingle line summary\n\nReturns\n-------\nstr\n    Extended\n    description of return value\n",
+  "output": "\nSingle line summary\n\n:returns: :py:class:`str` -- Extended\n          description of return value\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": "\nSingle line summary\n\nYield\n-----\nstr\n    Extended\n    description of yielded value\n",
+  "output": "\nSingle line summary\n\n:Yields: :py:class:`str` -- Extended\n         description of yielded value\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": "\nSingle line summary\n\nYields\n------\nstr\n    Extended\n    description of yielded value\n",
+  "output": "\nSingle line summary\n\n:Yields: :py:class:`str` -- Extended\n         description of yielded value\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "Arbitrary keyword arguments."
+  ],
+  "output": "Arbitrary keyword arguments."
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "Extended description of arg1"
+  ],
+  "output": "Extended description of arg1"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "Extended",
+   "description of arg1"
+  ],
+  "output": "Extended\ndescription of arg1"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "Extended",
+   "description of arg2",
+   ""
+  ],
+  "output": "Extended\ndescription of arg2\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "Extended",
+   "description of arg2"
+  ],
+  "output": "Extended\ndescription of arg2"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "Extended",
+   "description of kwarg1"
+  ],
+  "output": "Extended\ndescription of kwarg1"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "Extended",
+   "description of kwarg2"
+  ],
+  "output": "Extended\ndescription of kwarg2"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "Extended",
+   "description of return value"
+  ],
+  "output": "Extended\ndescription of return value"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "Extended",
+   "description of yielded value"
+  ],
+  "output": "Extended\ndescription of yielded value"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "Variable length argument list and arbitrary keyword arguments."
+  ],
+  "output": "Variable length argument list and arbitrary keyword arguments."
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "Variable length argument list."
+  ],
+  "output": "Variable length argument list."
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": "One line summary.\n\nParameters\n----------\nno_list : int\none_bullet_empty : int\n    *\none_bullet_single_line : int\n    - first line\none_bullet_two_lines : int\n    +   first line\n        continued\ntwo_bullets_single_line : int\n    -  first line\n    -  second line\ntwo_bullets_two_lines : int\n    * first line\n      continued\n    * second line\n      continued\none_enumeration_single_line : int\n    1.  first line\none_enumeration_two_lines : int\n    1)   first line\n         continued\ntwo_enumerations_one_line : int\n    (iii) first line\n    (iv) second line\ntwo_enumerations_two_lines : int\n    a. first line\n       continued\n    b. second line\n       continued\none_definition_one_line : int\n    item 1\n        first line\none_definition_two_lines : int\n    item 1\n        first line\n        continued\ntwo_definitions_one_line : int\n    item 1\n        first line\n    item 2\n        second line\ntwo_definitions_two_lines : int\n    item 1\n        first line\n        continued\n    item 2\n        second line\n        continued\none_definition_blank_line : int\n    item 1\n\n        first line\n\n        extra first line\n\ntwo_definitions_blank_lines : int\n    item 1\n\n        first line\n\n        extra first line\n\n    item 2\n\n        second line\n\n        extra second line\n\ndefinition_after_normal_text : int\n    text line\n\n    item 1\n        first line\n",
+  "output": "One line summary.\n\n:Parameters: * **no_list** (:py:class:`int`)\n             * **one_bullet_empty** (:py:class:`int`) --\n\n               *\n             * **one_bullet_single_line** (:py:class:`int`) --\n\n               - first line\n             * **one_bullet_two_lines** (:py:class:`int`) --\n\n               +   first line\n                   continued\n             * **two_bullets_single_line** (:py:class:`int`) --\n\n               -  first line\n               -  second line\n             * **two_bullets_two_lines** (:py:class:`int`) --\n\n               * first line\n                 continued\n               * second line\n                 continued\n             * **one_enumeration_single_line** (:py:class:`int`) --\n\n               1.  first line\n             * **one_enumeration_two_lines** (:py:class:`int`) --\n\n               1)   first line\n                    continued\n             * **two_enumerations_one_line** (:py:class:`int`) --\n\n               (iii) first line\n               (iv) second line\n             * **two_enumerations_two_lines** (:py:class:`int`) --\n\n               a. first line\n                  continued\n               b. second line\n                  continued\n             * **one_definition_one_line** (:py:class:`int`) --\n\n               item 1\n                   first line\n             * **one_definition_two_lines** (:py:class:`int`) --\n\n               item 1\n                   first line\n                   continued\n             * **two_definitions_one_line** (:py:class:`int`) --\n\n               item 1\n                   first line\n               item 2\n                   second line\n             * **two_definitions_two_lines** (:py:class:`int`) --\n\n               item 1\n                   first line\n                   continued\n               item 2\n                   second line\n                   continued\n             * **one_definition_blank_line** (:py:class:`int`) --\n\n               item 1\n\n                   first line\n\n                   extra first line\n             * **two_definitions_blank_lines** (:py:class:`int`) --\n\n               item 1\n\n                   first line\n\n                   extra first line\n\n               item 2\n\n                   second line\n\n                   extra second line\n             * **definition_after_normal_text** (:py:class:`int`) -- text line\n\n               item 1\n                   first line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "(iii) first line",
+   "(iv) second line"
+  ],
+  "output": "(iii) first line\n(iv) second line"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "* first line",
+   "  continued",
+   "* second line",
+   "  continued"
+  ],
+  "output": "* first line\n  continued\n* second line\n  continued"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "*"
+  ],
+  "output": "*"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "+   first line",
+   "    continued"
+  ],
+  "output": "+   first line\n    continued"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "-  first line",
+   "-  second line"
+  ],
+  "output": "-  first line\n-  second line"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "- first line"
+  ],
+  "output": "- first line"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "1)   first line",
+   "     continued"
+  ],
+  "output": "1)   first line\n     continued"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "1.  first line"
+  ],
+  "output": "1.  first line"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "a. first line",
+   "   continued",
+   "b. second line",
+   "   continued"
+  ],
+  "output": "a. first line\n   continued\nb. second line\n   continued"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "item 1",
+   "    first line",
+   "    continued",
+   "item 2",
+   "    second line",
+   "    continued"
+  ],
+  "output": "item 1\n    first line\n    continued\nitem 2\n    second line\n    continued"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "item 1",
+   "    first line",
+   "    continued"
+  ],
+  "output": "item 1\n    first line\n    continued"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "item 1",
+   "    first line",
+   "item 2",
+   "    second line"
+  ],
+  "output": "item 1\n    first line\nitem 2\n    second line"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "item 1",
+   "    first line"
+  ],
+  "output": "item 1\n    first line"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "item 1",
+   "",
+   "    first line",
+   "",
+   "    extra first line",
+   "",
+   "item 2",
+   "",
+   "    second line",
+   "",
+   "    extra second line",
+   ""
+  ],
+  "output": "item 1\n\n    first line\n\n    extra first line\n\nitem 2\n\n    second line\n\n    extra second line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "item 1",
+   "",
+   "    first line",
+   "",
+   "    extra first line",
+   ""
+  ],
+  "output": "item 1\n\n    first line\n\n    extra first line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "text line",
+   "",
+   "item 1",
+   "    first line"
+  ],
+  "output": "text line\n\nitem 1\n    first line"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_preprocess_types": true
+  },
+  "input": [],
+  "output": ""
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true
+  },
+  "input": "Do as you please\n\nYield:\n   str:Extended\n",
+  "output": "Do as you please\n\n:Yields: :py:class:`str` -- Extended\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_preprocess_types": true
+  },
+  "input": [
+   "Extended"
+  ],
+  "output": "Extended"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_ivar": true
+  },
+  "input": [
+   "blah blah"
+  ],
+  "output": "blah blah"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_ivar": true
+  },
+  "input": [
+   "some description"
+  ],
+  "output": "some description"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": "Single line summary",
+  "output": "Single line summary"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": "\nSingle line summary\n\nArgs:\n  arg1 (list(int)): Description\n  arg2 (list[int]): Description\n  arg3 (dict(str, int)): Description\n  arg4 (dict[str, int]): Description\n",
+  "output": "\nSingle line summary\n\n:Parameters: * **arg1** (*list(int)*) -- Description\n             * **arg2** (*list[int]*) -- Description\n             * **arg3** (*dict(str, int)*) -- Description\n             * **arg4** (*dict[str, int]*) -- Description\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": "\nSingle line summary\n\nArgs:\n  arg1(str):Extended\n    description of arg1\n  *args: Variable length argument list.\n  **kwargs: Arbitrary keyword arguments.\n",
+  "output": "\nSingle line summary\n\n:Parameters: * **arg1** (*str*) -- Extended\n               description of arg1\n             * **\\*args** -- Variable length argument list.\n             * **\\*\\*kwargs** -- Arbitrary keyword arguments.\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": "\nSingle line summary\n\nArgs:\n  arg1(str):Extended\n    description of arg1\n  arg2 ( int ) : Extended\n    description of arg2\n\nKeyword Args:\n  kwarg1(str):Extended\n    description of kwarg1\n  kwarg2 ( int ) : Extended\n    description of kwarg2",
+  "output": "\nSingle line summary\n\n:Parameters: * **arg1** (*str*) -- Extended\n               description of arg1\n             * **arg2** (*int*) -- Extended\n               description of arg2\n\n:Keyword Arguments: * **kwarg1** (*str*) -- Extended\n                      description of kwarg1\n                    * **kwarg2** (*int*) -- Extended\n                      description of kwarg2\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": "\nSingle line summary\n\nArgs:\n  arg1(str):Extended\n    description of arg1\n",
+  "output": "\nSingle line summary\n\n:Parameters: **arg1** (*str*) -- Extended\n             description of arg1\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": "\nSingle line summary\n\nArgs:\n\n  arg1 (list of str): Extended\n      description of arg1.\n  arg2 (tuple of int): Extended\n      description of arg2.\n  arg3 (tuple of list of float): Extended\n      description of arg3.\n  arg4 (int, float, or list of bool): Extended\n      description of arg4.\n  arg5 (list of int, float, or bool): Extended\n      description of arg5.\n  arg6 (list of int or float): Extended\n      description of arg6.\n",
+  "output": "\nSingle line summary\n\n:Parameters: * **arg1** (*list of str*) -- Extended\n               description of arg1.\n             * **arg2** (*tuple of int*) -- Extended\n               description of arg2.\n             * **arg3** (*tuple of list of float*) -- Extended\n               description of arg3.\n             * **arg4** (*int, float, or list of bool*) -- Extended\n               description of arg4.\n             * **arg5** (*list of int, float, or bool*) -- Extended\n               description of arg5.\n             * **arg6** (*list of int or float*) -- Extended\n               description of arg6.\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": "\nSingle line summary\n\nArguments:\n  arg1(str):Extended\n    description of arg1\n  arg2 ( int ) : Extended\n    description of arg2\n\nKeyword Arguments:\n  kwarg1(str):Extended\n    description of kwarg1\n  kwarg2 ( int ) : Extended\n    description of kwarg2",
+  "output": "\nSingle line summary\n\n:Parameters: * **arg1** (*str*) -- Extended\n               description of arg1\n             * **arg2** (*int*) -- Extended\n               description of arg2\n\n:Keyword Arguments: * **kwarg1** (*str*) -- Extended\n                      description of kwarg1\n                    * **kwarg2** (*int*) -- Extended\n                      description of kwarg2\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": "\nSingle line summary\n\nExtended description\n\n",
+  "output": "\nSingle line summary\n\nExtended description\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": "\nSingle line summary\n\nReceive:\n  arg1 (list(int)): Description\n  arg2 (list[int]): Description\n",
+  "output": "\nSingle line summary\n\n:Receives: * **arg1** (*list(int)*) -- Description\n           * **arg2** (*list[int]*) -- Description\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": "\nSingle line summary\n\nReceives:\n  arg1 (list(int)): Description\n  arg2 (list[int]): Description\n",
+  "output": "\nSingle line summary\n\n:Receives: * **arg1** (*list(int)*) -- Description\n           * **arg2** (*list[int]*) -- Description\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": "\nSingle line summary\n\nReturn:\n  str:Extended\n  description of return value\n",
+  "output": "\nSingle line summary\n\n:returns: *str* -- Extended\n          description of return value\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": "\nSingle line summary\n\nReturns:\n  Extended\n  description of return value\n",
+  "output": "\nSingle line summary\n\n:returns: Extended\n          description of return value\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": "\nSingle line summary\n\nReturns:\n  Extended\n",
+  "output": "\nSingle line summary\n\n:returns: Extended\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": "\nSingle line summary\n\nReturns:\n  str:Extended\n  description of return value\n",
+  "output": "\nSingle line summary\n\n:returns: *str* -- Extended\n          description of return value\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": "\nSingle line summary\n\nYield:\n  str:Extended\n  description of yielded value\n",
+  "output": "\nSingle line summary\n\n:Yields: *str* -- Extended\n         description of yielded value\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": "\nSingle line summary\n\nYields:\n  Extended\n  description of yielded value\n",
+  "output": "\nSingle line summary\n\n:Yields: Extended\n         description of yielded value\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": [
+   "Arbitrary keyword arguments."
+  ],
+  "output": "Arbitrary keyword arguments."
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": [
+   "Description"
+  ],
+  "output": "Description"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": [
+   "Extended",
+   "description of arg1"
+  ],
+  "output": "Extended\ndescription of arg1"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": [
+   "Extended",
+   "description of arg1."
+  ],
+  "output": "Extended\ndescription of arg1."
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": [
+   "Extended",
+   "description of arg2",
+   ""
+  ],
+  "output": "Extended\ndescription of arg2\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": [
+   "Extended",
+   "description of arg2."
+  ],
+  "output": "Extended\ndescription of arg2."
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": [
+   "Extended",
+   "description of arg3."
+  ],
+  "output": "Extended\ndescription of arg3."
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": [
+   "Extended",
+   "description of arg4."
+  ],
+  "output": "Extended\ndescription of arg4."
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": [
+   "Extended",
+   "description of arg5."
+  ],
+  "output": "Extended\ndescription of arg5."
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": [
+   "Extended",
+   "description of arg6."
+  ],
+  "output": "Extended\ndescription of arg6."
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": [
+   "Extended",
+   "description of kwarg1"
+  ],
+  "output": "Extended\ndescription of kwarg1"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": [
+   "Extended",
+   "description of kwarg2"
+  ],
+  "output": "Extended\ndescription of kwarg2"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": [
+   "Extended",
+   "description of return value"
+  ],
+  "output": "Extended\ndescription of return value"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": [
+   "Extended",
+   "description of yielded value"
+  ],
+  "output": "Extended\ndescription of yielded value"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": [
+   "Extended"
+  ],
+  "output": "Extended"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false,
+   "napoleon_use_rtype": false,
+   "napoleon_use_keyword": false
+  },
+  "input": [
+   "Variable length argument list."
+  ],
+  "output": "Variable length argument list."
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": "One line summary.\n\nParameters:\n    no_list (int):\n    one_bullet_empty (int):\n        *\n    one_bullet_single_line (int):\n        - first line\n    one_bullet_two_lines (int):\n        +   first line\n            continued\n    two_bullets_single_line (int):\n        -  first line\n        -  second line\n    two_bullets_two_lines (int):\n        * first line\n          continued\n        * second line\n          continued\n    one_enumeration_single_line (int):\n        1.  first line\n    one_enumeration_two_lines (int):\n        1)   first line\n             continued\n    two_enumerations_one_line (int):\n        (iii) first line\n        (iv) second line\n    two_enumerations_two_lines (int):\n        a. first line\n           continued\n        b. second line\n           continued\n    one_definition_one_line (int):\n        item 1\n            first line\n    one_definition_two_lines (int):\n        item 1\n            first line\n            continued\n    two_definitions_one_line (int):\n        item 1\n            first line\n        item 2\n            second line\n    two_definitions_two_lines (int):\n        item 1\n            first line\n            continued\n        item 2\n            second line\n            continued\n    one_definition_blank_line (int):\n        item 1\n\n            first line\n\n            extra first line\n\n    two_definitions_blank_lines (int):\n        item 1\n\n            first line\n\n            extra first line\n\n        item 2\n\n            second line\n\n            extra second line\n\n    definition_after_inline_text (int): text line\n\n        item 1\n            first line\n\n    definition_after_normal_text (int):\n        text line\n\n        item 1\n            first line\n",
+  "output": "One line summary.\n\n:Parameters: * **no_list** (*int*)\n             * **one_bullet_empty** (*int*) --\n\n               *\n             * **one_bullet_single_line** (*int*) --\n\n               - first line\n             * **one_bullet_two_lines** (*int*) --\n\n               +   first line\n                   continued\n             * **two_bullets_single_line** (*int*) --\n\n               -  first line\n               -  second line\n             * **two_bullets_two_lines** (*int*) --\n\n               * first line\n                 continued\n               * second line\n                 continued\n             * **one_enumeration_single_line** (*int*) --\n\n               1.  first line\n             * **one_enumeration_two_lines** (*int*) --\n\n               1)   first line\n                    continued\n             * **two_enumerations_one_line** (*int*) --\n\n               (iii) first line\n               (iv) second line\n             * **two_enumerations_two_lines** (*int*) --\n\n               a. first line\n                  continued\n               b. second line\n                  continued\n             * **one_definition_one_line** (*int*) --\n\n               item 1\n                   first line\n             * **one_definition_two_lines** (*int*) --\n\n               item 1\n                   first line\n                   continued\n             * **two_definitions_one_line** (*int*) --\n\n               item 1\n                   first line\n               item 2\n                   second line\n             * **two_definitions_two_lines** (*int*) --\n\n               item 1\n                   first line\n                   continued\n               item 2\n                   second line\n                   continued\n             * **one_definition_blank_line** (*int*) --\n\n               item 1\n\n                   first line\n\n                   extra first line\n             * **two_definitions_blank_lines** (*int*) --\n\n               item 1\n\n                   first line\n\n                   extra first line\n\n               item 2\n\n                   second line\n\n                   extra second line\n             * **definition_after_inline_text** (*int*) -- text line\n\n               item 1\n                   first line\n             * **definition_after_normal_text** (*int*) -- text line\n\n               item 1\n                   first line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": "Parameters\n----------\nparam1 : :class:`MyClass <name.space.MyClass>` instance\n\nOther Parameters\n----------------\nparam2 : :class:`MyClass <name.space.MyClass>` instance\n\n",
+  "output": ":Parameters: **param1** (:class:`MyClass <name.space.MyClass>` instance)\n\n:Other Parameters: **param2** (:class:`MyClass <name.space.MyClass>` instance)\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": "Parameters\n----------\nparam1 : MyClass instance\n\n",
+  "output": ":Parameters: **param1** (*MyClass instance*)\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": "Parameters\n----------\nx1, x2 : array_like\n    Input arrays, description of ``x1``, ``x2``.\n\n",
+  "output": ":Parameters: **x1, x2** (*array_like*) -- Input arrays, description of ``x1``, ``x2``.\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": "\nSingle line summary\n\nParameters\n----------\narg1:str\n    Extended\n    description of arg1\n",
+  "output": "\nSingle line summary\n\n:Parameters: **arg1** (*str*) -- Extended\n             description of arg1\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   "",
+   "(iii) first line",
+   "(iv) second line"
+  ],
+  "output": "\n(iii) first line\n(iv) second line"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   "",
+   "* first line",
+   "  continued",
+   "* second line",
+   "  continued"
+  ],
+  "output": "\n* first line\n  continued\n* second line\n  continued"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   "",
+   "*"
+  ],
+  "output": "\n*"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   "",
+   "+   first line",
+   "    continued"
+  ],
+  "output": "\n+   first line\n    continued"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   "",
+   "-  first line",
+   "-  second line"
+  ],
+  "output": "\n-  first line\n-  second line"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   "",
+   "- first line"
+  ],
+  "output": "\n- first line"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   "",
+   "1)   first line",
+   "     continued"
+  ],
+  "output": "\n1)   first line\n     continued"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   "",
+   "1.  first line"
+  ],
+  "output": "\n1.  first line"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   "",
+   "a. first line",
+   "   continued",
+   "b. second line",
+   "   continued"
+  ],
+  "output": "\na. first line\n   continued\nb. second line\n   continued"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   "",
+   "item 1",
+   "    first line",
+   "    continued",
+   "item 2",
+   "    second line",
+   "    continued"
+  ],
+  "output": "\nitem 1\n    first line\n    continued\nitem 2\n    second line\n    continued"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   "",
+   "item 1",
+   "    first line",
+   "    continued"
+  ],
+  "output": "\nitem 1\n    first line\n    continued"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   "",
+   "item 1",
+   "    first line",
+   "item 2",
+   "    second line"
+  ],
+  "output": "\nitem 1\n    first line\nitem 2\n    second line"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   "",
+   "item 1",
+   "    first line"
+  ],
+  "output": "\nitem 1\n    first line"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   "",
+   "item 1",
+   "",
+   "    first line",
+   "",
+   "    extra first line",
+   "",
+   "item 2",
+   "",
+   "    second line",
+   "",
+   "    extra second line",
+   ""
+  ],
+  "output": "\nitem 1\n\n    first line\n\n    extra first line\n\nitem 2\n\n    second line\n\n    extra second line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   "",
+   "item 1",
+   "",
+   "    first line",
+   "",
+   "    extra first line",
+   ""
+  ],
+  "output": "\nitem 1\n\n    first line\n\n    extra first line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   "",
+   "text line",
+   "",
+   "item 1",
+   "    first line"
+  ],
+  "output": "\ntext line\n\nitem 1\n    first line"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   ""
+  ],
+  "output": ""
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   ""
+  ],
+  "output": ""
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   "Extended",
+   "description of arg1"
+  ],
+  "output": "Extended\ndescription of arg1"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   "Input arrays, description of ``x1``, ``x2``.",
+   ""
+  ],
+  "output": "Input arrays, description of ``x1``, ``x2``.\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {
+   "napoleon_use_param": false
+  },
+  "input": [
+   "text line",
+   "",
+   "item 1",
+   "    first line",
+   ""
+  ],
+  "output": "text line\n\nitem 1\n    first line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "",
+  "output": ""
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Allows to create attributes binded to this device.\n\nSome other paragraph.\n\nCode sample for usage::\n\n  dev.bind(loopback=Loopback)\n  dev.loopback.configure()\n\nArguments:\n  **kwargs: name/class pairs that will create resource-managers\n    bound as instance attributes to this instance. See code\n    example above.\n",
+  "output": "Allows to create attributes binded to this device.\n\nSome other paragraph.\n\nCode sample for usage::\n\n  dev.bind(loopback=Loopback)\n  dev.loopback.configure()\n\n:param \\*\\*kwargs: name/class pairs that will create resource-managers\n                   bound as instance attributes to this instance. See code\n                   example above.\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Attention:\n    this is a single line\n",
+  "output": ".. attention:: this is a single line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Attention:\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. attention::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Attention\n---------\n    this is a single line\n",
+  "output": ".. attention:: this is a single line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Attention\n---------\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. attention::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Attributes:\n    in_attr(:py:class:`numpy.ndarray`): super-dooper attribute\n",
+  "output": ".. attribute:: in_attr\n\n   super-dooper attribute\n\n   :type: :py:class:`numpy.ndarray`\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Attributes:\n    in_attr(numpy.ndarray): super-dooper attribute\n",
+  "output": ".. attribute:: in_attr\n\n   super-dooper attribute\n\n   :type: numpy.ndarray\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Caution:\n    this is a single line\n",
+  "output": ".. caution:: this is a single line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Caution:\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. caution::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Caution\n-------\n    this is a single line\n",
+  "output": ".. caution:: this is a single line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Caution\n-------\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. caution::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Construct a new XBlock.\n\nThis class should only be used by runtimes.\n\nArguments:\n    runtime (:py:class:`~typing.Dict`\\[:py:class:`int`,:py:class:`str`\\]): Use it to\n        access the environment. It is available in XBlock code\n        as ``self.runtime``.\n\n    field_data (:py:class:`FieldData`): Interface used by the XBlock\n        fields to access their data from wherever it is persisted.\n\n    scope_ids (:py:class:`ScopeIds`): Identifiers needed to resolve scopes.\n\n",
+  "output": "Construct a new XBlock.\n\nThis class should only be used by runtimes.\n\n:param runtime: Use it to\n                access the environment. It is available in XBlock code\n                as ``self.runtime``.\n:type runtime: :py:class:`~typing.Dict`\\[:py:class:`int`,:py:class:`str`\\]\n:param field_data: Interface used by the XBlock\n                   fields to access their data from wherever it is persisted.\n:type field_data: :py:class:`FieldData`\n:param scope_ids: Identifiers needed to resolve scopes.\n:type scope_ids: :py:class:`ScopeIds`\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Danger:\n    this is a single line\n",
+  "output": ".. danger:: this is a single line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Danger:\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. danger::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Danger\n------\n    this is a single line\n",
+  "output": ".. danger:: this is a single line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Danger\n------\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. danger::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Do as you please\n\nKeyword Args:\n    gotham_is_yours (None): shall interfere.\n",
+  "output": "Do as you please\n\n:keyword gotham_is_yours: shall interfere.\n:kwtype gotham_is_yours: None\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Do as you please\n\nYield:\n   str:Extended\n",
+  "output": "Do as you please\n\n:Yields: *str* -- Extended\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Error:\n    this is a single line\n",
+  "output": ".. error:: this is a single line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Error:\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. error::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Error\n-----\n    this is a single line\n",
+  "output": ".. error:: this is a single line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Error\n-----\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. error::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Example Function\n\nReturns:\n    :py:class:`numpy.ndarray`: A :math:`n \\times 2` array containing\n    a bunch of math items\n",
+  "output": "Example Function\n\n:returns: A :math:`n \\times 2` array containing\n          a bunch of math items\n:rtype: :py:class:`numpy.ndarray`\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Example property.\n\nReturns:\n    :py:class:`~.module.submodule.SomeClass`: an example instance\n    if available, None if not available.\n",
+  "output": "Example property.\n\n:returns: an example instance\n          if available, None if not available.\n:rtype: :py:class:`~.module.submodule.SomeClass`\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Hint:\n    this is a single line\n",
+  "output": ".. hint:: this is a single line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Hint:\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. hint::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Hint\n----\n    this is a single line\n",
+  "output": ".. hint:: this is a single line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Hint\n----\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. hint::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Important:\n    this is a single line\n",
+  "output": ".. important:: this is a single line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Important:\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. important::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Important\n---------\n    this is a single line\n",
+  "output": ".. important:: this is a single line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Important\n---------\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. important::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Note:\n    this is a single line\n",
+  "output": ".. note:: this is a single line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Note:\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. note::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Note\n----\n    this is a single line\n",
+  "output": ".. note:: this is a single line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Note\n----\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. note::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "One line summary.\n\nParameters:\n    no_list (int):\n    one_bullet_empty (int):\n        *\n    one_bullet_single_line (int):\n        - first line\n    one_bullet_two_lines (int):\n        +   first line\n            continued\n    two_bullets_single_line (int):\n        -  first line\n        -  second line\n    two_bullets_two_lines (int):\n        * first line\n          continued\n        * second line\n          continued\n    one_enumeration_single_line (int):\n        1.  first line\n    one_enumeration_two_lines (int):\n        1)   first line\n             continued\n    two_enumerations_one_line (int):\n        (iii) first line\n        (iv) second line\n    two_enumerations_two_lines (int):\n        a. first line\n           continued\n        b. second line\n           continued\n    one_definition_one_line (int):\n        item 1\n            first line\n    one_definition_two_lines (int):\n        item 1\n            first line\n            continued\n    two_definitions_one_line (int):\n        item 1\n            first line\n        item 2\n            second line\n    two_definitions_two_lines (int):\n        item 1\n            first line\n            continued\n        item 2\n            second line\n            continued\n    one_definition_blank_line (int):\n        item 1\n\n            first line\n\n            extra first line\n\n    two_definitions_blank_lines (int):\n        item 1\n\n            first line\n\n            extra first line\n\n        item 2\n\n            second line\n\n            extra second line\n\n    definition_after_inline_text (int): text line\n\n        item 1\n            first line\n\n    definition_after_normal_text (int):\n        text line\n\n        item 1\n            first line\n",
+  "output": "One line summary.\n\n:param no_list:\n:type no_list: int\n:param one_bullet_empty:\n                         *\n:type one_bullet_empty: int\n:param one_bullet_single_line:\n                               - first line\n:type one_bullet_single_line: int\n:param one_bullet_two_lines:\n                             +   first line\n                                 continued\n:type one_bullet_two_lines: int\n:param two_bullets_single_line:\n                                -  first line\n                                -  second line\n:type two_bullets_single_line: int\n:param two_bullets_two_lines:\n                              * first line\n                                continued\n                              * second line\n                                continued\n:type two_bullets_two_lines: int\n:param one_enumeration_single_line:\n                                    1.  first line\n:type one_enumeration_single_line: int\n:param one_enumeration_two_lines:\n                                  1)   first line\n                                       continued\n:type one_enumeration_two_lines: int\n:param two_enumerations_one_line:\n                                  (iii) first line\n                                  (iv) second line\n:type two_enumerations_one_line: int\n:param two_enumerations_two_lines:\n                                   a. first line\n                                      continued\n                                   b. second line\n                                      continued\n:type two_enumerations_two_lines: int\n:param one_definition_one_line:\n                                item 1\n                                    first line\n:type one_definition_one_line: int\n:param one_definition_two_lines:\n                                 item 1\n                                     first line\n                                     continued\n:type one_definition_two_lines: int\n:param two_definitions_one_line:\n                                 item 1\n                                     first line\n                                 item 2\n                                     second line\n:type two_definitions_one_line: int\n:param two_definitions_two_lines:\n                                  item 1\n                                      first line\n                                      continued\n                                  item 2\n                                      second line\n                                      continued\n:type two_definitions_two_lines: int\n:param one_definition_blank_line:\n                                  item 1\n\n                                      first line\n\n                                      extra first line\n:type one_definition_blank_line: int\n:param two_definitions_blank_lines:\n                                    item 1\n\n                                        first line\n\n                                        extra first line\n\n                                    item 2\n\n                                        second line\n\n                                        extra second line\n:type two_definitions_blank_lines: int\n:param definition_after_inline_text: text line\n\n                                     item 1\n                                         first line\n:type definition_after_inline_text: int\n:param definition_after_normal_text: text line\n\n                                     item 1\n                                         first line\n:type definition_after_normal_text: int\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "One line summary.\n\nParameters\n----------\nno_list : int\none_bullet_empty : int\n    *\none_bullet_single_line : int\n    - first line\none_bullet_two_lines : int\n    +   first line\n        continued\ntwo_bullets_single_line : int\n    -  first line\n    -  second line\ntwo_bullets_two_lines : int\n    * first line\n      continued\n    * second line\n      continued\none_enumeration_single_line : int\n    1.  first line\none_enumeration_two_lines : int\n    1)   first line\n         continued\ntwo_enumerations_one_line : int\n    (iii) first line\n    (iv) second line\ntwo_enumerations_two_lines : int\n    a. first line\n       continued\n    b. second line\n       continued\none_definition_one_line : int\n    item 1\n        first line\none_definition_two_lines : int\n    item 1\n        first line\n        continued\ntwo_definitions_one_line : int\n    item 1\n        first line\n    item 2\n        second line\ntwo_definitions_two_lines : int\n    item 1\n        first line\n        continued\n    item 2\n        second line\n        continued\none_definition_blank_line : int\n    item 1\n\n        first line\n\n        extra first line\n\ntwo_definitions_blank_lines : int\n    item 1\n\n        first line\n\n        extra first line\n\n    item 2\n\n        second line\n\n        extra second line\n\ndefinition_after_normal_text : int\n    text line\n\n    item 1\n        first line\n",
+  "output": "One line summary.\n\n:param no_list:\n:type no_list: int\n:param one_bullet_empty:\n                         *\n:type one_bullet_empty: int\n:param one_bullet_single_line:\n                               - first line\n:type one_bullet_single_line: int\n:param one_bullet_two_lines:\n                             +   first line\n                                 continued\n:type one_bullet_two_lines: int\n:param two_bullets_single_line:\n                                -  first line\n                                -  second line\n:type two_bullets_single_line: int\n:param two_bullets_two_lines:\n                              * first line\n                                continued\n                              * second line\n                                continued\n:type two_bullets_two_lines: int\n:param one_enumeration_single_line:\n                                    1.  first line\n:type one_enumeration_single_line: int\n:param one_enumeration_two_lines:\n                                  1)   first line\n                                       continued\n:type one_enumeration_two_lines: int\n:param two_enumerations_one_line:\n                                  (iii) first line\n                                  (iv) second line\n:type two_enumerations_one_line: int\n:param two_enumerations_two_lines:\n                                   a. first line\n                                      continued\n                                   b. second line\n                                      continued\n:type two_enumerations_two_lines: int\n:param one_definition_one_line:\n                                item 1\n                                    first line\n:type one_definition_one_line: int\n:param one_definition_two_lines:\n                                 item 1\n                                     first line\n                                     continued\n:type one_definition_two_lines: int\n:param two_definitions_one_line:\n                                 item 1\n                                     first line\n                                 item 2\n                                     second line\n:type two_definitions_one_line: int\n:param two_definitions_two_lines:\n                                  item 1\n                                      first line\n                                      continued\n                                  item 2\n                                      second line\n                                      continued\n:type two_definitions_two_lines: int\n:param one_definition_blank_line:\n                                  item 1\n\n                                      first line\n\n                                      extra first line\n:type one_definition_blank_line: int\n:param two_definitions_blank_lines:\n                                    item 1\n\n                                        first line\n\n                                        extra first line\n\n                                    item 2\n\n                                        second line\n\n                                        extra second line\n:type two_definitions_blank_lines: int\n:param definition_after_normal_text: text line\n\n                                     item 1\n                                         first line\n:type definition_after_normal_text: int\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Parameters\n----------\nparam1 : :class:`MyClass <name.space.MyClass>` instance\n\nOther Parameters\n----------------\nparam2 : :class:`MyClass <name.space.MyClass>` instance\n\n",
+  "output": ":param param1:\n:type param1: :class:`MyClass <name.space.MyClass>` instance\n\n:param param2:\n:type param2: :class:`MyClass <name.space.MyClass>` instance\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Parameters\n----------\nparam1 : MyClass instance\n\n",
+  "output": ":param param1:\n:type param1: MyClass instance\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Parameters\n----------\nx1, x2 : array_like\n    Input arrays, description of ``x1``, ``x2``.\n\n",
+  "output": ":param x1: Input arrays, description of ``x1``, ``x2``.\n:type x1: array_like\n:param x2: Input arrays, description of ``x1``, ``x2``.\n:type x2: array_like\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Tip:\n    this is a single line\n",
+  "output": ".. tip:: this is a single line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Tip:\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. tip::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Tip\n---\n    this is a single line\n",
+  "output": ".. tip:: this is a single line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Tip\n---\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. tip::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Todo:\n    this is a single line\n",
+  "output": ".. todo:: this is a single line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Todo:\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. todo::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Todo\n----\n    this is a single line\n",
+  "output": ".. todo:: this is a single line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Todo\n----\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. todo::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Warning:\n    this is a single line\n",
+  "output": ".. warning:: this is a single line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Warning:\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. warning::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Warning\n-------\n    this is a single line\n",
+  "output": ".. warning:: this is a single line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Warning\n-------\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. warning::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Warnings:\n    this is a single line\n",
+  "output": ".. warning:: this is a single line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Warnings:\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. warning::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Warnings\n--------\n    this is a single line\n",
+  "output": ".. warning:: this is a single line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "Warnings\n--------\n    this is the first line\n\n    and this is the second line\n",
+  "output": ".. warning::\n\n   this is the first line\n   \n   and this is the second line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "\nExample Function\n\nRaises:\n    :py:class:`exc.InvalidDimensionsError`: If the dimensions couldn't be parsed,\n       then a :py:class:`exc.InvalidDimensionsError` will be raised.\n\n",
+  "output": "\nExample Function\n\n:raises exc.InvalidDimensionsError: If the dimensions couldn't be parsed,\n    then a :py:class:`exc.InvalidDimensionsError` will be raised.\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "\nExample Function\n\nRaises:\n    :py:class:`exc.InvalidDimensionsError`: If the dimensions couldn't be parsed.\n    :py:class:`exc.InvalidArgumentsError`: If the arguments are invalid.\n\n",
+  "output": "\nExample Function\n\n:raises exc.InvalidDimensionsError: If the dimensions couldn't be parsed.\n:raises exc.InvalidArgumentsError: If the arguments are invalid.\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "\nExample Function\n\nRaises:\n    :py:class:`exc.InvalidDimensionsError`: If the dimensions couldn't be parsed.\n\n",
+  "output": "\nExample Function\n\n:raises exc.InvalidDimensionsError: If the dimensions couldn't be parsed.\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "\nExample Function\n\nRaises:\n    :py:class:`exc.InvalidDimensionsError`\n    :py:class:`exc.InvalidArgumentsError`\n\n",
+  "output": "\nExample Function\n\n:raises exc.InvalidDimensionsError:\n:raises exc.InvalidArgumentsError:\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "\nExample Function\n\nRaises:\n    :py:class:`exc.InvalidDimensionsError`\n\n",
+  "output": "\nExample Function\n\n:raises exc.InvalidDimensionsError:\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "\nExample Function\n\nRaises:\n    If the dimensions couldn't be parsed.\n\n",
+  "output": "\nExample Function\n\n:raises If the dimensions couldn't be parsed.:\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "\nExample Function\n\nRaises:\n    Invalid Dimensions Error: If the dimensions couldn't be parsed.\n\n",
+  "output": "\nExample Function\n\n:raises Invalid Dimensions Error: If the dimensions couldn't be parsed.\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "\nExample Function\n\nRaises:\n    Invalid Dimensions Error: With description\n\n",
+  "output": "\nExample Function\n\n:raises Invalid Dimensions Error: With description\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "\nExample Function\n\nRaises:\n    Invalid Dimensions Error\n\n",
+  "output": "\nExample Function\n\n:raises Invalid Dimensions Error:\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "\nExample Function\n\nRaises:\n    InvalidDimensionsError: If the dimensions couldn't be parsed.\n\n",
+  "output": "\nExample Function\n\n:raises InvalidDimensionsError: If the dimensions couldn't be parsed.\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "\nExample Function\n\nRaises:\n    InvalidDimensionsError\n\n",
+  "output": "\nExample Function\n\n:raises InvalidDimensionsError:\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "\nExample Function\n\nRaises:\n    RuntimeError:\n        A setting wasn't specified, or was invalid.\n    ValueError:\n        Something something value error.\n    :py:class:`AttributeError`\n        errors for missing attributes.\n    ~InvalidDimensionsError\n        If the dimensions couldn't be parsed.\n    `InvalidArgumentsError`\n        If the arguments are invalid.\n    :py:exc:`~ValueError`\n        If the arguments are wrong.\n\n",
+  "output": "\nExample Function\n\n:raises RuntimeError: A setting wasn't specified, or was invalid.\n:raises ValueError: Something something value error.\n:raises AttributeError: errors for missing attributes.\n:raises ~InvalidDimensionsError: If the dimensions couldn't be parsed.\n:raises InvalidArgumentsError: If the arguments are invalid.\n:raises ~ValueError: If the arguments are wrong.\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "\nReturns:\n    foobar: foo::\n\n        codecode\n        codecode\n",
+  "output": "\n:returns:\n\n          foo::\n\n              codecode\n              codecode\n:rtype: foobar\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "\nSummary line\n\n:Example:\n\n    Multiline reStructuredText\n    literal code block\n\n",
+  "output": "\nSummary line\n\n:Example:\n\n    Multiline reStructuredText\n    literal code block\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "\nSummary line\n\nExample::\n\n    Multiline reStructuredText\n    literal code block\n\n",
+  "output": "\nSummary line\n\nExample::\n\n    Multiline reStructuredText\n    literal code block\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "\nSummary line\n\nExample:\n    Multiline reStructuredText\n    literal code block\n\n",
+  "output": "\nSummary line\n\n.. rubric:: Example\n\nMultiline reStructuredText\nliteral code block\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "\nSummary line\n\nExample\n------------\nMultiline example\nbody\n\n",
+  "output": "\nSummary line\n\n.. rubric:: Example\n\nMultiline example\nbody\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "\nSummary line\n\nExample\n-------\nMultiline example\nbody\n\n",
+  "output": "\nSummary line\n\n.. rubric:: Example\n\nMultiline example\nbody\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "\nSummary line\n\nExample\n--\nMultiline example\nbody\n\n",
+  "output": "\nSummary line\n\n.. rubric:: Example\n\nMultiline example\nbody\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "\nSummary line\n\nExample\n-\nMultiline example\nbody\n\n",
+  "output": "\nSummary line\n\nExample\n-\nMultiline example\nbody\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": "numpy.multivariate_normal(mean, cov, shape=None, spam=None)\n\nSee Also\n--------\nsome, other, funcs\notherfunc : relationship\n\n",
+  "output": "numpy.multivariate_normal(mean, cov, shape=None, spam=None)\n\n.. seealso::\n\n   :py:obj:`some`, :py:obj:`other`, :py:obj:`funcs`\n   \n   :py:obj:`otherfunc`\n       relationship\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   ""
+  ],
+  "output": "\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "(iii) first line",
+   "(iv) second line"
+  ],
+  "output": "\n(iii) first line\n(iv) second line"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "* first line",
+   "  continued",
+   "* second line",
+   "  continued"
+  ],
+  "output": "\n* first line\n  continued\n* second line\n  continued"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "*"
+  ],
+  "output": "\n*"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "+   first line",
+   "    continued"
+  ],
+  "output": "\n+   first line\n    continued"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "-  first line",
+   "-  second line"
+  ],
+  "output": "\n-  first line\n-  second line"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "- first line"
+  ],
+  "output": "\n- first line"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "1)   first line",
+   "     continued"
+  ],
+  "output": "\n1)   first line\n     continued"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "1.  first line"
+  ],
+  "output": "\n1.  first line"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "A setting wasn't specified, or was invalid."
+  ],
+  "output": "\nA setting wasn't specified, or was invalid."
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "Adds a newline after the type"
+  ],
+  "output": "\nAdds a newline after the type"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "If the arguments are invalid."
+  ],
+  "output": "\nIf the arguments are invalid."
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "If the arguments are wrong.",
+   ""
+  ],
+  "output": "\nIf the arguments are wrong.\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "If the dimensions couldn't be parsed."
+  ],
+  "output": "\nIf the dimensions couldn't be parsed."
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "Something something value error."
+  ],
+  "output": "\nSomething something value error."
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "a. first line",
+   "   continued",
+   "b. second line",
+   "   continued"
+  ],
+  "output": "\na. first line\n   continued\nb. second line\n   continued"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "description",
+   ""
+  ],
+  "output": "\ndescription\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "description"
+  ],
+  "output": "\ndescription"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "errors for missing attributes."
+  ],
+  "output": "\nerrors for missing attributes."
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "item 1",
+   "    first line",
+   "    continued",
+   "item 2",
+   "    second line",
+   "    continued"
+  ],
+  "output": "\nitem 1\n    first line\n    continued\nitem 2\n    second line\n    continued"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "item 1",
+   "    first line",
+   "    continued"
+  ],
+  "output": "\nitem 1\n    first line\n    continued"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "item 1",
+   "    first line",
+   "item 2",
+   "    second line"
+  ],
+  "output": "\nitem 1\n    first line\nitem 2\n    second line"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "item 1",
+   "    first line"
+  ],
+  "output": "\nitem 1\n    first line"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "item 1",
+   "",
+   "    first line",
+   "",
+   "    extra first line",
+   "",
+   "item 2",
+   "",
+   "    second line",
+   "",
+   "    extra second line",
+   ""
+  ],
+  "output": "\nitem 1\n\n    first line\n\n    extra first line\n\nitem 2\n\n    second line\n\n    extra second line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "item 1",
+   "",
+   "    first line",
+   "",
+   "    extra first line",
+   ""
+  ],
+  "output": "\nitem 1\n\n    first line\n\n    extra first line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "",
+   "text line",
+   "",
+   "item 1",
+   "    first line"
+  ],
+  "output": "\ntext line\n\nitem 1\n    first line"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   ""
+  ],
+  "output": ""
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   ""
+  ],
+  "output": ""
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "(iii) first line",
+   "(iv) second line"
+  ],
+  "output": "(iii) first line\n(iv) second line"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "* first line",
+   "  continued",
+   "* second line",
+   "  continued"
+  ],
+  "output": "* first line\n  continued\n* second line\n  continued"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "*"
+  ],
+  "output": "*"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "+   first line",
+   "    continued"
+  ],
+  "output": "+   first line\n    continued"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "-  first line",
+   "-  second line"
+  ],
+  "output": "-  first line\n-  second line"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "- first line"
+  ],
+  "output": "- first line"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "1)   first line",
+   "     continued"
+  ],
+  "output": "1)   first line\n     continued"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "1.  first line"
+  ],
+  "output": "1.  first line"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "A :math:`n \\times 2` array containing",
+   "a bunch of math items"
+  ],
+  "output": "A :math:`n \\times 2` array containing\na bunch of math items"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "A :math:`n \\times 2` array containing",
+   "a bunch of math items"
+  ],
+  "output": "A :math:`n \\times 2` array containing\na bunch of math items"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "Attr1 description",
+   ""
+  ],
+  "output": "Attr1 description\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "Attr1 description."
+  ],
+  "output": "Attr1 description."
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "Attr2 description"
+  ],
+  "output": "Attr2 description"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "Attr2 description."
+  ],
+  "output": "Attr2 description."
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "Extended"
+  ],
+  "output": "Extended"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "Identifiers needed to resolve scopes.",
+   ""
+  ],
+  "output": "Identifiers needed to resolve scopes.\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "If the arguments are invalid.",
+   ""
+  ],
+  "output": "If the arguments are invalid.\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "If the dimensions couldn't be parsed,",
+   "then a :py:class:`exc.InvalidDimensionsError` will be raised.",
+   ""
+  ],
+  "output": "If the dimensions couldn't be parsed,\nthen a :py:class:`exc.InvalidDimensionsError` will be raised.\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "If the dimensions couldn't be parsed.",
+   ""
+  ],
+  "output": "If the dimensions couldn't be parsed.\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "If the dimensions couldn't be parsed."
+  ],
+  "output": "If the dimensions couldn't be parsed."
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "Input arrays, description of ``x1``, ``x2``.",
+   ""
+  ],
+  "output": "Input arrays, description of ``x1``, ``x2``.\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "Interface used by the XBlock",
+   "fields to access their data from wherever it is persisted.",
+   ""
+  ],
+  "output": "Interface used by the XBlock\nfields to access their data from wherever it is persisted.\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "Quick description of attr1"
+  ],
+  "output": "Quick description of attr1"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "Quick description of attr2"
+  ],
+  "output": "Quick description of attr2"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "Use it to",
+   "access the environment. It is available in XBlock code",
+   "as ``self.runtime``.",
+   ""
+  ],
+  "output": "Use it to\naccess the environment. It is available in XBlock code\nas ``self.runtime``.\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "With description",
+   ""
+  ],
+  "output": "With description\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "a. first line",
+   "   continued",
+   "b. second line",
+   "   continued"
+  ],
+  "output": "a. first line\n   continued\nb. second line\n   continued"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "an example instance",
+   "if available, None if not available."
+  ],
+  "output": "an example instance\nif available, None if not available."
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "an instance of :py:class:`~my_mod.my_class`"
+  ],
+  "output": "an instance of :py:class:`~my_mod.my_class`"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "data member description:",
+   "",
+   "- a: b"
+  ],
+  "output": "data member description:\n\n- a: b"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "foo::",
+   "",
+   "    codecode",
+   "    codecode"
+  ],
+  "output": "foo::\n\n    codecode\n    codecode"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "inline description with ``a : in code``, a :ref:`reference`, a `link <https://foo.bar>`_, a :meta public:, a :meta field: value and an host:port and HH:MM strings."
+  ],
+  "output": "inline description with ``a : in code``, a :ref:`reference`, a `link <https://foo.bar>`_, a :meta public:, a :meta field: value and an host:port and HH:MM strings."
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "item 1",
+   "    first line",
+   "    continued",
+   "item 2",
+   "    second line",
+   "    continued"
+  ],
+  "output": "item 1\n    first line\n    continued\nitem 2\n    second line\n    continued"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "item 1",
+   "    first line",
+   "    continued"
+  ],
+  "output": "item 1\n    first line\n    continued"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "item 1",
+   "    first line",
+   "item 2",
+   "    second line"
+  ],
+  "output": "item 1\n    first line\nitem 2\n    second line"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "item 1",
+   "    first line"
+  ],
+  "output": "item 1\n    first line"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "item 1",
+   "",
+   "    first line",
+   "",
+   "    extra first line",
+   "",
+   "item 2",
+   "",
+   "    second line",
+   "",
+   "    extra second line",
+   ""
+  ],
+  "output": "item 1\n\n    first line\n\n    extra first line\n\nitem 2\n\n    second line\n\n    extra second line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "item 1",
+   "",
+   "    first line",
+   "",
+   "    extra first line",
+   ""
+  ],
+  "output": "item 1\n\n    first line\n\n    extra first line\n"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "name/class pairs that will create resource-managers",
+   "bound as instance attributes to this instance. See code",
+   "example above."
+  ],
+  "output": "name/class pairs that will create resource-managers\nbound as instance attributes to this instance. See code\nexample above."
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "shall interfere."
+  ],
+  "output": "shall interfere."
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "super-dooper attribute"
+  ],
+  "output": "super-dooper attribute"
+ },
+ {
+  "style": "google",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "text line",
+   "",
+   "item 1",
+   "    first line",
+   ""
+  ],
+  "output": "text line\n\nitem 1\n    first line\n"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [
+   "text line",
+   "",
+   "item 1",
+   "    first line"
+  ],
+  "output": "text line\n\nitem 1\n    first line"
+ },
+ {
+  "style": "numpy",
+  "what": "object",
+  "name": "",
+  "config": {},
+  "input": [],
+  "output": ""
+ }
+]

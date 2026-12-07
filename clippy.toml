@@ -5,4 +5,4 @@ allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
-doc-valid-idents = ["CommonMark", "MyST", "reStructuredText", "docutils", ".."]
+doc-valid-idents = ["CommonMark", "MyST", "NumPy", "reStructuredText", "docutils", ".."]
