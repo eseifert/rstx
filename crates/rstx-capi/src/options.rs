@@ -67,8 +67,8 @@ pub const RSTX_OPT_STRIP_COMMENTS: rstx_option = 16;
 pub const RSTX_OPT_MAX_INPUT_BYTES: rstx_option = 17;
 /// The deepest nesting of body elements.
 pub const RSTX_OPT_MAX_NESTING_DEPTH: rstx_option = 18;
-/// The most nodes of one document (every 256 bytes of their text and
-/// attribute values count as a node too).
+/// The most nodes of one document (default 2,000,000; every 256 bytes of
+/// their text and attribute values count as a node too).
 pub const RSTX_OPT_MAX_NODES: rstx_option = 19;
 /// The deepest nesting of substitution references.
 pub const RSTX_OPT_MAX_SUBSTITUTION_DEPTH: rstx_option = 20;
@@ -85,7 +85,7 @@ pub const RSTX_OPT_LANGUAGE_CODE: rstx_option = 24;
 /// `<string>`).
 pub const RSTX_OPT_SOURCE_NAME: rstx_option = 25;
 /// The most nodes per byte of input (the document and the files directives
-/// read), but at least 100,000; 0 turns this limit off (default 4).
+/// read), but at least 100,000; 0 turns this limit off (default 2).
 pub const RSTX_OPT_MAX_NODES_PER_INPUT_BYTE: rstx_option = 26;
 
 /// `RSTX_OPT_SMART_QUOTES`: ASCII quotes and dashes stay.

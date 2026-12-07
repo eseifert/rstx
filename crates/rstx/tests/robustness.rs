@@ -383,9 +383,9 @@ fn nodes_are_bounded_by_the_input() {
     let start = std::time::Instant::now();
     let doc = parse(&src, &ParseOptions::default()).unwrap();
     assert!(start.elapsed().as_secs() < 10, "took {:?}", start.elapsed());
-    // Four nodes per byte of input, as that is more than the minimum of
+    // Two nodes per byte of input, as that is more than the minimum of
     // 100,000 nodes; the text of the nodes counts toward the limit too.
-    let limit = 4 * src.len();
+    let limit = 2 * src.len();
     assert!(limit > 100_000);
     assert!(
         doc.len() <= limit && doc.len() > limit * 9 / 10,
@@ -425,8 +425,8 @@ fn copied_text_counts_toward_the_node_limit() {
         }
         stack.extend(doc.children(id));
     }
-    // Four nodes per byte of input, where 256 bytes of text count as a node.
-    let limit = 4 * src.len();
+    // Two nodes per byte of input, where 256 bytes of text count as a node.
+    let limit = 2 * src.len();
     assert!(copied < limit * 256, "{copied} bytes");
     let last = doc.diagnostics().last().unwrap();
     let message = format!("node limit of {limit} reached; rest of the document ignored");

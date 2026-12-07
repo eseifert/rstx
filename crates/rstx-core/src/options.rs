@@ -72,19 +72,22 @@ pub struct Limits {
     /// bounds the depth of the document tree, to a few times this number,
     /// for consumers that walk it recursively.
     pub max_nesting_depth: u32,
-    /// Maximum number of nodes in one document. A node takes about 250
-    /// bytes of memory, so the default allows about 2.5 GB; see also
-    /// [`Limits::max_nodes_per_input_byte`]. Every 256 bytes of the text
-    /// and attribute values of the nodes count as a node too, so text that
-    /// transforms copy (such as the URL of a target into each reference to
-    /// it) is bounded as well.
+    /// Maximum number of nodes in one document, 2 million by default. Every
+    /// 256 bytes of the text and attribute values of the nodes count as a
+    /// node too, so text that transforms copy (such as the URL of a target
+    /// into each reference to it) is bounded as well. A node takes 250 to
+    /// 450 bytes of memory, so the default allows about 0.5 to 0.9 GB: the
+    /// documentation of `CPython`, Linux, Sphinx and docutils needs at most
+    /// 17,000 per document, and 2 million is about 15 MB of such text. See
+    /// also [`Limits::max_nodes_per_input_byte`].
     pub max_nodes: u32,
     /// Maximum number of nodes per byte of input (the document and the
-    /// files directives read), but at least 100,000 nodes in all; 0 turns
-    /// this limit off. Parsing makes at most about one node per byte, but
-    /// transforms can make many more, such as a table of contents of all
-    /// sections for each of many `contents` directives: this keeps a small
-    /// document from taking gigabytes of memory.
+    /// files directives read), 2 by default, but at least 100,000 nodes in
+    /// all; 0 turns this limit off. Documents of 25 KB or more in the
+    /// documentation of `CPython`, Linux, Sphinx and docutils need at most
+    /// 0.2 per byte, but transforms can make many more, such as a table of
+    /// contents of all sections for each of many `contents` directives:
+    /// this keeps a small document from taking gigabytes of memory.
     pub max_nodes_per_input_byte: u32,
     /// Maximum depth of substitution references in the expansions of other
     /// substitution references; deeper ones become errors. This also ends
@@ -103,8 +106,8 @@ impl Default for Limits {
         Self {
             max_input_bytes: 64 * 1024 * 1024,
             max_nesting_depth: 128,
-            max_nodes: 10_000_000,
-            max_nodes_per_input_byte: 4,
+            max_nodes: 2_000_000,
+            max_nodes_per_input_byte: 2,
             max_substitution_depth: 16,
             max_substitution_bytes: 16 * 1024 * 1024,
             max_include_depth: 8,

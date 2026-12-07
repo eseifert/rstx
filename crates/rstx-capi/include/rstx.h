@@ -509,8 +509,8 @@ typedef int32_t rstx_render_option;
 // The deepest nesting of body elements.
 #define RSTX_OPT_MAX_NESTING_DEPTH 18
 
-// The most nodes of one document (every 256 bytes of their text and
-// attribute values count as a node too).
+// The most nodes of one document (default 2,000,000; every 256 bytes of
+// their text and attribute values count as a node too).
 #define RSTX_OPT_MAX_NODES 19
 
 // The deepest nesting of substitution references.
@@ -534,7 +534,7 @@ typedef int32_t rstx_render_option;
 #define RSTX_OPT_SOURCE_NAME 25
 
 // The most nodes per byte of input (the document and the files directives
-// read), but at least 100,000; 0 turns this limit off (default 4).
+// read), but at least 100,000; 0 turns this limit off (default 2).
 #define RSTX_OPT_MAX_NODES_PER_INPUT_BYTE 26
 
 // The body of an HTML page: a `<main>` element with the document (and the
