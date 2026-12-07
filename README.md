@@ -4,7 +4,7 @@
 
 rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into a docutils-compatible document tree. It converts that tree to HTML, Markdown and other formats. It is built to be embedded: editors, viewers and tools in any language can use it through the C ABI, the C++ header or the Python package.
 
-> **Status: early.** Version 0.1 parses, transforms and converts reStructuredText as docutils does, checked against docutils' own tests. The Sphinx subset is in progress, and the interfaces may change before 1.0. See [Compatibility](#compatibility) for what is supported.
+> **Status: early.** Version 0.2 parses, transforms and converts reStructuredText as docutils does, checked against docutils' own tests, and supports a single-document subset of Sphinx and Python docstrings. The interfaces may change before 1.0. See [Compatibility](#compatibility) for what is supported.
 
 ## Goals
 

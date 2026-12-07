@@ -4,6 +4,12 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-07
+
+The second release. It adds the single-document Sphinx subset (Sphinx's directives and roles, and the object descriptions of its Python, C, standard and reStructuredText domains, with cross-references resolved within the document or through a resolver of the host), Python docstrings in the Google and NumPy conventions, `MathML` output, a Sphinx flavour and a Qt rich-text profile of the HTML writer, directives, roles and transforms defined by the host (in Rust, C, C++ and Python), and completion, semantic tokens, renaming and formatting in the language server. The command-line tool and the language server now parse in the Sphinx dialect by default.
+
+The C API only gained functions and constants (`RSTX_ABI_VERSION` is still 1), so C and C++ programs written for 0.1 build against 0.2 unchanged; as before 1.0 each minor version has its own SONAME (`librstx.so.0.2`), they need to be linked again. The Python package's API changed in ways that need changes to code that uses it, and the default resource limits are lower (see "Changed"). Code ported from Python's `difflib` is under the PSF-2.0 license, which the `rstx-sphinx` crate and the Python package's wheels now name too (see `COPYRIGHT.md`).
+
 ### Added
 
 - The `pyobject` option of `literalinclude` in the Sphinx subset: the lines of a class, function or method (`Class.method`) of a Python file, with its decorators, found as Sphinx's `ModuleAnalyzer` finds them: in the file read in the encoding its coding cookie names, by a tokenizer that gives Python's tokens and errors (it agrees with Sphinx on the 2,673 files of CPython's library and Sphinx's sources). Unlike Sphinx, which parses the file with Python first, rstx does not check its syntax beyond the tokens.
@@ -130,5 +136,6 @@ The first release. rstx is licensed under MIT OR Apache-2.0; code ported from do
 - The Python package `rstx` for Python 3.11 and later, pure Python over `librstx` with `ctypes`.
 - The language server `rstx-lsp`: diagnostics, the outline, folding, go to definition, find references, hover and document links (see `docs/editors.md`).
 
-[Unreleased]: https://github.com/eseifert/rstx/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/eseifert/rstx/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/eseifert/rstx/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/eseifert/rstx/releases/tag/v0.1.0
