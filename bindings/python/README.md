@@ -13,6 +13,7 @@ for diagnostic in doc.diagnostics:
     print(diagnostic.line, diagnostic.message)
 for node in doc.root.children:
     print(node.kind_name, node.get("ids"))
+words = sum(len(n.text.split()) for n in doc.root.walk() if n.is_text)
 page = doc.render("html-page", initial_header_level=2)
 ```
 

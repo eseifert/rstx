@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import ctypes
 import dataclasses
+import struct
 import weakref
 from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple, Union
 
@@ -642,14 +643,18 @@ def _render_options(options: Dict[str, RenderValue]) -> Optional[ctypes.c_void_p
     return handle
 
 
-def _take(buffer: ctypes.c_void_p) -> str:
+def _take_bytes(buffer: ctypes.c_void_p) -> bytes:
     try:
         ptr = ctypes.c_void_p()
         length = ctypes.c_size_t()
         _check(lib.rstx_buffer_data(buffer, ctypes.byref(ptr), ctypes.byref(length)))
-        return _string(ptr, length)
+        return ctypes.string_at(ptr.value or 0, length.value) if length.value else b""
     finally:
         lib.rstx_buffer_free(buffer)
+
+
+def _take(buffer: ctypes.c_void_p) -> str:
+    return _take_bytes(buffer).decode("utf-8")
 
 
 def _format(name: str) -> int:
@@ -688,12 +693,100 @@ class Attribute:
     value: AttributeValue
 
 
+_KIND_NAMES: Dict[int, str] = {}
+
+
+def _kind_name(kind: int) -> str:
+    name = _KIND_NAMES.get(kind)
+    if name is None:
+        ptr = ctypes.c_void_p()
+        length = ctypes.c_size_t()
+        _check(lib.rstx_node_kind_name(kind, ctypes.byref(ptr), ctypes.byref(length)))
+        name = _KIND_NAMES[kind] = _string(ptr, length)
+    return name
+
+
+_NONE = 0xFFFFFFFF
+_HEADER = struct.Struct("<8s9I")
+_NODE = struct.Struct("<12I")
+_ATTR = struct.Struct("<4I")
+
+
+class _Tree:
+    """A document's tree, decoded from the binary format of
+    ``rstx_document_serialize`` (``docs/serialization.md``): per-node
+    tuples, indexed by the nodes' positions in document order."""
+
+    __slots__ = ("index", "nodes", "attrs", "items", "strings")
+
+    def __init__(self, data: bytes) -> None:
+        magic, version, header_size, node_size, attr_size, nodes, attrs, items, strings, string_bytes = _HEADER.unpack_from(data)
+        if magic != b"RSTXTREE" or version != _ffi.SERIAL_BINARY_VERSION:
+            raise Error(_ffi.ERROR_INTERNAL, f"unknown serialization format (version {version})")
+        view = memoryview(data)
+        offset = header_size
+        # id, kind, parent, first child, next sibling, text, attribute start
+        # and count, span start and end, line, column.
+        self.nodes: List[Tuple[int, ...]] = [
+            _NODE.unpack_from(view, offset + i * node_size) for i in range(nodes)
+        ]
+        offset += nodes * node_size
+        # name, type, a, b.
+        self.attrs: List[Tuple[int, ...]] = [
+            _ATTR.unpack_from(view, offset + i * attr_size) for i in range(attrs)
+        ]
+        offset += attrs * attr_size
+        self.items: Tuple[int, ...] = struct.unpack_from(f"<{items}I", view, offset)
+        offset += items * 4
+        table = struct.unpack_from(f"<{2 * strings}I", view, offset)
+        offset += strings * 8
+        text = bytes(view[offset : offset + string_bytes])
+        self.strings: List[str] = [
+            text[table[k] : table[k] + table[k + 1]].decode("utf-8") for k in range(0, 2 * strings, 2)
+        ]
+        self.index: Dict[int, int] = {node[0]: i for i, node in enumerate(self.nodes)}
+
+    def attribute(self, k: int) -> Optional[Attribute]:
+        name, kind, a, b = self.attrs[k]
+        value: AttributeValue
+        if kind == _ffi.ATTR_STRING:
+            value = self.strings[a]
+        elif kind == _ffi.ATTR_LIST:
+            value = [self.strings[i] for i in self.items[a : a + b]]
+        elif kind == _ffi.ATTR_INT:
+            value = a | b << 32
+            if value >= 1 << 63:
+                value -= 1 << 64
+        elif kind == _ffi.ATTR_BOOL:
+            value = bool(a)
+        elif kind == _ffi.ATTR_NONE:
+            value = None
+        else:
+            return None  # a type of a later version
+        return Attribute(self.strings[name], value)
+
+    def attributes(self, i: int) -> List[Attribute]:
+        start, count = self.nodes[i][6:8]
+        found = (self.attribute(k) for k in range(start, start + count))
+        return [a for a in found if a is not None]
+
+
 class Document:
     """A parsed document. Use it as a context manager to free it early."""
 
     def __init__(self, handle: ctypes.c_void_p) -> None:
         self._handle: Optional[ctypes.c_void_p] = handle
         self._finalizer = weakref.finalize(self, lib.rstx_document_free, handle)
+        self._decoded: Optional[_Tree] = None
+
+    @property
+    def _tree(self) -> _Tree:
+        # The tree is read in one call when a node is first used.
+        if self._decoded is None:
+            buffer = ctypes.c_void_p()
+            _check(lib.rstx_document_serialize(self.handle, _ffi.SERIAL_BINARY, ctypes.byref(buffer)))
+            self._decoded = _Tree(_take_bytes(buffer))
+        return self._decoded
 
     @property
     def handle(self) -> ctypes.c_void_p:
@@ -778,7 +871,10 @@ class Document:
 
 
 class Node:
-    """A node of a document. It keeps its document alive."""
+    """A node of a document. It keeps its document alive.
+
+    Nodes read the document's tree, which the library exports in one call
+    when a node is first used."""
 
     __slots__ = ("document", "id")
 
@@ -795,25 +891,28 @@ class Node:
     def __repr__(self) -> str:
         return f"<rstx.Node {self.kind_name} {self.id}>"
 
-    def _related(self, function: Callable[..., int]) -> Optional[Node]:
-        out = ctypes.c_uint32()
-        _check(function(self.document.handle, self.id, ctypes.byref(out)))
-        return None if out.value == _ffi.NO_NODE else Node(self.document, out.value)
+    def _record(self) -> Tuple[_Tree, int]:
+        tree = self.document._tree
+        index = tree.index.get(self.id)
+        if index is None:
+            raise Error(_ffi.ERROR_NOT_FOUND, f"no node {self.id}")
+        return tree, index
+
+    def _related(self, field: int) -> Optional[Node]:
+        tree, i = self._record()
+        other = tree.nodes[i][field]
+        return None if other == _NONE else Node(self.document, tree.nodes[other][0])
 
     @property
     def kind(self) -> int:
         """The kind, an ``RSTX_NODE_*`` value (new kinds may appear)."""
-        out = ctypes.c_int32()
-        _check(lib.rstx_node_kind(self.document.handle, self.id, ctypes.byref(out)))
-        return out.value
+        tree, i = self._record()
+        return tree.nodes[i][1]
 
     @property
     def kind_name(self) -> str:
         """The docutils name of the kind, such as ``paragraph`` or ``#text``."""
-        ptr = ctypes.c_void_p()
-        length = ctypes.c_size_t()
-        _check(lib.rstx_node_kind_name(self.kind, ctypes.byref(ptr), ctypes.byref(length)))
-        return _string(ptr, length)
+        return _kind_name(self.kind)
 
     @property
     def is_text(self) -> bool:
@@ -822,123 +921,86 @@ class Node:
     @property
     def text(self) -> Optional[str]:
         """The text of a text node; ``None`` for other nodes."""
-        ptr = ctypes.c_void_p()
-        length = ctypes.c_size_t()
-        status = lib.rstx_node_text(self.document.handle, self.id, ctypes.byref(ptr), ctypes.byref(length))
-        return _string(ptr, length) if status == _ffi.OK else None
+        tree, i = self._record()
+        text = tree.nodes[i][5]
+        return None if text == _NONE else tree.strings[text]
 
     @property
     def parent(self) -> Optional[Node]:
-        return self._related(lib.rstx_node_parent)
+        return self._related(2)
 
     @property
     def next_sibling(self) -> Optional[Node]:
-        return self._related(lib.rstx_node_next_sibling)
+        return self._related(4)
 
     @property
     def first_child(self) -> Optional[Node]:
-        return self._related(lib.rstx_node_first_child)
+        return self._related(3)
 
     @property
     def children(self) -> List[Node]:
         return list(self.iter_children())
 
     def iter_children(self) -> Iterator[Node]:
-        child = self.first_child
-        while child is not None:
-            yield child
-            child = child.next_sibling
+        tree, i = self._record()
+        child = tree.nodes[i][3]
+        while child != _NONE:
+            node = tree.nodes[child]
+            yield Node(self.document, node[0])
+            child = node[4]
+
+    def walk(self) -> Iterator[Node]:
+        """The node and its descendants, in document order."""
+        tree, i = self._record()
+        nodes = tree.nodes
+        # Descendants follow their ancestor in document order, and their
+        # parents are the node or come after it: the subtree ends at the
+        # first node whose parent comes before the node.
+        yield self
+        for k in range(i + 1, len(nodes)):
+            parent = nodes[k][2]
+            if parent < i or parent == _NONE:
+                break
+            yield Node(self.document, nodes[k][0])
 
     def astext(self) -> str:
         """The text of the node and its descendants."""
-        if self.is_text:
-            return self.text or ""
-        return "".join(child.astext() for child in self.iter_children())
+        return "".join(node.text or "" for node in self.walk())
 
     @property
     def span(self) -> Tuple[int, int]:
         """The byte offsets of the node's source."""
-        start, end, line, column = (ctypes.c_size_t() for _ in range(4))
-        _check(
-            lib.rstx_node_span(
-                self.document.handle,
-                self.id,
-                ctypes.byref(start),
-                ctypes.byref(end),
-                ctypes.byref(line),
-                ctypes.byref(column),
-            )
-        )
-        return start.value, end.value
+        tree, i = self._record()
+        return tree.nodes[i][8], tree.nodes[i][9]
 
     @property
     def line(self) -> int:
         """The 1-based line of the start of the node's source."""
-        start, end, line, column = (ctypes.c_size_t() for _ in range(4))
-        _check(
-            lib.rstx_node_span(
-                self.document.handle,
-                self.id,
-                ctypes.byref(start),
-                ctypes.byref(end),
-                ctypes.byref(line),
-                ctypes.byref(column),
-            )
-        )
-        return line.value
+        tree, i = self._record()
+        return tree.nodes[i][10]
 
     @property
     def attributes(self) -> Dict[str, AttributeValue]:
         """The attributes, in the order they were set."""
-        count = ctypes.c_size_t()
-        _check(lib.rstx_node_attr_count(self.document.handle, self.id, ctypes.byref(count)))
-        return {a.name: a.value for a in (self._attribute(i) for i in range(count.value))}
+        tree, i = self._record()
+        return {a.name: a.value for a in tree.attributes(i)}
 
     def __getitem__(self, name: str) -> AttributeValue:
         """The attribute ``name``, like docutils' ``node[name]``."""
-        data = _encode(name)
-        index = ctypes.c_size_t()
-        status = lib.rstx_node_attr_find(self.document.handle, self.id, data, len(data), ctypes.byref(index))
-        if status == _ffi.ERROR_NOT_FOUND:
-            # docutils' elements always have these lists, empty by default.
-            if name in _LIST_ATTRIBUTES and not self.is_text:
-                return []
-            raise KeyError(name)
-        _check(status)
-        return self._attribute(index.value).value
+        tree, i = self._record()
+        for attribute in tree.attributes(i):
+            if attribute.name == name:
+                return attribute.value
+        # docutils' elements always have these lists, empty by default.
+        if name in _LIST_ATTRIBUTES and not self.is_text:
+            return []
+        raise KeyError(name)
 
     def get(self, name: str, default: AttributeValue = None) -> AttributeValue:
         try:
             return self[name]
         except KeyError:
             return default
-
-    def _attribute(self, index: int) -> Attribute:
-        doc = self.document.handle
-        ptr = ctypes.c_void_p()
-        length = ctypes.c_size_t()
-        kind = ctypes.c_int32()
-        _check(lib.rstx_node_attr(doc, self.id, index, ctypes.byref(ptr), ctypes.byref(length), ctypes.byref(kind)))
-        name = _string(ptr, length)
-        value: AttributeValue
-        if kind.value == _ffi.ATTR_STRING:
-            _check(lib.rstx_node_attr_string(doc, self.id, index, ctypes.byref(ptr), ctypes.byref(length)))
-            value = _string(ptr, length)
-        elif kind.value == _ffi.ATTR_LIST:
-            count = ctypes.c_size_t()
-            _check(lib.rstx_node_attr_list_len(doc, self.id, index, ctypes.byref(count)))
-            items: List[str] = []
-            for k in range(count.value):
-                _check(lib.rstx_node_attr_list_item(doc, self.id, index, k, ctypes.byref(ptr), ctypes.byref(length)))
-                items.append(_string(ptr, length))
-            value = items
-        elif kind.value == _ffi.ATTR_NONE:
-            value = None
-        else:
-            number = ctypes.c_int64()
-            _check(lib.rstx_node_attr_int(doc, self.id, index, ctypes.byref(number)))
-            value = bool(number.value) if kind.value == _ffi.ATTR_BOOL else number.value
-        return Attribute(name, value)
 
 
 def convert(text: Union[str, bytes], format: str = "html") -> str:

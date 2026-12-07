@@ -7,12 +7,14 @@ RSTX_LIBRARY=.../librstx.so python -m unittest discover bindings/python/tests
 (pytest runs them too).
 """
 
+import ctypes
 import doctest
 import gc
 import json
 import unittest
 
 import rstx
+from rstx import _ffi
 
 
 class ConvertTest(unittest.TestCase):
@@ -60,6 +62,63 @@ class DocumentTest(unittest.TestCase):
         self.assertEqual(para.line, 6)
         start, end = para.span
         self.assertEqual(doc.source[start:end], "Some *text*.")
+
+    def test_serialized_tree_matches_node_calls(self) -> None:
+        # Nodes read the tree that rstx_document_serialize exports; the C
+        # API's functions for single nodes must agree with it.
+        src = (
+            "Title\n=====\n\n:Author: Me\n\n3. *one* [#]_\n\n.. [#] Note.\n\n"
+            ".. image:: a.png\n   :width: 10\n\n.. math::\n   :label:\n\n   x\n\n"
+            "Text with :py:func:`f` and ``code``.\n"
+        )
+        doc = rstx.parse(src, dialect="sphinx")
+        handle, lib = doc.handle, _ffi.lib
+        nodes = list(doc.root.walk())
+        self.assertGreater(len(nodes), 20)
+        kinds = set()
+        for node in nodes:
+            out = ctypes.c_uint32()
+            for function, related in (
+                (lib.rstx_node_parent, node.parent),
+                (lib.rstx_node_first_child, node.first_child),
+                (lib.rstx_node_next_sibling, node.next_sibling),
+            ):
+                self.assertEqual(function(handle, node.id, ctypes.byref(out)), _ffi.OK)
+                self.assertEqual(out.value, _ffi.NO_NODE if related is None else related.id)
+            kind = ctypes.c_int32()
+            lib.rstx_node_kind(handle, node.id, ctypes.byref(kind))
+            self.assertEqual(kind.value, node.kind)
+            start, end, line, column = (ctypes.c_size_t() for _ in range(4))
+            lib.rstx_node_span(handle, node.id, *(ctypes.byref(v) for v in (start, end, line, column)))
+            self.assertEqual((start.value, end.value), node.span)
+            self.assertEqual(line.value, node.line)
+            ptr, length = ctypes.c_void_p(), ctypes.c_size_t()
+            if lib.rstx_node_text(handle, node.id, ctypes.byref(ptr), ctypes.byref(length)) == _ffi.OK:
+                self.assertEqual(ctypes.string_at(ptr.value or 0, length.value).decode(), node.text)
+            else:
+                self.assertIsNone(node.text)
+            count = ctypes.c_size_t()
+            lib.rstx_node_attr_count(handle, node.id, ctypes.byref(count))
+            self.assertEqual(count.value, len(node.attributes))
+            for index, (name, value) in enumerate(node.attributes.items()):
+                attr_type = ctypes.c_int32()
+                lib.rstx_node_attr(handle, node.id, index, ctypes.byref(ptr), ctypes.byref(length), ctypes.byref(attr_type))
+                self.assertEqual(ctypes.string_at(ptr.value or 0, length.value).decode(), name)
+                kinds.add(attr_type.value)
+                if attr_type.value in (_ffi.ATTR_INT, _ffi.ATTR_BOOL):
+                    number = ctypes.c_int64()
+                    lib.rstx_node_attr_int(handle, node.id, index, ctypes.byref(number))
+                    self.assertEqual(number.value, value)
+                elif attr_type.value == _ffi.ATTR_STRING:
+                    lib.rstx_node_attr_string(handle, node.id, index, ctypes.byref(ptr), ctypes.byref(length))
+                    self.assertEqual(ctypes.string_at(ptr.value or 0, length.value).decode(), value)
+                elif attr_type.value == _ffi.ATTR_NONE:
+                    self.assertIsNone(value)
+                else:
+                    self.assertIsInstance(value, list)
+        self.assertEqual(kinds, {_ffi.ATTR_STRING, _ffi.ATTR_LIST, _ffi.ATTR_INT, _ffi.ATTR_BOOL, _ffi.ATTR_NONE})
+        self.assertEqual([n.kind_name for n in nodes[:3]], ["document", "title", "#text"])
+        self.assertEqual(doc.root.astext(), "".join(n.text or "" for n in nodes))
 
     def test_nodes_keep_the_document_alive(self) -> None:
         node = rstx.parse("Some text.\n").root.children[0]
