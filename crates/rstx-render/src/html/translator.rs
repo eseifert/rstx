@@ -11,6 +11,7 @@
 //! parts once they are complete.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::hash::{BuildHasherDefault, Hasher};
 
 use rstx_core::__private::{is_py_word, length_or_percentage_or_unitless};
@@ -970,6 +971,11 @@ impl<'a> Translator<'a> {
                 let tag = self.start(id, "ul", "\n", Tag::class(class));
                 self.push(tag);
             }
+            K::Caption if self.is_code_wrapper(parent) => {
+                self.push("<div class=\"code-block-caption\">");
+                let tag = self.start(id, "span", "", Tag::class("caption-text"));
+                self.push(tag);
+            }
             K::Caption => {
                 if parent_kind == Some(K::Figure) {
                     let tag = self.start(id, "figcaption", "\n", Tag::default());
@@ -1311,6 +1317,18 @@ impl<'a> Translator<'a> {
                 self.push(tag);
             }
             K::Literal => return self.visit_literal(id, parent_kind),
+            // Sphinx's code blocks (with a language) as its writer makes
+            // them, without highlighting; parsed literals as docutils'.
+            K::LiteralBlock
+                if self.has_attr(id, "language")
+                    && self
+                        .children(id)
+                        .iter()
+                        .all(|&c| self.kind(Some(c)) == Some(K::Text)) =>
+            {
+                self.visit_code_block(id);
+                return Flow::SkipNode;
+            }
             K::LiteralBlock => {
                 let tag = self.start(id, "pre", "", Tag::class("literal-block"));
                 self.push(tag);
@@ -1589,6 +1607,56 @@ impl<'a> Translator<'a> {
             _ => {}
         }
         Flow::Continue
+    }
+
+    /// Whether `id` is the container of a Sphinx code block with a
+    /// caption.
+    fn is_code_wrapper(&self, id: Option<NodeId>) -> bool {
+        id.is_some_and(|id| {
+            self.kind(Some(id)) == Some(NodeKind::Container)
+                && matches!(
+                    self.node(id).and_then(|n| n.attr("literal_block")),
+                    Some(AttrValue::Bool(true))
+                )
+        })
+    }
+
+    /// A Sphinx code block: the code as Pygments writes it for a lexer
+    /// without tokens (rstx does not highlight), with line numbers and
+    /// emphasised lines, in Sphinx's `highlight-LANGUAGE` container.
+    fn visit_code_block(&mut self, id: NodeId) {
+        let language = self.attr(id, "language").unwrap_or_default();
+        let class = format!("highlight-{language} notranslate");
+        let mut out = self.start(id, "div", "", Tag::class(&class));
+        out.push_str("<div class=\"highlight\"><pre><span></span>");
+        let text = self.astext(id);
+        // Pygments' lexers strip leading and trailing newlines.
+        let code = text.trim_matches('\n');
+        let args = self.attr(id, "highlight_args").unwrap_or_default();
+        let hl_lines: Vec<i64> = python_list_after(&args, "'hl_lines': [");
+        let start = python_int_after(&args, "'linenostart': ").unwrap_or(1);
+        let linenos = matches!(
+            self.node(id).and_then(|n| n.attr("linenos")),
+            Some(AttrValue::Bool(true))
+        );
+        let lines: Vec<&str> = code.split('\n').collect();
+        let count = i64::try_from(lines.len()).unwrap_or(i64::MAX);
+        let width = start.saturating_add(count - 1).to_string().len();
+        for (number, line) in (1_i64..).zip(&lines) {
+            let mut html = String::new();
+            if linenos {
+                let lineno = start.saturating_add(number - 1);
+                let _ = write!(html, "<span class=\"linenos\">{lineno:>width$}</span>");
+            }
+            push_pygments_escaped(&mut html, line);
+            html.push('\n');
+            if hl_lines.contains(&number) {
+                html = format!("<span class=\"hll\">{html}</span>");
+            }
+            out.push_str(&html);
+        }
+        out.push_str("</pre></div>\n</div>\n");
+        self.push(out);
     }
 
     fn int(&self, id: NodeId, name: &str) -> Option<i64> {
@@ -2106,6 +2174,18 @@ impl<'a> Translator<'a> {
                 self.in_mailto = false;
             }
             K::Row => self.push("</tr>\n"),
+            K::Caption if self.is_code_wrapper(parent) => {
+                self.push("</span>");
+                if let Some(ids) = parent.map(|p| self.list(p, "ids"))
+                    && let Some(first) = ids.first()
+                {
+                    let href = self.attval(first);
+                    self.push(format!(
+                        "<a class=\"headerlink\" href=\"#{href}\" title=\"Link to this code\">\u{b6}</a>"
+                    ));
+                }
+                self.push("</div>\n");
+            }
             K::Caption | K::Rubric => self.push("</p>\n"),
             K::Section => {
                 self.section_level = self.section_level.saturating_sub(1);
@@ -2261,6 +2341,42 @@ fn py_round(value: f64) -> i64 {
     {
         result as i64
     }
+}
+
+/// Escapes `text` as Pygments' HTML formatter does in code: `&`, `<` and
+/// `>` only.
+fn push_pygments_escaped(out: &mut String, text: &str) {
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            c => out.push(c),
+        }
+    }
+}
+
+/// The integer after `key` in the Python `repr()` of a dict, such as a
+/// code block's `highlight_args`.
+fn python_int_after(repr: &str, key: &str) -> Option<i64> {
+    let rest = repr.get(repr.find(key)? + key.len()..)?;
+    let end = rest
+        .find(|c: char| !(c.is_ascii_digit() || c == '-'))
+        .unwrap_or(rest.len());
+    rest.get(..end)?.parse().ok()
+}
+
+/// The integers of the list after `key` in the Python `repr()` of a
+/// dict.
+fn python_list_after(repr: &str, key: &str) -> Vec<i64> {
+    let Some(start) = repr.find(key) else {
+        return Vec::new();
+    };
+    let rest = repr.get(start + key.len()..).unwrap_or_default();
+    let list = rest.split(']').next().unwrap_or_default();
+    list.split(',')
+        .filter_map(|n| n.trim().parse().ok())
+        .collect()
 }
 
 #[cfg(test)]

@@ -1,0 +1,26 @@
+<document source="<string>">
+    <paragraph>
+        Plain:
+    <literal_block force="0" language="text" linenos="0" xml:space="preserve">
+        <a href="x">&amp;</a> 'quoted' @
+    <literal_block force="0" highlight_args="{'hl_lines': [2]}" language="none" linenos="1" xml:space="preserve">
+        one
+        two
+        three
+    <container classes="literal-block-wrapper" ids="listing" literal_block="1" names="listing">
+        <caption>
+            A 
+            <emphasis>
+                caption
+             with <brackets>
+        <literal_block force="0" highlight_args="{'hl_lines': [1, 3], 'linenostart': 98}" language="text" linenos="1" xml:space="preserve">
+            ninety-eight
+            ninety-nine
+            one hundred
+    <container classes="literal-block-wrapper" ids="id1" literal_block="1">
+        <caption>
+            Unnamed
+        <literal_block force="0" highlight_args="{}" language="text" linenos="0" xml:space="preserve">
+            x
+    <literal_block classes="special" force="0" highlight_args="{}" ids="plain" language="none" linenos="0" names="plain" xml:space="preserve">
+        y
