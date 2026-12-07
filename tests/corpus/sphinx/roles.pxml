@@ -1,0 +1,191 @@
+<document source="<string>">
+    <comment xml:space="preserve">
+        Sphinx's role objects keep the options of their last use, which the
+        role directive then takes for theirs: custom roles must come first.
+    <paragraph>
+        Run 
+        <literal_strong classes="command">
+            rm
+        , 
+        <literal_strong classes="program">
+            ls
+        , 
+        <literal_strong classes="makevar">
+            CFLAGS
+        , 
+        <literal classes="regexp">
+            ^a+$
+        , a
+        <emphasis classes="dfn">
+            definition
+        , 
+        <literal_emphasis classes="mimetype">
+            text/plain
+        , 
+        <literal_emphasis classes="mailheader">
+            Content-Type
+         and
+        <literal_emphasis classes="newsgroup">
+            comp.lang.python
+        .
+    <paragraph>
+        Click 
+        <inline classes="guilabel" rawtext=":guilabel:`&Cancel`">
+            <inline classes="accelerator">
+                C
+            ancel
+        , 
+        <inline classes="guilabel" rawtext=":guilabel:`A && B &C& D`">
+            A && B 
+            <inline classes="accelerator">
+                C
+            & D
+         and
+        <inline classes="menuselection" rawtext=":menuselection:`&File --> &Open --> Recent &Files`">
+            <inline classes="accelerator">
+                F
+            ile ‣ 
+            <inline classes="accelerator">
+                O
+            pen ‣ Recent 
+            <inline classes="accelerator">
+                F
+            iles
+        .
+    <paragraph>
+        Edit 
+        <literal classes="file" role="file">
+            /etc/
+            <emphasis>
+                name
+            .conf
+         or 
+        <literal classes="samp" role="samp">
+            print(
+            <emphasis>
+                x
+             + 1)
+         with
+        <literal classes="samp" role="samp">
+            {literal}
+        , 
+        <literal classes="samp" role="samp">
+            {}
+        , 
+        <literal classes="samp" role="samp">
+            <emphasis>
+                a{b
+            c}
+         and 
+        <literal classes="samp" role="samp">
+            \
+        .
+    <paragraph>
+        The 
+        <abbreviation explanation="last-in, first-out">
+            LIFO
+         stack, 
+        <abbreviation>
+            RSTX
+         and
+        <abbreviation explanation="b) (c">
+            A
+        .
+    <paragraph>
+        Press 
+        <literal classes="kbd">
+            Ctrl
+        +
+        <literal classes="kbd">
+            X
+        , 
+        <literal classes="kbd">
+            C
+        -
+        <literal classes="kbd">
+            x
+          
+        <literal classes="kbd">
+            M
+        -
+        <literal classes="kbd">
+            y
+        , 
+        <literal classes="kbd">
+            Caps Lock
+        , 
+        <literal classes="kbd">
+            Page Up+A
+        ,
+        <literal classes="kbd">
+            -
+        , 
+        <literal classes="kbd">
+            Shift
+        -
+        <literal classes="kbd">
+            +
+         and 
+        <literal classes="kbd">
+            Ctrl
+         
+        <literal classes="kbd">
+        +
+        <literal classes="kbd">
+         
+        <literal classes="kbd">
+            Alt
+         
+        <literal classes="kbd">
+        +
+        <literal classes="kbd">
+         
+        <literal classes="kbd">
+            Del
+        .
+    <paragraph>
+        See 
+        <manpage classes="manpage" page="ls" path="ls(1)" section="1" xml:space="preserve">
+            ls(1)
+        , 
+        <manpage classes="manpage" page="ls" path="ls.1" section="1" xml:space="preserve">
+            ls.1
+        , 
+        <manpage classes="manpage" page="git" path="git(1)" section="1" xml:space="preserve">
+            tool
+        ,
+        <manpage classes="manpage" page="!ls" path="!ls(1)" section="1" xml:space="preserve">
+            ls(1)
+        , 
+        <manpage classes="manpage" page="foo.bar" path="foo.bar" section="" xml:space="preserve">
+            foo.bar
+         and 
+        <manpage classes="manpage" page="a.b" path="a.b(3x)" section="3x" xml:space="preserve">
+            a.b(3x)
+        .
+    <paragraph>
+        <literal classes="kbd special">
+            Alt
+        +
+        <literal classes="kbd special">
+            F4
+         and 
+        <literal_strong classes="tool">
+            make
+        .
+    <paragraph>
+        <inline classes="g" rawtext=":g:`&OK`">
+            <inline classes="accelerator">
+                O
+            K
+        , 
+        <literal classes="s" role="s">
+            <emphasis>
+                x
+        , 
+        <abbreviation classes="special" explanation="y">
+            X
+         and 
+        <manpage classes="m" page="ls" path="ls(1)" section="1" xml:space="preserve">
+            ls(1)
+        .

@@ -12,7 +12,9 @@
 //! cross-reference roles that resolve within the document or through a
 //! host-supplied resolver. So far it has the version directives
 //! (`versionadded`, `versionchanged`, `deprecated`, `versionremoved`),
-//! `seealso`, `centered`, `code-block` (`sourcecode`) and `highlight`.
+//! `seealso`, `centered`, `code-block` (`sourcecode`) and `highlight`, and
+//! the text roles that do not refer to anything (`abbr`, `kbd`, `samp`,
+//! `guilabel`, `menuselection`, `file`, `command`, `manpage`, ...).
 //!
 //! By design it never reads `conf.py` or any other project file and has no
 //! notion of a multi-document project.
@@ -22,6 +24,7 @@ use std::sync::OnceLock;
 mod changes;
 mod code;
 mod other;
+mod roles;
 mod transforms;
 
 pub use rstx_core::Dialect;
@@ -35,6 +38,7 @@ pub fn extensions() -> &'static Extensions {
         changes::register(&mut extensions);
         code::register(&mut extensions);
         other::register(&mut extensions);
+        roles::register(&mut extensions);
         transforms::register(&mut extensions);
         extensions
     })
