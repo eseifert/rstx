@@ -375,6 +375,13 @@
 // Sphinx's `desc_content` element: the description itself.
 #define RSTX_NODE_DESC_CONTENT 118
 
+// Sphinx's `toctree` element, before it is resolved.
+#define RSTX_NODE_TOCTREE 119
+
+// Sphinx's `compact_paragraph` element: a paragraph without its own
+// markup, as in tables of contents.
+#define RSTX_NODE_COMPACT_PARAGRAPH 120
+
 // The node id that stands for "no node" (for example the parent of the
 // root, or the first child of a node without children).
 #define RSTX_NO_NODE UINT32_MAX

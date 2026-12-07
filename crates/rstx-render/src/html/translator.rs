@@ -78,6 +78,7 @@ fn is_text_element(kind: NodeKind) -> bool {
             | K::Address
             | K::Attribution
             | K::Centered
+            | K::CompactParagraph
             | K::DescSignature
             | K::VersionModified
             | K::Author
@@ -1443,6 +1444,35 @@ impl<'a> Translator<'a> {
                 }
                 return Flow::SkipNode;
             }
+            // Sphinx's references (with `internal`), as its writer makes
+            // them: the classes after the node's, `#` for an empty URI.
+            K::Reference if self.node(id).and_then(|n| n.attr("internal")).is_some() => {
+                let internal = matches!(
+                    self.node(id).and_then(|n| n.attr("internal")),
+                    Some(AttrValue::Bool(true))
+                ) || !self.has_attr(id, "refuri");
+                let class = if internal {
+                    "reference internal"
+                } else {
+                    "reference external"
+                };
+                let href = match self.attr(id, "refuri") {
+                    Some(uri) if uri.is_empty() => "#".to_owned(),
+                    Some(uri) => self.url(uri, false),
+                    None => format!("#{}", self.attr(id, "refid").unwrap_or_default()),
+                };
+                let mut tag = Tag::class(class).att("href", href);
+                if let Some(title) = self.attr(id, "reftitle") {
+                    tag = tag.att("title", title);
+                }
+                let suffix = if parent_kind.is_some_and(is_text_element) {
+                    ""
+                } else {
+                    "\n"
+                };
+                let tag = self.start(id, "a", suffix, tag);
+                self.push(tag);
+            }
             K::Reference => {
                 let mut tag = Tag::classes(&["reference"]);
                 if let Some(mut uri) = self.attr(id, "refuri").map(|u| self.url(u, false)) {
@@ -1462,10 +1492,6 @@ impl<'a> Translator<'a> {
                     && self.kind(Some(*only)) == Some(K::Image)
                 {
                     tag.classes.push("image-reference".to_owned());
-                }
-                // Sphinx's references to described objects.
-                if let Some(title) = self.attr(id, "reftitle") {
-                    tag = tag.att("title", title);
                 }
                 let suffix = if parent_kind.is_some_and(is_text_element) {
                     ""
@@ -1506,7 +1532,7 @@ impl<'a> Translator<'a> {
                 self.push(tag);
             }
             // Sphinx's index entries are not shown.
-            K::SubstitutionDefinition | K::Pending | K::Index | K::TabularColSpec => {
+            K::SubstitutionDefinition | K::Pending | K::Index | K::TabularColSpec | K::Toctree => {
                 return Flow::SkipNode;
             }
             K::Hlist => self.push("<table class=\"hlist\"><tr>"),
@@ -1942,6 +1968,11 @@ impl<'a> Translator<'a> {
             Some(NodeKind::Admonition) => {
                 let tag = self.start(id, "p", "", Tag::class("admonition-title"));
                 self.push(tag);
+            }
+            // The caption of Sphinx's table of contents.
+            Some(NodeKind::CompactParagraph) => {
+                self.push("<p class=\"caption\" role=\"heading\"><span class=\"caption-text\">");
+                "</span></p>\n".clone_into(&mut close);
             }
             Some(NodeKind::Table) => {
                 let tag = self.start(id, "caption", "", Tag::default());

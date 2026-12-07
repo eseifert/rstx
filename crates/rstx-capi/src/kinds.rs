@@ -245,6 +245,11 @@ pub const RSTX_NODE_DESC: i32 = 116;
 pub const RSTX_NODE_DESC_SIGNATURE: i32 = 117;
 /// Sphinx's `desc_content` element: the description itself.
 pub const RSTX_NODE_DESC_CONTENT: i32 = 118;
+/// Sphinx's `toctree` element, before it is resolved.
+pub const RSTX_NODE_TOCTREE: i32 = 119;
+/// Sphinx's `compact_paragraph` element: a paragraph without its own
+/// markup, as in tables of contents.
+pub const RSTX_NODE_COMPACT_PARAGRAPH: i32 = 120;
 
 #[cfg(test)]
 mod tests {
@@ -390,6 +395,11 @@ mod tests {
             (super::RSTX_NODE_DESC, NodeKind::Desc),
             (super::RSTX_NODE_DESC_SIGNATURE, NodeKind::DescSignature),
             (super::RSTX_NODE_DESC_CONTENT, NodeKind::DescContent),
+            (super::RSTX_NODE_TOCTREE, NodeKind::Toctree),
+            (
+                super::RSTX_NODE_COMPACT_PARAGRAPH,
+                NodeKind::CompactParagraph,
+            ),
         ];
         assert_eq!(constants.len(), NodeKind::ALL.len());
         for (constant, kind) in constants {

@@ -282,6 +282,8 @@ node_kinds! {
     Desc => "desc",
     DescSignature => "desc_signature",
     DescContent => "desc_content",
+    Toctree => "toctree",
+    CompactParagraph => "compact_paragraph",
 }
 
 /// Value of a node attribute, following docutils' attribute types.

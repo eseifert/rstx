@@ -775,9 +775,12 @@ impl<'a> Writer<'a> {
                 }
             }
             K::Table => Out::Blocks(vec![self.table(id)]),
-            K::SubstitutionDefinition | K::Pending | K::Meta | K::Index | K::TabularColSpec => {
-                Out::Inline(String::new())
-            }
+            K::SubstitutionDefinition
+            | K::Pending
+            | K::Meta
+            | K::Index
+            | K::TabularColSpec
+            | K::Toctree => Out::Inline(String::new()),
             K::Target => {
                 // Targets are anchors; an inline one shows its text.
                 if parent_kind.is_some_and(is_text_element)

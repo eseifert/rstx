@@ -134,6 +134,7 @@ fn leaf(doc: &Document, id: NodeId) -> Option<Out> {
         | K::Meta
         | K::Index
         | K::TabularColSpec
+        | K::Toctree
         | K::SystemMessage => {
             if node.kind() == K::Target && doc.children(id).next().is_some() {
                 return None;
