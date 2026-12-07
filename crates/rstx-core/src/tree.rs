@@ -578,6 +578,12 @@ impl Document {
         &self.source
     }
 
+    /// The name of the source (docutils' `source_path`, `<string>` by
+    /// default).
+    pub(crate) fn source_name(&self) -> &str {
+        &self.source_name
+    }
+
     /// Number of nodes in the document.
     pub fn len(&self) -> usize {
         self.nodes.len()

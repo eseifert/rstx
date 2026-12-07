@@ -171,6 +171,16 @@ pub mod __private {
         c == '_' || crate::unicode::is_alnum(c)
     }
 
+    /// Python's `str.isalpha()` for one character.
+    pub fn is_py_alpha(c: char) -> bool {
+        crate::unicode::is_alpha(c)
+    }
+
+    /// Python's `str.isdigit()` for one character.
+    pub fn is_py_digit(c: char) -> bool {
+        crate::unicode::is_digit(c)
+    }
+
     /// docutils' `directives.length_or_percentage_or_unitless`: a CSS
     /// length or percentage, normalised, or a number with unit `default`.
     pub fn length_or_percentage_or_unitless(argument: &str, default: &str) -> Option<String> {
@@ -190,6 +200,18 @@ pub mod __private {
     /// Python's `str.split()` without arguments.
     pub fn split(s: &str) -> impl Iterator<Item = &str> {
         crate::py::split(s)
+    }
+
+    /// docutils' `get_source_line` with the reporter's mapping of lines
+    /// that `include` inserted: the source and line that a message about
+    /// node `id` names, as a writer's messages name them.
+    pub fn source_line(doc: &crate::Document, id: crate::NodeId) -> (String, Option<usize>) {
+        let located = doc.source_line_of(id).map(|l| doc.locate_line(l));
+        let name = doc.source_name().to_owned();
+        match located {
+            Some((source, line)) => (source.map_or(name, str::to_owned), Some(line)),
+            None => (name, None),
+        }
     }
 
     /// docutils' `nodes.make_id`.

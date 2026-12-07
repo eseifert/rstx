@@ -5,7 +5,7 @@
 //! tables generated from Python itself (`scripts/gen_unicode_tables.py`).
 
 use crate::unicode_tables::{
-    ALNUM, ASCII_FOLD, COMBINING, DECIMAL_ZEROS, NON_DECIMAL_DIGITS, UNPRINTABLE, WIDE,
+    ALNUM, ALPHA, ASCII_FOLD, COMBINING, DECIMAL_ZEROS, NON_DECIMAL_DIGITS, UNPRINTABLE, WIDE,
 };
 
 /// The ASCII characters of `c`'s NFKD decomposition (Python:
@@ -54,6 +54,16 @@ pub(crate) fn is_alnum(c: char) -> bool {
         c.is_ascii_alphanumeric()
     } else {
         in_ranges(c, ALNUM)
+    }
+}
+
+/// Python's `str.isalpha()` for one character: a letter (Unicode
+/// categories `L*`).
+pub(crate) fn is_alpha(c: char) -> bool {
+    if c.is_ascii() {
+        c.is_ascii_alphabetic()
+    } else {
+        in_ranges(c, ALPHA)
     }
 }
 

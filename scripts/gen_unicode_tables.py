@@ -9,12 +9,13 @@ docutils relies on Python's unicodedata for identifiers (make_id: NFKD, then
 dropping non-ASCII characters) and for the width of section titles
 (column_width: East Asian width and combining characters), and its regular
 expressions use Python's notion of word characters (``\\w``: ``str.isalnum``
-plus the underscore). Its messages quote values with ``repr``, which escapes
-the characters for which ``str.isprintable`` is false, and it converts text
-to numbers with ``int``, which accepts every Unicode decimal digit (but not
-every character for which ``str.isdigit`` is true). Generating the
-tables from the same module makes rstx agree with docutils exactly for the
-Unicode version of the Python that runs this script.
+plus the underscore); its LaTeX to MathML converter takes letters
+(``str.isalpha``) as identifiers. Its messages quote values with ``repr``,
+which escapes the characters for which ``str.isprintable`` is false, and it
+converts text to numbers with ``int``, which accepts every Unicode decimal
+digit (but not every character for which ``str.isdigit`` is true).
+Generating the tables from the same module makes rstx agree with docutils
+exactly for the Unicode version of the Python that runs this script.
 """
 
 import pathlib
@@ -46,6 +47,7 @@ def main() -> None:
     wide = ranges(lambda c: unicodedata.east_asian_width(c) in "WF")
     combining = ranges(lambda c: unicodedata.combining(c) != 0)
     alnum = ranges(lambda c: not c.isascii() and c.isalnum())
+    alpha = ranges(lambda c: not c.isascii() and c.isalpha())
     unprintable = ranges(lambda c: not c.isascii() and not c.isprintable())
     zeros = [cp for cp in range(0x80, 0x110000)
              if not 0xD800 <= cp <= 0xDFFF and unicodedata.decimal(chr(cp), None) == 0]
@@ -99,6 +101,14 @@ def main() -> None:
     lines += [
         "];",
         "",
+        "/// Non-ASCII characters for which Python's `str.isalpha()` is true, as",
+        "/// inclusive ranges.",
+        "pub(crate) const ALPHA: &[(u32, u32)] = &[",
+    ]
+    lines += [f"    (0x{a:x}, 0x{b:x})," for a, b in alpha]
+    lines += [
+        "];",
+        "",
         "/// Non-ASCII characters for which Python's `str.isprintable()` is false, as",
         "/// inclusive ranges.",
         "pub(crate) const UNPRINTABLE: &[(u32, u32)] = &[",
@@ -122,7 +132,7 @@ def main() -> None:
     lines += [f"    (0x{a:x}, 0x{b:x})," for a, b in digits]
     lines += ["];", ""]
     OUT.write_text("\n".join(lines), encoding="utf-8")
-    print(f"wrote {OUT}: {len(fold)} folds, {len(wide)} wide, {len(combining)} combining, {len(alnum)} alnum, {len(unprintable)} unprintable ranges, {len(zeros)} decimal zeros, {len(digits)} non-decimal digit ranges")
+    print(f"wrote {OUT}: {len(fold)} folds, {len(wide)} wide, {len(combining)} combining, {len(alnum)} alnum, {len(alpha)} alpha, {len(unprintable)} unprintable ranges, {len(zeros)} decimal zeros, {len(digits)} non-decimal digit ranges")
 
 
 if __name__ == "__main__":
