@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! What the host application supplies to a parse: access to files.
+//! What the host application supplies to a parse: access to files, and
+//! directives of its own ([`crate::extension`]).
 //!
 //! rstx does no I/O itself. Directives that read files (`include`, and the
 //! `file` option of `raw` and `csv-table`) ask a [`FileResolver`] from the
@@ -117,12 +118,15 @@ pub trait FileResolver {
 pub struct Host<'a> {
     /// Reads files for directives, if file insertion is enabled.
     pub files: Option<&'a dyn FileResolver>,
+    /// Directives the host defines, in addition to the standard ones.
+    pub extensions: Option<&'a crate::extension::Extensions>,
 }
 
 impl fmt::Debug for Host<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Host")
             .field("files", &self.files.map(|_| "FileResolver"))
+            .field("extensions", &self.extensions)
             .finish()
     }
 }

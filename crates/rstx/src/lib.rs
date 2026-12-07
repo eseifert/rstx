@@ -38,6 +38,9 @@ pub use rstx_core::{
     parse_with,
 };
 
+pub use rstx_core::extension;
+pub use rstx_core::extension::Extensions;
+
 pub use rstx_render::{html, json, markdown, pseudoxml, text};
 
 #[doc(hidden)]

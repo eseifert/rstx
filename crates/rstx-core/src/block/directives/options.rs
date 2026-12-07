@@ -308,7 +308,7 @@ fn value_or_positive_int_list(value: Option<&str>, values: &[&str]) -> Result<Op
 }
 
 /// `directives.choice`.
-fn choice(value: Option<&str>, values: &[&str]) -> Result<OptValue, String> {
+pub(in crate::block) fn choice(value: Option<&str>, values: &[&str]) -> Result<OptValue, String> {
     let Some(value) = value else {
         return Err(format!(
             "must supply an argument; choose from {}",

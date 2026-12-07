@@ -13,6 +13,7 @@
 mod admonitions;
 mod body;
 mod files;
+mod host;
 mod images;
 mod misc;
 pub(crate) mod options;
@@ -338,6 +339,40 @@ impl Kind {
     }
 }
 
+/// Where a directive comes from.
+#[derive(Clone, Copy)]
+enum Implementation<'e> {
+    /// A standard directive.
+    Standard(Kind),
+    /// A directive the host registered.
+    Host(&'e dyn crate::extension::Directive),
+}
+
+impl Implementation<'_> {
+    /// What the directive takes.
+    fn spec(self) -> SpecOf {
+        match self {
+            Implementation::Standard(kind) => SpecOf::Standard(kind.spec()),
+            Implementation::Host(directive) => SpecOf::Host(directive.spec()),
+        }
+    }
+}
+
+/// The spec of a standard or host directive.
+enum SpecOf {
+    Standard(&'static Spec),
+    Host(crate::extension::DirectiveSpec),
+}
+
+impl SpecOf {
+    fn signature(&self) -> &dyn Signature {
+        match self {
+            SpecOf::Standard(spec) => *spec,
+            SpecOf::Host(spec) => spec,
+        }
+    }
+}
+
 /// docutils' directive pattern, `\.\.[ ]+(simplename)[ ]?::([ ]+|$)`: the
 /// directive name and the end of the match, in characters.
 pub(super) fn directive_start(line: &str) -> Option<(&str, usize)> {
@@ -392,8 +427,14 @@ impl<'s> Parser<'s, '_> {
         end: usize,
         substitution: Option<String>,
     ) -> Construct<'s> {
-        // `directives.directive()`, which caches what it finds.
+        // `directives.directive()`, which caches what it finds. Directives
+        // registered by the host are found first and not translated.
         let normname = type_name.to_lowercase();
+        let registered = self.host.extensions.and_then(|e| e.directive(&normname));
+        if let Some(directive) = registered {
+            let implementation = Implementation::Host(directive);
+            return self.run_directive(m, implementation, type_name, end, substitution);
+        }
         let canonical = if let Some(canonical) = self.inline.directives.get(&normname) {
             canonical.clone()
         } else {
@@ -410,7 +451,8 @@ impl<'s> Parser<'s, '_> {
         match Kind::from_canonical(&canonical) {
             Some(kind) => {
                 self.inline.directives.insert(normname, canonical);
-                self.run_directive(m, kind, type_name, end, substitution)
+                let implementation = Implementation::Standard(kind);
+                self.run_directive(m, implementation, type_name, end, substitution)
             }
             None => self.unknown_directive(m, type_name),
         }
@@ -441,7 +483,7 @@ impl<'s> Parser<'s, '_> {
     fn run_directive(
         &mut self,
         m: &mut Machine<'s>,
-        kind: Kind,
+        implementation: Implementation<'_>,
         type_name: &str,
         end: usize,
         substitution: Option<String>,
@@ -462,7 +504,9 @@ impl<'s> Parser<'s, '_> {
             .iter()
             .map(|name| (Cow::Borrowed("alt"), OptValue::Str(name.clone())))
             .collect();
-        let parsed = self.parse_directive_block(m, indented, line_offset, kind.spec(), presets);
+        let spec = implementation.spec();
+        let parsed =
+            self.parse_directive_block(m, indented, line_offset, spec.signature(), presets);
         let (arguments, options, content, content_offset) = match parsed {
             Ok(parts) => parts,
             Err(detail) => {
@@ -486,7 +530,11 @@ impl<'s> Parser<'s, '_> {
             substitution,
         };
         let blank_finish = blank_finish || self.is_next_line_blank(m);
-        match self.run_kind(m, kind, &call) {
+        let run = match implementation {
+            Implementation::Standard(kind) => self.run_kind(m, kind, &call),
+            Implementation::Host(directive) => self.host_directive(m, directive, &call),
+        };
+        match run {
             Ok(Run::Done(nodes)) => Construct::Done(nodes, blank_finish),
             Ok(Run::Nested {
                 nodes,

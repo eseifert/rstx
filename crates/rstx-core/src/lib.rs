@@ -17,6 +17,7 @@
 //! directives read come from the host's [`FileResolver`].
 
 pub mod diagnostics;
+pub mod extension;
 pub mod host;
 pub mod options;
 pub mod pending;

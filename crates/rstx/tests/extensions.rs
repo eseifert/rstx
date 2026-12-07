@@ -1,0 +1,218 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! Directives the host registers.
+
+#![allow(clippy::unwrap_used)]
+
+use rstx::extension::{
+    Directive, DirectiveContext, DirectiveError, DirectiveSpec, OptionKind, OptionValue,
+};
+use rstx::{AttrValue, Extensions, Level, NodeId, NodeKind, ParseOptions};
+
+/// The pseudo-XML of `src` parsed with `extensions`, without transforms.
+fn tree(src: &str, extensions: &Extensions) -> String {
+    let mut opts = ParseOptions::default();
+    opts.apply_transforms = false;
+    let mut host = rstx::Host::default();
+    host.extensions = Some(extensions);
+    let doc = rstx::parse_with(src, &opts, &host).unwrap();
+    rstx::pseudoxml::to_string(&doc)
+}
+
+/// `.. box:: TITLE`: a container with the title as a paragraph and the
+/// content parsed into it.
+struct Box_;
+
+impl Directive for Box_ {
+    fn spec(&self) -> DirectiveSpec {
+        DirectiveSpec::new()
+            .arguments(0, 1)
+            .final_argument_whitespace(true)
+            .option("class", OptionKind::Class)
+            .option("name", OptionKind::Unchanged)
+            .option("kind", OptionKind::Choice(vec!["a".into(), "b".into()]))
+            .option("level", OptionKind::NonnegativeInt)
+            .content(true)
+    }
+
+    fn run(&self, cx: &mut DirectiveContext<'_>) -> Result<Vec<NodeId>, DirectiveError> {
+        let node = cx.new_element(NodeKind::Container).unwrap();
+        if let Some(OptionValue::List(classes)) = cx.option("class") {
+            for class in classes.clone() {
+                cx.add_class(node, &class);
+            }
+        }
+        if let Some(OptionValue::Str(kind)) = cx.option("kind") {
+            let kind = kind.clone();
+            cx.set_attr(node, "kind", AttrValue::Str(kind));
+        }
+        if let Some(OptionValue::Int(level)) = cx.option("level") {
+            let level = *level;
+            cx.set_attr(node, "level", AttrValue::Int(level));
+        }
+        cx.add_name(node);
+        let mut nodes = vec![node];
+        if let Some(title) = cx.arguments().first().cloned() {
+            let paragraph = cx.append_element(node, NodeKind::Paragraph).unwrap();
+            nodes.extend(cx.parse_inline(paragraph, &title));
+        }
+        cx.parse_content(node);
+        Ok(nodes)
+    }
+}
+
+fn boxes() -> Extensions {
+    let mut extensions = Extensions::new();
+    extensions.add_directive("Box", Box_);
+    extensions
+}
+
+#[test]
+fn runs_with_arguments_options_and_content() {
+    let src = "\
+.. box:: A *title*
+   :class: One two
+   :kind: B
+   :level: 3
+   :name: the box
+
+   Content with **markup**.
+
+   - an item
+";
+    assert_eq!(
+        tree(src, &boxes()),
+        "\
+<document source=\"<string>\">
+    <container classes=\"one two\" ids=\"the-box\" kind=\"b\" level=\"3\" names=\"the\\ box\">
+        <paragraph>
+            A \n            <emphasis>
+                title
+        <paragraph>
+            Content with \n            <strong>
+                markup
+            .
+        <bullet_list bullet=\"-\">
+            <list_item>
+                <paragraph>
+                    an item
+"
+    );
+}
+
+#[test]
+fn is_found_in_any_case() {
+    let out = tree(".. BOX::\n\n   Text\n", &boxes());
+    assert!(out.contains("<container>\n        <paragraph>\n            Text"));
+}
+
+#[test]
+fn reports_malformed_blocks() {
+    let out = tree(".. box::\n   :colour: red\n", &boxes());
+    assert!(out.contains("Error in \"box\" directive:"));
+    assert!(out.contains("unknown option: \"colour\"."));
+    let out = tree(".. box::\n   :kind: c\n", &boxes());
+    assert!(out.contains("invalid option value: (option: \"kind\"; value: 'c')"));
+    assert!(out.contains("\"c\" unknown; choose from \"a\", or \"b\""));
+    let out = tree(".. box::\n   :level: -1\n", &boxes());
+    assert!(out.contains("negative value; must be positive or zero"));
+}
+
+#[test]
+fn reports_inline_markup_problems() {
+    let out = tree(".. box:: *open\n", &boxes());
+    assert!(out.contains("Inline emphasis start-string without end-string."));
+    assert!(out.contains("<problematic"));
+}
+
+/// A directive that fails, or replaces `note`.
+struct Failing;
+
+impl Directive for Failing {
+    fn spec(&self) -> DirectiveSpec {
+        DirectiveSpec::new().content(true)
+    }
+
+    fn run(&self, cx: &mut DirectiveContext<'_>) -> Result<Vec<NodeId>, DirectiveError> {
+        if cx.content().is_empty() {
+            return Err(DirectiveError::warning("Nothing to say."));
+        }
+        let message = cx.system_message(Level::Info, "Said something.");
+        Ok(message.into_iter().collect())
+    }
+}
+
+#[test]
+fn errors_become_system_messages() {
+    let mut extensions = Extensions::new();
+    extensions.add_directive("note", Failing);
+    let out = tree(".. note::\n", &extensions);
+    assert_eq!(
+        out,
+        "\
+<document source=\"<string>\">
+    <system_message level=\"2\" line=\"1\" source=\"<string>\" type=\"WARNING\">
+        <paragraph>
+            Nothing to say.
+        <literal_block xml:space=\"preserve\">
+            .. note::
+"
+    );
+    // The registered directive replaces the standard one.
+    let out = tree(".. note:: Hi\n", &extensions);
+    assert!(out.contains("Said something."));
+    assert!(!out.contains("<note>"));
+}
+
+/// A directive that tries to build trees it may not.
+struct Rogue;
+
+impl Directive for Rogue {
+    fn spec(&self) -> DirectiveSpec {
+        DirectiveSpec::new().content(true)
+    }
+
+    fn run(&self, cx: &mut DirectiveContext<'_>) -> Result<Vec<NodeId>, DirectiveError> {
+        let root = cx.document().root();
+        let a = cx.new_element(NodeKind::Container).unwrap();
+        let b = cx.append_element(a, NodeKind::Container).unwrap();
+        // No cycles, no nodes of the document, no second parent.
+        assert!(!cx.append_child(b, a));
+        assert!(!cx.append_child(root, a));
+        assert!(!cx.append_child(a, root));
+        assert!(!cx.append_child(a, b));
+        assert!(cx.new_element(NodeKind::Document).is_none());
+        assert!(cx.new_element(NodeKind::Text).is_none());
+        let text = cx.append_text(b, "text").unwrap();
+        assert!(cx.append_text(text, "more").is_none());
+        // No deeper than the nesting depth limit.
+        let mut deepest = b;
+        while let Some(next) = cx.append_element(deepest, NodeKind::Container) {
+            deepest = next;
+        }
+        let depth = std::iter::successors(Some(deepest), |&id| {
+            cx.document().get(id).and_then(rstx::Node::parent)
+        })
+        .count();
+        assert_eq!(depth, 128);
+        cx.parse_content(root);
+        // Nodes of the document and attached nodes are not used.
+        Ok(vec![root, b, a, a])
+    }
+}
+
+#[test]
+fn cannot_break_the_tree() {
+    let mut extensions = Extensions::new();
+    extensions.add_directive("rogue", Rogue);
+    let out = tree(
+        "Before.\n\n.. rogue::\n\n   Content.\n\nAfter.\n",
+        &extensions,
+    );
+    assert_eq!(out.matches("<container>").count(), 128);
+    assert_eq!(out.matches("Content.").count(), 0);
+    assert!(out.contains("text"));
+    assert!(out.find("Before.") < out.find("<container>"));
+    assert!(out.find("<container>") < out.find("After."));
+}

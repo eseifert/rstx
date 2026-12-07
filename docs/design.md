@@ -69,7 +69,7 @@ rstx/
 |---|---|---|
 | Tree | AST arena plus spans | Lossless CST (rowan): roughly twice the complexity. The spans together with the `rst` writer cover formatting needs. |
 | Errors | Never panic. Problems become `system_message` nodes with docutils levels 0–4 and are also returned as a diagnostics list | `Result`-only: loses partial trees, which editors need |
-| Extensibility | `Directive`/`Role` traits in a registry. Registration is also possible over C (callbacks) and Python (callables) | Hard-coded set: can't support third-party directives |
+| Extensibility | `Directive`/`Role` traits in a registry (`rstx::extension::Extensions`, passed in the `Host`). A directive gets its parsed arguments, options and content and builds its nodes through a context that only lets it combine nodes it made (no cycles, no changes to the rest of the tree, bounded depth); its content is parsed after it returns, on the parser's explicit stack. Registration is also possible over C (callbacks) and Python (callables) | Hard-coded set: can't support third-party directives |
 | Incremental | v1 reparses the whole file (a 1 MB file should take ~10 ms). Later, top-level blocks are reused | Incremental from the start: premature |
 | Concurrency | A document is immutable after transforms, so it is `Send + Sync`. Hosts may parse many files in parallel; the library keeps no global state | — |
 
@@ -175,7 +175,7 @@ Python docstrings are the most common reST that is not a whole document: they ar
 ## Public APIs and stability
 
 ### Rust
-`rstx::parse(src, &ParseOptions) -> Document`, `rstx::parse_with(src, &ParseOptions, &Host)` for what the host supplies (file resolver, later the xref resolver and custom directives and roles), `Document::root()`, node navigation and visitor, `rstx::html::render(&doc, &HtmlOptions, &mut impl Write)`. The facade crate `rstx` is the semver-stable surface, and the `rstx-*` crates are implementation details. The project runs `cargo-semver-checks` in CI.
+`rstx::parse(src, &ParseOptions) -> Document`, `rstx::parse_with(src, &ParseOptions, &Host)` for what the host supplies (file resolver, the `Extensions` registry of its own directives, later the xref resolver and roles), `Document::root()`, node navigation and visitor, `rstx::html::render(&doc, &HtmlOptions, &mut impl Write)`. The facade crate `rstx` is the semver-stable surface, and the `rstx-*` crates are implementation details. The project runs `cargo-semver-checks` in CI.
 
 **Convenience API** (in the facade crate; the common cases in one call, the full API stays underneath):
 - **One-call conversion** with the secure defaults, returning only `InputError` (input too large): `rstx::to_html(src) -> Result<String, InputError>` (an HTML fragment with the safe profile), `rstx::to_markdown(src)` (GFM), `rstx::to_text(src)` and `rstx::to_json(src)`. System messages appear in the output as docutils shows them (report level 2 and up).

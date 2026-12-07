@@ -5,6 +5,7 @@
 //! options and what the host supplies.
 
 use rstx_core::Level;
+use rstx_core::extension::Extensions;
 use rstx_core::{
     Diagnostic, Dialect, Document, FileResolver, Host, InputError, Limits, ParseOptions,
     SmartQuotes,
@@ -166,6 +167,13 @@ impl<'h> Parser<'h> {
     pub fn files(mut self, resolver: &'h dyn FileResolver) -> Self {
         self.host.files = Some(resolver);
         self.opts.file_insertion_enabled = true;
+        self
+    }
+
+    /// Adds the directives of `extensions` ([`crate::extension`]).
+    #[must_use]
+    pub fn extensions(mut self, extensions: &'h Extensions) -> Self {
+        self.host.extensions = Some(extensions);
         self
     }
 

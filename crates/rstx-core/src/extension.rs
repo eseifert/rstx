@@ -1,0 +1,497 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! Directives that the host defines: the [`Directive`] trait and the
+//! [`Extensions`] registry the host passes in its [`Host`](crate::Host).
+//!
+//! A directive works as in docutils: the parser splits its block into
+//! arguments, options and content according to the directive's
+//! [`DirectiveSpec`], reporting malformed blocks itself, and then calls
+//! [`Directive::run`]. The directive builds nodes through the
+//! [`DirectiveContext`] and returns those that take its place in the
+//! document; it can parse text for inline markup and have its content
+//! parsed as reStructuredText into one of its nodes.
+//!
+//! ```
+//! use rstx_core::extension::{Directive, DirectiveContext, DirectiveError, DirectiveSpec, Extensions};
+//! use rstx_core::{Host, NodeId, NodeKind, ParseOptions};
+//!
+//! /// `.. aside::`: a sidebar without a title.
+//! struct Aside;
+//!
+//! impl Directive for Aside {
+//!     fn spec(&self) -> DirectiveSpec {
+//!         DirectiveSpec::new().content(true)
+//!     }
+//!
+//!     fn run(&self, cx: &mut DirectiveContext<'_>) -> Result<Vec<NodeId>, DirectiveError> {
+//!         let Some(node) = cx.new_element(NodeKind::Container) else {
+//!             return Ok(Vec::new());
+//!         };
+//!         cx.add_class(node, "aside");
+//!         cx.parse_content(node);
+//!         Ok(vec![node])
+//!     }
+//! }
+//!
+//! let mut extensions = Extensions::new();
+//! extensions.add_directive("aside", Aside);
+//! let mut host = Host::default();
+//! host.extensions = Some(&extensions);
+//! let doc = rstx_core::parse_with(".. aside::\n\n   *Hi*\n", &ParseOptions::default(), &host)?;
+//! let aside = doc.children(doc.root()).next().unwrap();
+//! assert_eq!(doc.get(aside).unwrap().kind(), NodeKind::Container);
+//! # Ok::<(), rstx_core::InputError>(())
+//! ```
+
+use std::collections::HashMap;
+use std::fmt;
+
+use crate::diagnostics::Level;
+use crate::tree::{AttrValue, Document, Node, NodeId, NodeKind, Span};
+
+/// The directives a host adds to the standard ones.
+///
+/// A directive registered here takes precedence over a standard directive
+/// of the same name, as docutils' `register_directive` does. Names are
+/// matched case-insensitively and are not translated by
+/// [`ParseOptions::language_code`](crate::ParseOptions::language_code).
+#[derive(Default)]
+pub struct Extensions {
+    directives: HashMap<String, Box<dyn Directive>>,
+}
+
+impl Extensions {
+    /// An empty registry.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Registers `directive` under `name`, replacing a directive registered
+    /// under that name before.
+    pub fn add_directive(&mut self, name: &str, directive: impl Directive + 'static) {
+        self.directives
+            .insert(name.to_lowercase(), Box::new(directive));
+    }
+
+    /// The directive registered under the lowercase `name`.
+    pub(crate) fn directive(&self, name: &str) -> Option<&dyn Directive> {
+        self.directives.get(name).map(Box::as_ref)
+    }
+}
+
+impl fmt::Debug for Extensions {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut names: Vec<&str> = self.directives.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        f.debug_struct("Extensions")
+            .field("directives", &names)
+            .finish()
+    }
+}
+
+/// A directive the host defines (docutils' `Directive` class).
+///
+/// Implementations must not panic; problems with the input are reported by
+/// returning a [`DirectiveError`] or by placing system messages
+/// ([`DirectiveContext::system_message`]) among the returned nodes.
+pub trait Directive: Send + Sync {
+    /// The arguments, options and content the directive takes.
+    fn spec(&self) -> DirectiveSpec;
+
+    /// Runs the directive: the nodes that take its place in the document,
+    /// in order. Only nodes made by this run that have no parent are used.
+    ///
+    /// # Errors
+    ///
+    /// A [`DirectiveError`] becomes a system message of its level, followed
+    /// by the directive's source, in place of the directive.
+    fn run(&self, cx: &mut DirectiveContext<'_>) -> Result<Vec<NodeId>, DirectiveError>;
+}
+
+/// What a directive takes (docutils' `required_arguments`,
+/// `optional_arguments`, `final_argument_whitespace`, `option_spec` and
+/// `has_content`). By default nothing: no arguments, options or content.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DirectiveSpec {
+    pub(crate) required: usize,
+    pub(crate) optional: usize,
+    pub(crate) final_whitespace: bool,
+    pub(crate) options: Vec<(String, OptionKind)>,
+    pub(crate) content: bool,
+}
+
+impl DirectiveSpec {
+    /// A directive that takes nothing.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The numbers of required and optional arguments, which are separated
+    /// by whitespace.
+    #[must_use]
+    pub fn arguments(mut self, required: usize, optional: usize) -> Self {
+        self.required = required;
+        self.optional = optional;
+        self
+    }
+
+    /// Whether the final argument may contain whitespace: it takes the rest
+    /// of the argument text.
+    #[must_use]
+    pub fn final_argument_whitespace(mut self, yes: bool) -> Self {
+        self.final_whitespace = yes;
+        self
+    }
+
+    /// Adds option `name` (lowercase), whose value `kind` converts.
+    #[must_use]
+    pub fn option(mut self, name: &str, kind: OptionKind) -> Self {
+        let name = name.to_lowercase();
+        self.options.retain(|(n, _)| *n != name);
+        self.options.push((name, kind));
+        self
+    }
+
+    /// Whether the directive takes content.
+    #[must_use]
+    pub fn content(mut self, yes: bool) -> Self {
+        self.content = yes;
+        self
+    }
+}
+
+/// How an option's value is checked and converted (docutils' option
+/// conversion functions). An invalid value is an error in the directive.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum OptionKind {
+    /// No value (`directives.flag`): [`OptionValue::None`].
+    Flag,
+    /// Any text or none (`directives.unchanged`): [`OptionValue::Str`],
+    /// empty without a value.
+    Unchanged,
+    /// Any text, which must be given (`directives.unchanged_required`).
+    UnchangedRequired,
+    /// Class names made from the words (`directives.class_option`):
+    /// [`OptionValue::List`].
+    Class,
+    /// A path, its lines joined (`directives.path`).
+    Path,
+    /// A URI, whitespace removed unless escaped (`directives.uri`).
+    Uri,
+    /// An integer (Python's `int`): [`OptionValue::Int`].
+    Int,
+    /// A non-negative integer (`directives.nonnegative_int`).
+    NonnegativeInt,
+    /// A CSS length or a number (`directives.length_or_unitless`).
+    LengthOrUnitless,
+    /// A CSS length, a percentage or a number
+    /// (`directives.length_or_percentage_or_unitless`).
+    LengthOrPercentageOrUnitless,
+    /// A non-negative integer, optionally followed by `%`
+    /// (`directives.percentage`).
+    Percentage,
+    /// One of the values, given in lowercase (`directives.choice`); the
+    /// option's value is lowercased: [`OptionValue::Str`].
+    Choice(Vec<String>),
+}
+
+/// The value of an option, converted according to its [`OptionKind`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum OptionValue {
+    /// No value (a flag).
+    None,
+    /// Text.
+    Str(String),
+    /// A list of words, such as class names.
+    List(Vec<String>),
+    /// An integer.
+    Int(i64),
+}
+
+/// A problem that keeps a directive from running (docutils'
+/// `DirectiveError`): a system message of its level replaces the
+/// directive, followed by the directive's source.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DirectiveError {
+    pub(crate) level: Level,
+    pub(crate) message: String,
+}
+
+impl DirectiveError {
+    /// An error of `level` with `message`.
+    pub fn new(level: Level, message: impl Into<String>) -> Self {
+        DirectiveError {
+            level,
+            message: message.into(),
+        }
+    }
+
+    /// An error (docutils' `Directive.error()`).
+    pub fn error(message: impl Into<String>) -> Self {
+        Self::new(Level::Error, message)
+    }
+
+    /// A warning (docutils' `Directive.warning()`).
+    pub fn warning(message: impl Into<String>) -> Self {
+        Self::new(Level::Warning, message)
+    }
+
+    /// The level of the message.
+    pub fn level(&self) -> Level {
+        self.level
+    }
+
+    /// The text of the message.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+}
+
+impl fmt::Display for DirectiveError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for DirectiveError {}
+
+/// What the parser does for a [`DirectiveContext`].
+pub(crate) trait Ops {
+    fn doc(&self) -> &Document;
+    fn doc_mut(&mut self) -> &mut Document;
+    /// Parses `text` for inline markup into `parent`; returns the system
+    /// messages, detached.
+    fn parse_inline(&mut self, parent: NodeId, text: &str) -> Vec<NodeId>;
+    /// A detached system message about the directive.
+    fn system_message(&mut self, level: Level, message: &str) -> Option<NodeId>;
+    /// docutils' `Directive.add_name`.
+    fn add_name(&mut self, node: NodeId);
+}
+
+/// The parsed parts of a directive and the means to build its nodes,
+/// passed to [`Directive::run`].
+///
+/// Nodes made here have the span of the directive. They can only be
+/// combined with each other: [`DirectiveContext::append_child`] and the
+/// other methods that change nodes ignore nodes that the directive did not
+/// make.
+pub struct DirectiveContext<'a> {
+    pub(crate) ops: &'a mut (dyn Ops + 'a),
+    pub(crate) name: &'a str,
+    pub(crate) arguments: &'a [String],
+    pub(crate) options: &'a [(String, OptionValue)],
+    pub(crate) content: &'a [String],
+    pub(crate) line: Option<usize>,
+    pub(crate) span: Span,
+    pub(crate) content_span: Span,
+    pub(crate) substitution: Option<&'a str>,
+    /// The first node id the directive made.
+    pub(crate) first_new: usize,
+    /// The bound of the depth of the directive's nodes.
+    pub(crate) max_depth: usize,
+    /// The node the content is parsed into, if requested.
+    pub(crate) content_into: Option<NodeId>,
+}
+
+impl DirectiveContext<'_> {
+    /// The directive's name as written.
+    pub fn name(&self) -> &str {
+        self.name
+    }
+
+    /// The arguments.
+    pub fn arguments(&self) -> &[String] {
+        self.arguments
+    }
+
+    /// The value of option `name`, if it was given.
+    pub fn option(&self, name: &str) -> Option<&OptionValue> {
+        self.options
+            .iter()
+            .find_map(|(n, v)| (n == name).then_some(v))
+    }
+
+    /// The options given, in order.
+    pub fn options(&self) -> impl Iterator<Item = (&str, &OptionValue)> {
+        self.options.iter().map(|(n, v)| (n.as_str(), v))
+    }
+
+    /// The lines of the content, without their common indentation.
+    pub fn content(&self) -> &[String] {
+        self.content
+    }
+
+    /// The line of the directive's start in the source (1-based), if known.
+    pub fn line(&self) -> Option<usize> {
+        self.line
+    }
+
+    /// The span of the whole directive.
+    pub fn span(&self) -> Span {
+        self.span
+    }
+
+    /// The span of the content.
+    pub fn content_span(&self) -> Span {
+        self.content_span
+    }
+
+    /// The name of the substitution definition the directive is in (as in
+    /// `.. |name| directive::`), if it is.
+    pub fn substitution(&self) -> Option<&str> {
+        self.substitution
+    }
+
+    /// The document as parsed so far.
+    pub fn document(&self) -> &Document {
+        self.ops.doc()
+    }
+
+    /// Whether the directive made `id` in this run.
+    fn is_new(&self, id: NodeId) -> bool {
+        id.index() >= self.first_new && self.ops.doc().get(id).is_some()
+    }
+
+    /// A new element of `kind`, not attached to the tree yet; `None` once
+    /// the node limit is reached, and for the kinds that need more than an
+    /// element (text, the document, pending nodes and system messages,
+    /// which [`DirectiveContext::system_message`] makes).
+    pub fn new_element(&mut self, kind: NodeKind) -> Option<NodeId> {
+        if matches!(
+            kind,
+            NodeKind::Text | NodeKind::Document | NodeKind::Pending | NodeKind::SystemMessage
+        ) {
+            return None;
+        }
+        let id = self.ops.doc_mut().new_node(kind, self.span)?;
+        self.ops.doc_mut().set_line(id, self.line);
+        Some(id)
+    }
+
+    /// A new element of `kind` appended to `parent` (see
+    /// [`DirectiveContext::new_element`]).
+    pub fn append_element(&mut self, parent: NodeId, kind: NodeKind) -> Option<NodeId> {
+        let id = self.new_element(kind)?;
+        self.append_child(parent, id).then_some(id)
+    }
+
+    /// A new text node with `text` appended to `parent`.
+    pub fn append_text(&mut self, parent: NodeId, text: &str) -> Option<NodeId> {
+        if !self.can_have_children(parent) {
+            return None;
+        }
+        let id = self.ops.doc_mut().new_text(text.to_owned(), self.span)?;
+        self.append_child(parent, id).then_some(id)
+    }
+
+    /// Whether `id` is a new element that can get children.
+    fn can_have_children(&self, id: NodeId) -> bool {
+        self.is_new(id)
+            && self
+                .ops
+                .doc()
+                .get(id)
+                .is_some_and(|n| n.kind() != NodeKind::Text)
+    }
+
+    /// Appends `child`, which has no parent, to `parent`. Both must have
+    /// been made by the directive, and `parent` must not be inside `child`
+    /// nor be a text node. `false` if the child was not appended, also if
+    /// the directive's nodes would nest more deeply than the nesting depth
+    /// limit allows.
+    pub fn append_child(&mut self, parent: NodeId, child: NodeId) -> bool {
+        if !self.can_have_children(parent) || !self.is_new(child) {
+            return false;
+        }
+        let doc = self.ops.doc();
+        if doc.get(child).and_then(Node::parent).is_some() {
+            return false;
+        }
+        // The depth of `parent` among its ancestors, which must not
+        // include `child`.
+        let mut depth = 0;
+        let mut ancestor = Some(parent);
+        while let Some(id) = ancestor {
+            if id == child || depth >= self.max_depth {
+                return false;
+            }
+            depth += 1;
+            ancestor = doc.get(id).and_then(Node::parent);
+        }
+        if depth + height(doc, child, self.max_depth) > self.max_depth {
+            return false;
+        }
+        self.ops.doc_mut().append_child(parent, child);
+        true
+    }
+
+    /// Sets attribute `name` of the element `node`, replacing an earlier
+    /// value. Names and ids of targets are better given with
+    /// [`DirectiveContext::add_name`], which registers them.
+    pub fn set_attr(&mut self, node: NodeId, name: &str, value: AttrValue) {
+        if self.can_have_children(node) {
+            self.ops.doc_mut().set_attr(node, name, value);
+        }
+    }
+
+    /// Adds `class` to the `classes` of `node`.
+    pub fn add_class(&mut self, node: NodeId, class: &str) {
+        if self.can_have_children(node) {
+            let classes = self.ops.doc_mut().list_attr_mut(node, "classes");
+            if !classes.iter().any(|c| c == class) {
+                classes.push(class.to_owned());
+            }
+        }
+    }
+
+    /// Parses `text` for inline markup and appends the result to `parent`
+    /// (docutils' `state.inline_text`). Returns the system messages about
+    /// the markup, which the directive places among its nodes.
+    pub fn parse_inline(&mut self, parent: NodeId, text: &str) -> Vec<NodeId> {
+        if !self.can_have_children(parent) {
+            return Vec::new();
+        }
+        self.ops.parse_inline(parent, text)
+    }
+
+    /// Has the content parsed as reStructuredText into `node` after the
+    /// directive ran (docutils' `state.nested_parse` of `self.content`). A
+    /// second call replaces the node of the first.
+    pub fn parse_content(&mut self, node: NodeId) {
+        if self.can_have_children(node) {
+            self.content_into = Some(node);
+        }
+    }
+
+    /// Makes the `name` option, if given, a name of `node`, which makes it
+    /// a hyperlink target (docutils' `Directive.add_name`).
+    pub fn add_name(&mut self, node: NodeId) {
+        if self.can_have_children(node) {
+            self.ops.add_name(node);
+        }
+    }
+
+    /// A system message about the directive, to be placed among its nodes;
+    /// it is also one of the document's diagnostics.
+    pub fn system_message(&mut self, level: Level, message: &str) -> Option<NodeId> {
+        self.ops.system_message(level, message)
+    }
+}
+
+/// The height of the subtree of `id`: 1 for a leaf. Stops counting past
+/// `limit`.
+fn height(doc: &Document, id: NodeId, limit: usize) -> usize {
+    let mut max = 0;
+    let mut stack = vec![(id, 1)];
+    while let Some((node, depth)) = stack.pop() {
+        max = max.max(depth);
+        if depth > limit {
+            break;
+        }
+        stack.extend(doc.children(node).map(|c| (c, depth + 1)));
+    }
+    max
+}
