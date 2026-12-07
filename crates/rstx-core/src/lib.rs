@@ -118,9 +118,12 @@ pub fn parse_with(src: &str, opts: &ParseOptions, host: &Host<'_>) -> Result<Doc
         0
     };
     let lines = lines::split_lines(src, start, opts.tab_width);
-    block::parse_document(&mut doc, lines, opts, *host);
+    // What the host's extensions keep while the document is parsed and
+    // transformed.
+    let mut data = extension::Data::default();
+    block::parse_document(&mut doc, lines, opts, *host, &mut data);
     if opts.apply_transforms {
-        transforms::apply(&mut doc, opts, host.extensions);
+        transforms::apply(&mut doc, opts, host.extensions, &mut data);
     }
     Ok(doc)
 }

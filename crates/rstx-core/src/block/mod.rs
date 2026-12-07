@@ -60,7 +60,8 @@ pub(crate) fn parse_fragment(
         ..inline::Context::default()
     };
     let own = doc.swap_own_registry(crate::names::OwnRegistry::default());
-    let mut parser = Parser::new(doc, opts, Host::default(), root, lines, inline);
+    let mut data = crate::extension::Data::default();
+    let mut parser = Parser::new(doc, opts, Host::default(), &mut data, root, lines, inline);
     parser.run_root();
     doc.swap_own_registry(own);
     doc.rollback_messages(mark);
@@ -73,6 +74,7 @@ pub(crate) fn parse_document(
     lines: Vec<Line<'_>>,
     opts: &ParseOptions,
     host: Host<'_>,
+    data: &mut crate::extension::Data,
 ) {
     let len = lines.len();
     let inline = inline::Context {
@@ -80,7 +82,7 @@ pub(crate) fn parse_document(
         highlight: opts.syntax_highlight != crate::options::SyntaxHighlight::None,
         ..inline::Context::default()
     };
-    let mut parser = Parser::new(doc, opts, host, NodeId::ROOT, lines, inline);
+    let mut parser = Parser::new(doc, opts, host, data, NodeId::ROOT, lines, inline);
     parser.next_line_offset = len + LINE_OFFSET_GAP;
     parser.run_root();
 }
@@ -92,6 +94,7 @@ impl<'s, 'd> Parser<'s, 'd> {
         doc: &'d mut Document,
         opts: &'d ParseOptions,
         host: Host<'d>,
+        data: &'d mut crate::extension::Data,
         root: NodeId,
         lines: Vec<Line<'s>>,
         inline: inline::Context,
@@ -102,6 +105,7 @@ impl<'s, 'd> Parser<'s, 'd> {
             doc,
             opts,
             host,
+            data,
             root,
             decoration: None,
             bufs: vec![lines],
@@ -177,7 +181,15 @@ impl<'s, 'd> Parser<'s, 'd> {
             .swap_own_registry(crate::names::OwnRegistry::default());
         // The nesting continues in the separate document.
         let depth = self.depth() + 1;
-        let mut sub = Parser::new(&mut *self.doc, self.opts, self.host, root, lines, inline);
+        let mut sub = Parser::new(
+            &mut *self.doc,
+            self.opts,
+            self.host,
+            &mut *self.data,
+            root,
+            lines,
+            inline,
+        );
         sub.base_depth = depth;
         sub.include_log = std::mem::take(&mut self.include_log);
         sub.insert_budget = self.insert_budget;
@@ -512,6 +524,8 @@ struct Parser<'s, 'd> {
     opts: &'d ParseOptions,
     /// What the host supplies.
     host: Host<'d>,
+    /// The data of the host's extensions.
+    data: &'d mut crate::extension::Data,
     /// The node of the root machine: the document, or the container of a
     /// separately parsed file.
     root: NodeId,
@@ -1165,11 +1179,14 @@ impl<'s> Parser<'s, '_> {
             block: span,
             lines: sources,
         };
-        let extensions = self.host.extensions;
+        let host = inline::HostRoles {
+            extensions: self.host.extensions,
+            data: self.data,
+        };
         inline::parse(
             self.doc,
             &mut self.inline,
-            extensions,
+            host,
             target,
             text,
             source,

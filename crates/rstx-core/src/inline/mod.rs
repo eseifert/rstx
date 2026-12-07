@@ -22,7 +22,7 @@ mod uri;
 
 use crate::diagnostics::Level;
 use crate::escape::{escape2null, split_escaped_whitespace, unescape};
-use crate::extension::{Builder, Extensions, RoleContext};
+use crate::extension::{Builder, Data, Extensions, RoleContext};
 use crate::languages::RstLanguage;
 use crate::names::{fully_normalize_name, whitespace_normalize_name};
 use crate::tree::{AttrValue, Document, NodeId, NodeKind, Span};
@@ -51,6 +51,12 @@ pub(crate) struct Context {
     /// nodes between inline elements, as docutils' `Text` nodes do, for a
     /// caller that processes them further.
     pub(crate) keep_escapes: bool,
+}
+
+/// The roles the host registered, and its extensions' data.
+pub(crate) struct HostRoles<'a> {
+    pub(crate) extensions: Option<&'a Extensions>,
+    pub(crate) data: &'a mut Data,
 }
 
 /// The depth the inline nodes of a role the host registered may have.
@@ -93,7 +99,7 @@ pub(crate) struct Target {
 pub(crate) fn parse(
     doc: &mut Document,
     ctx: &mut Context,
-    extensions: Option<&Extensions>,
+    HostRoles { extensions, data }: HostRoles<'_>,
     target: Target,
     text: &str,
     source: Source<'_>,
@@ -116,6 +122,7 @@ pub(crate) fn parse(
         doc,
         ctx,
         extensions,
+        data,
         parent: target.msgnode,
         span,
         line: lines.line,
@@ -159,6 +166,8 @@ struct Inliner<'d> {
     ctx: &'d mut Context,
     /// The roles the host registered.
     extensions: Option<&'d Extensions>,
+    /// The data of the host's extensions.
+    data: &'d mut Data,
     /// The element that receives messages about duplicate names (docutils'
     /// `self.parent`).
     parent: NodeId,
@@ -607,6 +616,7 @@ impl Inliner<'_> {
         let source_text = text.replace('\0', "\\");
         let mut cx = RoleContext {
             doc: self.doc,
+            data: self.data,
             name,
             raw_text: rawsource,
             text: &unescaped,

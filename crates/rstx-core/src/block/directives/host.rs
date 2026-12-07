@@ -11,8 +11,8 @@ use super::{After, Call, DirectiveError, OptName, Run, Signature};
 use crate::block::{Machine, Parser, lines_span};
 use crate::diagnostics::Level;
 use crate::extension::{
-    Builder, Directive, DirectiveContext, DirectiveSpec, Finish, FinishContext, Ops, OptionKind,
-    OptionValue,
+    Builder, Data, Directive, DirectiveContext, DirectiveSpec, Finish, FinishContext, Ops,
+    OptionKind, OptionValue,
 };
 use crate::tree::{Document, NodeId};
 
@@ -93,6 +93,10 @@ impl Ops for Bridge<'_, '_, '_> {
 
     fn add_name(&mut self, node: NodeId) {
         self.parser.add_name(self.m, node, self.call);
+    }
+
+    fn data(&mut self) -> &mut Data {
+        self.parser.data
     }
 }
 
@@ -213,6 +217,7 @@ impl<'s> Parser<'s, '_> {
         if let Some(finish) = finish {
             finish(&mut FinishContext {
                 doc: self.doc,
+                data: self.data,
                 build,
             });
         }

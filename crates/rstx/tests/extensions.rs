@@ -546,3 +546,67 @@ fn directives_can_change_their_parsed_content() {
     let out = tree(".. added::\n", &extensions);
     assert!(out.contains("<container>\n        <paragraph>\n            <inline>\n"));
 }
+
+/// Counts the uses of `:count:` in the document.
+#[derive(Default)]
+struct Count(usize);
+
+/// `:count:`: the number of the use.
+struct Counter;
+
+impl Role for Counter {
+    fn run(&self, cx: &mut RoleContext<'_>) -> Result<Vec<NodeId>, RoleError> {
+        let n = cx.with_data(|count: &mut Count| {
+            count.0 += 1;
+            count.0
+        });
+        Ok(cx.new_text(&n.to_string()).into_iter().collect())
+    }
+}
+
+/// Gives the paragraphs ids and reports the count.
+struct Ids;
+
+impl DocumentTransform for Ids {
+    fn priority(&self) -> u32 {
+        210
+    }
+
+    fn apply(&self, cx: &mut TransformContext<'_>) {
+        let doc = cx.document();
+        let paragraphs: Vec<NodeId> = doc.children(doc.root()).collect();
+        for paragraph in paragraphs {
+            assert!(cx.set_id(paragraph).is_some());
+        }
+        let count = cx.with_data(|count: &mut Count| count.0);
+        let root = cx.document().root();
+        cx.set_attr(root, "count", AttrValue::Int(i64::try_from(count).unwrap()));
+    }
+}
+
+#[test]
+fn extensions_keep_data_and_set_ids() {
+    let mut extensions = Extensions::new();
+    extensions.add_role("count", Counter);
+    extensions.add_transform(Ids);
+    let mut host = rstx::Host::default();
+    host.extensions = Some(&extensions);
+    let mut opts = ParseOptions::default();
+    "id".clone_into(&mut opts.auto_id_prefix);
+    let src = ":count:`a` :count:`b`\n\n:count:`c`\n";
+    let doc = rstx::parse_with(src, &opts, &host).unwrap();
+    assert_eq!(
+        rstx::pseudoxml::to_string(&doc),
+        "\
+<document count=\"3\" source=\"<string>\">
+    <paragraph ids=\"id1\">
+        1
+         \n        2
+    <paragraph ids=\"id2\">
+        3
+"
+    );
+    // Each document starts afresh.
+    let doc = rstx::parse_with(src, &opts, &host).unwrap();
+    assert!(rstx::pseudoxml::to_string(&doc).contains("count=\"3\""));
+}

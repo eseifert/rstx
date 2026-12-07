@@ -48,6 +48,7 @@
 //! # Ok::<(), rstx_core::InputError>(())
 //! ```
 
+use std::any::{Any, TypeId};
 use std::collections::HashMap;
 use std::fmt;
 use std::ops::Range;
@@ -394,6 +395,27 @@ impl fmt::Display for RoleError {
 
 impl std::error::Error for RoleError {}
 
+/// The data extensions keep while a document is parsed and transformed,
+/// one value of each type.
+#[derive(Default)]
+pub(crate) struct Data(HashMap<TypeId, Box<dyn Any>>);
+
+impl Data {
+    /// Runs `f` with the value of type `T`, made with `T::default()` the
+    /// first time.
+    pub(crate) fn with<T: Default + 'static, R>(&mut self, f: impl FnOnce(&mut T) -> R) -> R {
+        let value = self
+            .0
+            .entry(TypeId::of::<T>())
+            .or_insert_with(|| Box::new(T::default()));
+        match value.downcast_mut::<T>() {
+            Some(value) => f(value),
+            // The value for `TypeId::of::<T>()` is always a `T`.
+            None => f(&mut T::default()),
+        }
+    }
+}
+
 /// What the parser does for a [`DirectiveContext`].
 pub(crate) trait Ops {
     fn doc(&self) -> &Document;
@@ -405,6 +427,8 @@ pub(crate) trait Ops {
     fn system_message(&mut self, level: Level, message: &str) -> Option<NodeId>;
     /// docutils' `Directive.add_name`.
     fn add_name(&mut self, node: NodeId);
+    /// The extensions' data.
+    fn data(&mut self) -> &mut Data;
 }
 
 /// The nodes a directive or role makes, and the checks that keep it from
@@ -745,6 +769,16 @@ impl DirectiveContext<'_> {
     pub fn system_message(&mut self, level: Level, message: &str) -> Option<NodeId> {
         self.ops.system_message(level, message)
     }
+
+    /// Runs `f` with this document's value of type `T` (made with
+    /// `T::default()` the first time): state that directives, roles and
+    /// transforms keep while one document is parsed and transformed, such
+    /// as the language Sphinx's `highlight` directive sets for later code
+    /// blocks. Use a type of your own, so that no other extension uses
+    /// the same.
+    pub fn with_data<T: Default + 'static, R>(&mut self, f: impl FnOnce(&mut T) -> R) -> R {
+        self.ops.data().with(f)
+    }
 }
 
 /// The interpreted text a role runs on and the means to build its inline
@@ -754,6 +788,7 @@ impl DirectiveContext<'_> {
 /// combined, and no more than 32 levels deep.
 pub struct RoleContext<'a> {
     pub(crate) doc: &'a mut Document,
+    pub(crate) data: &'a mut Data,
     pub(crate) name: &'a str,
     pub(crate) raw_text: &'a str,
     pub(crate) text: &'a str,
@@ -847,6 +882,12 @@ impl RoleContext<'_> {
             .system_message(level, message, self.build.line, self.build.span);
         self.messages.extend(msg);
     }
+
+    /// Runs `f` with this document's value of type `T` (see
+    /// [`DirectiveContext::with_data`]).
+    pub fn with_data<T: Default + 'static, R>(&mut self, f: impl FnOnce(&mut T) -> R) -> R {
+        self.data.with(f)
+    }
 }
 
 /// The document a [`DocumentTransform`] changes, passed to
@@ -859,6 +900,7 @@ impl RoleContext<'_> {
 pub struct TransformContext<'a> {
     pub(crate) doc: &'a mut Document,
     pub(crate) opts: &'a crate::ParseOptions,
+    pub(crate) data: &'a mut Data,
 }
 
 impl TransformContext<'_> {
@@ -1008,6 +1050,27 @@ impl TransformContext<'_> {
         }
     }
 
+    /// Runs `f` with this document's value of type `T` (see
+    /// [`DirectiveContext::with_data`]).
+    pub fn with_data<T: Default + 'static, R>(&mut self, f: impl FnOnce(&mut T) -> R) -> R {
+        self.data.with(f)
+    }
+
+    /// Gives the element `node` an id if it has none, made from its names
+    /// or else from [`ParseOptions::auto_id_prefix`](crate::ParseOptions::auto_id_prefix),
+    /// and registers its ids, reporting those another element has
+    /// (docutils' `document.set_id`). Returns its last id.
+    pub fn set_id(&mut self, node: NodeId) -> Option<String> {
+        if self
+            .doc
+            .get(node)
+            .is_none_or(|n| n.kind() == NodeKind::Text)
+        {
+            return None;
+        }
+        Some(self.doc.set_id(node, None, None))
+    }
+
     /// Reports a problem with `base`, a node of the document (docutils'
     /// `reporter.system_message` with `base_node`): a system message with
     /// its line and span, also one of the document's diagnostics. A
@@ -1027,6 +1090,7 @@ impl TransformContext<'_> {
 /// including those its content parses made, can be changed and combined.
 pub struct FinishContext<'a> {
     pub(crate) doc: &'a mut Document,
+    pub(crate) data: &'a mut Data,
     pub(crate) build: Builder,
 }
 
@@ -1070,5 +1134,11 @@ impl FinishContext<'_> {
     /// Adds `class` to the `classes` of `node`.
     pub fn add_class(&mut self, node: NodeId, class: &str) {
         self.build.add_class(self.doc, node, class);
+    }
+
+    /// Runs `f` with this document's value of type `T` (see
+    /// [`DirectiveContext::with_data`]).
+    pub fn with_data<T: Default + 'static, R>(&mut self, f: impl FnOnce(&mut T) -> R) -> R {
+        self.data.with(f)
     }
 }

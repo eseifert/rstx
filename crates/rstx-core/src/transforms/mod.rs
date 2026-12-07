@@ -13,7 +13,7 @@
 
 use std::collections::HashMap;
 
-use crate::extension::{DocumentTransform, Extensions, TransformContext};
+use crate::extension::{Data, DocumentTransform, Extensions, TransformContext};
 use crate::options::ParseOptions;
 use crate::pending::Transform;
 use crate::tree::{Document, NodeId};
@@ -255,7 +255,7 @@ impl<'h> Transformer<'h> {
     }
 
     /// Applies the transforms in order.
-    fn run(&mut self, doc: &mut Document, opts: &ParseOptions) {
+    fn run(&mut self, doc: &mut Document, opts: &ParseOptions, data: &mut Data) {
         doc.start_transforms();
         if !self.queue.is_empty() {
             // Each transform looks the language up when it is made.
@@ -275,7 +275,7 @@ impl<'h> Transformer<'h> {
                 Job::Pending(node, transform) => run_pending(doc, node, transform, &mut lookups),
                 Job::Host(transform) => {
                     lookups = Lookups::default();
-                    transform.apply(&mut TransformContext { doc, opts });
+                    transform.apply(&mut TransformContext { doc, opts, data });
                 }
             }
         }
@@ -284,7 +284,12 @@ impl<'h> Transformer<'h> {
 
 /// Applies the standard transforms, those of the pending nodes, and
 /// those of `extensions`, to `doc`, as docutils' publisher does.
-pub(crate) fn apply(doc: &mut Document, opts: &ParseOptions, extensions: Option<&Extensions>) {
+pub(crate) fn apply(
+    doc: &mut Document,
+    opts: &ParseOptions,
+    extensions: Option<&Extensions>,
+    data: &mut Data,
+) {
     let mut transformer = Transformer::new(doc);
     for &step in STANDARD {
         transformer.add(step.priority(), Job::Step(step));
@@ -292,7 +297,7 @@ pub(crate) fn apply(doc: &mut Document, opts: &ParseOptions, extensions: Option<
     for transform in extensions.into_iter().flat_map(Extensions::transforms) {
         transformer.add(transform.priority(), Job::Host(transform));
     }
-    transformer.run(doc, opts);
+    transformer.run(doc, opts, data);
 }
 
 /// Applies the transforms named like docutils' classes (for example
@@ -309,6 +314,6 @@ pub(crate) fn apply_named(
         let step = Step::from_name(name).ok_or_else(|| name.to_owned())?;
         transformer.add(priority.unwrap_or(step.priority()), Job::Step(step));
     }
-    transformer.run(doc, opts);
+    transformer.run(doc, opts, &mut Data::default());
     Ok(())
 }
