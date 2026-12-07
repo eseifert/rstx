@@ -1,0 +1,146 @@
+<document source="<string>">
+    <index entries="['pair',\ 'tool\ command\ line\ option;\ -v',\ 'cmdoption-tool-v',\ '',\ None] ['pair',\ 'tool\ command\ line\ option;\ --verbose',\ 'cmdoption-tool-v',\ '',\ None]">
+    <desc classes="std option" desctype="option" domain="std" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="option">
+        <desc_signature _toc_name="" _toc_parts="" allnames="-v --verbose" classes="sig sig-object std" ids="cmdoption-tool-v cmdoption-tool-verbose">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                -v
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                , 
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                --verbose
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+        <desc_content>
+            <paragraph>
+                Be 
+                <emphasis>
+                    loud
+                .
+    <index entries="['pair',\ 'tool\ command\ line\ option;\ -o',\ 'cmdoption-tool-o',\ '',\ None] ['pair',\ 'tool\ command\ line\ option;\ --output',\ 'cmdoption-tool-o',\ '',\ None] ['pair',\ 'tool\ command\ line\ option;\ --out',\ 'cmdoption-tool-out',\ '',\ None]">
+    <desc classes="std option" desctype="option" domain="std" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="option">
+        <desc_signature _toc_name="" _toc_parts="" allnames="-o --output" classes="sig sig-object std" ids="cmdoption-tool-o cmdoption-tool-output">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                -o
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                 FILE
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                , 
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                --output
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                =FILE
+        <desc_signature _toc_name="" _toc_parts="" allnames="--out" classes="sig sig-object std" ids="cmdoption-tool-out">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                --out
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                 <file>
+        <desc_content>
+            <paragraph>
+                Write to FILE.
+    <index entries="['pair',\ 'tool\ command\ line\ option;\ arg',\ 'cmdoption-tool-arg-arg',\ '',\ None]">
+    <desc classes="std option" desctype="option" domain="std" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="option">
+        <desc_signature _toc_name="" _toc_parts="" allnames="arg" classes="sig sig-object std" ids="cmdoption-tool-arg-arg">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                arg
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+        <desc_content>
+            <paragraph>
+                An argument.
+    <index entries="['pair',\ 'command\ line\ option;\ -q',\ 'cmdoption-q',\ '',\ None]">
+    <desc classes="std cmdoption" desctype="cmdoption" domain="std" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="cmdoption">
+        <desc_signature _toc_name="" _toc_parts="" allnames="-q" classes="sig sig-object std" ids="cmdoption-q">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                -q
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+        <desc_content>
+            <paragraph>
+                Quiet.
+    <index entries="['pair',\ 'command\ line\ option;\ weird[option',\ 'cmdoption-arg-weird-option',\ '',\ None]">
+    <desc classes="std option" desctype="option" domain="std" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="option">
+        <desc_signature _toc_name="" _toc_parts="" allnames="weird[option" classes="sig sig-object std" ids="cmdoption-arg-weird-option">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                weird[option
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+        <desc_content>
+    <index entries="['single',\ 'environment\ variable;\ HOME',\ 'envvar-HOME',\ '',\ None]">
+    <desc classes="std envvar" desctype="envvar" domain="std" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="envvar">
+        <desc_signature _toc_name="" _toc_parts="" classes="sig sig-object std" ids="envvar-HOME">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                HOME
+        <desc_content>
+            <paragraph>
+                The home directory.
+    <index entries="['pair',\ 'color;\ configuration\ value',\ 'confval-color',\ '',\ None]">
+    <desc classes="std confval" desctype="confval" domain="std" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="confval">
+        <desc_signature _toc_name="color" _toc_parts="color" classes="sig sig-object std" fullname="color" ids="confval-color">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                color
+        <desc_content>
+            <field_list>
+                <field>
+                    <field_name>
+                        Type
+                    <field_body>
+                        bool
+                <field>
+                    <field_name>
+                        Default
+                    <field_body>
+                        <literal>
+                            True
+            <paragraph>
+                Whether to use colours.
+    <index entries="">
+    <desc classes="describe" desctype="describe" domain="" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="describe">
+        <desc_signature _toc_name="" _toc_parts="" classes="sig sig-object">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                something(x)
+        <desc_content>
+            <paragraph>
+                A thing.
+    <index entries="">
+    <desc classes="object" desctype="object" domain="" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="object">
+        <desc_signature _toc_name="" _toc_parts="" classes="sig sig-object">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                other
+        <desc_content>
+            <paragraph>
+                Another thing.
+    <index entries="">
+    <desc classes="describe" desctype="describe" domain="" no-contents-entry="0" no-index="1" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="1" noindexentry="0" objtype="describe">
+        <desc_signature _toc_name="" _toc_parts="" classes="sig sig-object">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                something(x)
+        <desc_content>
+            <paragraph>
+                Again.
+    <paragraph>
+        See 
+        <reference internal="1" refid="cmdoption-tool-v">
+            <literal classes="xref std std-option">
+                tool -v
+        , 
+        <reference internal="1" refid="cmdoption-tool-o">
+            <literal classes="xref std std-option">
+                tool --output
+        , 
+        <reference internal="1" refid="cmdoption-q">
+            <literal classes="xref std std-option">
+                -q
+        , 
+        <literal classes="xref std std-option">
+            --nothing
+        ,
+        <index entries="['single',\ 'HOME',\ 'index-0',\ '',\ None] ['single',\ 'environment\ variable;\ HOME',\ 'index-0',\ '',\ None]">
+        <target ids="index-0">
+        <reference internal="1" refid="envvar-HOME">
+            <literal classes="xref std std-envvar">
+                HOME
+        , 
+        <reference internal="1" refid="confval-color">
+            <literal classes="xref std std-confval">
+                color
+         and 
+        <literal classes="xref std std-confval">
+            nocolor
+        .

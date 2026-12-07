@@ -254,6 +254,11 @@ pub const RSTX_NODE_COMPACT_PARAGRAPH: i32 = 120;
 pub const RSTX_NODE_PRODUCTIONLIST: i32 = 121;
 /// Sphinx's `production` element: a grammar production, as text.
 pub const RSTX_NODE_PRODUCTION: i32 = 122;
+/// Sphinx's `desc_name` element: the name of a described object.
+pub const RSTX_NODE_DESC_NAME: i32 = 123;
+/// Sphinx's `desc_addname` element: more of an object's signature, such
+/// as a module or an option's arguments.
+pub const RSTX_NODE_DESC_ADDNAME: i32 = 124;
 
 #[cfg(test)]
 mod tests {
@@ -406,6 +411,8 @@ mod tests {
             ),
             (super::RSTX_NODE_PRODUCTIONLIST, NodeKind::Productionlist),
             (super::RSTX_NODE_PRODUCTION, NodeKind::Production),
+            (super::RSTX_NODE_DESC_NAME, NodeKind::DescName),
+            (super::RSTX_NODE_DESC_ADDNAME, NodeKind::DescAddname),
         ];
         assert_eq!(constants.len(), NodeKind::ALL.len());
         for (constant, kind) in constants {

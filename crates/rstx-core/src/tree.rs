@@ -125,6 +125,8 @@ macro_rules! node_kinds {
                         | NodeKind::Manpage
                         | NodeKind::PendingXref
                         | NodeKind::Production
+                        | NodeKind::DescName
+                        | NodeKind::DescAddname
                         | NodeKind::Index
                         | NodeKind::DownloadReference
                         | NodeKind::Image
@@ -287,6 +289,8 @@ node_kinds! {
     CompactParagraph => "compact_paragraph",
     Productionlist => "productionlist",
     Production => "production",
+    DescName => "desc_name",
+    DescAddname => "desc_addname",
 }
 
 /// Value of a node attribute, following docutils' attribute types.

@@ -14,7 +14,9 @@
 //! (`versionadded`, `versionchanged`, `deprecated`, `versionremoved`),
 //! `seealso`, `centered`, `code-block` (`sourcecode`), `highlight` and
 //! `glossary`, `index`, `only`, `toctree`, `hlist`, `acks`,
-//! `tabularcolumns`, `productionlist` and `literalinclude`, the
+//! `tabularcolumns`, `productionlist` and `literalinclude`, the object
+//! directives of the standard domain (`option`, `envvar`, `confval`,
+//! `program`, `describe`), the
 //! object directives of the Python and C domains,
 //! cross-references, and
 //! the text roles that do not refer to anything (`abbr`, `kbd`, `samp`,
@@ -33,6 +35,7 @@ mod changes;
 mod code;
 mod domains;
 mod glossary;
+mod ids;
 mod index;
 mod literalinclude;
 mod only;
@@ -40,6 +43,7 @@ mod other;
 mod productions;
 mod roles;
 mod standards;
+mod std_domain;
 mod text;
 mod toctree;
 mod transforms;
@@ -65,6 +69,7 @@ pub fn extensions() -> &'static Extensions {
         productions::register(&mut extensions);
         roles::register(&mut extensions);
         standards::register(&mut extensions);
+        std_domain::register(&mut extensions);
         toctree::register(&mut extensions);
         transforms::register(&mut extensions);
         unknown::register(&mut extensions);

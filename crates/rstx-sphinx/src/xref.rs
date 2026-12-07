@@ -14,7 +14,7 @@
 
 use std::collections::HashMap;
 
-use rstx_core::__private::repr;
+use rstx_core::__private::{repr, strip};
 use rstx_core::extension::{
     DocumentTransform, Extensions, Role, RoleContext, RoleError, TransformContext,
 };
@@ -252,28 +252,40 @@ impl Role for XrefRole {
             cx.set_attr(node, "refspecific", AttrValue::Bool(true));
         }
         cx.set_attr(node, "reftarget", AttrValue::Str(target.clone()));
+        if self.kind == "option" {
+            // `OptionXRefRole`: the current program.
+            let program =
+                cx.with_data(|std: &mut crate::std_domain::StdObjects| std.program.clone());
+            if let Some(program) = program {
+                cx.set_attr(node, "std:program", AttrValue::Str(program));
+            }
+        }
         if let Some(inner) = inner_node(cx, self.inner, &title, &classes) {
             cx.append_child(node, inner);
         }
         if !self.envvar {
             return Ok(vec![node]);
         }
-        // `EnvVarXRefRole.result_nodes`
-        let id = format!("index-{}", cx.with_data(crate::index::Serial::next));
-        let entries = [target.clone(), format!("environment variable; {target}")].map(|value| {
-            crate::index::entry_repr(&("single".to_owned(), value, id.clone(), "", None))
-        });
-        let (Some(index), Some(anchor)) = (
-            cx.new_element(NodeKind::Index),
-            cx.new_element(NodeKind::Target),
-        ) else {
-            return Ok(vec![node]);
-        };
-        cx.set_attr(index, "entries", AttrValue::List(entries.to_vec()));
-        cx.set_attr(anchor, "ids", AttrValue::List(vec![id]));
-        cx.note_explicit_target(anchor);
-        Ok(vec![index, anchor, node])
+        Ok(envvar_index(cx, &target)
+            .into_iter()
+            .flatten()
+            .chain([node])
+            .collect())
     }
+}
+
+/// `EnvVarXRefRole.result_nodes`: an index entry for the environment
+/// variable `target` and its target.
+fn envvar_index(cx: &mut RoleContext<'_>, target: &str) -> Option<[NodeId; 2]> {
+    let id = format!("index-{}", cx.with_data(crate::index::Serial::next));
+    let entries = [target.to_owned(), format!("environment variable; {target}")]
+        .map(|value| crate::index::entry_repr(&("single".to_owned(), value, id.clone(), "", None)));
+    let index = cx.new_element(NodeKind::Index)?;
+    let anchor = cx.new_element(NodeKind::Target)?;
+    cx.set_attr(index, "entries", AttrValue::List(entries.to_vec()));
+    cx.set_attr(anchor, "ids", AttrValue::List(vec![id]));
+    cx.note_explicit_target(anchor);
+    Some([index, anchor])
 }
 
 /// An element of `kind` with `text` and `classes`.
@@ -546,6 +558,24 @@ fn resolve(cx: &mut TransformContext<'_>, labels: &Labels, xref: &Pending) {
                     .cloned()
             })
             .map(|refid| Resolution::Content { refid, title: None }),
+        ("std", "option") => {
+            let program = str_attr(cx.document(), xref.node, "std:program");
+            cx.with_data(|std: &mut crate::std_domain::StdObjects| {
+                resolve_option(std, program.as_deref(), &xref.target)
+            })
+            .map(|refid| Resolution::Content { refid, title: None })
+        }
+        ("std", kind @ ("envvar" | "confval")) => {
+            let kind = if kind == "envvar" {
+                "envvar"
+            } else {
+                "confval"
+            };
+            cx.with_data(|std: &mut crate::std_domain::StdObjects| {
+                std.objects.get(&(kind, xref.target.clone())).cloned()
+            })
+            .map(|refid| Resolution::Content { refid, title: None })
+        }
         ("std", "token") => cx
             .with_data(|tokens: &mut crate::productions::Tokens| {
                 tokens.ids.get(&xref.target).cloned()
@@ -585,6 +615,43 @@ fn resolve(cx: &mut TransformContext<'_>, labels: &Labels, xref: &Pending) {
         cx.diagnostic(Level::Warning, &message, xref.node);
     }
     apply(cx, xref, Resolution::Text, false);
+}
+
+/// `StandardDomain._resolve_option_xref`: the id of the option `target`
+/// of `program`, also for a target with a value (`-o=FILE`, `-o[=FILE]`,
+/// `-o FILE`) or with the program's name and subcommands before it.
+fn resolve_option(
+    std: &crate::std_domain::StdObjects,
+    program: Option<&str>,
+    target: &str,
+) -> Option<String> {
+    let target = strip(target);
+    let find = |program: Option<&str>, name: &str| {
+        std.options
+            .get(&(program.map(str::to_owned), name.to_owned()))
+            .cloned()
+    };
+    if let Some(id) = find(program, target) {
+        return Some(id);
+    }
+    for needle in ["=", "[=", " "] {
+        if let Some((stem, _)) = target.split_once(needle)
+            && let Some(id) = find(program, stem)
+        {
+            return Some(id);
+        }
+    }
+    let mut commands: Vec<&str> = Vec::new();
+    let mut rest = target;
+    while let Some(start) = rest.find(char::is_whitespace) {
+        let (command, after) = rest.split_at(start);
+        commands.push(command);
+        rest = after.trim_start_matches(char::is_whitespace);
+        if let Some(id) = find(Some(&commands.join("-")), rest) {
+            return Some(id);
+        }
+    }
+    None
 }
 
 /// `xref` with its target lowercased (`:any:` tries `:ref:` so).

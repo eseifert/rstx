@@ -395,6 +395,13 @@
 // Sphinx's `production` element: a grammar production, as text.
 #define RSTX_NODE_PRODUCTION 122
 
+// Sphinx's `desc_name` element: the name of a described object.
+#define RSTX_NODE_DESC_NAME 123
+
+// Sphinx's `desc_addname` element: more of an object's signature, such
+// as a module or an option's arguments.
+#define RSTX_NODE_DESC_ADDNAME 124
+
 // The node id that stands for "no node" (for example the parent of the
 // root, or the first child of a node without children).
 #define RSTX_NO_NODE UINT32_MAX

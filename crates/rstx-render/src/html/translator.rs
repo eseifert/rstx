@@ -82,6 +82,8 @@ fn is_text_element(kind: NodeKind) -> bool {
             | K::Centered
             | K::CompactParagraph
             | K::Production
+            | K::DescName
+            | K::DescAddname
             | K::DescSignature
             | K::VersionModified
             | K::Author
@@ -1263,6 +1265,28 @@ impl<'a> Translator<'a> {
                 // docutils passes the field's classes, which `starttag`
                 // extends with the element's own.
                 let mut field_classes = parent.map(|p| self.node_classes(p)).unwrap_or_default();
+                // Sphinx numbers the fields of a field list.
+                if self.sphinx()
+                    && let Some(field) = parent
+                    && self.kind(self.parent(field)) == Some(K::FieldList)
+                {
+                    let mut number = 1;
+                    let mut sibling = self.previous_sibling(field);
+                    while let Some(s) = sibling {
+                        if self.kind(Some(s)) == Some(K::Field) {
+                            number += 1;
+                        }
+                        sibling = self.previous_sibling(s);
+                    }
+                    let class = if number % 2 == 0 {
+                        "field-even"
+                    } else {
+                        "field-odd"
+                    };
+                    if !field_classes.iter().any(|c| c == class) {
+                        field_classes.push(class.to_owned());
+                    }
+                }
                 for class in self.node_classes(id) {
                     if class.starts_with("language-")
                         || class.trim().is_empty()
@@ -1589,11 +1613,18 @@ impl<'a> Translator<'a> {
             K::DescSignature => {
                 let tag = self.start(id, "dt", "\n", Tag::default());
                 self.push(tag);
+                if self.sphinx() {
+                    self.protect_literal += 1;
+                }
             }
 
             K::Hlistcol => self.push("<td>"),
             K::Productionlist => {
                 let tag = self.start(id, "pre", "\n", Tag::default());
+                self.push(tag);
+            }
+            K::DescName | K::DescAddname => {
+                let tag = self.start(id, "span", "", Tag::default());
                 self.push(tag);
             }
             K::Subtitle => {
@@ -2236,6 +2267,8 @@ impl<'a> Translator<'a> {
             K::DoctestBlock => self.push("\n</pre>\n"),
             K::Emphasis | K::LiteralEmphasis | K::Manpage => self.push("</em>"),
             K::EnumeratedList => self.push("</ol>\n"),
+            // Sphinx leaves a blank line after a description.
+            K::Desc if self.sphinx() => self.push("</dl>\n\n"),
             K::FieldList | K::OptionList | K::Desc => self.push("</dl>\n"),
             K::FieldName => self.push("<span class=\"colon\">:</span></dt>\n"),
             K::Figure => {
@@ -2318,6 +2351,9 @@ impl<'a> Translator<'a> {
             K::Centered => self.push("</strong></p>"),
             K::Hlist => self.push("</tr></table>\n"),
             K::DescSignature => {
+                if self.sphinx() {
+                    self.protect_literal = self.protect_literal.saturating_sub(1);
+                }
                 if let Some(first) = self.list(id, "ids").first() {
                     let href = self.attval(first);
                     self.push(format!(
@@ -2329,6 +2365,7 @@ impl<'a> Translator<'a> {
             K::DescContent => self.push("</dd>"),
             K::Hlistcol => self.push("</td>"),
             K::Productionlist => self.push("</pre>\n"),
+            K::DescName | K::DescAddname => self.push("</span>"),
             K::ListItem => self.push("</li>\n"),
             K::LiteralBlock => {
                 if self.has_class(Some(id), "code") {

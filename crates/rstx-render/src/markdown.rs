@@ -134,6 +134,9 @@ fn is_text_element(kind: NodeKind) -> bool {
             | K::Date
             | K::DoctestBlock
             | K::Production
+            | K::DescSignature
+            | K::DescName
+            | K::DescAddname
             | K::Emphasis
             | K::LiteralEmphasis
             | K::LiteralStrong
