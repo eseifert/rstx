@@ -404,6 +404,15 @@ fn too_many(doc: &mut Document, reference: NodeId, message: &str, rest: &[NodeId
     }
 }
 
+/// The most times a symbol is repeated in a label.
+///
+/// docutils repeats the symbol once more for each round through the
+/// symbols, so labels grow with the number of symbol footnotes, and their
+/// text with its square: a few megabytes of them made terabytes. Labels
+/// stay as docutils makes them for the first 100 symbol footnotes; later
+/// ones repeat the longest labels.
+const MAX_SYMBOL_REPEAT: usize = 10;
+
 /// `Footnotes.symbolize_footnotes`.
 fn symbolize_footnotes(doc: &mut Document) {
     let mut labels = Vec::new();
@@ -412,7 +421,8 @@ fn symbolize_footnotes(doc: &mut Document) {
         let start = doc.notes().symbol_footnote_start;
         let (reps, index) = (start / SYMBOLS.len(), start % SYMBOLS.len());
         let symbol = SYMBOLS.get(index).copied().unwrap_or('*');
-        let label: String = std::iter::repeat_n(symbol, reps + 1).collect();
+        let label: String =
+            std::iter::repeat_n(symbol, (reps + 1).min(MAX_SYMBOL_REPEAT)).collect();
         labels.push(label.clone());
         insert_label(doc, footnote, label);
         doc.notes_mut().symbol_footnote_start += 1;

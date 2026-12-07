@@ -603,3 +603,34 @@ fn line_block_nesting_is_bounded() {
         );
     }
 }
+
+#[test]
+fn symbol_footnote_labels_are_bounded() {
+    // docutils repeats the symbol once more for each round through the ten
+    // symbols, which made the labels' text grow with the square of the
+    // number of footnotes.
+    let doc = parse(
+        &"[*]_\n\n.. [*] x\n\n".repeat(150),
+        &ParseOptions::default(),
+    )
+    .unwrap();
+    let mut labels = Vec::new();
+    let mut stack = vec![doc.root()];
+    while let Some(id) = stack.pop() {
+        let node = doc.get(id).unwrap();
+        if node.kind() == rstx::NodeKind::Label {
+            let text = doc
+                .children(id)
+                .filter_map(|c| doc.get(c)?.text())
+                .collect::<String>();
+            labels.push(text);
+        }
+        stack.extend(doc.children(id).collect::<Vec<_>>().into_iter().rev());
+    }
+    assert_eq!(labels.len(), 150);
+    // As docutils makes them for the first 100 footnotes.
+    assert_eq!(labels[0], "*");
+    assert_eq!(labels[11], "\u{2020}\u{2020}");
+    assert_eq!(labels[99], "\u{2663}".repeat(10));
+    assert!(labels.iter().all(|l| l.chars().count() <= 10));
+}
