@@ -6,8 +6,8 @@
 //! [`run`] serves one client over a connection (the `rstx-lsp` binary uses
 //! stdio): it keeps the open documents, parses each one on every change
 //! (whole-document sync), and answers with diagnostics, the outline,
-//! folding ranges, definitions, references, hovers, document links and
-//! completions.
+//! folding ranges, definitions, references, hovers, document links,
+//! completions and semantic tokens.
 //!
 //! The client may pass initialization options: `languageCode` (the
 //! documents' language, default `en`), `dialect` (`sphinx`, the default,
@@ -24,6 +24,7 @@
 mod analysis;
 mod completion;
 mod index;
+mod semantic;
 mod workspace;
 
 use std::collections::{HashMap, VecDeque};
@@ -38,7 +39,7 @@ use lsp_types::notification::{
 };
 use lsp_types::request::{
     Completion, DocumentLinkRequest, DocumentSymbolRequest, FoldingRangeRequest, GotoDefinition,
-    HoverRequest, References, Request as _,
+    HoverRequest, References, Request as _, SemanticTokensFullRequest,
 };
 use lsp_types::{
     CompletionOptions, CompletionParams, CompletionResponse, DidChangeTextDocumentParams,
@@ -47,8 +48,9 @@ use lsp_types::{
     FoldingRangeProviderCapability, GotoDefinitionParams, GotoDefinitionResponse, Hover,
     HoverContents, HoverParams, HoverProviderCapability, InitializeParams, Location, MarkupContent,
     MarkupKind, OneOf, PositionEncodingKind, PublishDiagnosticsParams, ReferenceParams,
-    ServerCapabilities, ServerInfo, TextDocumentSyncCapability, TextDocumentSyncKind, Uri,
-    WorkDoneProgressOptions,
+    SemanticTokens, SemanticTokensFullOptions, SemanticTokensOptions, SemanticTokensParams,
+    SemanticTokensResult, SemanticTokensServerCapabilities, ServerCapabilities, ServerInfo,
+    TextDocumentSyncCapability, TextDocumentSyncKind, Uri, WorkDoneProgressOptions,
 };
 
 use analysis::Analysis;
@@ -115,6 +117,13 @@ pub fn run(connection: &Connection) -> Result<(), BoxError> {
             resolve_provider: Some(false),
             work_done_progress_options: WorkDoneProgressOptions::default(),
         }),
+        semantic_tokens_provider: Some(SemanticTokensServerCapabilities::SemanticTokensOptions(
+            SemanticTokensOptions {
+                legend: semantic::legend(),
+                full: Some(SemanticTokensFullOptions::Bool(true)),
+                ..SemanticTokensOptions::default()
+            },
+        )),
         completion_provider: Some(CompletionOptions {
             trigger_characters: Some([":", "`", "<", "|"].map(str::to_owned).to_vec()),
             ..CompletionOptions::default()
@@ -419,6 +428,7 @@ impl Server {
             References::METHOD => self.references(request.params),
             DocumentLinkRequest::METHOD => self.links(request.params),
             Completion::METHOD => self.completion(request.params),
+            SemanticTokensFullRequest::METHOD => self.semantic_tokens(request.params),
             DOCSTRING_REQUEST => self.docstring(&request.params),
             _ => {
                 return Response::new_err(
@@ -526,6 +536,17 @@ impl Server {
             completion::complete(a, offset, &self.catalog, workspace, docname)
         });
         Ok(serde_json::to_value(items.map(CompletionResponse::Array))?)
+    }
+
+    fn semantic_tokens(&self, params: serde_json::Value) -> Result<serde_json::Value, BoxError> {
+        let params: SemanticTokensParams = serde_json::from_value(params)?;
+        let tokens = self.document(&params.text_document.uri).map(|a| {
+            SemanticTokensResult::Tokens(SemanticTokens {
+                result_id: None,
+                data: semantic::tokens(a),
+            })
+        });
+        Ok(serde_json::to_value(tokens)?)
     }
 
     /// `rstx/docstring`: a Python docstring (`docstring`, in the

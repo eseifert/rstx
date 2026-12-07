@@ -737,6 +737,7 @@ mod tests {
                     index,
                 };
                 let _ = (a.diagnostics(3), a.symbols(), a.folding_ranges(), a.links());
+                let _ = crate::semantic::tokens(&a);
                 for offset in 0..=text.len() + 1 {
                     let position = a.index.position(&text, offset);
                     assert!(a.index.offset(&text, position) <= text.len(), "{text:?}");

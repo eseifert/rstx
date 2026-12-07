@@ -414,6 +414,16 @@ fn completes_markup() {
         labels_of(&complete(&mut client, 8, 2)),
         Vec::<String>::new()
     );
+    let tokens = client.request(
+        "textDocument/semanticTokens/full",
+        &json!({"textDocument": {"uri": URI}}),
+    );
+    // `|sub|` on line 0: a name (3), declared (1), at column 3.
+    assert_eq!(
+        tokens["data"].as_array().unwrap()[0..5],
+        [0, 3, 5, 3, 1],
+        "{tokens}"
+    );
     client.request("shutdown", &Value::Null);
     client.notify("exit", &Value::Null);
     client.child.wait().unwrap();
