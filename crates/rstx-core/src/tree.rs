@@ -1044,6 +1044,44 @@ impl Document {
         &self.diagnostics
     }
 
+    /// Replaces the source with `source`, of which the parsed text was made,
+    /// and maps the spans of the nodes and diagnostics through `map` (from
+    /// offsets in the parsed text to offsets in `source`), so that they
+    /// point into `source`, as `rstx::docstring` does for docstrings. The
+    /// line of a diagnostic becomes the line of its mapped span in
+    /// `source`.
+    pub fn map_source(&mut self, source: String, map: impl Fn(usize) -> usize) {
+        let len = source.len();
+        let span = |span: Span| {
+            let start = map(span.start).min(len);
+            Span::new(start, map(span.end).clamp(start, len))
+        };
+        for node in &mut self.nodes {
+            node.span = span(node.span);
+        }
+        self.line_starts = std::iter::once(0)
+            .chain(
+                source
+                    .bytes()
+                    .enumerate()
+                    .filter(|&(_, b)| b == b'\n')
+                    .map(|(i, _)| i + 1),
+            )
+            .collect();
+        self.source = source;
+        let diagnostics = std::mem::take(&mut self.diagnostics);
+        self.diagnostics = diagnostics
+            .into_iter()
+            .map(|mut d| {
+                d.span = span(d.span);
+                if d.line.is_some() && d.source.is_none() {
+                    d.line = Some(self.line_col(d.span.start).0);
+                }
+                d
+            })
+            .collect();
+    }
+
     /// Converts a byte offset into a 1-based line and a 0-based byte column.
     pub fn line_col(&self, offset: usize) -> (usize, usize) {
         let line = self.line_starts.partition_point(|&s| s <= offset);
