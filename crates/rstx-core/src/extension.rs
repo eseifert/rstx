@@ -73,6 +73,7 @@ pub struct Extensions {
     directives: HashMap<String, Arc<dyn Directive>>,
     roles: HashMap<String, Arc<dyn Role>>,
     transforms: Vec<Arc<dyn DocumentTransform>>,
+    fallback_directive: Option<Arc<dyn Directive>>,
 }
 
 impl Extensions {
@@ -94,6 +95,19 @@ impl Extensions {
         self.roles.insert(name.to_lowercase(), Arc::new(role));
     }
 
+    /// Sets the directive that runs for directives that are neither
+    /// registered nor standard, instead of the error docutils reports
+    /// (`Unknown directive type`); it gets their name as written. A
+    /// [`DirectiveSpec::any_options`] spec lets it take any options.
+    pub fn set_fallback_directive(&mut self, directive: impl Directive + 'static) {
+        self.fallback_directive = Some(Arc::new(directive));
+    }
+
+    /// The directive for unknown directives, if one is set.
+    pub(crate) fn fallback_directive(&self) -> Option<&dyn Directive> {
+        self.fallback_directive.as_deref()
+    }
+
     /// Adds `transform`, which runs after parsing if
     /// [`ParseOptions::apply_transforms`](crate::ParseOptions::apply_transforms)
     /// is set.
@@ -102,7 +116,8 @@ impl Extensions {
     }
 
     /// Adds the directives, roles and transforms of `other`; its
-    /// directives and roles replace those of the same name.
+    /// directives and roles replace those of the same name, and its
+    /// fallback directive, if it has one, the fallback directive.
     pub fn extend(&mut self, other: &Extensions) {
         for (name, directive) in &other.directives {
             self.directives.insert(name.clone(), Arc::clone(directive));
@@ -111,6 +126,9 @@ impl Extensions {
             self.roles.insert(name.clone(), Arc::clone(role));
         }
         self.transforms.extend(other.transforms.iter().cloned());
+        if let Some(fallback) = &other.fallback_directive {
+            self.fallback_directive = Some(Arc::clone(fallback));
+        }
     }
 
     /// The transforms, in the order they were added.
@@ -139,6 +157,7 @@ impl fmt::Debug for Extensions {
             .field("directives", &names)
             .field("roles", &roles)
             .field("transforms", &self.transforms.len())
+            .field("fallback_directive", &self.fallback_directive.is_some())
             .finish()
     }
 }
@@ -208,6 +227,7 @@ pub struct DirectiveSpec {
     pub(crate) optional: usize,
     pub(crate) final_whitespace: bool,
     pub(crate) options: Vec<(String, OptionKind)>,
+    pub(crate) any_options: bool,
     pub(crate) content: bool,
 }
 
@@ -240,6 +260,14 @@ impl DirectiveSpec {
         let name = name.to_lowercase();
         self.options.retain(|(n, _)| *n != name);
         self.options.push((name, kind));
+        self
+    }
+
+    /// Whether the directive takes options that are not given with
+    /// [`DirectiveSpec::option`], as text ([`OptionKind::Unchanged`]).
+    #[must_use]
+    pub fn any_options(mut self, yes: bool) -> Self {
+        self.any_options = yes;
         self
     }
 

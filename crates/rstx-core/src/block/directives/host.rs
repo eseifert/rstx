@@ -26,7 +26,7 @@ impl Signature for DirectiveSpec {
     }
 
     fn has_options(&self) -> bool {
-        !self.options.is_empty()
+        self.any_options || !self.options.is_empty()
     }
 
     fn convert_option(
@@ -34,7 +34,11 @@ impl Signature for DirectiveSpec {
         name: &str,
         value: Option<&str>,
     ) -> Option<(OptName, Result<OptValue, String>)> {
-        let (key, kind) = self.options.iter().find(|(n, _)| n == name)?;
+        let Some((key, kind)) = self.options.iter().find(|(n, _)| n == name) else {
+            return self
+                .any_options
+                .then(|| (Cow::Owned(name.to_owned()), Conv::Unchanged.convert(value)));
+        };
         let conv = match kind {
             OptionKind::Flag => Conv::Flag,
             OptionKind::Unchanged => Conv::Unchanged,

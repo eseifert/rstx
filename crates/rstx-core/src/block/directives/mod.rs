@@ -455,7 +455,13 @@ impl<'s> Parser<'s, '_> {
                 let implementation = Implementation::Standard(kind);
                 self.run_directive(m, implementation, type_name, end, substitution)
             }
-            None => self.unknown_directive(m, type_name),
+            None => match self.host.extensions.and_then(|e| e.fallback_directive()) {
+                Some(fallback) => {
+                    let implementation = Implementation::Host(fallback);
+                    self.run_directive(m, implementation, type_name, end, substitution)
+                }
+                None => self.unknown_directive(m, type_name),
+            },
         }
     }
 

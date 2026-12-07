@@ -655,3 +655,46 @@ fn directives_log_diagnostics_and_take_integers() {
     let out = rstx::pseudoxml::to_string(&parse(".. log::\n   :dedent: -1\n"));
     assert!(out.contains("negative value; must be positive or zero"));
 }
+
+/// A fallback: the name, arguments and options of unknown directives.
+struct Unknown;
+
+impl Directive for Unknown {
+    fn spec(&self) -> DirectiveSpec {
+        DirectiveSpec::new()
+            .arguments(0, 1)
+            .final_argument_whitespace(true)
+            .any_options(true)
+            .content(true)
+    }
+
+    fn run(&self, cx: &mut DirectiveContext<'_>) -> Result<Vec<NodeId>, DirectiveError> {
+        let node = cx.new_element(NodeKind::Generic).unwrap();
+        let name = cx.name().to_owned();
+        cx.set_attr(node, "directive", AttrValue::Str(name));
+        let arguments = cx.arguments().join("|");
+        cx.set_attr(node, "arguments", AttrValue::Str(arguments));
+        let options: Vec<String> = cx.options().map(|(n, v)| format!("{n}={v:?}")).collect();
+        cx.set_attr(node, "options", AttrValue::List(options));
+        cx.append_text(node, &cx.content().join("\n"));
+        Ok(vec![node])
+    }
+}
+
+#[test]
+fn a_fallback_takes_unknown_directives() {
+    let mut extensions = Extensions::new();
+    extensions.set_fallback_directive(Unknown);
+    let out = tree(
+        ".. Mermaid:: graph TD\n   :Caption: A *graph*\n   :zoom:\n\n   A --> B\n\n.. note:: Known.\n",
+        &extensions,
+    );
+    assert!(out.contains(
+        "<generic arguments=\"graph TD\" directive=\"Mermaid\" options=\"caption=Str(\"A\\ *graph*\") zoom=Str(\"\")\">\n        A --> B\n"
+    ));
+    assert!(out.contains("<note>"));
+    // Combined registries keep the fallback.
+    let mut combined = keys();
+    combined.extend(&extensions);
+    assert!(tree(".. x::\n", &combined).contains("<generic"));
+}
