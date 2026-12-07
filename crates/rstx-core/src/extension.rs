@@ -51,6 +51,7 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::ops::Range;
+use std::sync::Arc;
 
 use crate::diagnostics::Level;
 use crate::tree::{AttrValue, Document, Node, NodeId, NodeKind, Span};
@@ -64,11 +65,13 @@ use crate::tree::{AttrValue, Document, Node, NodeId, NodeKind, Span};
 /// registered role. Names are matched case-insensitively and are not
 /// translated by
 /// [`ParseOptions::language_code`](crate::ParseOptions::language_code).
-#[derive(Default)]
+///
+/// Cloning a registry is cheap: the implementations are shared.
+#[derive(Default, Clone)]
 pub struct Extensions {
-    directives: HashMap<String, Box<dyn Directive>>,
-    roles: HashMap<String, Box<dyn Role>>,
-    transforms: Vec<Box<dyn DocumentTransform>>,
+    directives: HashMap<String, Arc<dyn Directive>>,
+    roles: HashMap<String, Arc<dyn Role>>,
+    transforms: Vec<Arc<dyn DocumentTransform>>,
 }
 
 impl Extensions {
@@ -81,35 +84,47 @@ impl Extensions {
     /// under that name before.
     pub fn add_directive(&mut self, name: &str, directive: impl Directive + 'static) {
         self.directives
-            .insert(name.to_lowercase(), Box::new(directive));
+            .insert(name.to_lowercase(), Arc::new(directive));
     }
 
     /// Registers `role` under `name`, replacing a role registered under
     /// that name before.
     pub fn add_role(&mut self, name: &str, role: impl Role + 'static) {
-        self.roles.insert(name.to_lowercase(), Box::new(role));
+        self.roles.insert(name.to_lowercase(), Arc::new(role));
     }
 
     /// Adds `transform`, which runs after parsing if
     /// [`ParseOptions::apply_transforms`](crate::ParseOptions::apply_transforms)
     /// is set.
     pub fn add_transform(&mut self, transform: impl DocumentTransform + 'static) {
-        self.transforms.push(Box::new(transform));
+        self.transforms.push(Arc::new(transform));
+    }
+
+    /// Adds the directives, roles and transforms of `other`; its
+    /// directives and roles replace those of the same name.
+    pub fn extend(&mut self, other: &Extensions) {
+        for (name, directive) in &other.directives {
+            self.directives.insert(name.clone(), Arc::clone(directive));
+        }
+        for (name, role) in &other.roles {
+            self.roles.insert(name.clone(), Arc::clone(role));
+        }
+        self.transforms.extend(other.transforms.iter().cloned());
     }
 
     /// The transforms, in the order they were added.
     pub(crate) fn transforms(&self) -> impl Iterator<Item = &dyn DocumentTransform> {
-        self.transforms.iter().map(Box::as_ref)
+        self.transforms.iter().map(Arc::as_ref)
     }
 
     /// The directive registered under the lowercase `name`.
     pub(crate) fn directive(&self, name: &str) -> Option<&dyn Directive> {
-        self.directives.get(name).map(Box::as_ref)
+        self.directives.get(name).map(Arc::as_ref)
     }
 
     /// The role registered under the lowercase `name`.
     pub(crate) fn role(&self, name: &str) -> Option<&dyn Role> {
-        self.roles.get(name).map(Box::as_ref)
+        self.roles.get(name).map(Arc::as_ref)
     }
 }
 

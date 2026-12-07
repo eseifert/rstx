@@ -467,3 +467,15 @@ fn transforms_change_the_document() {
     let doc = rstx::parse_with(src, &opts, &host).unwrap();
     assert!(!rstx::pseudoxml::to_string(&doc).contains("todo"));
 }
+
+#[test]
+fn registries_combine() {
+    let mut combined = boxes();
+    combined.extend(&keys());
+    let mut later = Extensions::new();
+    later.add_directive("box", Failing);
+    combined.extend(&later);
+    let out = tree(".. box:: x\n\n:keys:`A`\n", &combined);
+    assert!(out.contains("Said something."));
+    assert!(out.contains("<inline classes=\"keys\">"));
+}
