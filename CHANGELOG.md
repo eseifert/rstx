@@ -6,6 +6,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- `rstx::column_width`, docutils' width of text in columns, by which section titles and tables are measured.
 - Renaming labels in the language server: the target's definition, the hyperlink references and indirect targets of its document, and the `:ref:` and `:numref:` cross-references of the workspace's documents.
 - Semantic tokens in the language server: directives and their options, roles, references, targets, labels, substitution definitions, inline literals, comments and field names, as the parser recognised them.
 - Completion in the language server: directive names, the options of the directive being written, role names, labels, documents and glossary terms in cross-references, and substitution names.

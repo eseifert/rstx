@@ -49,6 +49,7 @@ pub use names::TargetName;
 pub use options::{Dialect, Limits, ParseOptions, SmartQuotes, SyntaxHighlight};
 pub use pending::{Detail, Pending, Transform};
 pub use tree::{Attr, AttrValue, Children, Document, Node, NodeId, NodeKind, Span};
+pub use unicode::column_width;
 
 use std::fmt;
 

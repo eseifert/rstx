@@ -84,9 +84,16 @@ pub(crate) fn is_digit(c: char) -> bool {
     decimal(c).is_some() || (!c.is_ascii() && in_ranges(c, NON_DECIMAL_DIGITS))
 }
 
-/// docutils' `utils.column_width`: wide characters count two columns,
-/// combining characters none.
-pub(crate) fn column_width(s: &str) -> usize {
+/// docutils' `utils.column_width`: the width of `s` in columns, as the
+/// parser measures section titles and table cells. Wide characters (East
+/// Asian width `W` or `F`) count two columns, combining characters none.
+///
+/// ```
+/// assert_eq!(rstx_core::column_width("Title"), 5);
+/// assert_eq!(rstx_core::column_width("日本"), 4);
+/// assert_eq!(rstx_core::column_width("e\u{301}"), 1);
+/// ```
+pub fn column_width(s: &str) -> usize {
     if s.is_ascii() {
         return s.len();
     }
