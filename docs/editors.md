@@ -20,6 +20,7 @@ The client may pass initialization options:
 | Option | Meaning |
 |---|---|
 | `languageCode` | The documents' language, a BCP 47 tag such as `de` (default `en`): localised directive names and labels. |
+| `tags` | Sphinx's tags (a list of names, such as `["html"]`) for `only` in the Sphinx dialect; without them the content of every `only` is shown. |
 | `dialect` | `sphinx` (the default): docutils' directives and roles and a single-document subset of Sphinx's, and directives of other extensions are kept without an error; `docutils`: docutils' only. |
 | `maxDiagnostics` | The most diagnostics shown for a document (default 1000; 0 shows all): the most severe ones, and then one that says how many more there are, which `rstx check` lists. |
 

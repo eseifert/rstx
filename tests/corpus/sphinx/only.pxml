@@ -1,0 +1,17 @@
+<document source="<string>">
+    <target refid="before">
+    <paragraph ids="before" names="before">
+        Kept.
+    <bullet_list bullet="*">
+        <list_item>
+            <paragraph>
+                And a list.
+    <comment xml:space="preserve">
+    <paragraph>
+        Kept too.
+    <comment xml:space="preserve">
+    <comment xml:space="preserve">
+    <paragraph>
+        Malformed: kept.
+    <paragraph>
+        After.

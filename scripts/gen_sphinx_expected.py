@@ -9,7 +9,8 @@ Each FILE.rst in tests/corpus/sphinx gets a FILE.pxml next to it: the
 document Sphinx makes of it as the only document of a project, after all of
 Sphinx's transforms, written by its ``pseudoxml`` builder. FILE.html is the
 body of the HTML page Sphinx makes of it (from its ``json`` builder). The
-project's ``conf.py`` turns smart quotes off, rstx's default. Review the diff
+project's ``conf.py`` turns smart quotes off, rstx's default, and sets the
+tag ``mytag`` for ``only`` (fixtures use no tags of Sphinx's builders). Review the diff
 before committing.
 
 Sphinx keeps bookkeeping in the tree that rstx has no use for, so the output
@@ -34,7 +35,7 @@ from sphinx.application import Sphinx
 
 SPHINX_VERSION = "9.2.0"
 CORPUS = pathlib.Path("tests/corpus/sphinx")
-CONF = "smartquotes = False\n"
+CONF = "smartquotes = False\ntags.add('mytag')\n"
 
 
 def build(source: bytes, builder: str) -> str:

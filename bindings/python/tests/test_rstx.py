@@ -91,6 +91,10 @@ class DocumentTest(unittest.TestCase):
         self.assertIn("Added in version 1.0.", sphinx.render())
         with self.assertRaises(KeyError):
             rstx.parse("x\n", dialect="markdown")
+        tagged = rstx.parse(".. only:: draft\n\n   Draft.\n", dialect="sphinx", tags=["html", "draft"])
+        self.assertIn("Draft.", tagged.render())
+        untagged = rstx.parse(".. only:: draft\n\n   Draft.\n", dialect="sphinx", tags=[])
+        self.assertNotIn("Draft.", untagged.render())
 
     def test_xrefs(self) -> None:
         asked = []

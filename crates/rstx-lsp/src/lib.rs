@@ -11,7 +11,7 @@
 //! The client may pass initialization options: `languageCode` (the
 //! documents' language, default `en`), `dialect` (`sphinx`, the default,
 //! for the single-document Sphinx subset, or `docutils`) and
-//! `maxDiagnostics`. Directives such as `include` read
+//! `tags` (Sphinx's tags for `only`) and `maxDiagnostics`. Directives such as `include` read
 //! files below the first workspace folder.
 
 mod analysis;
@@ -54,6 +54,8 @@ struct Settings {
     /// The directives and roles: the Sphinx subset unless the client
     /// asks for docutils'.
     dialect: rstx::Dialect,
+    /// Sphinx's tags for `only`, if the client gave them.
+    tags: Option<Vec<String>>,
     files: Option<rstx::fs::DirResolver>,
     /// The most diagnostics published for a document (0: all).
     max_diagnostics: usize,
@@ -191,6 +193,15 @@ fn settings(params: &InitializeParams) -> Settings {
         Some("docutils") => rstx::Dialect::Docutils,
         _ => rstx::Dialect::SphinxSubset,
     };
+    let tags = options
+        .and_then(|o| o.get("tags"))
+        .and_then(serde_json::Value::as_array)
+        .map(|tags| {
+            tags.iter()
+                .filter_map(serde_json::Value::as_str)
+                .map(str::to_owned)
+                .collect()
+        });
     let max_diagnostics = options
         .and_then(|o| o.get("maxDiagnostics"))
         .and_then(serde_json::Value::as_u64)
@@ -211,6 +222,7 @@ fn settings(params: &InitializeParams) -> Settings {
         },
         language_code,
         dialect,
+        tags,
         files: root.and_then(|r| rstx::fs::DirResolver::new(r).ok()),
         max_diagnostics,
     }
@@ -250,6 +262,7 @@ impl Server {
         let mut opts = rstx::ParseOptions::default();
         opts.language_code.clone_from(&self.settings.language_code);
         opts.dialect = self.settings.dialect;
+        opts.tags.clone_from(&self.settings.tags);
         if let Some(path) = file_path(uri).and_then(|p| p.to_str().map(str::to_owned)) {
             opts.source_name = path;
         }

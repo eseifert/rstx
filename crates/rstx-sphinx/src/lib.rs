@@ -13,7 +13,7 @@
 //! host-supplied resolver. So far it has the version directives
 //! (`versionadded`, `versionchanged`, `deprecated`, `versionremoved`),
 //! `seealso`, `centered`, `code-block` (`sourcecode`), `highlight` and
-//! `glossary`, `index`, `hlist`, `acks` and `tabularcolumns`,
+//! `glossary`, `index`, `only`, `hlist`, `acks` and `tabularcolumns`,
 //! cross-references, and
 //! the text roles that do not refer to anything (`abbr`, `kbd`, `samp`,
 //! `guilabel`, `menuselection`, `file`, `command`, `manpage`, ...).
@@ -31,6 +31,7 @@ mod changes;
 mod code;
 mod glossary;
 mod index;
+mod only;
 mod other;
 mod roles;
 mod text;
@@ -50,6 +51,7 @@ pub fn extensions() -> &'static Extensions {
         code::register(&mut extensions);
         glossary::register(&mut extensions);
         index::register(&mut extensions);
+        only::register(&mut extensions);
         other::register(&mut extensions);
         roles::register(&mut extensions);
         transforms::register(&mut extensions);

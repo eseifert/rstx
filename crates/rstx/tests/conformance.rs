@@ -192,6 +192,8 @@ fn sphinx_options() -> rstx::ParseOptions {
     opts.doctitle_xform = false;
     "id".clone_into(&mut opts.auto_id_prefix);
     opts.report_level = 5;
+    // The tag the fixtures' `conf.py` sets.
+    opts.tags = Some(vec!["mytag".to_owned()]);
     opts
 }
 
