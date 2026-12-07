@@ -81,6 +81,14 @@ pub const RSTX_RENDER_MATHJAX_URL: rstx_render_option = 11;
 /// string option), instead of embedding docutils' stylesheets; an empty
 /// string leaves stylesheets out.
 pub const RSTX_RENDER_STYLESHEET_LINKS: rstx_render_option = 12;
+/// HTML: whose HTML to write, `RSTX_HTML_FLAVOR_DOCUTILS` (the default) or
+/// `RSTX_HTML_FLAVOR_SPHINX` (Sphinx's, for its themes).
+pub const RSTX_RENDER_FLAVOR: rstx_render_option = 13;
+
+/// `RSTX_RENDER_FLAVOR`: docutils' HTML.
+pub const RSTX_HTML_FLAVOR_DOCUTILS: i64 = 0;
+/// `RSTX_RENDER_FLAVOR`: Sphinx's HTML.
+pub const RSTX_HTML_FLAVOR_SPHINX: i64 = 1;
 
 /// Renders `doc` in `format` with `opts`.
 fn render(doc: &rstx::Document, format: rstx_format, opts: &HtmlOptions) -> Result<String, Error> {
@@ -283,6 +291,13 @@ pub unsafe extern "C" fn rstx_render_options_set_int(
             RSTX_RENDER_CLOAK_EMAIL_ADDRESSES => html.cloak_email_addresses = flag()?,
             RSTX_RENDER_LAZY_IMAGES => html.lazy_images = flag()?,
             RSTX_RENDER_XML_DECLARATION => html.xml_declaration = flag()?,
+            RSTX_RENDER_FLAVOR => {
+                html.flavor = match value {
+                    RSTX_HTML_FLAVOR_DOCUTILS => rstx::html::HtmlFlavor::Docutils,
+                    RSTX_HTML_FLAVOR_SPHINX => rstx::html::HtmlFlavor::Sphinx,
+                    _ => return Err(invalid()),
+                };
+            }
             _ => {
                 return Err(Error::InvalidArgument(format!(
                     "{option} is not an integer option"

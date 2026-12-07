@@ -205,6 +205,8 @@ fn sphinx_pseudoxml() {
 fn sphinx_html() {
     let mut html_opts = rstx::html::HtmlOptions::default();
     html_opts.safe = false;
+    html_opts.flavor = rstx::html::HtmlFlavor::Sphinx;
+    html_opts.initial_header_level = 1;
     check_corpus_with("sphinx", Expect::Html, |_, input| {
         rstx::parse_bytes(input, &sphinx_options()).map_or_else(
             |e| format!("<input error: {e}>\n"),

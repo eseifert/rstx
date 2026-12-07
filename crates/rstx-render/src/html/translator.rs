@@ -17,7 +17,9 @@ use std::hash::{BuildHasherDefault, Hasher};
 use rstx_core::__private::{is_py_word, length_or_percentage_or_unitless};
 use rstx_core::{AttrValue, Document, Node, NodeId, NodeKind};
 
-use super::{Attribution, HtmlOptions, MathOutput, Parts, SAFE_URL_SCHEMES, Stylesheet};
+use super::{
+    Attribution, HtmlFlavor, HtmlOptions, MathOutput, Parts, SAFE_URL_SCHEMES, Stylesheet,
+};
 
 /// What happens after a node is visited (docutils' `SkipNode` and
 /// `SkipChildren` exceptions).
@@ -336,6 +338,11 @@ pub(super) struct Translator<'a> {
     compact_simple: bool,
     in_document_title: usize,
     in_mailto: bool,
+    /// Sphinx's `protect_literal_text`: the depth of literals whose words
+    /// are kept from breaking.
+    protect_literal: usize,
+    /// Sphinx's `_table_row_indices`: the rows of the open tables.
+    table_rows: Vec<usize>,
     colspecs: Vec<NodeId>,
     /// The `stub` flags of the columns of each table group.
     stubs: IdMap<Vec<bool>>,
@@ -414,6 +421,8 @@ impl<'a> Translator<'a> {
             compact_simple: false,
             in_document_title: 0,
             in_mailto: false,
+            protect_literal: 0,
+            table_rows: Vec::new(),
             colspecs: Vec::new(),
             stubs: IdMap::default(),
             columns: IdMap::default(),
@@ -913,13 +922,18 @@ impl<'a> Translator<'a> {
             let mut classes = self.node_classes(id);
             classes.push(name.to_owned());
             self.classes.insert(id, classes);
-            let tag = self.start(id, "aside", "\n", Tag::classes(&["admonition"]));
+            let tagname = if self.sphinx() { "div" } else { "aside" };
+            let tag = self.start(id, tagname, "\n", Tag::classes(&["admonition"]));
             let label = encode(&self.label(name));
             self.push(tag);
             self.push(format!("<p class=\"admonition-title\">{label}</p>\n"));
             return Flow::Continue;
         }
         match kind {
+            K::Text if self.protect_literal > 0 => {
+                let encoded = encode(self.node(id).and_then(Node::text).unwrap_or_default());
+                self.push(protect_literal_text(&encoded));
+            }
             K::Text => {
                 let mut encoded = encode(self.node(id).and_then(Node::text).unwrap_or_default());
                 if self.in_mailto && self.opts.cloak_email_addresses {
@@ -944,7 +958,8 @@ impl<'a> Translator<'a> {
                 self.push(tag);
             }
             K::Admonition => {
-                let tag = self.start(id, "aside", "\n", Tag::classes(&["admonition"]));
+                let tagname = if self.sphinx() { "div" } else { "aside" };
+                let tag = self.start(id, tagname, "\n", Tag::classes(&["admonition"]));
                 self.push(tag);
             }
             K::Attribution => {
@@ -974,6 +989,9 @@ impl<'a> Translator<'a> {
             K::BlockQuote => {
                 let tag = self.start(id, "blockquote", "\n", Tag::default());
                 self.push(tag);
+                if self.sphinx() {
+                    self.push("<div>");
+                }
             }
             K::BulletList => {
                 let old = self.compact_simple;
@@ -998,6 +1016,9 @@ impl<'a> Translator<'a> {
                     self.push(tag);
                 }
                 self.push("<p>");
+                if self.sphinx() && parent_kind == Some(K::Figure) {
+                    self.push("<span class=\"caption-text\">");
+                }
             }
             K::Citation => {
                 if self.kind(self.previous_sibling(id)) != Some(K::Citation) {
@@ -1038,6 +1059,7 @@ impl<'a> Translator<'a> {
                     self.stubs.entry(tgroup).or_default().push(stub);
                 }
             }
+            K::Comment if self.sphinx() => return Flow::SkipNode,
             K::Comment => {
                 let text = self.astext(id);
                 let mut escaped = String::with_capacity(text.len());
@@ -1268,7 +1290,9 @@ impl<'a> Translator<'a> {
                 if let Some(width) = self.attr(id, "width") {
                     tag = tag.att("style", format!("width: {width}"));
                 }
-                if let Some(align) = self.attr(id, "align").filter(|a| !a.is_empty()) {
+                let align = self.attr(id, "align").filter(|a| !a.is_empty());
+                let align = align.or_else(|| self.sphinx().then(|| "default".to_owned()));
+                if let Some(align) = align {
                     tag.class = format!("align-{align}");
                 }
                 let tag = self.start(id, "figure", "\n", tag);
@@ -1333,6 +1357,15 @@ impl<'a> Translator<'a> {
             K::ListItem => {
                 let tag = self.start(id, "li", "", Tag::default());
                 self.push(tag);
+            }
+            K::Literal if self.sphinx() => {
+                let kbd = self.has_class(Some(id), "kbd");
+                let tagname = if kbd { "kbd" } else { "code" };
+                let tag = self.start(id, tagname, "", Tag::class("docutils literal notranslate"));
+                self.push(tag);
+                if !kbd {
+                    self.protect_literal += 1;
+                }
             }
             K::Literal => return self.visit_literal(id, parent_kind),
             // Sphinx's code blocks (with a language) as its writer makes
@@ -1502,7 +1535,18 @@ impl<'a> Translator<'a> {
                 self.push(tag);
             }
             K::Row => {
-                let tag = self.start(id, "tr", "", Tag::default());
+                let mut tag = Tag::default();
+                if self.sphinx()
+                    && let Some(rows) = self.table_rows.last_mut()
+                {
+                    *rows += 1;
+                    tag = Tag::class(if *rows % 2 == 0 {
+                        "row-even"
+                    } else {
+                        "row-odd"
+                    });
+                }
+                let tag = self.start(id, "tr", "", tag);
                 self.push(tag);
                 self.columns.insert(id, 0);
             }
@@ -1576,7 +1620,14 @@ impl<'a> Translator<'a> {
                     classes,
                     ..Tag::default()
                 };
-                if let Some(align) = self.attr(id, "align") {
+                if self.sphinx() {
+                    tag.classes.insert(0, "docutils".to_owned());
+                    let align = self
+                        .attr(id, "align")
+                        .unwrap_or_else(|| "default".to_owned());
+                    tag.classes.push(format!("align-{align}"));
+                    self.table_rows.push(0);
+                } else if let Some(align) = self.attr(id, "align") {
                     tag.classes.push(format!("align-{align}"));
                 }
                 if let Some(mut width) = self.attr(id, "width") {
@@ -1669,6 +1720,22 @@ impl<'a> Translator<'a> {
             _ => {}
         }
         Flow::Continue
+    }
+
+    /// Whether the writer writes Sphinx's HTML.
+    fn sphinx(&self) -> bool {
+        self.opts.flavor == HtmlFlavor::Sphinx
+    }
+
+    /// Sphinx's `add_permalink_ref`: a link to the first id of `node`, if it
+    /// has one.
+    fn permalink(&self, node: Option<NodeId>, title: &str) -> String {
+        node.and_then(|n| self.list(n, "ids").first())
+            .map(|id| {
+                let href = self.attval(id);
+                format!("<a class=\"headerlink\" href=\"#{href}\" title=\"{title}\">\u{b6}</a>")
+            })
+            .unwrap_or_default()
     }
 
     /// Whether `id` is the container of a Sphinx code block with a
@@ -1978,6 +2045,13 @@ impl<'a> Translator<'a> {
                 let tag = self.start(id, "caption", "", Tag::default());
                 self.push(tag);
                 "</caption>\n".clone_into(&mut close);
+                if self.sphinx() {
+                    self.push("<span class=\"caption-text\">");
+                    close = format!(
+                        "</span>{}</caption>\n",
+                        self.permalink(parent, "Link to this table")
+                    );
+                }
             }
             Some(NodeKind::Document) => {
                 let tag = self.start(id, "h1", "", Tag::class("title"));
@@ -2051,7 +2125,11 @@ impl<'a> Translator<'a> {
         let parent = self.parent(id);
         let parent_kind = self.kind(parent);
         if specific_admonition(kind).is_some() {
-            self.push("</aside>\n");
+            self.push(if self.sphinx() {
+                "</div>\n"
+            } else {
+                "</aside>\n"
+            });
             return;
         }
         match kind {
@@ -2082,6 +2160,7 @@ impl<'a> Translator<'a> {
             | K::Version
             | K::Description
             | K::FieldBody => self.push("</dd>\n"),
+            K::BlockQuote if self.sphinx() => self.push("</div></blockquote>\n"),
             K::BlockQuote => self.push("</blockquote>\n"),
             K::BulletList => {
                 if let Some(Ctx::Compact(old)) = self.context.pop() {
@@ -2167,6 +2246,14 @@ impl<'a> Translator<'a> {
             K::FootnoteReference => {
                 self.push("<span class=\"fn-bracket\">]</span>");
                 self.push("</a>");
+            }
+            K::Literal if self.sphinx() => {
+                if self.has_class(Some(id), "kbd") {
+                    self.push("</kbd>");
+                } else {
+                    self.protect_literal = self.protect_literal.saturating_sub(1);
+                    self.push("</code>");
+                }
             }
             K::Inline | K::Literal => {
                 let tagname = self
@@ -2265,11 +2352,16 @@ impl<'a> Translator<'a> {
                 }
                 self.push("</div>\n");
             }
+            K::Caption if self.sphinx() && parent_kind == Some(K::Figure) => {
+                let link = self.permalink(parent, "Link to this image");
+                self.push(format!("</span>{link}</p>\n"));
+            }
             K::Caption | K::Rubric => self.push("</p>\n"),
             K::Section => {
                 self.section_level = self.section_level.saturating_sub(1);
                 self.push("</section>\n");
             }
+            K::Admonition if self.sphinx() => self.push("</div>\n"),
             K::Admonition | K::Sidebar | K::SystemMessage => self.push("</aside>\n"),
             K::Strong | K::LiteralStrong => self.push("</strong>"),
             K::Subscript => self.push("</sub>"),
@@ -2283,7 +2375,12 @@ impl<'a> Translator<'a> {
                     self.body_pre_docinfo.extend(body);
                 }
             }
-            K::Table => self.push("</table>\n"),
+            K::Table => {
+                if self.sphinx() {
+                    self.table_rows.pop();
+                }
+                self.push("</table>\n");
+            }
             K::Entry | K::Target => {
                 let close = self.pop_text();
                 self.push(close);
@@ -2293,6 +2390,20 @@ impl<'a> Translator<'a> {
             K::Term => self.depart_term(id, parent),
             K::Title => {
                 let close = self.pop_text();
+                if self.sphinx() && parent_kind == Some(K::Section) {
+                    // Sphinx's `depart_title`: a permalink to the section.
+                    if close.starts_with("</h") {
+                        let link = self.permalink(parent, "Link to this heading");
+                        self.push(link);
+                    } else if close.starts_with("</a></h")
+                        && let Some(first) = parent.and_then(|p| self.list(p, "ids").first())
+                    {
+                        let href = self.attval(first);
+                        self.push(format!(
+                            "</a><a class=\"headerlink\" href=\"#{href}\" title=\"Link to this heading\">\u{b6}"
+                        ));
+                    }
+                }
                 self.push(close);
                 if self.in_document_title > 0 {
                     self.title = self.document_title_content();
@@ -2337,6 +2448,9 @@ impl<'a> Translator<'a> {
                     "<a class=\"headerlink\" href=\"#{href}\" title=\"Link to this term\">\u{b6}</a>"
                 ));
             }
+            self.push("</dt>");
+        } else if self.sphinx() {
+            // Sphinx's `depart_term`.
             self.push("</dt>");
         } else {
             self.push("</dt>\n");
@@ -2430,6 +2544,49 @@ fn py_round(value: f64) -> i64 {
     {
         result as i64
     }
+}
+
+/// Sphinx's `visit_Text` in a literal: each run of characters other
+/// than whitespace in `<span class="pre">`, runs of spaces kept from
+/// breaking but the last; other whitespace is left out, as Sphinx's
+/// `words_and_spaces` does not match it.
+fn protect_literal_text(encoded: &str) -> String {
+    let mut out = String::with_capacity(encoded.len() * 2);
+    let chars: Vec<char> = encoded.chars().collect();
+    let mut i = 0;
+    while let Some(&c) = chars.get(i) {
+        let run = |pred: &dyn Fn(char) -> bool| {
+            chars
+                .get(i..)
+                .unwrap_or_default()
+                .iter()
+                .take_while(|&&c| pred(c))
+                .count()
+        };
+        if c == '\n' {
+            out.push('\n');
+            i += 1;
+        } else if c == ' ' {
+            let n = run(&|c| c == ' ');
+            if n == 1 {
+                out.push(' ');
+            } else {
+                out.push_str(&"&#160;".repeat(n - 1));
+                out.push(' ');
+            }
+            i += n;
+        } else if c.is_whitespace() {
+            i += 1;
+        } else {
+            let n = run(&|c| !c.is_whitespace());
+            let word: String = chars.get(i..i + n).unwrap_or_default().iter().collect();
+            out.push_str("<span class=\"pre\">");
+            out.push_str(&word);
+            out.push_str("</span>");
+            i += n;
+        }
+    }
+    out
 }
 
 /// Escapes `text` as Pygments' HTML formatter does in code: `&`, `<` and

@@ -47,6 +47,22 @@ impl FootnoteReferences {
     }
 }
 
+/// Whose HTML the writer writes: docutils' `html5_polyglot` writer's, or
+/// Sphinx's `HTML5Translator`'s, which differs for some elements.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum HtmlFlavor {
+    /// docutils' HTML (the default).
+    #[default]
+    Docutils,
+    /// Sphinx's HTML, for Sphinx's themes: permalinks after the titles of
+    /// sections, tables and figures, literals as `<code>` with words in
+    /// `<span class="pre">`, admonitions and block quotes in `<div>`s,
+    /// tables with Sphinx's classes, and no comments. Use it with
+    /// [`HtmlOptions::initial_header_level`] 1, as Sphinx does.
+    Sphinx,
+}
+
 /// How block quote attributions are marked (docutils' `attribution`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
@@ -108,6 +124,8 @@ pub struct HtmlOptions {
     /// The heading level of top-level sections, 1 to 6 (docutils'
     /// `initial_header_level`, default 2; the document title is `<h1>`).
     pub initial_header_level: u8,
+    /// Whose HTML to write (see [`HtmlFlavor`]); docutils' by default.
+    pub flavor: HtmlFlavor,
     /// How footnote references look.
     pub footnote_references: FootnoteReferences,
     /// How block quote attributions are marked.
@@ -154,6 +172,7 @@ impl Default for HtmlOptions {
     fn default() -> Self {
         Self {
             initial_header_level: 2,
+            flavor: HtmlFlavor::Docutils,
             footnote_references: FootnoteReferences::default(),
             attribution: Attribution::default(),
             compact_lists: true,

@@ -412,6 +412,12 @@
 // `RSTX_OPT_SYNTAX_HIGHLIGHT`: docutils' `short`, which warns likewise.
 #define RSTX_SYNTAX_HIGHLIGHT_SHORT 2
 
+// `RSTX_RENDER_FLAVOR`: docutils' HTML.
+#define RSTX_HTML_FLAVOR_DOCUTILS 0
+
+// `RSTX_RENDER_FLAVOR`: Sphinx's HTML.
+#define RSTX_HTML_FLAVOR_SPHINX 1
+
 // Output text that the library allocated. Read it with `rstx_buffer_data`,
 // free it with `rstx_buffer_free`.
 typedef struct rstx_buffer rstx_buffer;
@@ -716,6 +722,10 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // string option), instead of embedding docutils' stylesheets; an empty
 // string leaves stylesheets out.
 #define RSTX_RENDER_STYLESHEET_LINKS 12
+
+// HTML: whose HTML to write, `RSTX_HTML_FLAVOR_DOCUTILS` (the default) or
+// `RSTX_HTML_FLAVOR_SPHINX` (Sphinx's, for its themes).
+#define RSTX_RENDER_FLAVOR 13
 
 // The resolver does not know the target.
 #define RSTX_XREF_NOT_FOUND 0

@@ -103,7 +103,10 @@ _RENDER_OPTIONS: Dict[str, Tuple[int, bool]] = {
     "xml_declaration": (10, False),
     "mathjax_url": (11, True),
     "stylesheet_links": (12, True),
+    "flavor": (13, False),
 }
+
+_HTML_FLAVORS = {"docutils": 0, "sphinx": 1}
 
 OptionValue = Union[bool, int, str, List[str]]
 RenderValue = Union[bool, int, str, Sequence[str]]
@@ -320,7 +323,9 @@ def _render_options(options: Dict[str, RenderValue]) -> Optional[ctypes.c_void_p
             if name not in _RENDER_OPTIONS:
                 raise TypeError(f"unknown render option {name!r}")
             option, is_string = _RENDER_OPTIONS[name]
-            if is_string:
+            if name == "flavor":
+                _check(lib.rstx_render_options_set_int(handle, option, _HTML_FLAVORS[str(value)]))
+            elif is_string:
                 if isinstance(value, (bool, int)):
                     raise TypeError(f"render option {name!r} takes a string")
                 text = value if isinstance(value, str) else ",".join(value)
@@ -454,7 +459,8 @@ class Document:
         ``html-page``, ``json``, ``markdown``, ``commonmark``, ``myst``,
         ``text`` or ``pseudoxml``. Keyword arguments set the options of the
         HTML writer (``safe``, ``initial_header_level``, ``mathjax_url``,
-        ``stylesheet_links`` and the others of ``RSTX_RENDER_*``)."""
+        ``stylesheet_links``, ``flavor`` (``"docutils"`` or ``"sphinx"``)
+        and the others of ``RSTX_RENDER_*``)."""
         handle = _render_options(options)
         try:
             buffer = ctypes.c_void_p()

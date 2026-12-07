@@ -91,6 +91,8 @@ class DocumentTest(unittest.TestCase):
         self.assertIn("Added in version 1.0.", sphinx.render())
         with self.assertRaises(KeyError):
             rstx.parse("x\n", dialect="markdown")
+        sphinx_html = rstx.parse("Use ``x``.\n").render(flavor="sphinx")
+        self.assertIn('<code class="docutils literal notranslate"><span class="pre">x</span></code>', sphinx_html)
         tagged = rstx.parse(".. only:: draft\n\n   Draft.\n", dialect="sphinx", tags=["html", "draft"])
         self.assertIn("Draft.", tagged.render())
         untagged = rstx.parse(".. only:: draft\n\n   Draft.\n", dialect="sphinx", tags=[])
