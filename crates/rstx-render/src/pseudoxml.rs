@@ -92,7 +92,14 @@ fn write_node(doc: &Document, id: NodeId, level: usize, out: &mut impl Write) ->
     attrs.sort_by(|a, b| a.name.cmp(&b.name));
     for attr in attrs {
         match &attr.value {
-            AttrValue::List(items) if items.is_empty() => {}
+            // docutils leaves out its basic list attributes when they are
+            // empty (`Element.is_not_default`), but no other attributes.
+            AttrValue::List(items)
+                if items.is_empty()
+                    && matches!(
+                        attr.name.as_str(),
+                        "ids" | "classes" | "names" | "dupnames" | "backrefs"
+                    ) => {}
             AttrValue::List(items) => {
                 write!(out, " {}=\"", attr.name)?;
                 for (i, item) in items.iter().enumerate() {
