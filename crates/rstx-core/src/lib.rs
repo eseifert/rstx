@@ -206,6 +206,12 @@ pub mod __private {
         }
     }
 
+    /// Python's `time.strftime(format, time.gmtime(timestamp))` in the C
+    /// locale.
+    pub fn strftime(format: &str, timestamp: i64) -> String {
+        crate::strftime::strftime(format, timestamp)
+    }
+
     /// Python's `str.strip()` without arguments.
     pub fn strip(s: &str) -> &str {
         crate::lines::py_strip(s)

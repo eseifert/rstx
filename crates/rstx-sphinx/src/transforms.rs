@@ -11,7 +11,70 @@ use rstx_core::{NodeId, NodeKind};
 /// Registers the transforms.
 pub(crate) fn register(extensions: &mut Extensions) {
     extensions.add_transform(AutoNumbering);
+    extensions.add_transform(DefaultSubstitutions);
     extensions.add_transform(FilterSystemMessages);
+}
+
+/// Sphinx's `DefaultSubstitutions`: `|version|`, `|release|`, `|today|`
+/// and `|translation progress|`, unless the document defines them, become
+/// what Sphinx makes of them without a configuration: empty, the date of
+/// [`ParseOptions::date`](rstx_core::ParseOptions::date) (if it is set) and
+/// Sphinx's text for a document that is not translated.
+struct DefaultSubstitutions;
+
+impl DocumentTransform for DefaultSubstitutions {
+    /// Before docutils' `Substitutions`.
+    fn priority(&self) -> u32 {
+        210
+    }
+
+    fn apply(&self, cx: &mut TransformContext<'_>) {
+        let doc = cx.document();
+        let mut defined = Vec::new();
+        let mut references = Vec::new();
+        let mut stack = vec![doc.root()];
+        while let Some(id) = stack.pop() {
+            let Some(node) = doc.get(id) else {
+                continue;
+            };
+            match node.kind() {
+                NodeKind::SubstitutionDefinition => {
+                    if let Some(rstx_core::AttrValue::List(names)) = node.attr("names") {
+                        defined.extend(names.iter().cloned());
+                    }
+                }
+                NodeKind::SubstitutionReference => {
+                    if let Some(rstx_core::AttrValue::Str(name)) = node.attr("refname") {
+                        references.push((id, name.clone()));
+                    }
+                }
+                _ => {}
+            }
+            stack.extend(doc.children(id));
+        }
+        let date = cx.options().date;
+        for (id, name) in references {
+            if defined.contains(&name) {
+                continue;
+            }
+            let text = match name.as_str() {
+                "version" | "release" => String::new(),
+                "translation progress" => "no translated elements!".to_owned(),
+                "today" => match date {
+                    Some(date) => rstx_core::__private::strftime("%b %d, %Y", date),
+                    None => continue,
+                },
+                _ => continue,
+            };
+            let span = cx
+                .document()
+                .get(id)
+                .map(rstx_core::Node::span)
+                .unwrap_or_default();
+            let text = cx.new_text(&text, span);
+            cx.replace(id, &text.into_iter().collect::<Vec<_>>());
+        }
+    }
 }
 
 /// Sphinx's `FilterSystemMessages` with its default `keep_warnings =

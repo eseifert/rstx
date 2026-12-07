@@ -274,3 +274,16 @@ See :py:func:`pkg.func`, :func:`func`, :meth:`Thing.run`, :class:`Thing`,
     // An unknown object is not a reference and, as in Sphinx, no warning.
     assert!(html.contains("<span class=\"xref py py-func docutils literal\">missing()</span>"));
 }
+
+#[test]
+fn today_is_the_date_of_the_options() {
+    let mut opts = rstx::ParseOptions::default();
+    opts.dialect = rstx::Dialect::SphinxSubset;
+    let src = "Built |today|.\n";
+    let doc = rstx::parse(src, &opts).unwrap();
+    // Without a date, as without the Sphinx subset, an error.
+    assert!(rstx::pseudoxml::to_string(&doc).contains("<problematic"));
+    opts.date = Some(1_796_601_600); // 2026-12-07
+    let doc = rstx::parse(src, &opts).unwrap();
+    assert!(rstx::text::to_string(&doc).contains("Built Dec 07, 2026."));
+}
