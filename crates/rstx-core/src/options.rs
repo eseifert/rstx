@@ -15,8 +15,10 @@ pub enum Dialect {
     /// Plain docutils reStructuredText.
     #[default]
     Docutils,
-    /// docutils plus the single-document Sphinx subset. Not implemented yet:
-    /// parses like [`Dialect::Docutils`].
+    /// docutils plus the single-document Sphinx subset, whose directives,
+    /// roles and transforms the `rstx` crate adds (with its `sphinx`
+    /// feature, on by default). `rstx_core`'s own parse functions, and
+    /// `rstx` without the feature, parse like [`Dialect::Docutils`].
     SphinxSubset,
 }
 

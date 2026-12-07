@@ -34,8 +34,7 @@
 pub use rstx_core::{
     Attr, AttrValue, Children, Detail, Diagnostic, Dialect, Document, FileError, FileRequest,
     FileResolver, Host, InputError, Level, Limits, Node, NodeId, NodeKind, ParseOptions, Pending,
-    SmartQuotes, Span, SyntaxHighlight, Transform, parse, parse_bytes, parse_bytes_with,
-    parse_with,
+    SmartQuotes, Span, SyntaxHighlight, Transform,
 };
 
 pub use rstx_core::extension;
@@ -48,5 +47,8 @@ pub use rstx_core::__testing;
 
 mod convert;
 pub mod fs;
+mod parse;
+
+pub use parse::{parse, parse_bytes, parse_bytes_with, parse_with};
 
 pub use convert::{Converted, Format, Parser, convert, to_html, to_json, to_markdown, to_text};

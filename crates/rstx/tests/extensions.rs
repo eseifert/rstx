@@ -479,3 +479,14 @@ fn registries_combine() {
     assert!(out.contains("Said something."));
     assert!(out.contains("<inline classes=\"keys\">"));
 }
+
+#[test]
+fn host_extensions_come_before_the_sphinx_subset() {
+    let mut opts = ParseOptions::default();
+    opts.dialect = rstx::Dialect::SphinxSubset;
+    let extensions = boxes();
+    let mut host = rstx::Host::default();
+    host.extensions = Some(&extensions);
+    let doc = rstx::parse_with(".. box::\n\n   Text\n", &opts, &host).unwrap();
+    assert!(rstx::pseudoxml::to_string(&doc).contains("<container>"));
+}

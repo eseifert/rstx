@@ -231,7 +231,7 @@ impl<'h> Parser<'h> {
     ///
     /// [`InputError::TooLarge`] if `src` exceeds the input size limit.
     pub fn parse(&self, src: &str) -> Result<Document, InputError> {
-        rstx_core::parse_with(src, &self.opts, &self.host)
+        crate::parse_with(src, &self.opts, &self.host)
     }
 
     /// Parses `src`, which must be UTF-8 unless [`ParseOptions::lossy_utf8`]
@@ -242,7 +242,7 @@ impl<'h> Parser<'h> {
     /// [`InputError::TooLarge`] if `src` exceeds the input size limit, and
     /// [`InputError::InvalidUtf8`] for invalid UTF-8.
     pub fn parse_bytes(&self, src: &[u8]) -> Result<Document, InputError> {
-        rstx_core::parse_bytes_with(src, &self.opts, &self.host)
+        crate::parse_bytes_with(src, &self.opts, &self.host)
     }
 
     /// Parses `src` and converts it to `format`.

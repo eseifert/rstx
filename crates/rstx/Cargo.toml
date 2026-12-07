@@ -15,12 +15,16 @@ keywords.workspace = true
 categories.workspace = true
 
 [features]
+default = ["sphinx"]
 # `Serialize` for documents and diagnostics, in the JSON writer's format.
 serde = ["rstx-core/serde"]
+# The single-document Sphinx subset, used with `Dialect::SphinxSubset`.
+sphinx = ["dep:rstx-sphinx"]
 
 [dependencies]
 rstx-core.workspace = true
 rstx-render.workspace = true
+rstx-sphinx = { workspace = true, optional = true }
 
 [dev-dependencies]
 criterion.workspace = true
