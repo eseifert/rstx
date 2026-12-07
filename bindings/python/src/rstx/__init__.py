@@ -44,6 +44,7 @@ __all__ = [
     "FileNotAllowed",
     "FileReader",
     "Format",
+    "InputError",
     "Level",
     "Node",
     "ParseOptions",
@@ -276,9 +277,12 @@ def _set_options(
             raise type(error)(f"{function}() argument {name!r}: {error}") from None
         if isinstance(converted, str):
             data = converted.encode()
-            _check(set_str(option, data, len(data)))
+            status = set_str(option, data, len(data))
         else:
-            _check(set_int(option, converted))
+            status = set_int(option, converted)
+        if status == _ffi.ERROR_INVALID_ARGUMENT:
+            raise ValueError(f"{function}() argument {name!r}: {_last_error()}")
+        _check(status)
 
 
 _LIST_ATTRIBUTES = frozenset(("ids", "classes", "names", "dupnames", "backrefs"))
@@ -290,6 +294,12 @@ class Error(Exception):
     def __init__(self, status: int, message: str) -> None:
         super().__init__(message)
         self.status = status
+        """The ``rstx_status`` of the call."""
+
+
+class InputError(Error, ValueError):
+    """Input the parser refuses: not UTF-8 (unless ``lossy_utf8``) or
+    larger than ``max_input_bytes``."""
 
 
 class FileNotAllowed(Exception):
@@ -304,8 +314,11 @@ def _last_error() -> str:
 
 
 def _check(status: int) -> None:
-    if status != _ffi.OK:
-        raise Error(status, _last_error())
+    if status == _ffi.OK:
+        return
+    if status in (_ffi.ERROR_INVALID_UTF8, _ffi.ERROR_TOO_LARGE):
+        raise InputError(status, _last_error())
+    raise Error(status, _last_error())
 
 
 def _string(ptr: ctypes.c_void_p, length: ctypes.c_size_t) -> str:
@@ -471,10 +484,9 @@ def parse(
 
 class ExtensionError(Exception):
     """Raised by a directive or role function: a system message of
-    ``level`` (0 to 4, docutils' levels; 3, an error, by default) replaces
-    the directive or role."""
+    ``level`` (an error by default) replaces the directive or role."""
 
-    def __init__(self, message: str, level: int = 3) -> None:
+    def __init__(self, message: str, level: Level | int = Level.ERROR) -> None:
         super().__init__(message)
         self.message = message
         self.level = level

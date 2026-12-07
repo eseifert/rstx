@@ -38,10 +38,15 @@ class ConvertTest(unittest.TestCase):
         self.assertNotIn("<script>", html)
 
     def test_invalid_input(self) -> None:
-        with self.assertRaises(rstx.Error) as raised:
+        with self.assertRaises(rstx.InputError) as raised:
             rstx.parse(b"ok\xff")
+        self.assertIsInstance(raised.exception, ValueError)
+        self.assertIsInstance(raised.exception, rstx.Error)
         self.assertEqual(raised.exception.status, 3)
         self.assertIn("UTF-8", str(raised.exception))
+        self.assertEqual(rstx.parse(b"ok\xff", lossy_utf8=True).root.astext(), "ok\ufffd")
+        with self.assertRaises(rstx.InputError):
+            rstx.parse("x" * 100, max_input_bytes=10)
 
 
 class DocumentTest(unittest.TestCase):
@@ -184,7 +189,7 @@ class DocumentTest(unittest.TestCase):
             rstx.parse("x\n", no_such_option=1)  # type: ignore[call-arg]
         with self.assertRaisesRegex(TypeError, r"^parse\(\) argument 'tab_width': expected an int, got str$"):
             rstx.parse("x\n", tab_width="8")  # type: ignore[arg-type]
-        with self.assertRaises(rstx.Error):
+        with self.assertRaisesRegex(ValueError, r"^parse\(\) argument 'report_level': "):
             rstx.parse("x\n", report_level=9)
         sphinx = rstx.parse(".. versionadded:: 1.0\n", dialect="sphinx")
         self.assertIn("Added in version 1.0.", sphinx.render())
