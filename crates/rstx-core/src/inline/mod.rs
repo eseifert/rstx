@@ -578,7 +578,13 @@ impl Inliner<'_> {
             }
             Role::Host(key) => {
                 let classes = options.classes.as_deref().unwrap_or_default();
-                return self.host_role(key, name, rawsource, text, classes);
+                let role = self.extensions.and_then(|e| e.role(key));
+                return self.host_role(role, name, rawsource, text, classes);
+            }
+            Role::HostFallback => {
+                let classes = options.classes.as_deref().unwrap_or_default();
+                let role = self.extensions.and_then(Extensions::fallback_role);
+                return self.host_role(role, name, rawsource, text, classes);
             }
             // `resolve` never returns a custom role.
             Role::Custom(_) => None,
@@ -593,17 +599,17 @@ impl Inliner<'_> {
         (node.into_iter().collect(), Vec::new())
     }
 
-    /// Runs the role the host registered under `key` (with the `classes`
-    /// of a custom role based on it) on the escaped `text`.
+    /// Runs `role`, which the host registered (with the `classes` of a
+    /// custom role based on it), on the escaped `text`.
     fn host_role(
         &mut self,
-        key: &str,
+        role: Option<&dyn crate::extension::Role>,
         name: &str,
         rawsource: &str,
         text: &str,
         classes: &[String],
     ) -> (Vec<NodeId>, Vec<NodeId>) {
-        let Some(role) = self.extensions.and_then(|e| e.role(key)) else {
+        let Some(role) = role else {
             return (Vec::new(), Vec::new());
         };
         let build = Builder {

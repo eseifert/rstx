@@ -32,6 +32,8 @@ pub(crate) enum Role {
     Custom(Box<CustomRole>),
     /// A role the host registered, by its lowercase name.
     Host(String),
+    /// The host's role for unknown roles.
+    HostFallback,
 }
 
 /// A role defined by the `role` directive.
@@ -130,7 +132,11 @@ impl Roles {
         } else {
             canonical_name(language, Names::Roles, name)
         };
-        let role = registered(&canonical);
+        let role = registered(&canonical).or_else(|| {
+            extensions
+                .and_then(Extensions::fallback_role)
+                .map(|_| Role::HostFallback)
+        });
         if let Some(role) = &role {
             // `register_local_role`
             self.local.insert(normname, role.clone());

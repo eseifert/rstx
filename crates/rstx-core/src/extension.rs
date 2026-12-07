@@ -74,6 +74,7 @@ pub struct Extensions {
     roles: HashMap<String, Arc<dyn Role>>,
     transforms: Vec<Arc<dyn DocumentTransform>>,
     fallback_directive: Option<Arc<dyn Directive>>,
+    fallback_role: Option<Arc<dyn Role>>,
 }
 
 impl Extensions {
@@ -103,6 +104,19 @@ impl Extensions {
         self.fallback_directive = Some(Arc::new(directive));
     }
 
+    /// Sets the role that runs for roles that are neither defined in the
+    /// document, registered nor standard, instead of the error docutils
+    /// reports (`Unknown interpreted text role`); it gets their name as
+    /// written.
+    pub fn set_fallback_role(&mut self, role: impl Role + 'static) {
+        self.fallback_role = Some(Arc::new(role));
+    }
+
+    /// The role for unknown roles, if one is set.
+    pub(crate) fn fallback_role(&self) -> Option<&dyn Role> {
+        self.fallback_role.as_deref()
+    }
+
     /// The directive for unknown directives, if one is set.
     pub(crate) fn fallback_directive(&self) -> Option<&dyn Directive> {
         self.fallback_directive.as_deref()
@@ -117,7 +131,8 @@ impl Extensions {
 
     /// Adds the directives, roles and transforms of `other`; its
     /// directives and roles replace those of the same name, and its
-    /// fallback directive, if it has one, the fallback directive.
+    /// fallback directive and role, if it has them, the fallback directive
+    /// and role.
     pub fn extend(&mut self, other: &Extensions) {
         for (name, directive) in &other.directives {
             self.directives.insert(name.clone(), Arc::clone(directive));
@@ -128,6 +143,9 @@ impl Extensions {
         self.transforms.extend(other.transforms.iter().cloned());
         if let Some(fallback) = &other.fallback_directive {
             self.fallback_directive = Some(Arc::clone(fallback));
+        }
+        if let Some(fallback) = &other.fallback_role {
+            self.fallback_role = Some(Arc::clone(fallback));
         }
     }
 
@@ -158,6 +176,7 @@ impl fmt::Debug for Extensions {
             .field("roles", &roles)
             .field("transforms", &self.transforms.len())
             .field("fallback_directive", &self.fallback_directive.is_some())
+            .field("fallback_role", &self.fallback_role.is_some())
             .finish()
     }
 }
@@ -987,6 +1006,13 @@ impl RoleContext<'_> {
     /// [`DirectiveContext::with_data`]).
     pub fn with_data<T: Default + 'static, R>(&mut self, f: impl FnOnce(&mut T) -> R) -> R {
         self.data.with(f)
+    }
+
+    /// Records a diagnostic about the text that is not a system message in
+    /// the document (see [`DirectiveContext::diagnostic`]).
+    pub fn diagnostic(&mut self, level: Level, message: &str) {
+        self.doc
+            .diagnostic(level, message, self.build.line, self.build.span);
     }
 }
 

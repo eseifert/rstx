@@ -771,3 +771,25 @@ fn transforms_ask_the_host_for_cross_references() {
         Some(&AttrValue::Str("None".to_owned()))
     );
 }
+
+/// A fallback for unknown roles: the role's name and text in a literal.
+struct UnknownRole;
+
+impl Role for UnknownRole {
+    fn run(&self, cx: &mut RoleContext<'_>) -> Result<Vec<NodeId>, RoleError> {
+        let node = cx.new_element(NodeKind::Literal).unwrap();
+        let text = format!("{}={}", cx.name(), cx.text());
+        cx.append_text(node, &text);
+        Ok(vec![node])
+    }
+}
+
+#[test]
+fn a_fallback_takes_unknown_roles() {
+    let mut extensions = Extensions::new();
+    extensions.set_fallback_role(UnknownRole);
+    let out = tree(":Issue:`12` and :emphasis:`known`\n", &extensions);
+    assert!(out.contains("<literal>\n            Issue=12\n"), "{out}");
+    assert!(out.contains("<emphasis>"));
+    assert!(!out.contains("Unknown interpreted text role"));
+}
