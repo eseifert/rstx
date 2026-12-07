@@ -6,6 +6,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- Formatting in the language server: section titles' adornments made as long as their titles, trailing whitespace removed and one line end at the end, done only if the document parses the same afterwards.
 - `rstx::column_width`, docutils' width of text in columns, by which section titles and tables are measured.
 - Renaming labels in the language server: the target's definition, the hyperlink references and indirect targets of its document, and the `:ref:` and `:numref:` cross-references of the workspace's documents.
 - Semantic tokens in the language server: directives and their options, roles, references, targets, labels, substitution definitions, inline literals, comments and field names, as the parser recognised them.

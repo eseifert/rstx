@@ -166,7 +166,7 @@ Python docstrings are the most common reST that is not a whole document: they ar
 | **Markdown** | CommonMark, GFM (tables, footnotes), and **MyST** (directives kept as ```` ```{directive} ```` fences, so the conversion is lossless for Sphinx users). Anything lost in conversion is reported as a warning. |
 | **JSON** | A versioned schema of the doctree. This is the universal interchange for languages without bindings. |
 | **pseudo-XML** | Byte-for-byte docutils `pseudoxml` format, used by the conformance tests. |
-| **reST** | A normalising writer. It powers formatting in the LSP. |
+| **reST** | A normalising writer, for converting documents. (The LSP formats by editing the source instead, see "Editor integration".) |
 | Plain text | For search indexing and LSP hover. |
 | Later | LaTeX, man, Typst, DocBook, ODT (by demand). |
 
@@ -250,7 +250,7 @@ Through the C ABI and documented examples: Go (cgo), Node (N-API wrapper), Ruby 
   6. semantic tokens;
   7. document links;
   8. rename for labels;
-  9. formatting through the reST writer;
+  9. formatting: edits of the source (section adornments as long as their titles, no trailing whitespace, one line end at the end), kept only if the result parses to the same tree apart from system messages. Writing the tree anew (with the reST writer) would lose what leaves no node, such as `include`, `role` and `default-role`, and rewrite every line;
   10. optional, later: a lightweight **workspace label index** built by the LSP itself. It scans the `.rst` files in the editor workspace using the same single-document parser and answers `:ref:`/`:doc:` through the `XrefResolver` hook. The LSP never reads conf.py, and the library stays single-document.
 - LSP settings (from the client) supply `dialect`, `only` tags, and the file-insertion root.
 - Kate: document the `lspclient` user-settings snippet (`"rst": {"command": ["rstx-lsp"], ...}`), then upstream a default `"rst"` entry to Kate's `lspclient/settings.json`. The server also works in VS Code, Neovim, Helix and Emacs at no extra cost.

@@ -7,7 +7,7 @@
 //! stdio): it keeps the open documents, parses each one on every change
 //! (whole-document sync), and answers with diagnostics, the outline,
 //! folding ranges, definitions, references, hovers, document links,
-//! completions, semantic tokens and the renaming of labels.
+//! completions, semantic tokens, the renaming of labels and formatting.
 //!
 //! The client may pass initialization options: `languageCode` (the
 //! documents' language, default `en`), `dialect` (`sphinx`, the default,
@@ -23,6 +23,7 @@
 
 mod analysis;
 mod completion;
+mod format;
 mod index;
 mod rename;
 mod semantic;
@@ -39,22 +40,22 @@ use lsp_types::notification::{
     PublishDiagnostics,
 };
 use lsp_types::request::{
-    Completion, DocumentLinkRequest, DocumentSymbolRequest, FoldingRangeRequest, GotoDefinition,
-    HoverRequest, PrepareRenameRequest, References, Rename, Request as _,
+    Completion, DocumentLinkRequest, DocumentSymbolRequest, FoldingRangeRequest, Formatting,
+    GotoDefinition, HoverRequest, PrepareRenameRequest, References, Rename, Request as _,
     SemanticTokensFullRequest,
 };
 use lsp_types::{
     CompletionOptions, CompletionParams, CompletionResponse, DidChangeTextDocumentParams,
-    DidCloseTextDocumentParams, DidOpenTextDocumentParams, DocumentLink, DocumentLinkOptions,
-    DocumentLinkParams, DocumentSymbolParams, DocumentSymbolResponse, FoldingRangeParams,
-    FoldingRangeProviderCapability, GotoDefinitionParams, GotoDefinitionResponse, Hover,
-    HoverContents, HoverParams, HoverProviderCapability, InitializeParams, Location, MarkupContent,
-    MarkupKind, OneOf, PositionEncodingKind, PrepareRenameResponse, PublishDiagnosticsParams,
-    Range, ReferenceParams, RenameOptions, RenameParams, SemanticTokens, SemanticTokensFullOptions,
-    SemanticTokensOptions, SemanticTokensParams, SemanticTokensResult,
-    SemanticTokensServerCapabilities, ServerCapabilities, ServerInfo, TextDocumentPositionParams,
-    TextDocumentSyncCapability, TextDocumentSyncKind, TextEdit, Uri, WorkDoneProgressOptions,
-    WorkspaceEdit,
+    DidCloseTextDocumentParams, DidOpenTextDocumentParams, DocumentFormattingParams, DocumentLink,
+    DocumentLinkOptions, DocumentLinkParams, DocumentSymbolParams, DocumentSymbolResponse,
+    FoldingRangeParams, FoldingRangeProviderCapability, GotoDefinitionParams,
+    GotoDefinitionResponse, Hover, HoverContents, HoverParams, HoverProviderCapability,
+    InitializeParams, Location, MarkupContent, MarkupKind, OneOf, PositionEncodingKind,
+    PrepareRenameResponse, PublishDiagnosticsParams, Range, ReferenceParams, RenameOptions,
+    RenameParams, SemanticTokens, SemanticTokensFullOptions, SemanticTokensOptions,
+    SemanticTokensParams, SemanticTokensResult, SemanticTokensServerCapabilities,
+    ServerCapabilities, ServerInfo, TextDocumentPositionParams, TextDocumentSyncCapability,
+    TextDocumentSyncKind, TextEdit, Uri, WorkDoneProgressOptions, WorkspaceEdit,
 };
 
 use analysis::Analysis;
@@ -128,6 +129,7 @@ pub fn run(connection: &Connection) -> Result<(), BoxError> {
                 ..SemanticTokensOptions::default()
             },
         )),
+        document_formatting_provider: Some(OneOf::Left(true)),
         rename_provider: Some(OneOf::Right(RenameOptions {
             prepare_provider: Some(true),
             work_done_progress_options: WorkDoneProgressOptions::default(),
@@ -438,6 +440,7 @@ impl Server {
             Completion::METHOD => self.completion(request.params),
             PrepareRenameRequest::METHOD => self.prepare_rename(request.params),
             Rename::METHOD => self.rename(request.params),
+            Formatting::METHOD => self.formatting(request.params),
             SemanticTokensFullRequest::METHOD => self.semantic_tokens(request.params),
             DOCSTRING_REQUEST => self.docstring(&request.params),
             _ => {
@@ -450,6 +453,11 @@ impl Server {
         };
         match result {
             Ok(value) => Response::new_ok(id, value),
+            Err(error) if error.is::<Failed>() => Response::new_err(
+                id,
+                lsp_server::ErrorCode::RequestFailed as i32,
+                error.to_string(),
+            ),
             Err(error) => invalid_params(id, &error.to_string()),
         }
     }
@@ -644,6 +652,41 @@ impl Server {
         Ok(serde_json::to_value(WorkspaceEdit::new(changes))?)
     }
 
+    fn formatting(&self, params: serde_json::Value) -> Result<serde_json::Value, BoxError> {
+        let params: DocumentFormattingParams = serde_json::from_value(params)?;
+        let uri = params.text_document.uri;
+        let Some(a) = self.document(&uri) else {
+            return Ok(serde_json::Value::Null);
+        };
+        let options = params.options;
+        let options = format::Options {
+            trim_trailing_whitespace: options.trim_trailing_whitespace != Some(false),
+            final_newline: options.insert_final_newline != Some(false)
+                && options.trim_final_newlines != Some(false),
+            ..format::Options::default()
+        };
+        let edits = format::edits(a, options);
+        if edits.is_empty() {
+            return Ok(serde_json::json!([]));
+        }
+        // Keep the formatting only if the document stays the same.
+        let formatted = format::apply(&a.text, &edits);
+        let same = self
+            .analyze(&uri, formatted)
+            .is_some_and(|b| format::same(&a.doc, &b.doc));
+        if !same {
+            return Err(Box::new(Failed(
+                "rstx-lsp did not format the document: the result would parse differently"
+                    .to_owned(),
+            )));
+        }
+        let edits: Vec<TextEdit> = edits
+            .into_iter()
+            .map(|(start, end, text)| TextEdit::new(a.index.range(&a.text, start, end), text))
+            .collect();
+        Ok(serde_json::to_value(edits)?)
+    }
+
     fn semantic_tokens(&self, params: serde_json::Value) -> Result<serde_json::Value, BoxError> {
         let params: SemanticTokensParams = serde_json::from_value(params)?;
         let tokens = self.document(&params.text_document.uri).map(|a| {
@@ -700,6 +743,18 @@ impl Server {
         Ok(serde_json::to_value(hover)?)
     }
 }
+
+/// A request that could not be done (`RequestFailed`), with the reason.
+#[derive(Debug)]
+struct Failed(String);
+
+impl std::fmt::Display for Failed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl Error for Failed {}
 
 fn publish(uri: Uri, diagnostics: Vec<lsp_types::Diagnostic>) -> Message {
     let params = PublishDiagnosticsParams {

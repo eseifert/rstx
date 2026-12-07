@@ -454,6 +454,36 @@ fn completes_markup() {
 }
 
 #[test]
+fn formats_documents() {
+    let mut client = Client::start();
+    client.request(
+        "initialize",
+        &json!({"capabilities": {}, "processId": null, "rootUri": null}),
+    );
+    client.notify("initialized", &json!({}));
+    let text = "Title\n====\n\nText.  \n";
+    client.notify(
+        "textDocument/didOpen",
+        &json!({"textDocument": {"uri": URI, "languageId": "rst", "version": 1, "text": text}}),
+    );
+    client.notification("textDocument/publishDiagnostics");
+    let edits = client.request(
+        "textDocument/formatting",
+        &json!({"textDocument": {"uri": URI}, "options": {"tabSize": 3, "insertSpaces": true}}),
+    );
+    assert_eq!(
+        edits,
+        json!([
+            {"range": {"start": {"line": 1, "character": 0}, "end": {"line": 1, "character": 4}}, "newText": "====="},
+            {"range": {"start": {"line": 3, "character": 0}, "end": {"line": 3, "character": 7}}, "newText": "Text."},
+        ])
+    );
+    client.request("shutdown", &Value::Null);
+    client.notify("exit", &Value::Null);
+    client.child.wait().unwrap();
+}
+
+#[test]
 fn docstrings_become_markdown() {
     let mut client = Client::start();
     client.request(
