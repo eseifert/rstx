@@ -649,3 +649,61 @@ fn csv_cell_spans() {
         ]
     );
 }
+
+#[test]
+fn auto_id_prefix() {
+    // The full pipeline, as docutils' publisher.
+    let src = "\
+Title
+=====
+
+A
+-
+
+Text [#]_ and [*]_.
+
+A
+-
+
+.. [#] One.
+.. [*] Two.
+";
+    let mut opts = ParseOptions::default();
+    "id".clone_into(&mut opts.auto_id_prefix);
+    assert_eq!(
+        tree(src, &opts),
+        "\
+<document ids=\"title\" names=\"title\" source=\"<string>\" title=\"Title\">
+    <title>
+        Title
+    <section dupnames=\"a\" ids=\"a\">
+        <title>
+            A
+        <paragraph>
+            Text \n            <footnote_reference auto=\"1\" ids=\"id1\" refid=\"id4\">
+                1
+             and \n            <footnote_reference auto=\"*\" ids=\"id2\" refid=\"id5\">
+                *
+            .
+    <section dupnames=\"a\" ids=\"id3\">
+        <title>
+            A
+        <footnote auto=\"1\" backrefs=\"id1\" ids=\"id4\" names=\"1\">
+            <label>
+                1
+            <paragraph>
+                One.
+        <footnote auto=\"*\" backrefs=\"id2\" ids=\"id5\">
+            <label>
+                *
+            <paragraph>
+                Two.
+"
+    );
+    "x%".clone_into(&mut opts.auto_id_prefix);
+    let out = tree(src, &opts);
+    assert!(out.contains(
+        "<footnote_reference auto=\"1\" ids=\"xfootnote-reference-1\" refid=\"xfootnote-1\">"
+    ));
+    assert!(out.contains("<section dupnames=\"a\" ids=\"a-1\">"));
+}

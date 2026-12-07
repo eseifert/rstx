@@ -422,6 +422,8 @@ pub struct Document {
     former_parents: std::collections::HashMap<NodeId, NodeId>,
     /// docutils' `legacy_ids` setting.
     legacy_ids: bool,
+    /// docutils' `auto_id_prefix` setting.
+    auto_id_prefix: String,
     /// docutils' `str()` of text nodes whose text had escapes: the text with
     /// a NUL before each escaped character (see `escape2null`).
     escaped_texts: std::collections::HashMap<NodeId, String>,
@@ -485,6 +487,7 @@ impl Document {
             current_line: None,
             former_parents: std::collections::HashMap::new(),
             legacy_ids: true,
+            auto_id_prefix: String::from("%"),
             escaped_texts: std::collections::HashMap::new(),
             language: None,
             language_code: String::from("en"),
@@ -702,6 +705,16 @@ impl Document {
     /// docutils' `legacy_ids` setting.
     pub(crate) fn legacy_ids(&self) -> bool {
         self.legacy_ids
+    }
+
+    /// docutils' `auto_id_prefix` setting.
+    pub(crate) fn auto_id_prefix(&self) -> &str {
+        &self.auto_id_prefix
+    }
+
+    /// Sets docutils' `auto_id_prefix` setting.
+    pub(crate) fn set_auto_id_prefix(&mut self, prefix: &str) {
+        prefix.clone_into(&mut self.auto_id_prefix);
     }
 
     /// Sets docutils' `legacy_ids` setting.

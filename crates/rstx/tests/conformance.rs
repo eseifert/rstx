@@ -188,6 +188,7 @@ fn sphinx_options() -> rstx::ParseOptions {
     let mut opts = rstx::ParseOptions::default();
     opts.dialect = rstx::Dialect::SphinxSubset;
     opts.doctitle_xform = false;
+    "id".clone_into(&mut opts.auto_id_prefix);
     opts
 }
 

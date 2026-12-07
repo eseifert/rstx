@@ -469,8 +469,7 @@ impl Document {
         last
     }
 
-    /// docutils' `create_id` with the default settings (`id_prefix` empty,
-    /// `auto_id_prefix` "%").
+    /// docutils' `create_id` with docutils' default `id_prefix` (empty).
     fn create_id(&mut self, node: NodeId, suggested_prefix: Option<&str>) -> String {
         let mut base_id = String::new();
         for name in self.list_attr(node, "names") {
@@ -480,17 +479,23 @@ impl Document {
             }
         }
         let dupname_id = self.list_attr(node, "dupnames").first().map(|n| make_id(n));
-        let prefix = if !base_id.is_empty() {
+        let auto = self.auto_id_prefix();
+        let percent = auto.ends_with('%');
+        let prefix = if !base_id.is_empty() && percent {
             format!("{base_id}-")
-        } else if let Some(id) = dupname_id.filter(|id| !id.is_empty()) {
+        } else if let Some(id) = dupname_id.filter(|id| !id.is_empty() && percent) {
             format!("{id}-")
-        } else if let Some(prefix) = suggested_prefix.filter(|p| !p.is_empty()) {
-            format!("{prefix}-")
+        } else if let Some(auto) = auto.strip_suffix('%') {
+            let suggested = suggested_prefix
+                .filter(|p| !p.is_empty())
+                .map(str::to_owned);
+            let name = suggested.unwrap_or_else(|| {
+                let tag = self.get(node).map_or("", |n| n.kind().name());
+                tag_id(tag)
+            });
+            format!("{auto}{name}-")
         } else {
-            let tag = self.get(node).map_or("", |n| n.kind().name());
-            let mut prefix = tag_id(tag);
-            prefix.push('-');
-            prefix
+            auto.to_owned()
         };
         let reg = self.names_mut();
         if !reg.id_counter.contains_key(&prefix) {

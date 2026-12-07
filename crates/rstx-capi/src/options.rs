@@ -87,6 +87,9 @@ pub const RSTX_OPT_SOURCE_NAME: rstx_option = 25;
 /// The most nodes per byte of input (the document and the files directives
 /// read), but at least 100,000; 0 turns this limit off (default 2).
 pub const RSTX_OPT_MAX_NODES_PER_INPUT_BYTE: rstx_option = 26;
+/// The prefix of automatic ids, `%` standing for the tag name at its end
+/// (a string option; default `%`, Sphinx uses `id`).
+pub const RSTX_OPT_AUTO_ID_PREFIX: rstx_option = 27;
 
 /// `RSTX_OPT_SMART_QUOTES`: ASCII quotes and dashes stay.
 pub const RSTX_SMART_QUOTES_OFF: i64 = 0;
@@ -251,6 +254,7 @@ pub unsafe extern "C" fn rstx_options_set_str(
         match option {
             RSTX_OPT_LANGUAGE_CODE => value.clone_into(&mut opts.language_code),
             RSTX_OPT_SOURCE_NAME => value.clone_into(&mut opts.source_name),
+            RSTX_OPT_AUTO_ID_PREFIX => value.clone_into(&mut opts.auto_id_prefix),
             _ => {
                 return Err(Error::InvalidArgument(format!(
                     "{option} is not a string option"
@@ -308,6 +312,17 @@ mod tests {
                 rstx_options_set_int(options, RSTX_OPT_MAX_NODES_PER_INPUT_BYTE, 0),
                 RSTX_OK
             );
+            let prefix = "id";
+            assert_eq!(
+                rstx_options_set_str(
+                    options,
+                    RSTX_OPT_AUTO_ID_PREFIX,
+                    prefix.as_ptr().cast(),
+                    prefix.len()
+                ),
+                RSTX_OK
+            );
+            assert_eq!((*options).opts.auto_id_prefix, "id");
             assert!((*options).opts.raw_enabled);
             assert_eq!((*options).opts.language_code, "de");
             assert_eq!((*options).opts.limits.max_nodes_per_input_byte, 0);

@@ -191,6 +191,11 @@ pub struct ParseOptions {
     /// ids that match their names first, and sections get theirs from the
     /// `SectionIDs` transform.
     pub legacy_ids: bool,
+    /// docutils' `auto_id_prefix` (default `%`): the prefix of the ids
+    /// made for elements without a name. A `%` at its end stands for the
+    /// element's tag name and a hyphen (as in `figure-1`); Sphinx uses `id`
+    /// (as in `id1`).
+    pub auto_id_prefix: String,
     /// The lowest level of system messages kept in the document: docutils'
     /// `report_level`, 0 to 4 for the [`Level`]s, 5 for none. Default 2
     /// (warnings). The transforms remove lower ones; [`crate::Document::diagnostics`]
@@ -214,6 +219,7 @@ impl Default for ParseOptions {
             strip_bom: false,
             date: None,
             legacy_ids: true,
+            auto_id_prefix: String::from("%"),
             line_length_limit: 10_000,
             strip_comments: false,
             strip_elements_with_classes: Vec::new(),

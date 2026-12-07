@@ -546,6 +546,10 @@ typedef int32_t rstx_render_option;
 // read), but at least 100,000; 0 turns this limit off (default 2).
 #define RSTX_OPT_MAX_NODES_PER_INPUT_BYTE 26
 
+// The prefix of automatic ids, `%` standing for the tag name at its end
+// (a string option; default `%`, Sphinx uses `id`).
+#define RSTX_OPT_AUTO_ID_PREFIX 27
+
 // The body of an HTML page: a `<main>` element with the document (and the
 // header and footer, if any), as docutils' HTML5 writer writes it.
 #define RSTX_FORMAT_HTML 0

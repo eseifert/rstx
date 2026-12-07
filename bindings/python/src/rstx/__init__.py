@@ -80,6 +80,7 @@ _OPTIONS: Dict[str, Tuple[int, bool]] = {
     "language_code": (24, True),
     "source_name": (25, True),
     "max_nodes_per_input_byte": (26, False),
+    "auto_id_prefix": (27, True),
 }
 
 _SMART_QUOTES_NAMES = {"off": 0, "on": 1, "alternative": 2}
