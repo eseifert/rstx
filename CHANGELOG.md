@@ -4,6 +4,10 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- Roles derived from `raw` with the `role` directive and its `format` option (such as `.. role:: html(raw)`) make raw nodes, as in docutils, when `raw_enabled` is on; they always reported that no format was associated with them.
+
 ## [0.2.0] - 2026-12-07
 
 The second release. It adds the single-document Sphinx subset (Sphinx's directives and roles, and the object descriptions of its Python, C, standard and reStructuredText domains, with cross-references resolved within the document or through a resolver of the host), Python docstrings in the Google and NumPy conventions, `MathML` output, a Sphinx flavour and a Qt rich-text profile of the HTML writer, directives, roles and transforms defined by the host (in Rust, C, C++ and Python), and completion, semantic tokens, renaming and formatting in the language server. The command-line tool and the language server now parse in the Sphinx dialect by default.

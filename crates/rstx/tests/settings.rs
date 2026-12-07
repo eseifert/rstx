@@ -320,6 +320,45 @@ const SEPARATE_EXPECTED: &str = r#"<document source="<string>">
                     Inline emphasis start-string without end-string.
 "#;
 
+/// Roles derived from `raw` with the `role` directive.
+#[test]
+fn raw_roles() {
+    let mut opts = ParseOptions::default();
+    opts.apply_transforms = false;
+    opts.raw_enabled = true;
+    let src = r".. role:: html(raw)
+   :format: HTML
+   :class: a
+
+Some :html:`<i>x\\y</i>` and :html:`*`.
+
+.. role:: raw-latex(raw)
+
+No :raw-latex:`format`.
+";
+    let expected = r#"<document source="<string>">
+    <paragraph>
+        Some 
+        <raw classes="a" format="HTML" xml:space="preserve">
+            <i>x\\y</i>
+         and 
+        <raw classes="a" format="HTML" xml:space="preserve">
+            *
+        .
+    <paragraph>
+        No 
+        <problematic ids="problematic-1" refid="system-message-1">
+            :raw-latex:`format`
+        .
+    <system_message backrefs="problematic-1" ids="system-message-1" level="3" line="9" source="<string>" type="ERROR">
+        <paragraph>
+            No format (Writer name) is associated with this role: "raw-latex".
+            The "raw" role cannot be used directly.
+            Instead, use the "role" directive to create a new role with an associated format.
+"#;
+    assert_eq!(tree(src, &opts), expected);
+}
+
 /// A resolver serving files from memory.
 struct Files(&'static [(&'static str, &'static [u8])]);
 

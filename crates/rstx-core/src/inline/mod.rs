@@ -566,13 +566,25 @@ impl Inliner<'_> {
                         line,
                     );
                 }
-                let msg = format!(
-                    "No format (Writer name) is associated with this role: \"{name}\".\n\
-                     The \"raw\" role cannot be used directly.\n\
-                     Instead, use the \"role\" directive to create a new role with an \
-                     associated format."
-                );
-                return error(self, Level::Error, &msg, self.line);
+                let Some(format) = &options.format else {
+                    let msg = format!(
+                        "No format (Writer name) is associated with this role: \"{name}\".\n\
+                         The \"raw\" role cannot be used directly.\n\
+                         Instead, use the \"role\" directive to create a new role with an \
+                         associated format."
+                    );
+                    return error(self, Level::Error, &msg, self.line);
+                };
+                // A role made with the `role` directive and its `format`.
+                let node = self.element(NodeKind::Raw, &restored);
+                if let Some(node) = node {
+                    self.doc
+                        .set_attr(node, "format", AttrValue::Str(format.clone()));
+                    self.doc
+                        .set_attr(node, "xml:space", AttrValue::Str("preserve".into()));
+                    self.doc.set_line(node, self.line);
+                }
+                node
             }
             Role::Unimplemented => {
                 let msg = format!("Interpreted text role \"{name}\" not implemented.");
