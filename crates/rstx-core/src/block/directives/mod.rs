@@ -29,6 +29,7 @@ use crate::languages::{Names, canonical_name};
 use crate::lines::{Line, py_strip};
 use crate::names::{fully_normalize_name, simplename};
 use crate::tree::{NodeId, NodeKind, Span};
+pub(super) use host::HostAfter;
 pub(super) use images::PendingFigure;
 pub(super) use misc::PendingMeta;
 pub(super) use options::{Conv, OptValue};

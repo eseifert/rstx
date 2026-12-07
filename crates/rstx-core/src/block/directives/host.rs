@@ -11,7 +11,8 @@ use super::{After, Call, DirectiveError, OptName, Run, Signature};
 use crate::block::{Machine, Parser, lines_span};
 use crate::diagnostics::Level;
 use crate::extension::{
-    Builder, Directive, DirectiveContext, DirectiveSpec, Ops, OptionKind, OptionValue,
+    Builder, Directive, DirectiveContext, DirectiveSpec, Finish, FinishContext, Ops, OptionKind,
+    OptionValue,
 };
 use crate::tree::{Document, NodeId};
 
@@ -53,6 +54,14 @@ impl Signature for DirectiveSpec {
         };
         Some((Cow::Owned(key.clone()), conv.convert(value)))
     }
+}
+
+/// What a host directive does after the parses of its content.
+pub(in crate::block) struct HostAfter {
+    /// Its nodes.
+    nodes: Vec<NodeId>,
+    build: Builder,
+    finish: Option<Finish>,
 }
 
 /// What a [`DirectiveContext`] asks of the parser, for one directive.
@@ -136,26 +145,42 @@ impl<'s> Parser<'s, '_> {
             substitution: call.substitution.as_deref(),
             build,
             parses: Vec::new(),
+            finish: None,
         };
         let result = directive.run(&mut cx);
         let parses = std::mem::take(&mut cx.parses);
+        let finish = cx.finish.take();
         let nodes = result.map_err(|error| DirectiveError {
             level: error.level,
             message: error.message,
         })?;
         let nodes = build.outputs(self.doc, nodes);
+        let after = HostAfter {
+            nodes,
+            build,
+            finish,
+        };
         if let [parse] = parses.as_slice()
             && parse.whole
         {
-            return Ok(Run::Nested {
-                nodes,
-                node: parse.node,
-                content: call.content,
-                offset: call.content_offset,
+            let (node, content, offset) = (parse.node, call.content, call.content_offset);
+            if after.finish.is_none() {
+                return Ok(Run::Nested {
+                    nodes: after.nodes,
+                    node,
+                    content,
+                    offset,
+                });
+            }
+            return Ok(Run::Deferred {
+                node,
+                content,
+                offset,
+                after: After::Host(Box::new(after)),
             });
         }
         if parses.is_empty() {
-            return Ok(Run::Done(nodes));
+            return Ok(Run::Done(self.finish_host_directive(after)));
         }
         let cells = parses
             .into_iter()
@@ -173,7 +198,24 @@ impl<'s> Parser<'s, '_> {
             .collect();
         Ok(Run::Cells {
             cells,
-            after: After::Nodes(nodes),
+            after: After::Host(Box::new(after)),
         })
+    }
+
+    /// Runs what a host directive does after its parses, and returns its
+    /// nodes.
+    pub(in crate::block) fn finish_host_directive(&mut self, after: HostAfter) -> Vec<NodeId> {
+        let HostAfter {
+            nodes,
+            build,
+            finish,
+        } = after;
+        if let Some(finish) = finish {
+            finish(&mut FinishContext {
+                doc: self.doc,
+                build,
+            });
+        }
+        build.outputs(self.doc, nodes)
     }
 }

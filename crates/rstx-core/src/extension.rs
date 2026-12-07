@@ -473,6 +473,28 @@ impl Builder {
         true
     }
 
+    /// Inserts `child` before `next`, whose parent this run made.
+    fn insert_before(self, doc: &mut Document, next: NodeId, child: NodeId) -> bool {
+        let Some(parent) = doc.get(next).and_then(Node::parent) else {
+            return false;
+        };
+        // Appending checks everything for `parent`; the child goes before
+        // `next` instead.
+        if !self.append_child(doc, parent, child) {
+            return false;
+        }
+        doc.detach(child);
+        doc.insert_before(parent, next, child);
+        true
+    }
+
+    /// Removes `node`, which this run made, from its parent.
+    fn remove(self, doc: &mut Document, node: NodeId) {
+        if self.is_new(doc, node) {
+            doc.detach(node);
+        }
+    }
+
     fn set_attr(self, doc: &mut Document, node: NodeId, name: &str, value: AttrValue) {
         if self.is_new_element(doc, node) {
             doc.set_attr(node, name, value);
@@ -536,7 +558,12 @@ pub struct DirectiveContext<'a> {
     pub(crate) build: Builder,
     /// The parses of the content requested, in order.
     pub(crate) parses: Vec<ContentParse>,
+    /// What runs after the parses.
+    pub(crate) finish: Option<Finish>,
 }
+
+/// What a directive does after its content was parsed.
+pub(crate) type Finish = Box<dyn FnOnce(&mut FinishContext<'_>)>;
 
 /// A parse of content lines into a node that a directive requested.
 #[derive(Debug, Clone)]
@@ -680,6 +707,16 @@ impl DirectiveContext<'_> {
     /// does, one for each definition); they run in the order requested.
     pub fn parse_lines(&mut self, node: NodeId, lines: Range<usize>, dedent: usize) {
         self.request(node, lines, dedent, false);
+    }
+
+    /// Has `finish` run after the content was parsed (or right after the
+    /// directive, if it requested no parse), before its nodes are placed:
+    /// to change the nodes the parse made, as Sphinx's `versionadded`
+    /// does. It can change the nodes the directive and the parses made,
+    /// which are then not attached to the document yet. A second call
+    /// replaces the first.
+    pub fn then(&mut self, finish: impl FnOnce(&mut FinishContext<'_>) + 'static) {
+        self.finish = Some(Box::new(finish));
     }
 
     fn request(&mut self, node: NodeId, lines: Range<usize>, dedent: usize, whole: bool) {
@@ -980,5 +1017,58 @@ impl TransformContext<'_> {
         let line = self.doc.source_line_of(base);
         let span = self.doc.get(base).map(Node::span).unwrap_or_default();
         self.doc.system_message(level, message, line, span)
+    }
+}
+
+/// The nodes of a directive after its content was parsed, passed to the
+/// function given to [`DirectiveContext::then`].
+///
+/// As with [`DirectiveContext`], only the nodes made by the directive, now
+/// including those its content parses made, can be changed and combined.
+pub struct FinishContext<'a> {
+    pub(crate) doc: &'a mut Document,
+    pub(crate) build: Builder,
+}
+
+impl FinishContext<'_> {
+    /// The document.
+    pub fn document(&self) -> &Document {
+        self.doc
+    }
+
+    /// A new element of `kind` (see [`DirectiveContext::new_element`]).
+    pub fn new_element(&mut self, kind: NodeKind) -> Option<NodeId> {
+        self.build.new_element(self.doc, kind)
+    }
+
+    /// A new text node with `text`, not attached to the tree yet.
+    pub fn new_text(&mut self, text: &str) -> Option<NodeId> {
+        self.build.new_text(self.doc, text)
+    }
+
+    /// Appends `child` to `parent` (see [`DirectiveContext::append_child`]).
+    pub fn append_child(&mut self, parent: NodeId, child: NodeId) -> bool {
+        self.build.append_child(self.doc, parent, child)
+    }
+
+    /// Inserts `child`, which has no parent, before `next`, with the checks
+    /// of [`FinishContext::append_child`] for the parent of `next`.
+    pub fn insert_before(&mut self, next: NodeId, child: NodeId) -> bool {
+        self.build.insert_before(self.doc, next, child)
+    }
+
+    /// Removes `node` from its parent; it can be attached elsewhere.
+    pub fn remove(&mut self, node: NodeId) {
+        self.build.remove(self.doc, node);
+    }
+
+    /// Sets attribute `name` of the element `node`.
+    pub fn set_attr(&mut self, node: NodeId, name: &str, value: AttrValue) {
+        self.build.set_attr(self.doc, node, name, value);
+    }
+
+    /// Adds `class` to the `classes` of `node`.
+    pub fn add_class(&mut self, node: NodeId, class: &str) {
+        self.build.add_class(self.doc, node, class);
     }
 }

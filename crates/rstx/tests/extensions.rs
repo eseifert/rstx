@@ -6,8 +6,8 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use rstx::extension::{
-    Directive, DirectiveContext, DirectiveError, DirectiveSpec, DocumentTransform, OptionKind,
-    OptionValue, Role, RoleContext, RoleError, TransformContext,
+    Directive, DirectiveContext, DirectiveError, DirectiveSpec, DocumentTransform, FinishContext,
+    OptionKind, OptionValue, Role, RoleContext, RoleError, TransformContext,
 };
 use rstx::{AttrValue, Extensions, Level, NodeId, NodeKind, ParseOptions};
 
@@ -489,4 +489,60 @@ fn host_extensions_come_before_the_sphinx_subset() {
     host.extensions = Some(&extensions);
     let doc = rstx::parse_with(".. box::\n\n   Text\n", &opts, &host).unwrap();
     assert!(rstx::pseudoxml::to_string(&doc).contains("<container>"));
+}
+
+/// `.. added::`: the content, with `Added:` in front of its first
+/// paragraph, as Sphinx's `versionadded`.
+struct Added;
+
+impl Directive for Added {
+    fn spec(&self) -> DirectiveSpec {
+        DirectiveSpec::new().content(true)
+    }
+
+    fn run(&self, cx: &mut DirectiveContext<'_>) -> Result<Vec<NodeId>, DirectiveError> {
+        let node = cx.new_element(NodeKind::Container).unwrap();
+        cx.parse_content(node);
+        cx.then(move |fx: &mut FinishContext<'_>| {
+            let doc = fx.document();
+            let first = doc
+                .children(node)
+                .next()
+                .filter(|&p| doc.get(p).unwrap().kind() == NodeKind::Paragraph);
+            let label = fx.new_element(NodeKind::Inline).unwrap();
+            let text = fx.new_text("Added: ").unwrap();
+            fx.append_child(label, text);
+            if let Some(start) = first.and_then(|p| fx.document().children(p).next()) {
+                assert!(fx.insert_before(start, label));
+            } else {
+                let paragraph = fx.new_element(NodeKind::Paragraph).unwrap();
+                fx.append_child(paragraph, label);
+                fx.append_child(node, paragraph);
+            }
+        });
+        Ok(vec![node])
+    }
+}
+
+#[test]
+fn directives_can_change_their_parsed_content() {
+    let mut extensions = Extensions::new();
+    extensions.add_directive("added", Added);
+    let out = tree(".. added::\n\n   Some *text*.\n\n   More.\n", &extensions);
+    assert_eq!(
+        out,
+        "\
+<document source=\"<string>\">
+    <container>
+        <paragraph>
+            <inline>
+                Added: \n            Some \n            <emphasis>
+                text
+            .
+        <paragraph>
+            More.
+"
+    );
+    let out = tree(".. added::\n", &extensions);
+    assert!(out.contains("<container>\n        <paragraph>\n            <inline>\n"));
 }
