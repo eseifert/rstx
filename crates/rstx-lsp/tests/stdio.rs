@@ -274,3 +274,82 @@ fn sphinx_by_default() {
     let errors = errors(&json!({"dialect": "docutils"}), text);
     assert_eq!(errors, ["Unknown directive type \"versionadded\"."]);
 }
+
+#[test]
+fn references_reach_other_documents() {
+    let root = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("lsp-workspace");
+    std::fs::create_dir_all(root.join("sub")).unwrap();
+    std::fs::create_dir_all(root.join("_build")).unwrap();
+    let a = "Title\n=====\n\n.. _intro:\n\nIntro\n-----\n\nText.\n";
+    std::fs::write(root.join("a.rst"), a).unwrap();
+    std::fs::write(root.join("_build/c.rst"), ".. _built:\n\nBuilt\n=====\n").unwrap();
+    let b = "B\n=\n\nSee :ref:`intro`, :doc:`../a`, :ref:`built` and :ref:`missing`.\n";
+    std::fs::write(root.join("sub/b.rst"), b).unwrap();
+    let root_uri = format!("file://{}", root.display());
+    let b_uri = format!("{root_uri}/sub/b.rst");
+
+    let mut client = Client::start();
+    client.request(
+        "initialize",
+        &json!({"capabilities": {}, "processId": null, "rootUri": root_uri}),
+    );
+    client.notify("initialized", &json!({}));
+    client.notify(
+        "textDocument/didOpen",
+        &json!({"textDocument": {"uri": b_uri, "languageId": "rst", "version": 1, "text": b}}),
+    );
+    let diagnostics = client.notification("textDocument/publishDiagnostics");
+    let messages: Vec<&str> = diagnostics["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["message"].as_str().unwrap())
+        .collect();
+    // `_build` is not indexed.
+    assert_eq!(
+        messages,
+        ["undefined label: 'built'", "undefined label: 'missing'"]
+    );
+
+    let at = |character: u32| json!({"textDocument": {"uri": b_uri}, "position": {"line": 3, "character": character}});
+    let label = client.request("textDocument/definition", &at(11));
+    assert_eq!(label["uri"], format!("{root_uri}/a.rst"), "{label}");
+    assert_eq!(label["range"]["start"]["line"], 5, "{label}");
+    let document = client.request("textDocument/definition", &at(21));
+    assert_eq!(document["uri"], format!("{root_uri}/a.rst"), "{document}");
+    assert_eq!(document["range"]["start"]["line"], 0, "{document}");
+    let links = client.request(
+        "textDocument/documentLink",
+        &json!({"textDocument": {"uri": b_uri}}),
+    );
+    assert_eq!(
+        links[0]["target"],
+        format!("{root_uri}/a.rst#intro"),
+        "{links}"
+    );
+
+    // Without the index, the references are unresolved.
+    client.request("shutdown", &Value::Null);
+    client.notify("exit", &Value::Null);
+    client.child.wait().unwrap();
+    let mut client = Client::start();
+    client.request(
+        "initialize",
+        &json!({"capabilities": {}, "processId": null, "rootUri": root_uri,
+                "initializationOptions": {"workspaceIndex": false}}),
+    );
+    client.notify("initialized", &json!({}));
+    client.notify(
+        "textDocument/didOpen",
+        &json!({"textDocument": {"uri": b_uri, "languageId": "rst", "version": 1, "text": b}}),
+    );
+    let diagnostics = client.notification("textDocument/publishDiagnostics");
+    assert_eq!(
+        diagnostics["diagnostics"].as_array().unwrap().len(),
+        4,
+        "{diagnostics}"
+    );
+    client.request("shutdown", &Value::Null);
+    client.notify("exit", &Value::Null);
+    client.child.wait().unwrap();
+}

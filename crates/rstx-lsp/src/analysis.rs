@@ -569,6 +569,12 @@ impl Analysis {
         out
     }
 
+    /// The URI of the reference at `offset`, if it has one.
+    pub(crate) fn link_at(&self, offset: usize) -> Option<String> {
+        let reference = self.node_at(offset, &[NodeKind::Reference])?;
+        str_attr(&self.doc, reference, "refuri").map(str::to_owned)
+    }
+
     /// The external links of the document: spans and URLs.
     pub(crate) fn links(&self) -> Vec<(usize, usize, String)> {
         nodes(&self.doc)

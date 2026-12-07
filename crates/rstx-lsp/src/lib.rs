@@ -11,15 +11,20 @@
 //! The client may pass initialization options: `languageCode` (the
 //! documents' language, default `en`), `dialect` (`sphinx`, the default,
 //! for the single-document Sphinx subset, or `docutils`) and
-//! `tags` (Sphinx's tags for `only`) and `maxDiagnostics`. Directives such as `include` read
-//! files below the first workspace folder.
+//! `tags` (Sphinx's tags for `only`), `maxDiagnostics` and
+//! `workspaceIndex`. Directives such as `include` read files below the
+//! first workspace folder. In the Sphinx dialect, the server indexes the
+//! labels and titles of the `.rst` files below it (unless `workspaceIndex`
+//! is `false`), so that `:ref:` and `:doc:` find other documents, as in a
+//! Sphinx project, and definitions lead there.
 
 mod analysis;
 mod index;
+mod workspace;
 
 use std::collections::{HashMap, VecDeque};
 use std::error::Error;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use lsp_server::{Connection, Message, Notification, Request, RequestId, Response};
@@ -43,6 +48,7 @@ use lsp_types::{
 
 use analysis::Analysis;
 use index::{Encoding, LineIndex};
+use workspace::Workspace;
 
 /// The error type of the server loop.
 pub type BoxError = Box<dyn Error + Send + Sync>;
@@ -57,6 +63,10 @@ struct Settings {
     /// Sphinx's tags for `only`, if the client gave them.
     tags: Option<Vec<String>>,
     files: Option<rstx::fs::DirResolver>,
+    /// The first workspace folder.
+    root: Option<PathBuf>,
+    /// Whether to index the workspace's documents.
+    workspace_index: bool,
     /// The most diagnostics published for a document (0: all).
     max_diagnostics: usize,
 }
@@ -65,6 +75,8 @@ struct Settings {
 struct Server {
     settings: Settings,
     documents: HashMap<String, Analysis>,
+    /// The workspace's documents, if indexed.
+    workspace: Option<Workspace>,
 }
 
 /// Serves one client on `connection` until it shuts down.
@@ -103,9 +115,19 @@ pub fn run(connection: &Connection) -> Result<(), BoxError> {
         },
     });
     connection.initialize_finish(id, result)?;
+    let workspace = settings
+        .root
+        .clone()
+        .filter(|_| settings.workspace_index && settings.dialect == rstx::Dialect::SphinxSubset)
+        .map(|root| {
+            Workspace::scan(root, settings.encoding, |path, text| {
+                parse(&settings, Some(path), text, None)
+            })
+        });
     let mut server = Server {
         settings,
         documents: HashMap::new(),
+        workspace,
     };
     // Messages received but not handled yet.
     let mut queue = VecDeque::new();
@@ -202,6 +224,10 @@ fn settings(params: &InitializeParams) -> Settings {
                 .map(str::to_owned)
                 .collect()
         });
+    let workspace_index = options
+        .and_then(|o| o.get("workspaceIndex"))
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(true);
     let max_diagnostics = options
         .and_then(|o| o.get("maxDiagnostics"))
         .and_then(serde_json::Value::as_u64)
@@ -223,7 +249,11 @@ fn settings(params: &InitializeParams) -> Settings {
         language_code,
         dialect,
         tags,
-        files: root.and_then(|r| rstx::fs::DirResolver::new(r).ok()),
+        files: root
+            .as_ref()
+            .and_then(|r| rstx::fs::DirResolver::new(r).ok()),
+        root,
+        workspace_index,
         max_diagnostics,
     }
 }
@@ -255,23 +285,45 @@ fn file_path(uri: &Uri) -> Option<PathBuf> {
     Some(PathBuf::from(path))
 }
 
+/// Parses the document at `path` with the settings and `xrefs`; `None` if
+/// the parser refuses it (larger than the input limit).
+fn parse(
+    settings: &Settings,
+    path: Option<&Path>,
+    text: &str,
+    xrefs: Option<&dyn rstx::XrefResolver>,
+) -> Option<rstx::Document> {
+    let mut opts = rstx::ParseOptions::default();
+    opts.language_code.clone_from(&settings.language_code);
+    opts.dialect = settings.dialect;
+    // Sphinx keeps the first section a section (its `doctitle_xform` is
+    // off), so that it is in the outline and labels name it.
+    opts.doctitle_xform = settings.dialect != rstx::Dialect::SphinxSubset;
+    opts.tags.clone_from(&settings.tags);
+    if let Some(path) = path.and_then(Path::to_str) {
+        path.clone_into(&mut opts.source_name);
+    }
+    let mut host = rstx::Host::default();
+    if let Some(files) = &settings.files {
+        host.files = Some(files);
+        opts.file_insertion_enabled = true;
+    }
+    host.xrefs = xrefs;
+    rstx::parse_with(text, &opts, &host).ok()
+}
+
 impl Server {
-    /// Parses a document; `None` if the parser refuses it (larger than
-    /// the input limit).
+    /// Parses a document, with the other documents of the workspace for
+    /// its cross-references; `None` if the parser refuses it.
     fn analyze(&self, uri: &Uri, text: String) -> Option<Analysis> {
-        let mut opts = rstx::ParseOptions::default();
-        opts.language_code.clone_from(&self.settings.language_code);
-        opts.dialect = self.settings.dialect;
-        opts.tags.clone_from(&self.settings.tags);
-        if let Some(path) = file_path(uri).and_then(|p| p.to_str().map(str::to_owned)) {
-            opts.source_name = path;
-        }
-        let mut host = rstx::Host::default();
-        if let Some(files) = &self.settings.files {
-            host.files = Some(files);
-            opts.file_insertion_enabled = true;
-        }
-        let doc = rstx::parse_with(&text, &opts, &host).ok()?;
+        let path = file_path(uri);
+        let workspace = self.workspace.as_ref();
+        let docname = path.as_deref().and_then(|p| workspace?.docname(p));
+        let resolver = workspace
+            .zip(docname.as_deref())
+            .map(|(w, d)| w.resolver(d));
+        let xrefs = resolver.as_ref().map(|r| r as &dyn rstx::XrefResolver);
+        let doc = parse(&self.settings, path.as_deref(), &text, xrefs)?;
         let index = LineIndex::new(&text, self.settings.encoding);
         Some(Analysis { text, doc, index })
     }
@@ -317,6 +369,10 @@ impl Server {
             return vec![publish(uri, Vec::new())];
         };
         let diagnostics = analysis.diagnostics(self.settings.max_diagnostics);
+        if let (Some(workspace), Some(path)) = (&mut self.workspace, file_path(&uri)) {
+            let encoding = self.settings.encoding;
+            workspace.update(&path, &analysis.text, &analysis.doc, encoding);
+        }
         self.documents.insert(uri.as_str().to_owned(), analysis);
         vec![publish(uri, diagnostics)]
     }
@@ -372,8 +428,20 @@ impl Server {
         let uri = position.text_document.uri;
         let location = self.document(&uri).and_then(|a| {
             let offset = a.index.offset(&a.text, position.position);
-            let (target, _, _) = a.definition_at(offset)?;
-            Some(Location::new(uri.clone(), a.node_range(target)))
+            if let Some((target, _, _)) = a.definition_at(offset) {
+                return Some(Location::new(uri.clone(), a.node_range(target)));
+            }
+            // A cross-reference to another document of the workspace.
+            let link = a.link_at(offset)?;
+            let workspace = self.workspace.as_ref()?;
+            let (file, range) = match workspace.label_at(&link) {
+                Some((file, label)) => (file.to_owned(), label.range),
+                None => (
+                    workspace.document(&link)?.uri.clone(),
+                    lsp_types::Range::default(),
+                ),
+            };
+            Some(Location::new(file.parse().ok()?, range))
         });
         Ok(serde_json::to_value(
             location.map(GotoDefinitionResponse::Scalar),
