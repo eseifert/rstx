@@ -104,14 +104,32 @@ impl SourceMap {
 ///
 /// Usually the line starts there: its indentation was removed from the
 /// range too. If the line's whitespace was normalised, the range is the
-/// whole source line, and its first occurrence is the best guess.
+/// whole source line, and its first occurrence is the best guess. That is
+/// mostly after the line's indentation (tabs), which is tried before a
+/// search, as building a substring searcher costs more than most lines are
+/// long: if `line` does not start with whitespace, no occurrence can start
+/// before the first character that is not whitespace.
 fn find_in_range(source: &str, start: usize, end: usize, line: &str) -> Option<usize> {
     let range = source.get(start..end)?;
     if range.starts_with(line) {
-        Some(start)
-    } else {
-        range.find(line).map(|i| start + i)
+        return Some(start);
     }
+    let bytes = range.as_bytes();
+    if line.as_bytes().first().is_some_and(|b| !is_space(*b))
+        && let Some(next) = bytes.iter().position(|b| !is_space(*b))
+        && bytes
+            .get(next..)
+            .is_some_and(|rest| rest.starts_with(line.as_bytes()))
+    {
+        return Some(start + next);
+    }
+    range.find(line).map(|i| start + i)
+}
+
+/// ASCII whitespace that `split_lines` normalises or strips (other
+/// whitespace characters are not ASCII and so never skipped).
+fn is_space(b: u8) -> bool {
+    b.is_ascii_whitespace() || matches!(b, 0x0b | 0x1c..=0x1e)
 }
 
 /// Where `line` starts in `region`, the rest of a block, or where to look
@@ -132,9 +150,11 @@ fn find_in_range(source: &str, start: usize, end: usize, line: &str) -> Option<u
 /// with whitespace, no occurrence can start before it.
 fn find_line(region: &str, line: &str, anywhere: bool) -> Result<usize, usize> {
     let bytes = region.as_bytes();
-    let ws = |b: &u8| b.is_ascii_whitespace() || matches!(b, 0x0b | 0x1c..=0x1e);
-    let next = bytes.iter().position(|b| !ws(b)).unwrap_or(bytes.len());
-    if line.as_bytes().first().is_some_and(|b| !ws(b))
+    let next = bytes
+        .iter()
+        .position(|b| !is_space(*b))
+        .unwrap_or(bytes.len());
+    if line.as_bytes().first().is_some_and(|b| !is_space(*b))
         && bytes
             .get(next..)
             .is_some_and(|rest| rest.starts_with(line.as_bytes()))
@@ -201,6 +221,17 @@ mod tests {
         // The first line of a block is looked for in all of it.
         assert_eq!(find_line("\n  ab\n  x\n  abc", "abc", true), Ok(12));
         assert_eq!(find_line("\n  ab\n  x\n  ab", "abc", true), Err(6));
+    }
+
+    #[test]
+    fn finds_lines_in_their_source_line() {
+        let source = "x\n\tab\tc ab\n";
+        // A line whose tabs were expanded keeps the whole source line.
+        assert_eq!(find_in_range(source, 2, 10, "ab\tc"), Some(3));
+        assert_eq!(find_in_range(source, 2, 10, "ab"), Some(3));
+        assert_eq!(find_in_range(source, 2, 10, " ab"), Some(7));
+        assert_eq!(find_in_range(source, 2, 10, "c"), Some(6));
+        assert_eq!(find_in_range(source, 2, 10, "d"), None);
     }
 
     #[test]
