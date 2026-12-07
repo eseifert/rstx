@@ -13,7 +13,8 @@
 //! host-supplied resolver. So far it has the version directives
 //! (`versionadded`, `versionchanged`, `deprecated`, `versionremoved`),
 //! `seealso`, `centered`, `code-block` (`sourcecode`), `highlight` and
-//! `glossary`, `index`, `only`, `hlist`, `acks` and `tabularcolumns`, the
+//! `glossary`, `index`, `only`, `toctree`, `hlist`, `acks` and
+//! `tabularcolumns`, the
 //! object directives of the Python and C domains,
 //! cross-references, and
 //! the text roles that do not refer to anything (`abbr`, `kbd`, `samp`,
@@ -38,6 +39,7 @@ mod other;
 mod roles;
 mod standards;
 mod text;
+mod toctree;
 mod transforms;
 mod unknown;
 mod xref;
@@ -59,6 +61,7 @@ pub fn extensions() -> &'static Extensions {
         other::register(&mut extensions);
         roles::register(&mut extensions);
         standards::register(&mut extensions);
+        toctree::register(&mut extensions);
         transforms::register(&mut extensions);
         unknown::register(&mut extensions);
         xref::register(&mut extensions);

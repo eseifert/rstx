@@ -1,0 +1,27 @@
+<document source="<string>">
+    <section ids="title" names="title">
+        <title>
+            Title
+        <compound classes="toctree-wrapper" ids="main-toc" names="main-toc">
+            <compact_paragraph classes="current current" iscurrent="1" toctree="1">
+                <title>
+                    Contents *here*
+                <bullet_list classes="current current" iscurrent="1">
+                    <list_item classes="toctree-l1 current" iscurrent="1">
+                        <compact_paragraph classes="toctree-l1 current" iscurrent="1">
+                            <reference anchorname="" classes="current" internal="1" iscurrent="1" refuri="">
+                                Title
+                    <list_item classes="toctree-l1">
+                        <compact_paragraph classes="toctree-l1">
+                            <reference anchorname="" internal="0" refuri="https://example.org">
+                                https://example.org
+                    <list_item classes="toctree-l1">
+                        <compact_paragraph classes="toctree-l1">
+                            <reference anchorname="" internal="0" refuri="https://example.com">
+                                Ext
+                    <list_item classes="toctree-l1 current" iscurrent="1">
+                        <compact_paragraph classes="toctree-l1 current" iscurrent="1">
+                            <reference anchorname="" classes="current" internal="1" iscurrent="1" refuri="">
+                                Own
+        <compound classes="toctree-wrapper">
+        <compound classes="toctree-wrapper">

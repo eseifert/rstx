@@ -287,3 +287,35 @@ fn today_is_the_date_of_the_options() {
     let doc = rstx::parse(src, &opts).unwrap();
     assert!(rstx::text::to_string(&doc).contains("Built Dec 07, 2026."));
 }
+
+/// Knows the document `intro`.
+struct Docs;
+
+impl rstx::XrefResolver for Docs {
+    fn resolve(&self, request: &rstx::XrefRequest<'_>) -> Option<rstx::Xref> {
+        (request.domain == "std" && request.kind == "doc" && request.target == "intro")
+            .then(|| rstx::Xref::with_title("intro.html", "Introduction"))
+    }
+}
+
+#[test]
+fn toctrees_list_the_documents_the_host_knows() {
+    let mut opts = rstx::ParseOptions::default();
+    opts.dialect = rstx::Dialect::SphinxSubset;
+    let mut host = rstx::Host::default();
+    host.xrefs = Some(&Docs);
+    let src = ".. toctree::\n\n   intro\n   Start <intro.rst>\n   missing\n";
+    let doc = rstx::parse_with(src, &opts, &host).unwrap();
+    let html = rstx::html::parts(&doc, &rstx::html::HtmlOptions::default()).body;
+    assert!(html.contains("<li class=\"toctree-l1\"><a class=\"reference internal\" href=\"intro.html\">Introduction</a></li>"), "{html}");
+    assert!(html.contains(">Start</a>"), "{html}");
+    let messages: Vec<&str> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.message.as_str())
+        .collect();
+    assert_eq!(
+        messages,
+        ["toctree contains reference to nonexisting document 'missing'"]
+    );
+}
