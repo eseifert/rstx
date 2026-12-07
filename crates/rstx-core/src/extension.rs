@@ -457,10 +457,20 @@ pub(crate) trait Ops {
     fn parse_inline(&mut self, parent: NodeId, text: &str) -> Vec<NodeId>;
     /// A detached system message about the directive.
     fn system_message(&mut self, level: Level, message: &str) -> Option<NodeId>;
+    /// A detached system message about line `index` of the content.
+    fn content_system_message(
+        &mut self,
+        level: Level,
+        message: &str,
+        index: usize,
+    ) -> Option<NodeId>;
     /// docutils' `Directive.add_name`.
     fn add_name(&mut self, node: NodeId);
     /// A diagnostic about the directive, without a system message.
     fn diagnostic(&mut self, level: Level, message: &str);
+    /// A diagnostic about line `index` of the content, without a system
+    /// message.
+    fn content_diagnostic(&mut self, level: Level, message: &str, index: usize);
     /// The extensions' data.
     fn data(&mut self) -> &mut Data;
 }
@@ -802,6 +812,24 @@ impl DirectiveContext<'_> {
     /// it is also one of the document's diagnostics.
     pub fn system_message(&mut self, level: Level, message: &str) -> Option<NodeId> {
         self.ops.system_message(level, message)
+    }
+
+    /// Records a diagnostic about line `index` of the content that is not
+    /// a system message in the document (see
+    /// [`DirectiveContext::diagnostic`]).
+    pub fn content_diagnostic(&mut self, level: Level, message: &str, index: usize) {
+        self.ops.content_diagnostic(level, message, index);
+    }
+
+    /// A system message about line `index` of the content (see
+    /// [`DirectiveContext::content`]), with that line.
+    pub fn content_system_message(
+        &mut self,
+        level: Level,
+        message: &str,
+        index: usize,
+    ) -> Option<NodeId> {
+        self.ops.content_system_message(level, message, index)
     }
 
     /// Registers the ids of the element `node`, which the directive made

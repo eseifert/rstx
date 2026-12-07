@@ -97,6 +97,23 @@ impl Ops for Bridge<'_, '_, '_> {
             .report(self.m, level, message, Some(self.call.lineno))
     }
 
+    fn content_diagnostic(&mut self, level: Level, message: &str, index: usize) {
+        let lineno = self.call.content_offset + index.cast_signed() + 1;
+        let line = self.parser.source_line(self.m, Some(lineno));
+        let span = self.parser.line_span(line);
+        self.parser.doc.diagnostic(level, message, line, span);
+    }
+
+    fn content_system_message(
+        &mut self,
+        level: Level,
+        message: &str,
+        index: usize,
+    ) -> Option<NodeId> {
+        let lineno = self.call.content_offset + index.cast_signed() + 1;
+        self.parser.report(self.m, level, message, Some(lineno))
+    }
+
     fn add_name(&mut self, node: NodeId) {
         self.parser.add_name(self.m, node, self.call);
     }
