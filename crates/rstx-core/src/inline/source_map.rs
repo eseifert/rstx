@@ -12,6 +12,8 @@
 //! expanded, for example) maps to the whole block. The lookups take time
 //! linear in the size of the block.
 
+use std::cell::OnceCell;
+
 use super::Source;
 use crate::lines::line_end;
 use crate::tree::Span;
@@ -19,12 +21,26 @@ use crate::tree::Span;
 /// Character offsets of a text block to byte offsets of the source.
 #[derive(Debug)]
 pub(super) struct SourceMap {
-    /// For each line: its first character, its source offset (`None` if
-    /// it was not found), and whether it is ASCII (then characters are
-    /// bytes).
-    lines: Vec<(usize, Option<usize>, bool)>,
+    lines: Vec<MappedLine>,
     /// The span of the block.
     block: Span,
+}
+
+/// A line of a text block and where it is in the source.
+#[derive(Debug)]
+struct MappedLine {
+    /// The index of its first character in the text.
+    char_start: usize,
+    /// Its source offset (`None` if it was not found).
+    found: Option<usize>,
+    /// The number of its characters, or `None` if it is ASCII (then
+    /// characters are bytes).
+    chars: Option<usize>,
+    /// For a line that is not ASCII, the byte offsets of its characters
+    /// in the source (and of the character after it), made on the first
+    /// lookup: counting characters from the start of the line for each
+    /// lookup took time quadratic in its length.
+    offsets: OnceCell<Vec<usize>>,
 }
 
 impl SourceMap {
@@ -55,13 +71,14 @@ impl SourceMap {
                 }
                 anchored = true;
             }
-            let ascii = line.is_ascii();
-            lines.push((char_start, found, ascii));
-            char_start += if ascii {
-                line.len()
-            } else {
-                line.chars().count()
-            } + 1;
+            let chars = (!line.is_ascii()).then(|| line.chars().count());
+            lines.push(MappedLine {
+                char_start,
+                found,
+                chars,
+                offsets: OnceCell::new(),
+            });
+            char_start += chars.unwrap_or(line.len()) + 1;
         }
         SourceMap { lines, block }
     }
@@ -71,16 +88,23 @@ impl SourceMap {
     fn byte(&self, source: &str, i: usize) -> Option<(usize, usize)> {
         let line = self
             .lines
-            .partition_point(|&(start, ..)| start <= i)
+            .partition_point(|l| l.char_start <= i)
             .checked_sub(1)?;
-        let &(line_start, found, ascii) = self.lines.get(line)?;
-        let start = found?;
-        let n = i - line_start;
-        if ascii {
+        let line = self.lines.get(line)?;
+        let start = line.found?;
+        let n = i - line.char_start;
+        let Some(chars) = line.chars else {
             return Some((start + n, 1));
-        }
-        let rest = source.get(start..)?;
-        let (offset, c) = rest.char_indices().nth(n)?;
+        };
+        let offsets = line.offsets.get_or_init(|| {
+            let rest = source.get(start..).unwrap_or_default();
+            rest.char_indices()
+                .take(chars + 1)
+                .map(|(o, _)| o)
+                .collect()
+        });
+        let offset = *offsets.get(n)?;
+        let c = source.get(start + offset..)?.chars().next()?;
         Some((start + offset, c.len_utf8()))
     }
 

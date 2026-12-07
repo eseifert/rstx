@@ -148,6 +148,23 @@ fn hostile_inline_markup_is_linear() {
 }
 
 #[test]
+fn long_lines_with_many_inline_nodes_are_linear() {
+    // The span of each inline node is found by counting characters in its
+    // line, which took time quadratic in the length of lines that are not
+    // ASCII. Each unmatched `*` makes a problematic node and a message.
+    let time = |n: usize| {
+        let src = "ä *".repeat(n);
+        let start = std::time::Instant::now();
+        parse(&src, &ParseOptions::default()).unwrap();
+        start.elapsed()
+    };
+    let small = time(800);
+    let large = time(3_200);
+    let bound = small * 10 + std::time::Duration::from_millis(100);
+    assert!(large < bound, "{small:?} for 800, {large:?} for 3200");
+}
+
+#[test]
 fn text_not_in_the_source_is_linear() {
     // The spans of inline nodes come from looking up each line of a text
     // block in the source. Lines whose tabs were expanded are not there,
