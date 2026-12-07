@@ -72,6 +72,7 @@ fn is_text_element(kind: NodeKind) -> bool {
             | K::OptionString
             | K::OptionArgument
             | K::Centered
+            | K::DescSignature
     )
 }
 
@@ -263,7 +264,7 @@ fn finish(doc: &Document, id: NodeId, outs: Vec<(NodeId, Out)>) -> Out {
             }
             Out::Blocks(vec![lines])
         }
-        K::BlockQuote | K::Definition | K::FieldBody | K::Description => {
+        K::BlockQuote | K::Definition | K::FieldBody | K::Description | K::DescContent => {
             Out::Blocks(vec![prefix(&blocks(outs), "    ", "    ", false)])
         }
         K::Field | K::DefinitionListItem => {

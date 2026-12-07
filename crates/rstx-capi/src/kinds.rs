@@ -238,6 +238,13 @@ pub const RSTX_NODE_ONLY: i32 = 114;
 /// Sphinx's `download_reference` element: a reference to a file to
 /// download.
 pub const RSTX_NODE_DOWNLOAD_REFERENCE: i32 = 115;
+/// Sphinx's `desc` element: the description of an object, such as a
+/// function.
+pub const RSTX_NODE_DESC: i32 = 116;
+/// Sphinx's `desc_signature` element: a signature of a described object.
+pub const RSTX_NODE_DESC_SIGNATURE: i32 = 117;
+/// Sphinx's `desc_content` element: the description itself.
+pub const RSTX_NODE_DESC_CONTENT: i32 = 118;
 
 #[cfg(test)]
 mod tests {
@@ -380,6 +387,9 @@ mod tests {
                 super::RSTX_NODE_DOWNLOAD_REFERENCE,
                 NodeKind::DownloadReference,
             ),
+            (super::RSTX_NODE_DESC, NodeKind::Desc),
+            (super::RSTX_NODE_DESC_SIGNATURE, NodeKind::DescSignature),
+            (super::RSTX_NODE_DESC_CONTENT, NodeKind::DescContent),
         ];
         assert_eq!(constants.len(), NodeKind::ALL.len());
         for (constant, kind) in constants {

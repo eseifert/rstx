@@ -7,6 +7,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 ### Added
 
 - `DirectiveContext::content_system_message` and `content_diagnostic`, about a line of a directive's content.
+- The node kinds `desc`, `desc_signature` and `desc_content` (C: `RSTX_NODE_DESC`, ...), Sphinx's descriptions of objects; the HTML writer writes them as Sphinx's description lists with a permalink after each signature.
 - `RoleContext::note_explicit_target`, and the node kind `download_reference` (C: `RSTX_NODE_DOWNLOAD_REFERENCE`).
 - `FinishContext::discard` and `FinishContext::diagnostic`: a directive's finishing function can leave its nodes out and report problems. The node kinds `hlist`, `hlistcol`, `acks` and `tabular_col_spec` (C: `RSTX_NODE_HLIST`, ...), which the HTML writer renders as Sphinx's does.
 - `DirectiveContext::note_explicit_target`, which registers the names and ids of an element as those of an explicit target.

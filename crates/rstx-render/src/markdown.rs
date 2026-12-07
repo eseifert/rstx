@@ -1000,6 +1000,10 @@ impl<'a> Writer<'a> {
                 Some("**See also**".to_owned()),
                 &Self::blocks(outs),
             )]),
+            K::DescSignature => Out::Blocks(vec![paragraph(&format!(
+                "**{}**",
+                code_span(&self.astext(id))
+            ))]),
             K::Subtitle | K::Rubric | K::Centered => Out::Blocks(vec![paragraph(&format!(
                 "**{}**",
                 Self::inline(outs).replace('\n', " ")

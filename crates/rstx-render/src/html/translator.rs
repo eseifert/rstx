@@ -78,6 +78,7 @@ fn is_text_element(kind: NodeKind) -> bool {
             | K::Address
             | K::Attribution
             | K::Centered
+            | K::DescSignature
             | K::VersionModified
             | K::Author
             | K::Caption
@@ -1130,7 +1131,7 @@ impl<'a> Translator<'a> {
                     self.push(tag);
                 }
             }
-            K::Description => {
+            K::Description | K::DescContent => {
                 let tag = self.start(id, "dd", "", Tag::default());
                 self.push(tag);
             }
@@ -1505,6 +1506,16 @@ impl<'a> Translator<'a> {
                 return Flow::SkipNode;
             }
             K::Hlist => self.push("<table class=\"hlist\"><tr>"),
+            // Sphinx's object descriptions, with the signature as text.
+            K::Desc => {
+                let tag = self.start(id, "dl", "\n", Tag::default());
+                self.push(tag);
+            }
+            K::DescSignature => {
+                let tag = self.start(id, "dt", "\n", Tag::default());
+                self.push(tag);
+            }
+
             K::Hlistcol => self.push("<td>"),
             K::Subtitle => {
                 let class = match parent_kind {
@@ -2088,7 +2099,7 @@ impl<'a> Translator<'a> {
             K::DoctestBlock => self.push("\n</pre>\n"),
             K::Emphasis | K::LiteralEmphasis | K::Manpage => self.push("</em>"),
             K::EnumeratedList => self.push("</ol>\n"),
-            K::FieldList | K::OptionList => self.push("</dl>\n"),
+            K::FieldList | K::OptionList | K::Desc => self.push("</dl>\n"),
             K::FieldName => self.push("<span class=\"colon\">:</span></dt>\n"),
             K::Figure => {
                 if self.doc.children(id).nth(1).is_some() {
@@ -2161,6 +2172,16 @@ impl<'a> Translator<'a> {
             }
             K::Centered => self.push("</strong></p>"),
             K::Hlist => self.push("</tr></table>\n"),
+            K::DescSignature => {
+                if let Some(first) = self.list(id, "ids").first() {
+                    let href = self.attval(first);
+                    self.push(format!(
+                        "<a class=\"headerlink\" href=\"#{href}\" title=\"Link to this definition\">\u{b6}</a>"
+                    ));
+                }
+                self.push("</dt>\n");
+            }
+            K::DescContent => self.push("</dd>"),
             K::Hlistcol => self.push("</td>"),
             K::ListItem => self.push("</li>\n"),
             K::LiteralBlock => {

@@ -365,6 +365,16 @@
 // download.
 #define RSTX_NODE_DOWNLOAD_REFERENCE 115
 
+// Sphinx's `desc` element: the description of an object, such as a
+// function.
+#define RSTX_NODE_DESC 116
+
+// Sphinx's `desc_signature` element: a signature of a described object.
+#define RSTX_NODE_DESC_SIGNATURE 117
+
+// Sphinx's `desc_content` element: the description itself.
+#define RSTX_NODE_DESC_CONTENT 118
+
 // The node id that stands for "no node" (for example the parent of the
 // root, or the first child of a node without children).
 #define RSTX_NO_NODE UINT32_MAX
