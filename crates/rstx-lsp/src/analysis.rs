@@ -80,6 +80,11 @@ fn nodes(doc: &Document) -> Vec<NodeId> {
     out
 }
 
+/// The end of node `id`'s source in [`Analysis::extent_ends`].
+fn extent(ends: &[usize], id: NodeId) -> usize {
+    ends.get(id.as_u32() as usize).copied().unwrap_or(0)
+}
+
 /// The kinds of reference nodes.
 const REFERENCES: &[NodeKind] = &[
     NodeKind::Reference,
@@ -285,18 +290,28 @@ impl Analysis {
         self.index.range(&self.text, span.start, span.end)
     }
 
-    /// The end of a node's source, including its descendants (sections
-    /// span only their title).
-    fn extent_end(&self, id: NodeId) -> usize {
-        let mut end = self.doc.get(id).map_or(0, |n| n.span().end);
-        let mut stack: Vec<NodeId> = self.doc.children(id).collect();
-        while let Some(node) = stack.pop() {
-            if let Some(n) = self.doc.get(node) {
-                end = end.max(n.span().end);
+    /// The end of each node's source, including its descendants (sections
+    /// span only their title), by node id. Computed in one pass, children
+    /// before their parents: walking the subtree of each node took time
+    /// proportional to the nodes times the depth of the tree.
+    fn extent_ends(&self) -> Vec<usize> {
+        let mut ends = vec![0; self.doc.len()];
+        for id in nodes(&self.doc).into_iter().rev() {
+            let Some(node) = self.doc.get(id) else {
+                continue;
+            };
+            let end = extent(&ends, id).max(node.span().end);
+            if let Some(slot) = ends.get_mut(id.as_u32() as usize) {
+                *slot = end;
             }
-            stack.extend(self.doc.children(node));
+            if let Some(slot) = node
+                .parent()
+                .and_then(|parent| ends.get_mut(parent.as_u32() as usize))
+            {
+                *slot = (*slot).max(end);
+            }
         }
-        end
+        ends
     }
 
     /// The diagnostics of the document.
@@ -336,7 +351,8 @@ impl Analysis {
     /// The outline: the document title and the sections, nested.
     pub(crate) fn symbols(&self) -> Vec<DocumentSymbol> {
         let root = self.doc.root();
-        let sections = self.section_symbols(root);
+        let ends = self.extent_ends();
+        let sections = self.section_symbols(root, &ends);
         let title = self
             .doc
             .children(root)
@@ -344,7 +360,7 @@ impl Analysis {
         match title {
             Some(title) => {
                 let selection = self.node_range(title);
-                let end = self.extent_end(root);
+                let end = extent(&ends, root);
                 let start = self.doc.get(title).map_or(0, |n| n.span().start);
                 vec![symbol(
                     astext(&self.doc, title),
@@ -357,7 +373,7 @@ impl Analysis {
         }
     }
 
-    fn section_symbols(&self, parent: NodeId) -> Vec<DocumentSymbol> {
+    fn section_symbols(&self, parent: NodeId, ends: &[usize]) -> Vec<DocumentSymbol> {
         let mut out = Vec::new();
         for section in self.doc.children(parent) {
             if kind(&self.doc, section) != Some(NodeKind::Section) {
@@ -371,14 +387,12 @@ impl Analysis {
                 continue;
             };
             let start = self.doc.get(section).map_or(0, |n| n.span().start);
-            let range = self
-                .index
-                .range(&self.text, start, self.extent_end(section));
+            let range = self.index.range(&self.text, start, extent(ends, section));
             out.push(symbol(
                 astext(&self.doc, title).replace('\n', " "),
                 range,
                 self.node_range(title),
-                self.section_symbols(section),
+                self.section_symbols(section, ends),
             ));
         }
         out
@@ -388,6 +402,7 @@ impl Analysis {
     pub(crate) fn folding_ranges(&self) -> Vec<FoldingRange> {
         use NodeKind as K;
         let mut out = Vec::new();
+        let ends = self.extent_ends();
         for id in nodes(&self.doc) {
             let Some(k) = kind(&self.doc, id) else {
                 continue;
@@ -431,7 +446,7 @@ impl Analysis {
                 continue;
             };
             let start = self.index.line(node.span().start);
-            let end_offset = self.extent_end(id);
+            let end_offset = extent(&ends, id);
             let end = self
                 .index
                 .line(end_offset.saturating_sub(1).max(node.span().start));
@@ -691,6 +706,24 @@ mod tests {
                     let _ = a.references(offset, true);
                 }
             }
+        }
+    }
+
+    #[test]
+    fn extents_include_descendants() {
+        let a = analysis(
+            "Title\n=====\n\n- a\n\n  - b\n\n    > c\n\n.. note:: x\n\n   y\n\nSub\n---\n\nz\n",
+        );
+        let ends = a.extent_ends();
+        for id in nodes(&a.doc) {
+            // The largest end of the node and its descendants, walked.
+            let mut expected = 0;
+            let mut stack = vec![id];
+            while let Some(n) = stack.pop() {
+                expected = expected.max(a.doc.get(n).unwrap().span().end);
+                stack.extend(a.doc.children(n));
+            }
+            assert_eq!(extent(&ends, id), expected, "{id:?}");
         }
     }
 
