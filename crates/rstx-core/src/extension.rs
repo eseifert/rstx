@@ -178,6 +178,23 @@ impl Extensions {
         self.aliases.get(name).map(String::as_str)
     }
 
+    /// The registered directives by lowercase name.
+    pub(crate) fn directives(&self) -> impl Iterator<Item = (&str, &dyn Directive)> {
+        self.directives
+            .iter()
+            .map(|(n, d)| (n.as_str(), d.as_ref()))
+    }
+
+    /// The other names of standard directives, and their canonical names.
+    pub(crate) fn directive_aliases(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.aliases.iter().map(|(n, s)| (n.as_str(), s.as_str()))
+    }
+
+    /// The lowercase names of the registered roles.
+    pub(crate) fn role_names(&self) -> impl Iterator<Item = &str> {
+        self.roles.keys().map(String::as_str)
+    }
+
     /// The role registered under the lowercase `name`.
     pub(crate) fn role(&self, name: &str) -> Option<&dyn Role> {
         self.roles.get(name).map(Arc::as_ref)

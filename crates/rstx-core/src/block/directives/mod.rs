@@ -340,6 +340,20 @@ impl Kind {
     }
 }
 
+/// What the standard directive with the canonical name `name` takes, for
+/// [`crate::catalog`]; `None` if there is no such directive.
+pub(crate) fn standard_directive(name: &str) -> Option<crate::catalog::DirectiveInfo> {
+    let spec = Kind::from_canonical(name)?.spec();
+    Some(crate::catalog::DirectiveInfo {
+        name: name.to_owned(),
+        required_arguments: spec.required,
+        optional_arguments: spec.optional,
+        options: spec.options.iter().map(|&(n, _)| n.to_owned()).collect(),
+        any_options: false,
+        content: spec.content,
+    })
+}
+
 /// Where a directive comes from.
 #[derive(Clone, Copy)]
 enum Implementation<'e> {

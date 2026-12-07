@@ -107,6 +107,12 @@ pub(crate) fn registered(name: &str) -> Option<Role> {
     })
 }
 
+/// Whether the role with canonical name `name` is a standard role that
+/// does something (docutils registers some it has not implemented).
+pub(crate) fn is_standard(name: &str) -> bool {
+    registered(name).is_some_and(|role| role != Role::Unimplemented)
+}
+
 impl Roles {
     /// docutils' `roles.role()`: the role named `name` (empty: the default
     /// role) in `language` and the text of an info message about the

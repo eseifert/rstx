@@ -16,6 +16,7 @@
 //! This crate contains no `unsafe` code and performs no I/O: files that
 //! directives read come from the host's [`FileResolver`].
 
+pub mod catalog;
 pub mod diagnostics;
 pub mod extension;
 pub mod host;

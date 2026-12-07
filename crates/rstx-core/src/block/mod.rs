@@ -20,6 +20,7 @@ mod body;
 mod directives;
 
 pub(crate) use directives::options::length_or_percentage_or_unitless;
+pub(crate) use directives::standard_directive;
 mod explicit;
 mod lists;
 mod patterns;

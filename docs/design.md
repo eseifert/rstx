@@ -175,7 +175,7 @@ Python docstrings are the most common reST that is not a whole document: they ar
 ## Public APIs and stability
 
 ### Rust
-`rstx::parse(src, &ParseOptions) -> Document`, `rstx::parse_with(src, &ParseOptions, &Host)` for what the host supplies (file resolver, the `Extensions` registry of its own directives, later the xref resolver and roles), `Document::root()`, node navigation and visitor, `rstx::html::render(&doc, &HtmlOptions, &mut impl Write)`. The facade crate `rstx` is the semver-stable surface, and the `rstx-*` crates are implementation details. The project runs `cargo-semver-checks` in CI.
+`rstx::parse(src, &ParseOptions) -> Document`, `rstx::parse_with(src, &ParseOptions, &Host)` for what the host supplies (file resolver, the `Extensions` registry of its own directives, later the xref resolver and roles), `Document::root()`, node navigation and visitor, `rstx::html::render(&doc, &HtmlOptions, &mut impl Write)`, and `rstx::catalog::{directives, roles}(&ParseOptions, &Host)`, the directives (with their options) and roles a document can use in its dialect and language, for editors. The facade crate `rstx` is the semver-stable surface, and the `rstx-*` crates are implementation details. The project runs `cargo-semver-checks` in CI.
 
 **Convenience API** (in the facade crate; the common cases in one call, the full API stays underneath):
 - **One-call conversion** with the secure defaults, returning only `InputError` (input too large): `rstx::to_html(src) -> Result<String, InputError>` (an HTML fragment with the safe profile), `rstx::to_markdown(src)` (GFM), `rstx::to_text(src)` and `rstx::to_json(src)`. System messages appear in the output as docutils shows them (report level 2 and up).

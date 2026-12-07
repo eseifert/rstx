@@ -26,7 +26,7 @@ use crate::extension::{Builder, Data, Extensions, RoleContext};
 use crate::languages::RstLanguage;
 use crate::names::{fully_normalize_name, whitespace_normalize_name};
 use crate::tree::{AttrValue, Document, NodeId, NodeKind, Span};
-pub(crate) use roles::{CustomRole, Role, RoleOptions, Roles};
+pub(crate) use roles::{CustomRole, Role, RoleOptions, Roles, is_standard as is_standard_role};
 use scan::{EndKind, Initial, Scanner, StartKind};
 
 /// Document-wide state and settings of the inline parser.

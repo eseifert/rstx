@@ -11,7 +11,11 @@ use rstx_core::{Document, Host, InputError, ParseOptions};
 
 /// Runs `parse` with `host`, to which the dialect's extensions are added.
 #[cfg(feature = "sphinx")]
-fn in_dialect<T>(opts: &ParseOptions, host: &Host<'_>, parse: impl FnOnce(&Host<'_>) -> T) -> T {
+pub(crate) fn in_dialect<T>(
+    opts: &ParseOptions,
+    host: &Host<'_>,
+    parse: impl FnOnce(&Host<'_>) -> T,
+) -> T {
     if opts.dialect != Dialect::SphinxSubset {
         return parse(host);
     }
@@ -33,7 +37,11 @@ fn in_dialect<T>(opts: &ParseOptions, host: &Host<'_>, parse: impl FnOnce(&Host<
 /// Runs `parse` with `host`: without the Sphinx subset, every dialect
 /// parses as docutils does.
 #[cfg(not(feature = "sphinx"))]
-fn in_dialect<T>(_: &ParseOptions, host: &Host<'_>, parse: impl FnOnce(&Host<'_>) -> T) -> T {
+pub(crate) fn in_dialect<T>(
+    _: &ParseOptions,
+    host: &Host<'_>,
+    parse: impl FnOnce(&Host<'_>) -> T,
+) -> T {
     parse(host)
 }
 
