@@ -617,6 +617,84 @@ mod tests {
     }
 
     #[test]
+    fn features_never_panic_on_random_documents() {
+        // Pieces of markup that make references, targets, sections, blocks
+        // and problems, joined at random (xorshift, so failures repeat).
+        const PIECES: &[&str] = &[
+            "\n",
+            "\r\n",
+            "\r",
+            " ",
+            "  ",
+            "\t",
+            "ä",
+            "𝄞",
+            "text",
+            "*",
+            "`",
+            "_",
+            "__",
+            "|",
+            "[#]_",
+            "[1]_",
+            "[*]",
+            ".. ",
+            ".. _a:",
+            ".. [1] ",
+            ".. |s| replace:: x",
+            "::",
+            ":ref:",
+            "- ",
+            "1. ",
+            "===",
+            "---",
+            "<http://e.org>`_",
+            "a_",
+            "`b <c_>`_",
+            "\\",
+            ".. note::",
+            ":f: ",
+            "| ",
+            "+--+",
+            "http://e.org/x",
+            "x@y.org",
+            "\u{a0}",
+        ];
+        let mut state = 0x2545_f491_4f6c_dd1d_u64;
+        let mut next = move || {
+            state ^= state >> 12;
+            state ^= state << 25;
+            state ^= state >> 27;
+            state.wrapping_mul(0x2545_f491_4f6c_dd1d)
+        };
+        for _ in 0..150 {
+            let mut text = String::new();
+            for _ in 0..next() % 40 {
+                text.push_str(PIECES[(next() % PIECES.len() as u64) as usize]);
+            }
+            for encoding in [crate::index::Encoding::Utf8, crate::index::Encoding::Utf16] {
+                let doc = rstx::parse(&text, &rstx::ParseOptions::default()).unwrap();
+                let index = LineIndex::new(&text, encoding);
+                let a = Analysis {
+                    text: text.clone(),
+                    doc,
+                    index,
+                };
+                let _ = (a.diagnostics(), a.symbols(), a.folding_ranges(), a.links());
+                for offset in 0..=text.len() + 1 {
+                    let position = a.index.position(&text, offset);
+                    assert!(a.index.offset(&text, position) <= text.len(), "{text:?}");
+                    let _ = a.reference_at(offset);
+                    if let Some((node, ..)) = a.definition_at(offset) {
+                        let _ = a.describe(node);
+                    }
+                    let _ = a.references(offset, true);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn targets_agree_with_target_of() {
         let a = analysis(
             "Title\n=====\n\nSee a_, b_, `Title`_, [1]_, [c]_, d_, x_ and __.\n\n\
