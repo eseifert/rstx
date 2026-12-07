@@ -7,6 +7,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 ### Added
 
 - Directives defined by the host: `rstx::extension::Extensions` holds implementations of the `Directive` trait, passed in `Host::extensions` (or `Parser::extensions`). The parser splits a directive's block into arguments, options and content by the directive's `DirectiveSpec`, with docutils' option conversions and error messages, and the directive builds its nodes through a `DirectiveContext`: it can parse text for inline markup and have its content parsed into one of its nodes. A registered directive takes precedence over a standard one of the same name.
+- Roles defined by the host: implementations of the `Role` trait in `Extensions` get the interpreted text, unescaped and as written, and build inline nodes through a `RoleContext`; an error makes the text `problematic`. Like the standard roles, they can be the base of roles defined with the `role` directive, whose classes they get, and the default role.
 - `Node::prev_sibling`, the previous sibling of a node.
 - The language server's setting `maxDiagnostics` (default 1000; 0 for all): it publishes at most that many diagnostics for a document, the most severe ones, and then one that says how many more there are. A hostile document of 2.6 MB had 660,000, a message of 115 MB.
 - `FileRequest::max_bytes`, what is left of the input size limit for the file, and `FileError::TooLarge` for resolvers that refuse a larger file.

@@ -1047,7 +1047,10 @@ impl<'s> Parser<'s, '_> {
         lineno: isize,
         messages: &mut Vec<NodeId>,
     ) -> Option<Role> {
-        let (role, info) = self.inline.roles.lookup(name, self.inline.language);
+        let (role, info) =
+            self.inline
+                .roles
+                .lookup(name, self.inline.language, self.host.extensions);
         if let Some(info) = info {
             messages.extend(self.report(m, Level::Info, &info, Some(lineno)));
         }

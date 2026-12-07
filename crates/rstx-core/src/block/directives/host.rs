@@ -10,7 +10,9 @@ use super::options::{Conv, OptValue, choice};
 use super::{Call, DirectiveError, OptName, Run, Signature};
 use crate::block::{Machine, Parser, lines_span};
 use crate::diagnostics::Level;
-use crate::extension::{Directive, DirectiveContext, DirectiveSpec, Ops, OptionKind, OptionValue};
+use crate::extension::{
+    Builder, Directive, DirectiveContext, DirectiveSpec, Ops, OptionKind, OptionValue,
+};
 use crate::tree::{Document, NodeId};
 
 impl Signature for DirectiveSpec {
@@ -112,8 +114,12 @@ impl<'s> Parser<'s, '_> {
         let content: Vec<String> = lines.iter().map(|l| l.text.to_string()).collect();
         let content_span = lines_span(lines);
         let line = self.source_line(m, Some(call.lineno));
-        let first_new = self.doc.len();
-        let max_depth = self.opts.limits.max_nesting_depth as usize;
+        let build = Builder {
+            first_new: self.doc.len(),
+            max_depth: self.opts.limits.max_nesting_depth as usize,
+            span: call.span,
+            line,
+        };
         let mut bridge = Bridge {
             parser: self,
             m,
@@ -126,12 +132,9 @@ impl<'s> Parser<'s, '_> {
             arguments: &call.arguments,
             options: &options,
             content: &content,
-            line,
-            span: call.span,
             content_span,
             substitution: call.substitution.as_deref(),
-            first_new,
-            max_depth,
+            build,
             content_into: None,
         };
         let result = directive.run(&mut cx);
@@ -140,16 +143,7 @@ impl<'s> Parser<'s, '_> {
             level: error.level,
             message: error.message,
         })?;
-        // Only new nodes without a parent, each once.
-        let mut seen = std::collections::HashSet::new();
-        let nodes: Vec<NodeId> = nodes
-            .into_iter()
-            .filter(|&id| {
-                id.index() >= first_new
-                    && self.doc.get(id).is_some_and(|n| n.parent().is_none())
-                    && seen.insert(id)
-            })
-            .collect();
+        let nodes = build.outputs(self.doc, nodes);
         Ok(match content_into {
             Some(node) => Run::Nested {
                 nodes,

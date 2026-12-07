@@ -6,7 +6,8 @@
 #![allow(clippy::unwrap_used)]
 
 use rstx::extension::{
-    Directive, DirectiveContext, DirectiveError, DirectiveSpec, OptionKind, OptionValue,
+    Directive, DirectiveContext, DirectiveError, DirectiveSpec, OptionKind, OptionValue, Role,
+    RoleContext, RoleError,
 };
 use rstx::{AttrValue, Extensions, Level, NodeId, NodeKind, ParseOptions};
 
@@ -215,4 +216,83 @@ fn cannot_break_the_tree() {
     assert!(out.contains("text"));
     assert!(out.find("Before.") < out.find("<container>"));
     assert!(out.find("<container>") < out.find("After."));
+}
+
+/// `:keys:`: a `literal` for each key of `Ctrl+X`; an error for `?`.
+struct Keys;
+
+impl Role for Keys {
+    fn run(&self, cx: &mut RoleContext<'_>) -> Result<Vec<NodeId>, RoleError> {
+        let text = cx.text().to_owned();
+        if text == "?" {
+            return Err(RoleError::error(format!("No keys in {}.", cx.raw_text())));
+        }
+        let outer = cx.new_element(NodeKind::Inline).unwrap();
+        cx.add_class(outer, "keys");
+        for (i, key) in text.split('+').enumerate() {
+            if i > 0 {
+                cx.append_text(outer, "+");
+            }
+            let literal = cx.append_element(outer, NodeKind::Literal).unwrap();
+            cx.append_text(literal, key);
+        }
+        if cx.source_text().contains('\\') {
+            cx.system_message(Level::Info, "Escapes in keys.");
+        }
+        Ok(vec![outer])
+    }
+}
+
+fn keys() -> Extensions {
+    let mut extensions = Extensions::new();
+    extensions.add_role("Keys", Keys);
+    extensions
+}
+
+#[test]
+fn roles_make_inline_nodes() {
+    assert_eq!(
+        tree("Press :keys:`Ctrl+X`.\n", &keys()),
+        "\
+<document source=\"<string>\">
+    <paragraph>
+        Press \n        <inline classes=\"keys\">
+            <literal>
+                Ctrl
+            +
+            <literal>
+                X
+        .
+"
+    );
+}
+
+#[test]
+fn roles_get_unescaped_text_and_report_problems() {
+    let out = tree("A :KEYS:`\\*` and `Alt`:keys:\n", &keys());
+    assert!(out.contains("<literal>\n                *\n"));
+    assert!(out.contains("<literal>\n                Alt\n"));
+    // The message follows the paragraph.
+    let paragraph_end = out.find("Alt").unwrap();
+    assert!(out.find("Escapes in keys.").unwrap() > paragraph_end);
+    let out = tree("No :keys:`?` keys.\n", &keys());
+    assert!(out.contains("<problematic"));
+    assert!(out.contains("No keys in :keys:`?`."));
+}
+
+#[test]
+fn roles_can_be_based_on_and_be_the_default() {
+    let src = "\
+.. role:: shortcut(keys)
+   :class: special
+
+.. default-role:: keys
+
+:shortcut:`A` `B`
+";
+    let out = tree(src, &keys());
+    assert!(out.contains("<inline classes=\"keys special\">"));
+    assert!(out.contains("<literal>\n                B\n"));
+    // The standard roles are still there.
+    assert!(tree(":emphasis:`x`\n", &keys()).contains("<emphasis>"));
 }

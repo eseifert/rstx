@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Directives that the host defines: the [`Directive`] trait and the
-//! [`Extensions`] registry the host passes in its [`Host`](crate::Host).
+//! Directives and roles that the host defines: the [`Directive`] and
+//! [`Role`] traits and the [`Extensions`] registry the host passes in its
+//! [`Host`](crate::Host).
 //!
 //! A directive works as in docutils: the parser splits its block into
 //! arguments, options and content according to the directive's
@@ -10,7 +11,9 @@
 //! [`Directive::run`]. The directive builds nodes through the
 //! [`DirectiveContext`] and returns those that take its place in the
 //! document; it can parse text for inline markup and have its content
-//! parsed as reStructuredText into one of its nodes.
+//! parsed as reStructuredText into one of its nodes. A role gets the text
+//! of interpreted text (`` :name:`text` ``) and builds its inline nodes
+//! through a [`RoleContext`].
 //!
 //! ```
 //! use rstx_core::extension::{Directive, DirectiveContext, DirectiveError, DirectiveSpec, Extensions};
@@ -50,15 +53,19 @@ use std::fmt;
 use crate::diagnostics::Level;
 use crate::tree::{AttrValue, Document, Node, NodeId, NodeKind, Span};
 
-/// The directives a host adds to the standard ones.
+/// The directives and roles a host adds to the standard ones.
 ///
-/// A directive registered here takes precedence over a standard directive
-/// of the same name, as docutils' `register_directive` does. Names are
-/// matched case-insensitively and are not translated by
+/// A directive or role registered here takes precedence over a standard
+/// one of the same name, as docutils' `register_directive` and
+/// `register_local_role` do; a role defined in the document with the
+/// `role` directive takes precedence over both, and may be based on a
+/// registered role. Names are matched case-insensitively and are not
+/// translated by
 /// [`ParseOptions::language_code`](crate::ParseOptions::language_code).
 #[derive(Default)]
 pub struct Extensions {
     directives: HashMap<String, Box<dyn Directive>>,
+    roles: HashMap<String, Box<dyn Role>>,
 }
 
 impl Extensions {
@@ -74,9 +81,20 @@ impl Extensions {
             .insert(name.to_lowercase(), Box::new(directive));
     }
 
+    /// Registers `role` under `name`, replacing a role registered under
+    /// that name before.
+    pub fn add_role(&mut self, name: &str, role: impl Role + 'static) {
+        self.roles.insert(name.to_lowercase(), Box::new(role));
+    }
+
     /// The directive registered under the lowercase `name`.
     pub(crate) fn directive(&self, name: &str) -> Option<&dyn Directive> {
         self.directives.get(name).map(Box::as_ref)
+    }
+
+    /// The role registered under the lowercase `name`.
+    pub(crate) fn role(&self, name: &str) -> Option<&dyn Role> {
+        self.roles.get(name).map(Box::as_ref)
     }
 }
 
@@ -84,8 +102,11 @@ impl fmt::Debug for Extensions {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut names: Vec<&str> = self.directives.keys().map(String::as_str).collect();
         names.sort_unstable();
+        let mut roles: Vec<&str> = self.roles.keys().map(String::as_str).collect();
+        roles.sort_unstable();
         f.debug_struct("Extensions")
             .field("directives", &names)
+            .field("roles", &roles)
             .finish()
     }
 }
@@ -107,6 +128,23 @@ pub trait Directive: Send + Sync {
     /// A [`DirectiveError`] becomes a system message of its level, followed
     /// by the directive's source, in place of the directive.
     fn run(&self, cx: &mut DirectiveContext<'_>) -> Result<Vec<NodeId>, DirectiveError>;
+}
+
+/// An interpreted text role the host defines (a docutils role function).
+///
+/// Implementations must not panic; problems with the text are reported by
+/// returning a [`RoleError`] or with [`RoleContext::system_message`].
+pub trait Role: Send + Sync {
+    /// Runs the role: the inline nodes that take the place of the
+    /// interpreted text, in order. Only nodes made by this run that have no
+    /// parent are used. The classes of a role defined with the `role`
+    /// directive on top of this one are added to the elements among them.
+    ///
+    /// # Errors
+    ///
+    /// A [`RoleError`] becomes a system message of its level, and the
+    /// interpreted text a `problematic` node that links to it.
+    fn run(&self, cx: &mut RoleContext<'_>) -> Result<Vec<NodeId>, RoleError>;
 }
 
 /// What a directive takes (docutils' `required_arguments`,
@@ -258,6 +296,52 @@ impl fmt::Display for DirectiveError {
 
 impl std::error::Error for DirectiveError {}
 
+/// A problem with interpreted text that keeps a role from making its nodes:
+/// a system message of its level, and a `problematic` node for the text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoleError {
+    level: Level,
+    message: String,
+}
+
+impl RoleError {
+    /// An error of `level` with `message`.
+    pub fn new(level: Level, message: impl Into<String>) -> Self {
+        RoleError {
+            level,
+            message: message.into(),
+        }
+    }
+
+    /// An error.
+    pub fn error(message: impl Into<String>) -> Self {
+        Self::new(Level::Error, message)
+    }
+
+    /// A warning.
+    pub fn warning(message: impl Into<String>) -> Self {
+        Self::new(Level::Warning, message)
+    }
+
+    /// The level of the message.
+    pub fn level(&self) -> Level {
+        self.level
+    }
+
+    /// The text of the message.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+}
+
+impl fmt::Display for RoleError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for RoleError {}
+
 /// What the parser does for a [`DirectiveContext`].
 pub(crate) trait Ops {
     fn doc(&self) -> &Document;
@@ -269,6 +353,117 @@ pub(crate) trait Ops {
     fn system_message(&mut self, level: Level, message: &str) -> Option<NodeId>;
     /// docutils' `Directive.add_name`.
     fn add_name(&mut self, node: NodeId);
+}
+
+/// The nodes a directive or role makes, and the checks that keep it from
+/// changing any other node or breaking the tree.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Builder {
+    /// The first node id made by this run.
+    pub(crate) first_new: usize,
+    /// The bound of the depth of the nodes.
+    pub(crate) max_depth: usize,
+    /// The span of new nodes.
+    pub(crate) span: Span,
+    /// The line of new elements.
+    pub(crate) line: Option<usize>,
+}
+
+impl Builder {
+    /// Whether this run made `id`.
+    fn is_new(self, doc: &Document, id: NodeId) -> bool {
+        id.index() >= self.first_new && doc.get(id).is_some()
+    }
+
+    /// Whether `id` is a new element, which can get children.
+    fn is_new_element(self, doc: &Document, id: NodeId) -> bool {
+        self.is_new(doc, id) && doc.get(id).is_some_and(|n| n.kind() != NodeKind::Text)
+    }
+
+    fn new_element(self, doc: &mut Document, kind: NodeKind) -> Option<NodeId> {
+        if matches!(
+            kind,
+            NodeKind::Text | NodeKind::Document | NodeKind::Pending | NodeKind::SystemMessage
+        ) {
+            return None;
+        }
+        let id = doc.new_node(kind, self.span)?;
+        doc.set_line(id, self.line);
+        Some(id)
+    }
+
+    fn new_text(self, doc: &mut Document, text: &str) -> Option<NodeId> {
+        doc.new_text(text.to_owned(), self.span)
+    }
+
+    fn append_child(self, doc: &mut Document, parent: NodeId, child: NodeId) -> bool {
+        if !self.is_new_element(doc, parent) || !self.is_new(doc, child) {
+            return false;
+        }
+        if doc.get(child).and_then(Node::parent).is_some() {
+            return false;
+        }
+        // The depth of `parent` among its ancestors, which must not
+        // include `child`.
+        let mut depth = 0;
+        let mut ancestor = Some(parent);
+        while let Some(id) = ancestor {
+            if id == child || depth >= self.max_depth {
+                return false;
+            }
+            depth += 1;
+            ancestor = doc.get(id).and_then(Node::parent);
+        }
+        if depth + height(doc, child, self.max_depth) > self.max_depth {
+            return false;
+        }
+        doc.append_child(parent, child);
+        true
+    }
+
+    fn set_attr(self, doc: &mut Document, node: NodeId, name: &str, value: AttrValue) {
+        if self.is_new_element(doc, node) {
+            doc.set_attr(node, name, value);
+        }
+    }
+
+    fn add_class(self, doc: &mut Document, node: NodeId, class: &str) {
+        if self.is_new_element(doc, node) {
+            let classes = doc.list_attr_mut(node, "classes");
+            if !classes.iter().any(|c| c == class) {
+                classes.push(class.to_owned());
+            }
+        }
+    }
+
+    /// The nodes of `nodes` that this run made and that have no parent,
+    /// each once, in order.
+    pub(crate) fn outputs(self, doc: &Document, nodes: Vec<NodeId>) -> Vec<NodeId> {
+        let mut seen = std::collections::HashSet::new();
+        nodes
+            .into_iter()
+            .filter(|&id| {
+                self.is_new(doc, id)
+                    && doc.get(id).is_some_and(|n| n.parent().is_none())
+                    && seen.insert(id)
+            })
+            .collect()
+    }
+}
+
+/// The height of the subtree of `id`: 1 for a leaf. Stops counting past
+/// `limit`.
+fn height(doc: &Document, id: NodeId, limit: usize) -> usize {
+    let mut max = 0;
+    let mut stack = vec![(id, 1)];
+    while let Some((node, depth)) = stack.pop() {
+        max = max.max(depth);
+        if depth > limit {
+            break;
+        }
+        stack.extend(doc.children(node).map(|c| (c, depth + 1)));
+    }
+    max
 }
 
 /// The parsed parts of a directive and the means to build its nodes,
@@ -284,14 +479,9 @@ pub struct DirectiveContext<'a> {
     pub(crate) arguments: &'a [String],
     pub(crate) options: &'a [(String, OptionValue)],
     pub(crate) content: &'a [String],
-    pub(crate) line: Option<usize>,
-    pub(crate) span: Span,
     pub(crate) content_span: Span,
     pub(crate) substitution: Option<&'a str>,
-    /// The first node id the directive made.
-    pub(crate) first_new: usize,
-    /// The bound of the depth of the directive's nodes.
-    pub(crate) max_depth: usize,
+    pub(crate) build: Builder,
     /// The node the content is parsed into, if requested.
     pub(crate) content_into: Option<NodeId>,
 }
@@ -326,12 +516,12 @@ impl DirectiveContext<'_> {
 
     /// The line of the directive's start in the source (1-based), if known.
     pub fn line(&self) -> Option<usize> {
-        self.line
+        self.build.line
     }
 
     /// The span of the whole directive.
     pub fn span(&self) -> Span {
-        self.span
+        self.build.span
     }
 
     /// The span of the content.
@@ -350,25 +540,12 @@ impl DirectiveContext<'_> {
         self.ops.doc()
     }
 
-    /// Whether the directive made `id` in this run.
-    fn is_new(&self, id: NodeId) -> bool {
-        id.index() >= self.first_new && self.ops.doc().get(id).is_some()
-    }
-
     /// A new element of `kind`, not attached to the tree yet; `None` once
     /// the node limit is reached, and for the kinds that need more than an
     /// element (text, the document, pending nodes and system messages,
     /// which [`DirectiveContext::system_message`] makes).
     pub fn new_element(&mut self, kind: NodeKind) -> Option<NodeId> {
-        if matches!(
-            kind,
-            NodeKind::Text | NodeKind::Document | NodeKind::Pending | NodeKind::SystemMessage
-        ) {
-            return None;
-        }
-        let id = self.ops.doc_mut().new_node(kind, self.span)?;
-        self.ops.doc_mut().set_line(id, self.line);
-        Some(id)
+        self.build.new_element(self.ops.doc_mut(), kind)
     }
 
     /// A new element of `kind` appended to `parent` (see
@@ -378,23 +555,18 @@ impl DirectiveContext<'_> {
         self.append_child(parent, id).then_some(id)
     }
 
-    /// A new text node with `text` appended to `parent`.
-    pub fn append_text(&mut self, parent: NodeId, text: &str) -> Option<NodeId> {
-        if !self.can_have_children(parent) {
-            return None;
-        }
-        let id = self.ops.doc_mut().new_text(text.to_owned(), self.span)?;
-        self.append_child(parent, id).then_some(id)
+    /// A new text node with `text`, not attached to the tree yet.
+    pub fn new_text(&mut self, text: &str) -> Option<NodeId> {
+        self.build.new_text(self.ops.doc_mut(), text)
     }
 
-    /// Whether `id` is a new element that can get children.
-    fn can_have_children(&self, id: NodeId) -> bool {
-        self.is_new(id)
-            && self
-                .ops
-                .doc()
-                .get(id)
-                .is_some_and(|n| n.kind() != NodeKind::Text)
+    /// A new text node with `text` appended to `parent`.
+    pub fn append_text(&mut self, parent: NodeId, text: &str) -> Option<NodeId> {
+        if !self.build.is_new_element(self.ops.doc(), parent) {
+            return None;
+        }
+        let id = self.new_text(text)?;
+        self.append_child(parent, id).then_some(id)
     }
 
     /// Appends `child`, which has no parent, to `parent`. Both must have
@@ -403,55 +575,26 @@ impl DirectiveContext<'_> {
     /// the directive's nodes would nest more deeply than the nesting depth
     /// limit allows.
     pub fn append_child(&mut self, parent: NodeId, child: NodeId) -> bool {
-        if !self.can_have_children(parent) || !self.is_new(child) {
-            return false;
-        }
-        let doc = self.ops.doc();
-        if doc.get(child).and_then(Node::parent).is_some() {
-            return false;
-        }
-        // The depth of `parent` among its ancestors, which must not
-        // include `child`.
-        let mut depth = 0;
-        let mut ancestor = Some(parent);
-        while let Some(id) = ancestor {
-            if id == child || depth >= self.max_depth {
-                return false;
-            }
-            depth += 1;
-            ancestor = doc.get(id).and_then(Node::parent);
-        }
-        if depth + height(doc, child, self.max_depth) > self.max_depth {
-            return false;
-        }
-        self.ops.doc_mut().append_child(parent, child);
-        true
+        self.build.append_child(self.ops.doc_mut(), parent, child)
     }
 
     /// Sets attribute `name` of the element `node`, replacing an earlier
     /// value. Names and ids of targets are better given with
     /// [`DirectiveContext::add_name`], which registers them.
     pub fn set_attr(&mut self, node: NodeId, name: &str, value: AttrValue) {
-        if self.can_have_children(node) {
-            self.ops.doc_mut().set_attr(node, name, value);
-        }
+        self.build.set_attr(self.ops.doc_mut(), node, name, value);
     }
 
     /// Adds `class` to the `classes` of `node`.
     pub fn add_class(&mut self, node: NodeId, class: &str) {
-        if self.can_have_children(node) {
-            let classes = self.ops.doc_mut().list_attr_mut(node, "classes");
-            if !classes.iter().any(|c| c == class) {
-                classes.push(class.to_owned());
-            }
-        }
+        self.build.add_class(self.ops.doc_mut(), node, class);
     }
 
     /// Parses `text` for inline markup and appends the result to `parent`
     /// (docutils' `state.inline_text`). Returns the system messages about
     /// the markup, which the directive places among its nodes.
     pub fn parse_inline(&mut self, parent: NodeId, text: &str) -> Vec<NodeId> {
-        if !self.can_have_children(parent) {
+        if !self.build.is_new_element(self.ops.doc(), parent) {
             return Vec::new();
         }
         self.ops.parse_inline(parent, text)
@@ -461,7 +604,7 @@ impl DirectiveContext<'_> {
     /// directive ran (docutils' `state.nested_parse` of `self.content`). A
     /// second call replaces the node of the first.
     pub fn parse_content(&mut self, node: NodeId) {
-        if self.can_have_children(node) {
+        if self.build.is_new_element(self.ops.doc(), node) {
             self.content_into = Some(node);
         }
     }
@@ -469,7 +612,7 @@ impl DirectiveContext<'_> {
     /// Makes the `name` option, if given, a name of `node`, which makes it
     /// a hyperlink target (docutils' `Directive.add_name`).
     pub fn add_name(&mut self, node: NodeId) {
-        if self.can_have_children(node) {
+        if self.build.is_new_element(self.ops.doc(), node) {
             self.ops.add_name(node);
         }
     }
@@ -481,17 +624,104 @@ impl DirectiveContext<'_> {
     }
 }
 
-/// The height of the subtree of `id`: 1 for a leaf. Stops counting past
-/// `limit`.
-fn height(doc: &Document, id: NodeId, limit: usize) -> usize {
-    let mut max = 0;
-    let mut stack = vec![(id, 1)];
-    while let Some((node, depth)) = stack.pop() {
-        max = max.max(depth);
-        if depth > limit {
-            break;
-        }
-        stack.extend(doc.children(node).map(|c| (c, depth + 1)));
+/// The interpreted text a role runs on and the means to build its inline
+/// nodes, passed to [`Role::run`].
+///
+/// As with [`DirectiveContext`], only nodes the role made can be changed and
+/// combined, and no more than 32 levels deep.
+pub struct RoleContext<'a> {
+    pub(crate) doc: &'a mut Document,
+    pub(crate) name: &'a str,
+    pub(crate) raw_text: &'a str,
+    pub(crate) text: &'a str,
+    pub(crate) source_text: &'a str,
+    pub(crate) build: Builder,
+    pub(crate) messages: Vec<NodeId>,
+}
+
+impl RoleContext<'_> {
+    /// The role's name as written; empty for the default role.
+    pub fn name(&self) -> &str {
+        self.name
     }
-    max
+
+    /// The whole interpreted text as written, with the role and the
+    /// backquotes (docutils' `rawtext`).
+    pub fn raw_text(&self) -> &str {
+        self.raw_text
+    }
+
+    /// The text between the backquotes, with backslash escapes resolved
+    /// (docutils' `utils.unescape(text)`).
+    pub fn text(&self) -> &str {
+        self.text
+    }
+
+    /// The text between the backquotes as written, backslashes included,
+    /// for roles that handle escapes themselves.
+    pub fn source_text(&self) -> &str {
+        self.source_text
+    }
+
+    /// The line of the text block in the source (1-based), if known.
+    pub fn line(&self) -> Option<usize> {
+        self.build.line
+    }
+
+    /// The document as parsed so far.
+    pub fn document(&self) -> &Document {
+        self.doc
+    }
+
+    /// A new element of `kind`, not attached to the tree yet (see
+    /// [`DirectiveContext::new_element`]).
+    pub fn new_element(&mut self, kind: NodeKind) -> Option<NodeId> {
+        self.build.new_element(self.doc, kind)
+    }
+
+    /// A new element of `kind` appended to `parent`.
+    pub fn append_element(&mut self, parent: NodeId, kind: NodeKind) -> Option<NodeId> {
+        let id = self.new_element(kind)?;
+        self.append_child(parent, id).then_some(id)
+    }
+
+    /// A new text node with `text`, not attached to the tree yet.
+    pub fn new_text(&mut self, text: &str) -> Option<NodeId> {
+        self.build.new_text(self.doc, text)
+    }
+
+    /// A new text node with `text` appended to `parent`.
+    pub fn append_text(&mut self, parent: NodeId, text: &str) -> Option<NodeId> {
+        if !self.build.is_new_element(self.doc, parent) {
+            return None;
+        }
+        let id = self.new_text(text)?;
+        self.append_child(parent, id).then_some(id)
+    }
+
+    /// Appends `child` to `parent` (see [`DirectiveContext::append_child`]).
+    pub fn append_child(&mut self, parent: NodeId, child: NodeId) -> bool {
+        self.build.append_child(self.doc, parent, child)
+    }
+
+    /// Sets attribute `name` of the element `node`, replacing an earlier
+    /// value.
+    pub fn set_attr(&mut self, node: NodeId, name: &str, value: AttrValue) {
+        self.build.set_attr(self.doc, node, name, value);
+    }
+
+    /// Adds `class` to the `classes` of `node`.
+    pub fn add_class(&mut self, node: NodeId, class: &str) {
+        self.build.add_class(self.doc, node, class);
+    }
+
+    /// Reports a problem with the text that still lets the role make its
+    /// nodes: a system message after the paragraph (or other element) the
+    /// text is in.
+    pub fn system_message(&mut self, level: Level, message: &str) {
+        let msg = self
+            .doc
+            .system_message(level, message, self.build.line, self.build.span);
+        self.messages.extend(msg);
+    }
 }

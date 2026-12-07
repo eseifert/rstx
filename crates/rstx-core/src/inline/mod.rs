@@ -22,6 +22,7 @@ mod uri;
 
 use crate::diagnostics::Level;
 use crate::escape::{escape2null, split_escaped_whitespace, unescape};
+use crate::extension::{Builder, Extensions, RoleContext};
 use crate::languages::RstLanguage;
 use crate::names::{fully_normalize_name, whitespace_normalize_name};
 use crate::tree::{AttrValue, Document, NodeId, NodeKind, Span};
@@ -51,6 +52,9 @@ pub(crate) struct Context {
     /// caller that processes them further.
     pub(crate) keep_escapes: bool,
 }
+
+/// The depth the inline nodes of a role the host registered may have.
+const MAX_ROLE_DEPTH: usize = 32;
 
 /// Where problems in a text block are reported.
 #[derive(Debug, Clone, Copy)]
@@ -89,6 +93,7 @@ pub(crate) struct Target {
 pub(crate) fn parse(
     doc: &mut Document,
     ctx: &mut Context,
+    extensions: Option<&Extensions>,
     target: Target,
     text: &str,
     source: Source<'_>,
@@ -110,6 +115,7 @@ pub(crate) fn parse(
     let mut inliner = Inliner {
         doc,
         ctx,
+        extensions,
         parent: target.msgnode,
         span,
         line: lines.line,
@@ -151,6 +157,8 @@ struct Step {
 struct Inliner<'d> {
     doc: &'d mut Document,
     ctx: &'d mut Context,
+    /// The roles the host registered.
+    extensions: Option<&'d Extensions>,
     /// The element that receives messages about duplicate names (docutils'
     /// `self.parent`).
     parent: NodeId,
@@ -406,7 +414,10 @@ impl Inliner<'_> {
         text: &str,
         role: &str,
     ) -> (Vec<NodeId>, Vec<NodeId>) {
-        let (found, info) = self.ctx.roles.lookup(role, self.ctx.language);
+        let (found, info) = self
+            .ctx
+            .roles
+            .lookup(role, self.ctx.language, self.extensions);
         let mut messages: Vec<NodeId> = Vec::new();
         if let Some(info) = info {
             messages.extend(
@@ -556,6 +567,10 @@ impl Inliner<'_> {
                 let msg = format!("Interpreted text role \"{name}\" not implemented.");
                 return error(self, Level::Error, &msg, self.line);
             }
+            Role::Host(key) => {
+                let classes = options.classes.as_deref().unwrap_or_default();
+                return self.host_role(key, name, rawsource, text, classes);
+            }
             // `resolve` never returns a custom role.
             Role::Custom(_) => None,
         };
@@ -567,6 +582,64 @@ impl Inliner<'_> {
                 .set_attr(node, "classes", AttrValue::List(classes.clone()));
         }
         (node.into_iter().collect(), Vec::new())
+    }
+
+    /// Runs the role the host registered under `key` (with the `classes`
+    /// of a custom role based on it) on the escaped `text`.
+    fn host_role(
+        &mut self,
+        key: &str,
+        name: &str,
+        rawsource: &str,
+        text: &str,
+        classes: &[String],
+    ) -> (Vec<NodeId>, Vec<NodeId>) {
+        let Some(role) = self.extensions.and_then(|e| e.role(key)) else {
+            return (Vec::new(), Vec::new());
+        };
+        let build = Builder {
+            first_new: self.doc.len(),
+            max_depth: MAX_ROLE_DEPTH,
+            span: self.span,
+            line: self.line,
+        };
+        let unescaped = unescape(text);
+        let source_text = text.replace('\0', "\\");
+        let mut cx = RoleContext {
+            doc: self.doc,
+            name,
+            raw_text: rawsource,
+            text: &unescaped,
+            source_text: &source_text,
+            build,
+            messages: Vec::new(),
+        };
+        let result = role.run(&mut cx);
+        let messages = cx.messages;
+        let nodes = match result {
+            Ok(nodes) => build.outputs(self.doc, nodes),
+            Err(error) => {
+                let (prb, msg) = self.problem(rawsource, error.level(), error.message(), self.line);
+                let mut all = messages;
+                all.extend(msg);
+                return (prb.into_iter().collect(), all);
+            }
+        };
+        for &node in &nodes {
+            if self
+                .doc
+                .get(node)
+                .is_some_and(|n| n.kind() != NodeKind::Text)
+            {
+                let list = self.doc.list_attr_mut(node, "classes");
+                for class in classes {
+                    if !list.contains(class) {
+                        list.push(class.clone());
+                    }
+                }
+            }
+        }
+        (nodes, messages)
     }
 
     /// docutils' `quoted_start`: whether the start-string at `start..end`

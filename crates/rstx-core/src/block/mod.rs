@@ -1165,7 +1165,16 @@ impl<'s> Parser<'s, '_> {
             block: span,
             lines: sources,
         };
-        inline::parse(self.doc, &mut self.inline, target, text, source, lines)
+        let extensions = self.host.extensions;
+        inline::parse(
+            self.doc,
+            &mut self.inline,
+            extensions,
+            target,
+            text,
+            source,
+            lines,
+        )
     }
 }
 

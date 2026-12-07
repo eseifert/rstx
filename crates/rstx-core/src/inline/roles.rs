@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 
+use crate::extension::Extensions;
 use crate::languages::{Names, RstLanguage, canonical_name};
 use crate::tree::NodeKind;
 
@@ -29,6 +30,8 @@ pub(crate) enum Role {
     /// docutils' `CustomRole`, defined by the `role` directive: a base role
     /// with options.
     Custom(Box<CustomRole>),
+    /// A role the host registered, by its lowercase name.
+    Host(String),
 }
 
 /// A role defined by the `role` directive.
@@ -105,15 +108,22 @@ pub(crate) fn registered(name: &str) -> Option<Role> {
 impl Roles {
     /// docutils' `roles.role()`: the role named `name` (empty: the default
     /// role) in `language` and the text of an info message about the
-    /// lookup, if any.
+    /// lookup, if any. Roles the host registered in `extensions` come
+    /// before the standard ones, untranslated.
     pub(crate) fn lookup(
         &mut self,
         name: &str,
         language: Option<&RstLanguage>,
+        extensions: Option<&Extensions>,
     ) -> (Option<Role>, Option<String>) {
         let normname = name.to_lowercase();
         if let Some(role) = self.local.get(&normname) {
             return (Some(role.clone()), None);
+        }
+        if !name.is_empty() && extensions.is_some_and(|e| e.role(&normname).is_some()) {
+            let role = Role::Host(normname.clone());
+            self.local.insert(normname, role.clone());
+            return (Some(role), None);
         }
         let (canonical, message) = if name.is_empty() {
             ("title-reference".to_owned(), None)
@@ -152,30 +162,30 @@ mod tests {
         let mut roles = Roles::default();
         let en = RstLanguage::english();
         assert_eq!(
-            roles.lookup("Emphasis", en),
+            roles.lookup("Emphasis", en, None),
             (Some(Role::Generic(NodeKind::Emphasis)), None)
         );
         assert_eq!(
-            roles.lookup("", en),
+            roles.lookup("", en, None),
             (Some(Role::Generic(NodeKind::TitleReference)), None)
         );
-        let (role, message) = roles.lookup("restructuredtext-unimplemented-role", en);
+        let (role, message) = roles.lookup("restructuredtext-unimplemented-role", en, None);
         assert_eq!(role, Some(Role::Unimplemented));
         assert!(message.is_some());
         // Found once, the role is cached: no message the second time.
         assert_eq!(
-            roles.lookup("restructuredtext-unimplemented-role", en),
+            roles.lookup("restructuredtext-unimplemented-role", en, None),
             (Some(Role::Unimplemented), None)
         );
-        let (role, message) = roles.lookup("nonexistent", en);
+        let (role, message) = roles.lookup("nonexistent", en, None);
         assert_eq!(role, None);
         assert!(message.is_some());
         let de = crate::languages::get_rst_language("de").0;
         assert_eq!(
-            roles.lookup("betonung", de),
+            roles.lookup("betonung", de, None),
             (Some(Role::Generic(NodeKind::Emphasis)), None)
         );
-        let (role, message) = roles.lookup("sub", de);
+        let (role, message) = roles.lookup("sub", de, None);
         assert_eq!(role, Some(Role::Generic(NodeKind::Subscript)));
         assert_eq!(
             message.as_deref(),
