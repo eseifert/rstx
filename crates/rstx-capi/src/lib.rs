@@ -28,6 +28,7 @@
 
 mod attrs;
 mod diagnostics;
+mod extensions;
 mod files;
 mod guard;
 mod kinds;
@@ -38,6 +39,7 @@ mod xrefs;
 
 pub use attrs::*;
 pub use diagnostics::*;
+pub use extensions::*;
 pub use files::*;
 pub use guard::rstx_last_error;
 pub use kinds::*;
@@ -158,6 +160,9 @@ pub unsafe extern "C" fn rstx_parse(
         }
         if let Some(xrefs) = options.and_then(|o| o.xrefs.as_ref()) {
             host.xrefs = Some(xrefs);
+        }
+        if let Some(extensions) = options.and_then(|o| o.extensions.as_ref()) {
+            host.extensions = Some(extensions);
         }
         let doc = rstx::parse_bytes_with(input, opts, &host).map_err(Error::Input)?;
         let handle = Box::into_raw(Box::new(rstx_document { doc }));

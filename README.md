@@ -32,7 +32,7 @@ How rstx compares with docutils 0.23 and Sphinx, which builds on docutils. ✓ m
 | Standard transforms (document title, bibliographic fields, substitutions, footnotes, references, contents, section numbers, ...) | ✓ | ✓ | ✓, but not the `expose_internals` setting |
 | Localised directive names, labels and smart quotes of 29 languages | ✓ | ✓ | ✓ |
 | Syntax highlighting of code | ✓ (Pygments) | ✓ (Pygments) | —; the language is kept as a class |
-| New directives and roles written in code | ✓ (Python) | ✓ (extensions) | directives, roles and transforms in Rust (`rstx::extension`); in C and Python planned |
+| New directives and roles written in code | ✓ (Python) | ✓ (extensions) | directives, roles and transforms in Rust (`rstx::extension`), directives and roles in C; in Python planned |
 | Sphinx directives and roles (`versionadded`, `glossary`, `toctree`, `:ref:`, domains, ...) | — | ✓ | a single-document subset, in progress: the version directives, `seealso`, `centered`, `code-block`, `highlight`, the text roles such as `kbd`, `samp` and `abbr`, `glossary`, `index`, `only`, `toctree` (as a list; other documents through a resolver of the host), `hlist`, Python and C object descriptions (signatures kept as text), and cross-references (`:ref:` and `:term:` within the document, others through a resolver of the host), with the same document tree as Sphinx |
 | Projects of several documents, `conf.py`, a global `toctree`, intersphinx | — | ✓ | — by design; references to other documents will go through a callback of the host |
 | Python docstrings in the Google and NumPy styles | — | ✓ (napoleon) | — (planned) |

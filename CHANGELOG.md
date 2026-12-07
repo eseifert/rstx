@@ -6,6 +6,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- Directives and roles defined in C: `rstx_extensions_new`, `rstx_extensions_add_directive` and `rstx_extensions_add_role` register callbacks, which `rstx_options_set_extensions` gives to the parser. A callback reads the directive's arguments, options and content or the role's text, and builds its nodes with the `rstx_context_*` functions (`examples/c/extension.c`).
 - A Sphinx flavour of the HTML writer (`HtmlOptions::flavor = HtmlFlavor::Sphinx`, C: `RSTX_RENDER_FLAVOR` with `RSTX_HTML_FLAVOR_SPHINX`, Python: `render(flavor="sphinx")`) that writes elements as Sphinx's HTML writer does where it differs from docutils', for Sphinx's themes: permalinks after the titles of sections, tables and figures, literals as `<code>` with words in `<span class="pre">` (and `kbd` literals as `<kbd>`), admonitions and block quotes in `<div>`s, tables with Sphinx's classes and row classes, terms without a line break, and no comments. The command-line tool takes it as `--flavor sphinx`. With it, 13 of the 14 fixtures of the Sphinx subset have Sphinx's HTML; the other is highlighted code.
 - `DirectiveContext::parse_content_with_sections`, a parse of a directive's content with section titles, whose sections join the document's of their level, as in Sphinx's `only`.
 - `DirectiveContext::content_system_message` and `content_diagnostic`, about a line of a directive's content.

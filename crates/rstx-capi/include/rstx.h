@@ -16,6 +16,13 @@
 // 1.0 (every 0.x release may break the ABI), `librstx.so.<major>` from 1.0 on.
 #define RSTX_ABI_VERSION 1
 
+// `rstx_extensions_add_directive` flags: the final argument may contain
+// whitespace.
+#define RSTX_DIRECTIVE_FINAL_ARGUMENT_WHITESPACE 1
+
+// `rstx_extensions_add_directive` flags: the directive takes content.
+#define RSTX_DIRECTIVE_CONTENT 2
+
 // docutils' `document` element.
 #define RSTX_NODE_DOCUMENT 0
 
@@ -426,6 +433,15 @@ typedef struct rstx_buffer rstx_buffer;
 // `rstx_document_free`.
 typedef struct rstx_document rstx_document;
 
+// What a directive or role callback runs with: its parts and the means to
+// build its nodes. It is valid only during the callback.
+typedef struct rstx_extension_context rstx_extension_context;
+
+// Directives and roles defined by callbacks. Create it with
+// `rstx_extensions_new`, free it with `rstx_extensions_free`; options
+// take a copy with `rstx_options_set_extensions`.
+typedef struct rstx_extensions rstx_extensions;
+
 // Where the bytes of a file go: the callback of `rstx_options_set_file_reader`
 // writes them with `rstx_file_sink_write`.
 typedef struct rstx_file_sink rstx_file_sink;
@@ -449,6 +465,15 @@ typedef int32_t rstx_status;
 
 // An attribute type, as `rstx_node_attr` reports it.
 typedef int32_t rstx_attr_type;
+
+// A directive or role callback: builds its nodes with the functions
+// `rstx_context_*` on `cx` and returns `RSTX_OK`, or returns another
+// status after `rstx_context_set_error` (or without it, for a generic
+// error). It is called on the thread that parses, during
+// `rstx_parse`, possibly on several threads at once if documents are
+// parsed in parallel, and must not unwind (throw C++ exceptions) into the
+// library.
+typedef rstx_status (*rstx_extension_fn)(void *user_data, rstx_extension_context *cx);
 
 // The result of a file reader callback.
 typedef int32_t rstx_file_result;
@@ -888,6 +913,223 @@ rstx_status rstx_document_diagnostic_source(const rstx_document *doc,
                                             size_t index,
                                             const char **ptr,
                                             size_t *len);
+
+// Creates an empty registry and stores it in `*out`.
+//
+// # Safety
+//
+// `out` must be valid for writing a pointer.
+rstx_status rstx_extensions_new(rstx_extensions **out);
+
+// Frees a registry. `NULL` is ignored.
+//
+// # Safety
+//
+// `ext` must be `NULL` or a registry from `rstx_extensions_new` that was
+// not freed before.
+void rstx_extensions_free(rstx_extensions *ext);
+
+// Adds the directive `name` (`name_len` bytes of UTF-8), which takes
+// `required` and `optional` arguments, any options (as text), and
+// content if `flags` has `RSTX_DIRECTIVE_CONTENT`; `run` builds its nodes.
+// A directive registered under a name takes precedence over a standard
+// one.
+//
+// # Safety
+//
+// `ext` must be a live registry and `name` must point to `name_len`
+// readable bytes; `run` must be callable with `user_data`, on any thread
+// that parses, for as long as options or documents use the registry.
+rstx_status rstx_extensions_add_directive(rstx_extensions *ext,
+                                          const char *name,
+                                          size_t name_len,
+                                          uint32_t required,
+                                          uint32_t optional,
+                                          uint32_t flags,
+                                          rstx_extension_fn run,
+                                          void *user_data);
+
+// Adds the role `name` (`name_len` bytes of UTF-8); `run` builds its
+// nodes.
+//
+// # Safety
+//
+// As `rstx_extensions_add_directive`.
+rstx_status rstx_extensions_add_role(rstx_extensions *ext,
+                                     const char *name,
+                                     size_t name_len,
+                                     rstx_extension_fn run,
+                                     void *user_data);
+
+// Parses with the directives and roles of `ext` (a copy: `ext` can be
+// changed or freed afterwards); `NULL` removes them.
+//
+// # Safety
+//
+// `options` must be live options and `ext` `NULL` or a live registry.
+rstx_status rstx_options_set_extensions(rstx_options *options, const rstx_extensions *ext);
+
+// Stores the name of the directive or role, as written, in `*ptr` and
+// `*len` (valid during the callback).
+//
+// # Safety
+//
+// `cx` must be the context of the running callback; `ptr` and `len` must
+// be valid for writing.
+rstx_status rstx_context_name(rstx_extension_context *cx, const char **ptr, size_t *len);
+
+// Stores the number of a directive's arguments in `*count`.
+//
+// # Safety
+//
+// `cx` must be the context of a running directive callback and `count`
+// valid for writing.
+rstx_status rstx_context_argument_count(rstx_extension_context *cx, uint32_t *count);
+
+// Stores argument `index` of a directive in `*ptr` and `*len`.
+//
+// # Safety
+//
+// As `rstx_context_name`.
+rstx_status rstx_context_argument(rstx_extension_context *cx,
+                                  uint32_t index,
+                                  const char **ptr,
+                                  size_t *len);
+
+// Stores the value of a directive's option `name` (`name_len` bytes,
+// lowercase) in `*ptr` and `*len`: empty for an option without a value.
+// Fails with `RSTX_ERROR_NOT_FOUND` if the option was not given.
+//
+// # Safety
+//
+// As `rstx_context_name`; `name` must point to `name_len` readable bytes.
+rstx_status rstx_context_option(rstx_extension_context *cx,
+                                const char *name,
+                                size_t name_len,
+                                const char **ptr,
+                                size_t *len);
+
+// Stores the content of a directive, its lines joined with `\n`, in
+// `*ptr` and `*len`.
+//
+// # Safety
+//
+// As `rstx_context_name`.
+rstx_status rstx_context_content(rstx_extension_context *cx, const char **ptr, size_t *len);
+
+// Stores the text of a role, backslash escapes resolved, in `*ptr` and
+// `*len`.
+//
+// # Safety
+//
+// `cx` must be the context of a running role callback; `ptr` and `len`
+// must be valid for writing.
+rstx_status rstx_context_text(rstx_extension_context *cx, const char **ptr, size_t *len);
+
+// Makes a new element of `kind` (an `RSTX_NODE_*` value), not attached to
+// the tree yet, and stores its id in `*id`.
+//
+// # Safety
+//
+// `cx` must be the context of the running callback and `id` valid for
+// writing.
+rstx_status rstx_context_new_element(rstx_extension_context *cx, int32_t kind, uint32_t *id);
+
+// Appends a new text node with `text` (`len` bytes of UTF-8) to the
+// element `parent`, which the callback made.
+//
+// # Safety
+//
+// `cx` must be the context of the running callback and `text` must point
+// to `len` readable bytes.
+rstx_status rstx_context_append_text(rstx_extension_context *cx,
+                                     uint32_t parent,
+                                     const char *text,
+                                     size_t len);
+
+// Appends `child`, which has no parent, to `parent`; both made by the
+// callback (see `rstx::extension::DirectiveContext::append_child`).
+//
+// # Safety
+//
+// `cx` must be the context of the running callback.
+rstx_status rstx_context_append_child(rstx_extension_context *cx, uint32_t parent, uint32_t child);
+
+// Sets the string attribute `name` of the element `node`, which the
+// callback made, to `value` (UTF-8 of the given lengths).
+//
+// # Safety
+//
+// `cx` must be the context of the running callback; `name` and `value`
+// must point to readable bytes of their lengths.
+rstx_status rstx_context_set_attribute(rstx_extension_context *cx,
+                                       uint32_t node_id,
+                                       const char *name,
+                                       size_t name_len,
+                                       const char *value,
+                                       size_t value_len);
+
+// Adds the class `class` (UTF-8 of `len` bytes) to the element `node`.
+//
+// # Safety
+//
+// `cx` must be the context of the running callback and `class` must point
+// to `len` readable bytes.
+rstx_status rstx_context_add_class(rstx_extension_context *cx,
+                                   uint32_t node_id,
+                                   const char *class_,
+                                   size_t len);
+
+// Parses `text` (`len` bytes of UTF-8) for inline markup into the element
+// `parent`, which a directive callback made; system messages about the
+// markup are placed after the directive's nodes.
+//
+// # Safety
+//
+// `cx` must be the context of a running directive callback and `text`
+// must point to `len` readable bytes.
+rstx_status rstx_context_parse_inline(rstx_extension_context *cx,
+                                      uint32_t parent,
+                                      const char *text,
+                                      size_t len);
+
+// Has a directive's content parsed as reStructuredText into the element
+// `node` after the callback returns.
+//
+// # Safety
+//
+// `cx` must be the context of a running directive callback.
+rstx_status rstx_context_parse_content(rstx_extension_context *cx, uint32_t node_id);
+
+// Makes the directive's `name` option, if given, a name of the element
+// `node` (a hyperlink target).
+//
+// # Safety
+//
+// `cx` must be the context of a running directive callback.
+rstx_status rstx_context_add_name(rstx_extension_context *cx, uint32_t node_id);
+
+// Places `node`, which the callback made and which has no parent, where
+// the directive or role is, after the nodes placed before.
+//
+// # Safety
+//
+// `cx` must be the context of the running callback.
+rstx_status rstx_context_emit(rstx_extension_context *cx, uint32_t node_id);
+
+// Sets the error a callback reports by returning a status other than
+// `RSTX_OK`: a system message of `level` (0 to 4, as docutils' levels)
+// with `message` (`len` bytes of UTF-8), in place of the directive or
+// role.
+//
+// # Safety
+//
+// `cx` must be the context of the running callback and `message` must
+// point to `len` readable bytes.
+rstx_status rstx_context_set_error(rstx_extension_context *cx,
+                                   int32_t level,
+                                   const char *message,
+                                   size_t len);
 
 // Lets directives read files with `reader`, which receives `user_data`
 // first, and turns `RSTX_OPT_FILE_INSERTION_ENABLED` on. `NULL` removes

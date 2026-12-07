@@ -71,6 +71,11 @@ XREF_RESOLVER = ctypes.CFUNCTYPE(
     ctypes.c_void_p,
 )
 
+EXTENSION_FN = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_void_p, ctypes.c_void_p)
+
+DIRECTIVE_FINAL_ARGUMENT_WHITESPACE = 1
+DIRECTIVE_CONTENT = 2
+
 _INT32 = ctypes.c_int32
 _HANDLE = ctypes.c_void_p
 _HANDLE_OUT = ctypes.POINTER(ctypes.c_void_p)
@@ -99,8 +104,9 @@ TYPES: Dict[str, Any] = {
     "size_t *": ctypes.POINTER(ctypes.c_size_t),
     "rstx_file_reader": FILE_READER,
     "rstx_xref_resolver": XREF_RESOLVER,
+    "rstx_extension_fn": EXTENSION_FN,
 }
-for _handle in ("rstx_options", "rstx_render_options", "rstx_document", "rstx_buffer", "rstx_file_sink", "rstx_xref_sink"):
+for _handle in ("rstx_options", "rstx_render_options", "rstx_document", "rstx_buffer", "rstx_file_sink", "rstx_xref_sink", "rstx_extensions", "rstx_extension_context"):
     TYPES[f"{_handle} *"] = _HANDLE
     TYPES[f"const {_handle} *"] = _HANDLE
     TYPES[f"{_handle} **"] = _HANDLE_OUT
@@ -121,6 +127,39 @@ FUNCTIONS: Dict[str, Tuple[str, List[str]]] = {
     "rstx_options_set_xref_resolver": ("rstx_status", ["rstx_options *", "rstx_xref_resolver", "void *"]),
     "rstx_xref_sink_set_uri": ("rstx_status", ["rstx_xref_sink *", "const char *", "size_t"]),
     "rstx_xref_sink_set_title": ("rstx_status", ["rstx_xref_sink *", "const char *", "size_t"]),
+    "rstx_extensions_new": ("rstx_status", ["rstx_extensions **"]),
+    "rstx_extensions_free": ("void", ["rstx_extensions *"]),
+    "rstx_extensions_add_directive": (
+        "rstx_status",
+        ["rstx_extensions *", "const char *", "size_t", "uint32_t", "uint32_t", "uint32_t", "rstx_extension_fn", "void *"],
+    ),
+    "rstx_extensions_add_role": (
+        "rstx_status",
+        ["rstx_extensions *", "const char *", "size_t", "rstx_extension_fn", "void *"],
+    ),
+    "rstx_options_set_extensions": ("rstx_status", ["rstx_options *", "const rstx_extensions *"]),
+    "rstx_context_name": ("rstx_status", ["rstx_extension_context *", "const char **", "size_t *"]),
+    "rstx_context_argument_count": ("rstx_status", ["rstx_extension_context *", "uint32_t *"]),
+    "rstx_context_argument": ("rstx_status", ["rstx_extension_context *", "uint32_t", "const char **", "size_t *"]),
+    "rstx_context_option": (
+        "rstx_status",
+        ["rstx_extension_context *", "const char *", "size_t", "const char **", "size_t *"],
+    ),
+    "rstx_context_content": ("rstx_status", ["rstx_extension_context *", "const char **", "size_t *"]),
+    "rstx_context_text": ("rstx_status", ["rstx_extension_context *", "const char **", "size_t *"]),
+    "rstx_context_new_element": ("rstx_status", ["rstx_extension_context *", "int32_t", "uint32_t *"]),
+    "rstx_context_append_text": ("rstx_status", ["rstx_extension_context *", "uint32_t", "const char *", "size_t"]),
+    "rstx_context_append_child": ("rstx_status", ["rstx_extension_context *", "uint32_t", "uint32_t"]),
+    "rstx_context_set_attribute": (
+        "rstx_status",
+        ["rstx_extension_context *", "uint32_t", "const char *", "size_t", "const char *", "size_t"],
+    ),
+    "rstx_context_add_class": ("rstx_status", ["rstx_extension_context *", "uint32_t", "const char *", "size_t"]),
+    "rstx_context_parse_inline": ("rstx_status", ["rstx_extension_context *", "uint32_t", "const char *", "size_t"]),
+    "rstx_context_parse_content": ("rstx_status", ["rstx_extension_context *", "uint32_t"]),
+    "rstx_context_add_name": ("rstx_status", ["rstx_extension_context *", "uint32_t"]),
+    "rstx_context_emit": ("rstx_status", ["rstx_extension_context *", "uint32_t"]),
+    "rstx_context_set_error": ("rstx_status", ["rstx_extension_context *", "int32_t", "const char *", "size_t"]),
     "rstx_parse": ("rstx_status", ["const char *", "size_t", "const rstx_options *", "rstx_document **"]),
     "rstx_document_free": ("void", ["rstx_document *"]),
     "rstx_document_root": ("rstx_status", ["const rstx_document *", "uint32_t *"]),
