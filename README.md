@@ -4,7 +4,7 @@
 
 rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into a docutils-compatible document tree. It converts that tree to HTML, Markdown and other formats. It is built to be embedded: editors, viewers and tools in any language can use it through the C ABI, the C++ header or the Python package.
 
-> **Status: pre-alpha.** The repository skeleton, the C library build, CI and the docutils conformance harness are in place. The block parser, a port of docutils' state machine, handles paragraphs, section titles, transitions, block quotes, literal and doctest blocks, line blocks, grid and simple tables, comments, footnotes, citations, hyperlink targets, substitution definitions, bullet, enumerated, definition, field and option lists, and all of docutils' standard directives, which read files only through a resolver the host supplies. The inline parser handles all inline markup: emphasis, literals, interpreted text with the standard roles, internal targets, references of every kind (with embedded URIs and aliases) and standalone hyperlinks. docutils' standard transforms (document title, bibliographic fields, substitutions, footnotes, hyperlinks, tables of contents, section numbers and the rest) are in place: on all of docutils' parser and directive test cases, rstx's output matches docutils' full publisher. The localised directive and role names, bibliographic fields and labels of docutils' 29 languages are supported, as are docutils' smart quotes. The HTML5 writer, a port of docutils' `html5_polyglot` writer, produces the same body as docutils on all of these test cases except two that embed image files (the writer reads no files); the JSON writer gives the document tree to programs in any language ([docs/json.md](docs/json.md)), the Markdown writer writes GitHub Flavored Markdown, CommonMark or MyST ([docs/markdown.md](docs/markdown.md)), the text writer plain text for search indexes and previews, and docutils' pseudo-XML is the fifth output format. The C library `librstx` (`rstx.h`) parses, navigates and renders documents and lets the host supply files; the header-only C++17 API `rstx.hpp` and the Python package `rstx` (pure Python with `ctypes`) build on it. The language server `rstx-lsp` gives editors such as Kate diagnostics, an outline, folding, go to definition, find references, hovers and links ([docs/editors.md](docs/editors.md)).
+> **Status: early.** Version 0.1 parses, transforms and converts reStructuredText as docutils does, checked against docutils' own tests. The Sphinx subset and the docstring mode are still to come, and the interfaces may change before 1.0. See [Compatibility](#compatibility) for what is supported.
 
 ## Goals
 
@@ -18,6 +18,49 @@ rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into a 
 - **Python docstrings**: an opt-in docstring mode that also understands the Google and NumPy styles.
 
 See [docs/design.md](docs/design.md) for the architecture, security model, API stability rules and roadmap.
+
+## Compatibility
+
+How rstx compares with docutils 0.23 and Sphinx, which builds on docutils. ✓ means supported, — not supported.
+
+### Input
+
+| | docutils | Sphinx | rstx |
+|---|---|---|---|
+| reStructuredText syntax: all body elements and inline markup | ✓ | ✓ | ✓, the same document tree as docutils on its parser and directive test cases |
+| Standard directives and roles, custom roles from the `role` directive | ✓ | ✓ | ✓ |
+| Standard transforms (document title, bibliographic fields, substitutions, footnotes, references, contents, section numbers, ...) | ✓ | ✓ | ✓, but not the `expose_internals` setting |
+| Localised directive names, labels and smart quotes of 29 languages | ✓ | ✓ | ✓ |
+| Syntax highlighting of code | ✓ (Pygments) | ✓ (Pygments) | —; the language is kept as a class |
+| New directives and roles written in code | ✓ (Python) | ✓ (extensions) | — (planned) |
+| Sphinx directives and roles (`versionadded`, `glossary`, `toctree`, `:ref:`, domains, ...) | — | ✓ | — (a single-document subset is planned) |
+| Projects of several documents, `conf.py`, a global `toctree`, intersphinx | — | ✓ | — by design; references to other documents will go through a callback of the host |
+| Python docstrings in the Google and NumPy styles | — | ✓ (napoleon) | — (planned) |
+| Configuration | `docutils.conf` files | `conf.py` | options set through the API; no files are read |
+
+### Output
+
+| | docutils | Sphinx | rstx |
+|---|---|---|---|
+| HTML5 | ✓ | ✓ (themes) | ✓, the same body as docutils' `html5` writer on its test cases, but two that embed image files |
+| Math in HTML | HTML and CSS, MathML, MathJax, LaTeX | MathJax, images | LaTeX, MathJax |
+| Images embedded in HTML, image sizes read from the files | ✓ | ✓ | —; image files are never read |
+| Markdown: GitHub Flavored Markdown, CommonMark, MyST ([docs/markdown.md](docs/markdown.md)) | — | — | ✓ |
+| Plain text | — | ✓ | ✓ |
+| The document tree | XML, pseudo-XML | XML, pseudo-XML | JSON ([docs/json.md](docs/json.md)), pseudo-XML |
+| Other formats | LaTeX, manual pages, ODT, S5 slides | LaTeX, manual pages, EPUB, Texinfo | — |
+
+### Safety and integration
+
+| | docutils | Sphinx | rstx |
+|---|---|---|---|
+| Directives that read files (`include`, `raw`, `csv-table`) | enabled by default | enabled | disabled by default; files come only from a resolver the host supplies, within the input size limit |
+| `raw` | enabled by default | enabled | disabled by default |
+| Network access (`url` options) | ✓ | ✓ | never |
+| Resource limits | line length | line length | also input size, nesting depth, nodes, substitutions, includes and table cells |
+| Throughput (parsing the Linux kernel's documentation) | 0.33 MB/s | — | 17 MiB/s, about 50 times docutils |
+| Interfaces | Python | Python | Rust, C, C++ and Python (`ctypes`), other languages through C |
+| Editors | — | third-party language servers | the language server `rstx-lsp` ([docs/editors.md](docs/editors.md)) |
 
 ## Installation
 
