@@ -392,6 +392,7 @@ name = "rstx-render"
 version = "0.1.0"
 dependencies = [
  "rstx-core",
+ "serde_json",
 ]
 
 [[package]]

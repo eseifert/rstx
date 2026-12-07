@@ -21,6 +21,8 @@
 //! assert!(to_string(&doc, &HtmlOptions::default()).starts_with("<!DOCTYPE html>"));
 //! ```
 
+mod math_tables;
+mod mathml;
 mod qt;
 mod translator;
 mod uni2tex;
@@ -113,6 +115,11 @@ pub enum MathOutput {
         /// The URL of `MathJax.js`.
         url: String,
     },
+    /// `MathML`, which browsers show without scripts (docutils' default),
+    /// converted as docutils' `latex2mathml` converts LaTeX. Math it cannot
+    /// convert is written as LaTeX (with the classes `math problematic`),
+    /// followed by a warning.
+    MathMl,
 }
 
 /// docutils' `minimal.css`: the rules that make the structure of a document

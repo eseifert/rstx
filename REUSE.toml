@@ -57,6 +57,21 @@ precedence = "override"
 SPDX-FileCopyrightText = "2007-2026 the Sphinx team"
 SPDX-License-Identifier = "BSD-2-Clause"
 
+# docutils' math test document and its HTML with math as MathML, and LaTeX
+# (some from the examples of docutils' latex2mathml.py) with docutils'
+# MathML for it.
+[[annotations]]
+path = ["tests/corpus/mathml/math.rst", "tests/corpus/mathml/math.html"]
+precedence = "override"
+SPDX-FileCopyrightText = "David Goodger and the Docutils contributors"
+SPDX-License-Identifier = "LicenseRef-Docutils-Public-Domain"
+
+[[annotations]]
+path = "tests/corpus/mathml/cases.json"
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 Erich Seifert <dev@erichseifert.de>", "2010-2025 Günter Milde", "David Goodger and the Docutils contributors"]
+SPDX-License-Identifier = "(MIT OR Apache-2.0) AND BSD-2-Clause AND LicenseRef-Docutils-Public-Domain"
+
 # docutils' standard include files, embedded for `.. include:: <name>`.
 [[annotations]]
 path = "crates/rstx-core/data/include/**"

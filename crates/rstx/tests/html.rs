@@ -170,3 +170,28 @@ fn qt_profile_boxes_admonitions() {
         "<div>\n<table class=\"admonition note\" border=\"1\" cellspacing=\"0\" cellpadding=\"8\" width=\"100%\"><tr><td>\n<p class=\"admonition-title\">Note</p>\n<p>A note.</p>\n</td></tr></table>\n<table class=\"field-list simple\" border=\"0\" cellspacing=\"0\" cellpadding=\"2\">\n<tr><th align=\"left\" valign=\"top\">Field<span class=\"colon\">:</span></th>\n<td valign=\"top\"><p>value</p>\n</td></tr>\n</table>\n</div>\n"
     );
 }
+
+#[test]
+fn mathml_matches_docutils() {
+    // `NAME.html` is the body of docutils' page for `NAME.rst` with
+    // `math_output` MathML (`scripts/gen_mathml_cases.py`).
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/corpus/mathml");
+    let mut opts = HtmlOptions::default();
+    opts.math_output = MathOutput::MathMl;
+    let mut checked = 0;
+    for entry in std::fs::read_dir(&dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|e| e != "rst") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        let expected = std::fs::read_to_string(path.with_extension("html")).unwrap();
+        let mut parse_opts = ParseOptions::default();
+        parse_opts.dialect = rstx::Dialect::Docutils;
+        let doc = parse(&text, &parse_opts).unwrap();
+        let actual = parts(&doc, &opts).html_body;
+        assert_eq!(actual, expected, "{}", path.display());
+        checked += 1;
+    }
+    assert!(checked >= 2);
+}

@@ -1,0 +1,61 @@
+<main>
+<p>Math docutils cannot convert to MathML: <span class="math problematic">\unknown</span> in a paragraph,
+and <span class="math problematic">2⌘</span> twice in one.</p>
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 1)</p>
+<p>Unknown LaTeX command &quot;\unknown&quot;.</p>
+</aside>
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 1)</p>
+<p>Unsupported character: &quot;⌘&quot;!</p>
+</aside>
+<div>
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+  <mfrac>
+    <mn>1</mn>
+    <mrow></mrow>
+  </mfrac>
+</math>
+</div>
+<ul>
+<li><p>In a list item: <span class="math problematic">x_</span>.</p></li>
+<li><p>Another <span class="math problematic">\begin{foo}</span></p>
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 6)</p>
+<p>Last node missing children. Source incomplete?</p>
+</aside>
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 8)</p>
+<p>Environment &quot;foo&quot; not supported!</p>
+</aside>
+<p>with a second paragraph.</p>
+</li>
+</ul>
+<table>
+<tbody>
+<tr><td><p><span class="math problematic">\sqrt[3</span></p></td>
+<td><p>x</p></td>
+</tr>
+</tbody>
+</table>
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 13)</p>
+<p>Could not extract optional argument from &quot;[3&quot;!</p>
+</aside>
+<img alt="picture.png" src="picture.png" />
+<p>Inline <math xmlns="http://www.w3.org/1998/Math/MathML">
+  <mi>α</mi>
+</math> that converts, then <span class="math problematic">\left x</span>.</p>
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 18)</p>
+<p>Unsupported &quot;\left&quot; delimiter &quot;x&quot;!</p>
+</aside>
+<section id="section-bad">
+<h2>Section <span class="math problematic">\bad</span></h2>
+<p>Text.</p>
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 21)</p>
+<p>Unknown LaTeX command &quot;\bad&quot;.</p>
+</aside>
+</section>
+</main>

@@ -369,6 +369,9 @@ pub(super) struct Translator<'a> {
     head: Vec<String>,
     /// The script element of `MathJax`, once math needs it.
     math_header: Option<String>,
+    /// The writer's messages not written yet (docutils' `messages`): the
+    /// node each is about and its text.
+    messages: Vec<(NodeId, String)>,
     context: Vec<Ctx>,
     section_level: usize,
     compact_simple: bool,
@@ -454,6 +457,7 @@ impl<'a> Translator<'a> {
             ],
             head: Vec::new(),
             math_header: None,
+            messages: Vec::new(),
             context: Vec::new(),
             section_level: 0,
             compact_simple: false,
@@ -2034,6 +2038,9 @@ impl<'a> Translator<'a> {
             self.starttag(Some(id), "img", suffix, true, &tag)
         };
         self.push(element);
+        if block {
+            self.report_messages(id);
+        }
     }
 
     fn visit_inline(&mut self, id: NodeId, parent: Option<NodeId>) {
@@ -2119,11 +2126,22 @@ impl<'a> Translator<'a> {
         Flow::SkipNode
     }
 
-    /// docutils' `visit_math` for the LaTeX and `MathJax` outputs.
+    /// docutils' `visit_math`.
     fn visit_math(&mut self, id: NodeId, block: bool) {
         let code = translate_uni2tex(&self.astext(id));
-        let (code, tags) = match &self.opts.math_output {
-            MathOutput::Latex => (encode(&code), ("tt", "pre")),
+        let (code, tags, class) = match &self.opts.math_output {
+            MathOutput::Latex => (encode(&code), ("tt", "pre"), "math"),
+            MathOutput::MathMl => match super::mathml::tex2mathml(&code, block) {
+                Ok(mathml) => (mathml, ("", "div"), ""),
+                Err(error) => {
+                    self.messages.push((id, error.0));
+                    (
+                        encode(&self.astext(id)),
+                        ("span", "pre"),
+                        "math problematic",
+                    )
+                }
+            },
             MathOutput::MathJax { url } => {
                 if self.math_header.is_none() {
                     let mut url = url.clone();
@@ -2140,15 +2158,39 @@ impl<'a> Translator<'a> {
                 } else {
                     format!("\\({code}\\)")
                 };
-                (encode(&code), ("span", "div"))
+                (encode(&code), ("span", "div"), "math")
             }
         };
         let (tagname, suffix) = if block { (tags.1, "\n") } else { (tags.0, "") };
-        let tag = self.start(id, tagname, suffix, Tag::classes(&["math"]));
+        if tagname.is_empty() {
+            self.push(code);
+            self.push(suffix);
+            return;
+        }
+        let classes: Vec<&str> = class.split_whitespace().collect();
+        let tag = self.start(id, tagname, suffix, Tag::classes(&classes));
         self.push(tag);
         self.push(code);
         self.push(suffix);
         self.push(format!("</{tagname}>{suffix}"));
+    }
+
+    /// docutils' `report_messages`: writes the writer's messages, after
+    /// the block `node`.
+    fn report_messages(&mut self, node: NodeId) {
+        let parent_kind = self.kind(self.parent(node));
+        if matches!(parent_kind, Some(NodeKind::SystemMessage | NodeKind::Entry)) {
+            return;
+        }
+        for (about, text) in std::mem::take(&mut self.messages) {
+            let (source, line) = rstx_core::__private::source_line(self.doc, about);
+            let line = line.map(|l| format!(", line {l}")).unwrap_or_default();
+            self.push(format!(
+                "<aside class=\"system-message\">\n<p class=\"system-message-title\">System Message: WARNING/2 (<span class=\"docutils literal\">{}</span>{line})</p>\n<p>{}</p>\n</aside>\n",
+                encode(&source),
+                encode(&text)
+            ));
+        }
     }
 
     /// Math as Sphinx's default renderer, `sphinx.ext.mathjax`, writes it:
@@ -2605,8 +2647,10 @@ impl<'a> Translator<'a> {
                 let only_child = parent.is_some_and(|p| self.doc.children(p).nth(1).is_none());
                 if !(matches!(parent_kind, Some(K::ListItem | K::Entry)) && only_child) {
                     self.push("\n");
+                    self.report_messages(id);
                 }
             }
+            K::MathBlock => self.report_messages(id),
             K::Problematic => {
                 self.push("</span>");
                 let close = self.pop_text();
@@ -2664,6 +2708,7 @@ impl<'a> Translator<'a> {
                     self.table_rows.pop();
                 }
                 self.push("</table>\n");
+                self.report_messages(id);
             }
             K::Entry | K::Target => {
                 let close = self.pop_text();

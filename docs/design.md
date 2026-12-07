@@ -162,7 +162,7 @@ Python docstrings are the most common reST that is not a whole document: they ar
 ## Output formats
 | Writer | Notes |
 |---|---|
-| **HTML5** | Class names and structure follow docutils' `html5_polyglot`, so existing CSS works. Has a fragment mode (body only) and a "Qt rich-text" profile (the HTML subset that Qt's `QTextBrowser` renders) for previews in Qt applications without a web engine. |
+| **HTML5** | Class names and structure follow docutils' `html5_polyglot`, so existing CSS works. Math is written as LaTeX, as `MathML` (converted as docutils converts it, no script needed) or for `MathJax`. Has a fragment mode (body only) and a "Qt rich-text" profile (the HTML subset that Qt's `QTextBrowser` renders) for previews in Qt applications without a web engine. |
 | **Markdown** | CommonMark, GFM (tables, footnotes), and **MyST** (directives kept as ```` ```{directive} ```` fences, so the conversion is lossless for Sphinx users). Anything lost in conversion is reported as a warning. |
 | **JSON** | A versioned schema of the doctree. This is the universal interchange for languages without bindings. |
 | **pseudo-XML** | Byte-for-byte docutils `pseudoxml` format, used by the conformance tests. |
@@ -307,7 +307,7 @@ The stages in order; each builds on the ones before it.
 ---
 
 ## Open questions
-- The math rendering strategy for the HTML output (including the Qt rich-text profile): MathML from LaTeX in Rust (e.g. `latex2mathml`-style) or leaving it to MathJax.
+- None at the moment. (Math in HTML was settled as follows: the writer writes LaTeX by default, `MathML` converted from LaTeX by a port of docutils' `latex2mathml` (checked against docutils on every formula of its tests and several hundred more), or LaTeX for `MathJax`. Qt's rich text has no `MathML`, so its profile is best used with LaTeX.)
 
 ---
 
