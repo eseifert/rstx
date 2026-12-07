@@ -286,21 +286,31 @@ impl<'s> Parser<'s, '_> {
             surrounding,
             ..
         } = after;
-        let mut discarded = Vec::new();
+        let (mut discarded, mut unwrapped) = (Vec::new(), Vec::new());
         if let Some(finish) = finish {
             let mut fx = FinishContext {
                 doc: self.doc,
                 data: self.data,
                 build,
                 discarded: Vec::new(),
+                unwrapped: Vec::new(),
             };
             finish(&mut fx);
-            discarded = fx.discarded;
+            (discarded, unwrapped) = (fx.discarded, fx.unwrapped);
         }
-        let nodes = nodes
-            .into_iter()
-            .filter(|n| !discarded.contains(n))
-            .collect();
+        let mut placed = Vec::new();
+        for node in nodes.into_iter().filter(|n| !discarded.contains(n)) {
+            if !unwrapped.contains(&node) {
+                placed.push(node);
+                continue;
+            }
+            let children: Vec<NodeId> = self.doc.children(node).collect();
+            for child in children {
+                self.doc.detach(child);
+                placed.push(child);
+            }
+        }
+        let nodes = placed;
         let nodes = build.outputs(self.doc, nodes);
         let Some(surrounding) = surrounding else {
             return nodes;

@@ -1378,6 +1378,8 @@ pub struct FinishContext<'a> {
     pub(crate) build: Builder,
     /// The directive's nodes to leave out.
     pub(crate) discarded: Vec<NodeId>,
+    /// The directive's nodes whose children take their place.
+    pub(crate) unwrapped: Vec<NodeId>,
 }
 
 impl FinishContext<'_> {
@@ -1423,6 +1425,13 @@ impl FinishContext<'_> {
     /// document.
     pub fn discard(&mut self, node: NodeId) {
         self.discarded.push(node);
+    }
+
+    /// Puts the children of `node`, one of the nodes the directive
+    /// returned, in its place, as Sphinx's `py:module` places the nodes of
+    /// its content after its own.
+    pub fn unwrap(&mut self, node: NodeId) {
+        self.unwrapped.push(node);
     }
 
     /// Sets attribute `name` of the element `node`.

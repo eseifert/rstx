@@ -6,6 +6,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- `FinishContext::unwrap`: a directive's finishing function can put the children of one of its nodes in its place, as Sphinx's `py:module` places the nodes of its content.
 - A workspace index in the language server: in the Sphinx dialect, it indexes the labels and titles of the `.rst` files below the workspace folder (setting `workspaceIndex`, on by default), so that `:ref:` and `:doc:` to other documents resolve, their links lead there and go-to-definition finds their targets. With the Sphinx dialect, the server keeps a document's first section a section, as Sphinx does.
 - Callbacks in the C++ header: `rstx::Options::file_reader`, `xref_resolver` and `extensions`, with `rstx::Extensions` for directives and roles written as C++ functions (`ExtensionContext`, `ExtensionError`); the options keep the functions alive, and exceptions are reported as failures instead of reaching the library (`examples/cpp/extensions.cpp`).
 - `TransformContext::move_ids`, which moves the ids and names of an element to another, as Sphinx's `figure` takes its image's name.
