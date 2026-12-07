@@ -1,0 +1,146 @@
+<document source="<string>">
+    <target refid="intro-label">
+    <section ids="intro intro-label" names="intro intro-label">
+        <title>
+            Intro
+        <paragraph>
+            See 
+            <reference internal="1" refid="intro-label">
+                <inline classes="std std-ref">
+                    Intro
+            , 
+            <reference internal="1" refid="intro-label">
+                <inline classes="std std-ref">
+                    Custom
+            , 
+            <inline classes="xref std std-ref">
+                missing
+            ,
+            <inline classes="xref std std-ref">
+                nolink
+            , 
+            <reference internal="1" refid="sec-label">
+                <inline classes="std std-ref">
+                    Second
+            , 
+            <inline classes="xref std std-ref">
+                Upper-Label
+            ,
+            <reference internal="1" refid="upper-label">
+                <inline classes="std std-ref">
+                    Explicit
+            , 
+            <reference internal="1" refid="fig-label">
+                <inline classes="std std-ref">
+                    The caption.
+             and 
+            <reference internal="1" refid="term-label">
+                <inline classes="std std-ref">
+                    Term
+            .
+        <target refid="sec-label">
+        <section ids="second sec-label" names="second sec-label">
+            <title>
+                Second
+            <paragraph>
+                Text 
+                <inline classes="xref std std-doc">
+                    other
+                , 
+                <inline classes="xref std std-term">
+                    thing
+                , 
+                <literal classes="xref std std-numref">
+                    fig-label
+                , 
+                <literal classes="xref std std-numref">
+                    sec-label
+                ,
+                <literal classes="xref std std-numref">
+                    nothing
+                , 
+                <reference internal="1" refid="intro-label">
+                    <inline classes="std std-ref std std-ref">
+                        Intro
+                , 
+                <reference internal="1" refid="intro-label">
+                    <inline classes="std std-ref std std-ref">
+                        Intro
+                , 
+                <literal classes="xref any">
+                    nowhere
+                
+                and 
+                <reference internal="1" refid="sec-label">
+                    <literal classes="xref std std-keyword">
+                        sec-label
+                .
+            <paragraph>
+                Roles 
+                <literal classes="xref py py-func">
+                    foo()
+                , 
+                <literal classes="xref py py-func">
+                    bar()
+                , 
+                <literal classes="xref py py-class">
+                    Baz
+                , 
+                <literal classes="xref py py-meth">
+                    qux()
+                ,
+                <literal classes="xref py py-meth">
+                    Explicit()
+                , 
+                <literal classes="xref py py-func">
+                    f()
+                , 
+                <literal classes="xref c c-func">
+                    cf()
+                , 
+                <literal classes="xref c c-member">
+                    m
+                ,
+                <literal classes="xref c c-type">
+                    [anonymous]
+                , 
+                <literal classes="xref std std-option">
+                    -v
+                , 
+                <literal classes="xref std std-keyword">
+                    if
+                , 
+                <literal classes="xref std std-token">
+                    tok
+                ,
+                <literal classes="xref std std-token">
+                    tok
+                , 
+                <literal classes="xref py py-class">
+                    Explicit
+                , 
+                <literal classes="xref py py-obj">
+                    a  b
+                , 
+                <literal classes="xref py py-exc">
+                    Err
+                 and
+                <literal classes="xref std std-confval">
+                    opt
+                .
+            <target refid="upper-label">
+            <paragraph ids="upper-label" names="upper-label">
+                Para.
+            <target refid="fig-label">
+            <figure ids="id1 fig-label" names="fig-label">
+                <image uri="picture.png">
+                <caption>
+                    The caption.
+            <target refid="term-label">
+            <definition_list ids="term-label" names="term-label">
+                <definition_list_item>
+                    <term>
+                        Term
+                    <definition>
+                        <paragraph>
+                            Definition.

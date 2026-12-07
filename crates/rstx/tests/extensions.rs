@@ -766,5 +766,8 @@ fn transforms_ask_the_host_for_cross_references() {
             "Some(Xref { uri: \"other.html#other\", title: Some(\"Other\") })".to_owned()
         ))
     );
-    assert_eq!(root.attr("missing"), Some(&AttrValue::Str("None".to_owned())));
+    assert_eq!(
+        root.attr("missing"),
+        Some(&AttrValue::Str("None".to_owned()))
+    );
 }

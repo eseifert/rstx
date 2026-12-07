@@ -29,8 +29,10 @@ mod changes;
 mod code;
 mod other;
 mod roles;
+mod text;
 mod transforms;
 mod unknown;
+mod xref;
 
 pub use rstx_core::Dialect;
 use rstx_core::extension::Extensions;
@@ -46,6 +48,7 @@ pub fn extensions() -> &'static Extensions {
         roles::register(&mut extensions);
         transforms::register(&mut extensions);
         unknown::register(&mut extensions);
+        xref::register(&mut extensions);
         extensions
     })
 }

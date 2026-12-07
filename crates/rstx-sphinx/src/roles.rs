@@ -8,6 +8,8 @@
 //! `abbr`, `kbd` and `manpage`.
 
 use rstx_core::__private::is_py_word;
+
+use crate::text::{collapse_whitespace, reference_parts};
 use rstx_core::extension::{Extensions, Role, RoleContext, RoleError};
 use rstx_core::{AttrValue, NodeId, NodeKind};
 
@@ -371,7 +373,8 @@ struct Manpage;
 
 impl Role for Manpage {
     fn run(&self, cx: &mut RoleContext<'_>) -> Result<Vec<NodeId>, RoleError> {
-        let (title, target) = reference_parts(cx.source_text());
+        let parts = reference_parts(cx.source_text());
+        let (title, target) = (parts.title, parts.target);
         let disabled = cx.source_text().starts_with('!');
         let manpage = collapse_whitespace(&target);
         let (page, section) = match parse_manpage(&manpage) {
@@ -399,24 +402,6 @@ impl Role for Manpage {
     }
 }
 
-/// `re.sub(r'\s+', ' ', text)`.
-fn collapse_whitespace(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut in_space = false;
-    for c in text.chars() {
-        if c.is_whitespace() {
-            if !in_space {
-                out.push(' ');
-            }
-            in_space = true;
-        } else {
-            out.push(c);
-            in_space = false;
-        }
-    }
-    out
-}
-
 /// `^(?P<path>(?P<page>.+)[(.](?P<section>[1-9]\w*)?\)?)$`: the page and
 /// the section (`None` if the group did not match) of a manual page.
 fn parse_manpage(text: &str) -> Option<(&str, Option<&str>)> {
@@ -439,61 +424,6 @@ fn parse_manpage(text: &str) -> Option<(&str, Option<&str>)> {
         }
     }
     None
-}
-
-/// `ReferenceRole`'s title and target of `text` (as written, with
-/// backslashes): `title <target>`, or the text for both. A NUL marks an
-/// escaped character in docutils; here an escaped `<` is one preceded by a
-/// backslash.
-fn reference_parts(text: &str) -> (String, String) {
-    let unescape = |s: &str| unescape(s);
-    if let Some(stripped) = text.strip_suffix('>')
-        && let Some(open) = find_unescaped_open(stripped)
-    {
-        // `\s*` before the `<` is not part of the title.
-        let title = stripped.get(..open).unwrap_or_default().trim_end();
-        let title = if title.is_empty() {
-            stripped.get(..open).unwrap_or_default()
-        } else {
-            title
-        };
-        let target = stripped.get(open + 1..).unwrap_or_default();
-        return (unescape(title), unescape(target));
-    }
-    (unescape(text), unescape(text))
-}
-
-/// The byte offset of the first `<` after the first character that is
-/// not escaped by a backslash.
-fn find_unescaped_open(text: &str) -> Option<usize> {
-    let mut escaped = false;
-    for (i, c) in text.char_indices() {
-        match c {
-            '\\' if !escaped => escaped = true,
-            '<' if !escaped && i > 0 => return Some(i),
-            _ => escaped = false,
-        }
-    }
-    None
-}
-
-/// docutils' `unescape` of text as written: backslash escapes resolved,
-/// escaped whitespace removed.
-fn unescape(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars();
-    while let Some(c) = chars.next() {
-        if c == '\\' {
-            match chars.next() {
-                Some(next) if next.is_whitespace() => {}
-                Some(next) => out.push(next),
-                None => {}
-            }
-        } else {
-            out.push(c);
-        }
-    }
-    out
 }
 
 #[cfg(test)]

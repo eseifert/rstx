@@ -153,3 +153,55 @@ Text.
         "```{mermaid} graph TD\n:caption: A graph\n:zoom:\n\nA --> B\n```\n\nText.\n"
     );
 }
+
+/// Knows a label and a function of another document.
+struct Project;
+
+impl rstx::XrefResolver for Project {
+    fn resolve(&self, request: &rstx::XrefRequest<'_>) -> Option<rstx::Xref> {
+        match (request.domain, request.kind, request.target) {
+            ("std", "ref", "elsewhere") => {
+                Some(rstx::Xref::with_title("other.html#elsewhere", "Elsewhere"))
+            }
+            ("py", "func", "pkg.f") => Some(rstx::Xref::new("api.html#pkg.f")),
+            _ => None,
+        }
+    }
+}
+
+#[test]
+fn the_host_resolves_references_to_elsewhere() {
+    let mut opts = rstx::ParseOptions::default();
+    opts.dialect = rstx::Dialect::SphinxSubset;
+    let mut host = rstx::Host::default();
+    host.xrefs = Some(&Project);
+    let src = ":ref:`elsewhere`, :ref:`Mine <elsewhere>`, :func:`pkg.f` and :ref:`missing`.\n";
+    let doc = rstx::parse_with(src, &opts, &host).unwrap();
+    assert_eq!(
+        rstx::pseudoxml::to_string(&doc),
+        "\
+<document source=\"<string>\">
+    <paragraph>
+        <reference internal=\"0\" refuri=\"other.html#elsewhere\">
+            <inline classes=\"xref std std-ref\">
+                Elsewhere
+        , \n        <reference internal=\"0\" refuri=\"other.html#elsewhere\">
+            <inline classes=\"xref std std-ref\">
+                Mine
+        , \n        <reference internal=\"0\" refuri=\"api.html#pkg.f\">
+            <literal classes=\"xref py py-func\">
+                pkg.f()
+         and \n        <inline classes=\"xref std std-ref\">
+            missing
+        .
+"
+    );
+    let messages: Vec<&str> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.message.as_str())
+        .collect();
+    assert_eq!(messages, ["undefined label: 'missing'"]);
+    let html = rstx::html::to_string(&doc, &rstx::html::HtmlOptions::default());
+    assert!(html.contains("<a class=\"reference external\" href=\"api.html#pkg.f\">"));
+}
