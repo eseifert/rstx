@@ -7,7 +7,7 @@
 //! stdio): it keeps the open documents, parses each one on every change
 //! (whole-document sync), and answers with diagnostics, the outline,
 //! folding ranges, definitions, references, hovers, document links,
-//! completions and semantic tokens.
+//! completions, semantic tokens and the renaming of labels.
 //!
 //! The client may pass initialization options: `languageCode` (the
 //! documents' language, default `en`), `dialect` (`sphinx`, the default,
@@ -24,6 +24,7 @@
 mod analysis;
 mod completion;
 mod index;
+mod rename;
 mod semantic;
 mod workspace;
 
@@ -39,7 +40,8 @@ use lsp_types::notification::{
 };
 use lsp_types::request::{
     Completion, DocumentLinkRequest, DocumentSymbolRequest, FoldingRangeRequest, GotoDefinition,
-    HoverRequest, References, Request as _, SemanticTokensFullRequest,
+    HoverRequest, PrepareRenameRequest, References, Rename, Request as _,
+    SemanticTokensFullRequest,
 };
 use lsp_types::{
     CompletionOptions, CompletionParams, CompletionResponse, DidChangeTextDocumentParams,
@@ -47,10 +49,12 @@ use lsp_types::{
     DocumentLinkParams, DocumentSymbolParams, DocumentSymbolResponse, FoldingRangeParams,
     FoldingRangeProviderCapability, GotoDefinitionParams, GotoDefinitionResponse, Hover,
     HoverContents, HoverParams, HoverProviderCapability, InitializeParams, Location, MarkupContent,
-    MarkupKind, OneOf, PositionEncodingKind, PublishDiagnosticsParams, ReferenceParams,
-    SemanticTokens, SemanticTokensFullOptions, SemanticTokensOptions, SemanticTokensParams,
-    SemanticTokensResult, SemanticTokensServerCapabilities, ServerCapabilities, ServerInfo,
-    TextDocumentSyncCapability, TextDocumentSyncKind, Uri, WorkDoneProgressOptions,
+    MarkupKind, OneOf, PositionEncodingKind, PrepareRenameResponse, PublishDiagnosticsParams,
+    Range, ReferenceParams, RenameOptions, RenameParams, SemanticTokens, SemanticTokensFullOptions,
+    SemanticTokensOptions, SemanticTokensParams, SemanticTokensResult,
+    SemanticTokensServerCapabilities, ServerCapabilities, ServerInfo, TextDocumentPositionParams,
+    TextDocumentSyncCapability, TextDocumentSyncKind, TextEdit, Uri, WorkDoneProgressOptions,
+    WorkspaceEdit,
 };
 
 use analysis::Analysis;
@@ -124,6 +128,10 @@ pub fn run(connection: &Connection) -> Result<(), BoxError> {
                 ..SemanticTokensOptions::default()
             },
         )),
+        rename_provider: Some(OneOf::Right(RenameOptions {
+            prepare_provider: Some(true),
+            work_done_progress_options: WorkDoneProgressOptions::default(),
+        })),
         completion_provider: Some(CompletionOptions {
             trigger_characters: Some([":", "`", "<", "|"].map(str::to_owned).to_vec()),
             ..CompletionOptions::default()
@@ -428,6 +436,8 @@ impl Server {
             References::METHOD => self.references(request.params),
             DocumentLinkRequest::METHOD => self.links(request.params),
             Completion::METHOD => self.completion(request.params),
+            PrepareRenameRequest::METHOD => self.prepare_rename(request.params),
+            Rename::METHOD => self.rename(request.params),
             SemanticTokensFullRequest::METHOD => self.semantic_tokens(request.params),
             DOCSTRING_REQUEST => self.docstring(&request.params),
             _ => {
@@ -536,6 +546,102 @@ impl Server {
             completion::complete(a, offset, &self.catalog, workspace, docname)
         });
         Ok(serde_json::to_value(items.map(CompletionResponse::Array))?)
+    }
+
+    /// The label at a position that can be renamed: in its document, and
+    /// normalised.
+    fn renamable(
+        &self,
+        uri: &Uri,
+        position: lsp_types::Position,
+    ) -> Option<(Range, String, String)> {
+        let a = self.document(uri)?;
+        let offset = a.index.offset(&a.text, position);
+        let found = rename::label_at(a, offset)?;
+        let old = analysis::normalize_name(&found.name);
+        // The label must be defined: here, or for a cross-reference in the
+        // workspace.
+        let here = rename::occurrences(a).iter().any(|o| {
+            matches!(
+                o.form,
+                rename::Form::Definition | rename::Form::QuotedDefinition
+            ) && analysis::normalize_name(&o.name) == old
+        });
+        let elsewhere = found.form == rename::Form::Xref
+            && self.workspace.as_ref().is_some_and(|w| w.has_label(&old));
+        (here || elsewhere).then(|| {
+            (
+                a.index.range(&a.text, found.start, found.end),
+                found.name,
+                old,
+            )
+        })
+    }
+
+    fn prepare_rename(&self, params: serde_json::Value) -> Result<serde_json::Value, BoxError> {
+        let params: TextDocumentPositionParams = serde_json::from_value(params)?;
+        let response = self
+            .renamable(&params.text_document.uri, params.position)
+            .map(
+                |(range, placeholder, _)| PrepareRenameResponse::RangeWithPlaceholder {
+                    range,
+                    placeholder,
+                },
+            );
+        Ok(serde_json::to_value(response)?)
+    }
+
+    // `WorkspaceEdit` keys its changes by `Uri`, whose interior
+    // mutability (lazily parsed parts) does not change its hash.
+    #[allow(clippy::mutable_key_type)]
+    fn rename(&self, params: serde_json::Value) -> Result<serde_json::Value, BoxError> {
+        let params: RenameParams = serde_json::from_value(params)?;
+        let position = params.text_document_position;
+        let uri = position.text_document.uri;
+        let Some((_, _, old)) = self.renamable(&uri, position.position) else {
+            return Err("there is no label to rename here".into());
+        };
+        let new = params.new_name.trim();
+        rename::check_name(new).map_err(|e| format!("cannot rename to {new:?}: {e}"))?;
+        let mut changes: HashMap<Uri, Vec<TextEdit>> = HashMap::new();
+        let mut add = |uri: &Uri, a: &Analysis| {
+            let edits: Vec<TextEdit> = rename::edits(a, &old, new)
+                .into_iter()
+                .map(|(start, end, text)| TextEdit::new(a.index.range(&a.text, start, end), text))
+                .collect();
+            if !edits.is_empty() {
+                changes.insert(uri.clone(), edits);
+            }
+        };
+        if let Some(a) = self.document(&uri) {
+            add(&uri, a);
+        }
+        // The other documents of the workspace: open, or read from disk if
+        // they may contain the name.
+        let words: Vec<&str> = old.split_whitespace().collect();
+        for (file, path) in self.workspace.iter().flat_map(Workspace::files) {
+            let Ok(file) = file.parse::<Uri>() else {
+                continue;
+            };
+            if file == uri {
+                continue;
+            }
+            if let Some(a) = self.document(&file) {
+                add(&file, a);
+                continue;
+            }
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let lower = text.to_lowercase();
+            if !words.iter().all(|w| lower.contains(w)) {
+                continue;
+            }
+            if let Some(a) = self.analyze(&file, text) {
+                add(&file, &a);
+            }
+        }
+        Ok(serde_json::to_value(WorkspaceEdit::new(changes))?)
     }
 
     fn semantic_tokens(&self, params: serde_json::Value) -> Result<serde_json::Value, BoxError> {

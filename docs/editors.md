@@ -11,6 +11,7 @@ It offers:
 - find references: from a reference, a target, a section title, a footnote or a citation, the references to it;
 - links: external URLs can be opened from the document.
 - semantic tokens, for highlighting what the parser recognised: directive names (`macro`) and options (`property`), role names (`function`), references, targets, labels and substitution definitions (`variable`, with `declaration` where they are defined), inline literals (`string`), comments (`comment`) and field names (`property`);
+- rename of labels: an explicit target's name where it is defined, in the hyperlink references and indirect targets of that document, and in the `:ref:` and `:numref:` cross-references of all documents (with the workspace index, those of the workspace too); names that need backquotes get them;
 - completion: directive names after `..`, the options of the directive being written, role names after `:`, labels in `` :ref:`...` `` and `` :numref:`...` ``, the workspace's documents in `` :doc:`...` ``, glossary terms in `` :term:`...` `` and substitution names after `|`; the names are those of the dialect and the document's language, in English too.
 
 Directives such as `include` read files below the first workspace folder, and no others.

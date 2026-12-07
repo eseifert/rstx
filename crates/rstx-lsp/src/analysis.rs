@@ -738,6 +738,7 @@ mod tests {
                 };
                 let _ = (a.diagnostics(3), a.symbols(), a.folding_ranges(), a.links());
                 let _ = crate::semantic::tokens(&a);
+                let _ = crate::rename::edits(&a, "a", "b c");
                 for offset in 0..=text.len() + 1 {
                     let position = a.index.position(&text, offset);
                     assert!(a.index.offset(&text, position) <= text.len(), "{text:?}");
@@ -747,6 +748,7 @@ mod tests {
                     }
                     let _ = a.references(offset, true);
                     let _ = crate::completion::complete(&a, offset, &catalog, None, None);
+                    let _ = crate::rename::label_at(&a, offset);
                 }
             }
         }

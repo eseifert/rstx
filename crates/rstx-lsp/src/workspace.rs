@@ -174,6 +174,20 @@ impl Workspace {
             .map(|(name, info)| (name.as_str(), info.title.as_deref()))
     }
 
+    /// The documents' `file:` URIs and paths.
+    pub(crate) fn files(&self) -> impl Iterator<Item = (&str, PathBuf)> {
+        self.docs
+            .iter()
+            .map(|(name, info)| (info.uri.as_str(), self.root.join(format!("{name}.rst"))))
+    }
+
+    /// Whether a document defines the label `name` (normalised).
+    pub(crate) fn has_label(&self, name: &str) -> bool {
+        self.docs
+            .values()
+            .any(|info| info.labels.contains_key(name))
+    }
+
     /// The resolver of the cross-references of the document `docname`.
     pub(crate) fn resolver<'a>(&'a self, docname: &'a str) -> Resolver<'a> {
         Resolver {

@@ -323,6 +323,30 @@ fn references_reach_other_documents() {
     assert!(labels.contains(&"intro".to_owned()), "{labels:?}");
     let documents = labels_of(&client.request("textDocument/completion", &at(24)));
     assert_eq!(documents, ["/a"]);
+    // Renaming the label from the reference renames its definition too.
+    let prepared = client.request("textDocument/prepareRename", &at(11));
+    assert_eq!(prepared["placeholder"], "intro", "{prepared}");
+    assert_eq!(prepared["range"]["start"]["character"], 10, "{prepared}");
+    assert_eq!(
+        client.request("textDocument/prepareRename", &at(1)),
+        Value::Null
+    );
+    let rename = |character| json!({"textDocument": {"uri": b_uri}, "position": {"line": 3, "character": character}, "newName": "start"});
+    let edit = client.request("textDocument/rename", &rename(11));
+    let a_edits = &edit["changes"][format!("{root_uri}/a.rst")];
+    assert_eq!(a_edits[0]["newText"], "start", "{edit}");
+    assert_eq!(
+        a_edits[0]["range"]["start"],
+        json!({"line": 3, "character": 4}),
+        "{edit}"
+    );
+    let b_edits = &edit["changes"][&b_uri];
+    assert_eq!(b_edits.as_array().unwrap().len(), 1, "{edit}");
+    assert_eq!(
+        b_edits[0]["range"]["start"],
+        json!({"line": 3, "character": 10}),
+        "{edit}"
+    );
     let links = client.request(
         "textDocument/documentLink",
         &json!({"textDocument": {"uri": b_uri}}),
