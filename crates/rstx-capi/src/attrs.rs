@@ -23,6 +23,9 @@ pub const RSTX_ATTR_LIST: rstx_attr_type = 1;
 pub const RSTX_ATTR_INT: rstx_attr_type = 2;
 /// A boolean, 0 or 1 (`rstx_node_attr_int`).
 pub const RSTX_ATTR_BOOL: rstx_attr_type = 3;
+/// No value (Python's `None`, as Sphinx gives the `label` of an equation
+/// without one).
+pub const RSTX_ATTR_NONE: rstx_attr_type = 4;
 
 /// The attribute at `index` of node `id`.
 ///
@@ -89,6 +92,7 @@ pub unsafe extern "C" fn rstx_node_attr(
             AttrValue::Str(_) => RSTX_ATTR_STRING,
             AttrValue::List(_) => RSTX_ATTR_LIST,
             AttrValue::Int(_) => RSTX_ATTR_INT,
+            AttrValue::None => RSTX_ATTR_NONE,
             _ => RSTX_ATTR_BOOL,
         };
         // SAFETY: guaranteed by the caller.

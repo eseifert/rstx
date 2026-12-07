@@ -118,6 +118,8 @@ fn write_node(doc: &Document, id: NodeId, level: usize, out: &mut impl Write) ->
             AttrValue::Str(s) => write!(out, " {}=\"{s}\"", attr.name)?,
             AttrValue::Int(n) => write!(out, " {}=\"{n}\"", attr.name)?,
             AttrValue::Bool(b) => write!(out, " {}=\"{}\"", attr.name, u8::from(*b))?,
+            // docutils' "boolean attribute".
+            AttrValue::None => write!(out, " {}=\"True\"", attr.name)?,
             _ => {}
         }
     }

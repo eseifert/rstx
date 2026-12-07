@@ -6,6 +6,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- `AttrValue::None` (C: `RSTX_ATTR_NONE`; Python: `None`), Python's `None` as an attribute value, which Sphinx gives some attributes; the pseudo-XML writer writes it as docutils does (`True`), the JSON writer as `null`.
 - `Extensions::add_directive_alias`: another name of a standard directive, such as Sphinx's `rst-class` of `class`.
 - `DirectiveContext::read_file` and `file_path`: directives the host registers can read files through the host's `FileResolver`, as `include` does (only with `file_insertion_enabled`, counted against `max_input_bytes`; errors as `ReadFileError`), and the option kind `OptionKind::Encoding`.
 - Directives and roles defined in C: `rstx_extensions_new`, `rstx_extensions_add_directive` and `rstx_extensions_add_role` register callbacks, which `rstx_options_set_extensions` gives to the parser. A callback reads the directive's arguments, options and content or the role's text, and builds its nodes with the `rstx_context_*` functions (`examples/c/extension.c`). In Python, `rstx.Extensions` registers functions with its `directive` and `role` decorators, which `parse(extensions=...)` uses; a function gets an `ExtensionContext` and may raise `ExtensionError`.

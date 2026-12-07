@@ -751,6 +751,8 @@ impl Document {
                 AttrValue::Str(s) => s.clone(),
                 AttrValue::Int(i) => i.to_string(),
                 AttrValue::Bool(b) => u8::from(*b).to_string(),
+                // docutils' "boolean attribute".
+                AttrValue::None => "True".to_owned(),
             };
             let _ = write!(tag, " {}=\"{value}\"", attr.name);
         }

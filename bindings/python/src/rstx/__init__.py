@@ -588,12 +588,17 @@ class Diagnostic:
     """The included file the line is in, if not the document."""
 
 
+# The value of an attribute (``None`` for Python's ``None``, which Sphinx
+# gives some attributes).
+AttributeValue = Union[str, int, bool, List[str], None]
+
+
 @dataclasses.dataclass(frozen=True)
 class Attribute:
     """An attribute of a node."""
 
     name: str
-    value: Union[str, int, bool, List[str]]
+    value: AttributeValue
 
 
 class Document:
@@ -796,13 +801,13 @@ class Node:
         return line.value
 
     @property
-    def attributes(self) -> Dict[str, Union[str, int, bool, List[str]]]:
+    def attributes(self) -> Dict[str, AttributeValue]:
         """The attributes, in the order they were set."""
         count = ctypes.c_size_t()
         _check(lib.rstx_node_attr_count(self.document.handle, self.id, ctypes.byref(count)))
         return {a.name: a.value for a in (self._attribute(i) for i in range(count.value))}
 
-    def __getitem__(self, name: str) -> Union[str, int, bool, List[str]]:
+    def __getitem__(self, name: str) -> AttributeValue:
         """The attribute ``name``, like docutils' ``node[name]``."""
         data = _encode(name)
         index = ctypes.c_size_t()
@@ -815,7 +820,7 @@ class Node:
         _check(status)
         return self._attribute(index.value).value
 
-    def get(self, name: str, default: Union[str, int, bool, List[str], None] = None) -> Union[str, int, bool, List[str], None]:
+    def get(self, name: str, default: AttributeValue = None) -> AttributeValue:
         try:
             return self[name]
         except KeyError:
@@ -828,7 +833,7 @@ class Node:
         kind = ctypes.c_int32()
         _check(lib.rstx_node_attr(doc, self.id, index, ctypes.byref(ptr), ctypes.byref(length), ctypes.byref(kind)))
         name = _string(ptr, length)
-        value: Union[str, int, bool, List[str]]
+        value: AttributeValue
         if kind.value == _ffi.ATTR_STRING:
             _check(lib.rstx_node_attr_string(doc, self.id, index, ctypes.byref(ptr), ctypes.byref(length)))
             value = _string(ptr, length)
@@ -840,6 +845,8 @@ class Node:
                 _check(lib.rstx_node_attr_list_item(doc, self.id, index, k, ctypes.byref(ptr), ctypes.byref(length)))
                 items.append(_string(ptr, length))
             value = items
+        elif kind.value == _ffi.ATTR_NONE:
+            value = None
         else:
             number = ctypes.c_int64()
             _check(lib.rstx_node_attr_int(doc, self.id, index, ctypes.byref(number)))

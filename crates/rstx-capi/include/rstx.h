@@ -578,6 +578,10 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // A boolean, 0 or 1 (`rstx_node_attr_int`).
 #define RSTX_ATTR_BOOL 3
 
+// No value (Python's `None`, as Sphinx gives the `label` of an equation
+// without one).
+#define RSTX_ATTR_NONE 4
+
 // The file was read into the sink.
 #define RSTX_FILE_OK 0
 

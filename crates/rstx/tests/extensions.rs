@@ -884,3 +884,30 @@ fn aliases_name_standard_directives() {
     // An alias of no standard directive is not one.
     assert!(out.contains("Unknown directive type \"broken\""), "{out}");
 }
+
+/// `.. nothing::`: an element with an attribute without a value.
+struct Nothing;
+
+impl Directive for Nothing {
+    fn spec(&self) -> DirectiveSpec {
+        DirectiveSpec::new()
+    }
+
+    fn run(&self, cx: &mut DirectiveContext<'_>) -> Result<Vec<NodeId>, DirectiveError> {
+        let node = cx.new_element(NodeKind::Container).unwrap();
+        cx.set_attr(node, "label", AttrValue::None);
+        Ok(vec![node])
+    }
+}
+
+#[test]
+fn attributes_can_have_no_value() {
+    let mut extensions = Extensions::new();
+    extensions.add_directive("nothing", Nothing);
+    let mut host = rstx::Host::default();
+    host.extensions = Some(&extensions);
+    let doc = rstx::parse_with(".. nothing::\n", &ParseOptions::default(), &host).unwrap();
+    // As docutils writes Python's `None`.
+    assert!(rstx::pseudoxml::to_string(&doc).contains("<container label=\"True\">"));
+    assert!(rstx::json::to_string(&doc).contains("\"label\":null"));
+}

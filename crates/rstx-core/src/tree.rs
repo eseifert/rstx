@@ -309,6 +309,10 @@ pub enum AttrValue {
     Int(i64),
     /// A boolean.
     Bool(bool),
+    /// No value (Python's `None`), which Sphinx gives some attributes, such
+    /// as the `label` of an equation without one. docutils writes it as
+    /// `True` in pseudo-XML.
+    None,
 }
 
 impl AttrValue {
@@ -317,7 +321,7 @@ impl AttrValue {
         match self {
             AttrValue::Str(s) => s.len(),
             AttrValue::List(items) => items.iter().map(String::len).sum(),
-            AttrValue::Int(_) | AttrValue::Bool(_) => 0,
+            AttrValue::Int(_) | AttrValue::Bool(_) | AttrValue::None => 0,
         }
     }
 }

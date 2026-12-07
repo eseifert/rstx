@@ -146,6 +146,7 @@ impl Serialize for AttrValue {
             AttrValue::List(items) => items.serialize(serializer),
             AttrValue::Int(n) => serializer.serialize_i64(*n),
             AttrValue::Bool(b) => serializer.serialize_bool(*b),
+            AttrValue::None => serializer.serialize_none(),
         }
     }
 }

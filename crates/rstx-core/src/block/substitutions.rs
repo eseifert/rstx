@@ -191,6 +191,7 @@ impl<'s> Parser<'s, '_> {
                     AttrValue::Int(i) => *i != 0,
                     AttrValue::Str(s) => !s.is_empty(),
                     AttrValue::List(l) => !l.is_empty(),
+                    AttrValue::None => false,
                 })
         };
         if kind == NodeKind::Reference && truthy("anonymous") {
