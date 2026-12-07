@@ -161,10 +161,16 @@ fn run(
                 let mut markdown_opts = rstx::markdown::MarkdownOptions::default();
                 markdown_opts.flavor = flavor;
                 let markdown = rstx::markdown::convert(&doc, &markdown_opts);
+                let mut err = io::BufWriter::new(io::stderr().lock());
                 for loss in &markdown.losses {
                     let line = doc.line_col(loss.span.start).0;
-                    eprintln!("{}:{line}: (markdown) {}", opts.source_name, loss.message);
+                    writeln!(
+                        err,
+                        "{}:{line}: (markdown) {}",
+                        opts.source_name, loss.message
+                    )?;
                 }
+                err.flush()?;
                 markdown.text
             }
             Format::PseudoXml => rstx::pseudoxml::to_string(&doc),
@@ -174,17 +180,22 @@ fn run(
         return Ok(ExitCode::SUCCESS);
     }
     let mut worst = None;
+    // Standard error is unbuffered: a write for each diagnostic made
+    // reporting many of them take longer than parsing (also above).
+    let mut err = io::BufWriter::new(io::stderr().lock());
     for d in doc.diagnostics() {
         let line = d.line.unwrap_or_else(|| doc.line_col(d.span.start).0);
-        eprintln!(
+        writeln!(
+            err,
             "{}:{line}: ({}/{}) {}",
             d.source.as_deref().unwrap_or(&opts.source_name),
             d.level.as_str(),
             d.level as u8,
             d.message
-        );
+        )?;
         worst = worst.max(Some(d.level));
     }
+    err.flush()?;
     Ok(if worst >= Some(rstx::Level::Warning) {
         ExitCode::FAILURE
     } else {
