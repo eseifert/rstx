@@ -1764,8 +1764,26 @@ impl<'a> Translator<'a> {
         let mut out = self.start(id, "div", "", Tag::class(&class));
         out.push_str("<div class=\"highlight\"><pre><span></span>");
         let text = self.astext(id);
-        // Pygments' lexers strip leading and trailing newlines.
-        let code = text.trim_matches('\n');
+        // Pygments' lexers strip leading and trailing newlines, except
+        // those Sphinx makes itself (`lexer_classes`, with `stripnl`
+        // off), which only end the last line.
+        let keeps_newlines = matches!(
+            language.as_str(),
+            "py" | "python"
+                | "py3"
+                | "python3"
+                | "default"
+                | "pycon"
+                | "pycon3"
+                | "none"
+                | "rest"
+                | "c"
+        );
+        let code = if keeps_newlines {
+            text.strip_suffix('\n').unwrap_or(&text)
+        } else {
+            text.trim_matches('\n')
+        };
         let args = self.attr(id, "highlight_args").unwrap_or_default();
         let hl_lines: Vec<i64> = python_list_after(&args, "'hl_lines': [");
         let start = python_int_after(&args, "'linenostart': ").unwrap_or(1);
