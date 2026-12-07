@@ -7,6 +7,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 ### Added
 
 - `DirectiveContext::content_system_message` and `content_diagnostic`, about a line of a directive's content.
+- `DirectiveContext::note_explicit_target`, which registers the names and ids of an element as those of an explicit target.
 - `DirectiveContext::set_id`, which registers the ids of an element a directive made, and the node kinds `glossary` and `index` (C: `RSTX_NODE_GLOSSARY`, `RSTX_NODE_INDEX`), Sphinx's index entries, which the writers do not show.
 - `XrefResolver`, which a host passes in `Host::xrefs` (or `Parser::xrefs`) to resolve the cross-references a document cannot resolve itself: it gets an `XrefRequest` (domain, type, target and title) and returns an `Xref` (a URI and a title). Transforms ask it with `TransformContext::resolve_xref`. In C, `rstx_options_set_xref_resolver` sets a callback that writes the URI and title with `rstx_xref_sink_set_uri` and `rstx_xref_sink_set_title`; in Python, `parse(..., xrefs=function)` takes a function that returns a URI, a `(uri, title)` pair or `None`.
 - `Document::target_names` and `Document::element_with_id`: the names of a document's targets, whether they are explicit and the ids they name, and the element with an id (docutils' `nametypes`, `nameids` and `ids`). The node kind `pending_xref` (C: `RSTX_NODE_PENDING_XREF`), Sphinx's cross-reference before it is resolved.

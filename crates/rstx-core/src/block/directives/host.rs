@@ -118,6 +118,13 @@ impl Ops for Bridge<'_, '_, '_> {
         self.parser.add_name(self.m, node, self.call);
     }
 
+    fn note_explicit_target(&mut self, node: NodeId) {
+        let fallback = self.parser.source_line(self.m, None);
+        self.parser
+            .doc
+            .note_explicit_target(node, Some(node), fallback);
+    }
+
     fn diagnostic(&mut self, level: Level, message: &str) {
         let line = self.parser.source_line(self.m, Some(self.call.lineno));
         self.parser

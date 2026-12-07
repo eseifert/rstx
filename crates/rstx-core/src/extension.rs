@@ -466,6 +466,8 @@ pub(crate) trait Ops {
     ) -> Option<NodeId>;
     /// docutils' `Directive.add_name`.
     fn add_name(&mut self, node: NodeId);
+    /// docutils' `document.note_explicit_target`.
+    fn note_explicit_target(&mut self, node: NodeId);
     /// A diagnostic about the directive, without a system message.
     fn diagnostic(&mut self, level: Level, message: &str);
     /// A diagnostic about line `index` of the content, without a system
@@ -830,6 +832,16 @@ impl DirectiveContext<'_> {
         index: usize,
     ) -> Option<NodeId> {
         self.ops.content_system_message(level, message, index)
+    }
+
+    /// Registers the names (the `names` attribute, as they are) and ids of
+    /// the element `node`, which the directive made, as those of an
+    /// explicit target, giving it an id if it has none (docutils'
+    /// `document.note_explicit_target`).
+    pub fn note_explicit_target(&mut self, node: NodeId) {
+        if self.build.is_new_element(self.ops.doc(), node) {
+            self.ops.note_explicit_target(node);
+        }
     }
 
     /// Registers the ids of the element `node`, which the directive made
