@@ -328,6 +328,15 @@
 // Sphinx's `highlightlang` element.
 #define RSTX_NODE_HIGHLIGHTLANG 103
 
+// Sphinx's `literal_emphasis` element.
+#define RSTX_NODE_LITERAL_EMPHASIS 104
+
+// Sphinx's `literal_strong` element.
+#define RSTX_NODE_LITERAL_STRONG 105
+
+// Sphinx's `manpage` element.
+#define RSTX_NODE_MANPAGE 106
+
 // The node id that stands for "no node" (for example the parent of the
 // root, or the first child of a node without children).
 #define RSTX_NO_NODE UINT32_MAX

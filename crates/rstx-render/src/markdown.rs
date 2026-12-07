@@ -134,6 +134,9 @@ fn is_text_element(kind: NodeKind) -> bool {
             | K::Date
             | K::DoctestBlock
             | K::Emphasis
+            | K::LiteralEmphasis
+            | K::LiteralStrong
+            | K::Manpage
             | K::FieldName
             | K::FootnoteReference
             | K::Generated
@@ -927,7 +930,7 @@ impl<'a> Writer<'a> {
             return Out::Blocks(vec![Self::quote(Some(format!("**{title}**")), &blocks)]);
         }
         let out = match kind {
-            K::Emphasis | K::TitleReference => {
+            K::Emphasis | K::TitleReference | K::LiteralEmphasis | K::Manpage => {
                 let inner = Self::inline(outs);
                 Out::Inline(if delimitable(&inner) {
                     format!("*{inner}*")
@@ -935,7 +938,7 @@ impl<'a> Writer<'a> {
                     format!("<em>{inner}</em>")
                 })
             }
-            K::Strong => {
+            K::Strong | K::LiteralStrong => {
                 let inner = Self::inline(outs);
                 Out::Inline(if delimitable(&inner) {
                     format!("**{inner}**")

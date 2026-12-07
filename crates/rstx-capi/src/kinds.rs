@@ -213,6 +213,12 @@ pub const RSTX_NODE_SEEALSO: i32 = 101;
 pub const RSTX_NODE_CENTERED: i32 = 102;
 /// Sphinx's `highlightlang` element.
 pub const RSTX_NODE_HIGHLIGHTLANG: i32 = 103;
+/// Sphinx's `literal_emphasis` element.
+pub const RSTX_NODE_LITERAL_EMPHASIS: i32 = 104;
+/// Sphinx's `literal_strong` element.
+pub const RSTX_NODE_LITERAL_STRONG: i32 = 105;
+/// Sphinx's `manpage` element.
+pub const RSTX_NODE_MANPAGE: i32 = 106;
 
 #[cfg(test)]
 mod tests {
@@ -340,6 +346,9 @@ mod tests {
             (super::RSTX_NODE_SEEALSO, NodeKind::Seealso),
             (super::RSTX_NODE_CENTERED, NodeKind::Centered),
             (super::RSTX_NODE_HIGHLIGHTLANG, NodeKind::Highlightlang),
+            (super::RSTX_NODE_LITERAL_EMPHASIS, NodeKind::LiteralEmphasis),
+            (super::RSTX_NODE_LITERAL_STRONG, NodeKind::LiteralStrong),
+            (super::RSTX_NODE_MANPAGE, NodeKind::Manpage),
         ];
         assert_eq!(constants.len(), NodeKind::ALL.len());
         for (constant, kind) in constants {

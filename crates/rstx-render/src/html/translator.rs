@@ -89,6 +89,9 @@ fn is_text_element(kind: NodeKind) -> bool {
             | K::Date
             | K::DoctestBlock
             | K::Emphasis
+            | K::LiteralEmphasis
+            | K::LiteralStrong
+            | K::Manpage
             | K::FieldName
             | K::FootnoteReference
             | K::Generated
@@ -919,7 +922,12 @@ impl<'a> Translator<'a> {
                 self.push(encoded);
             }
             K::Abbreviation | K::Acronym => {
-                let tag = self.start(id, "abbr", "", Tag::default());
+                // Sphinx's `abbr` role gives the explanation.
+                let mut tag = Tag::default();
+                if let Some(explanation) = self.attr(id, "explanation") {
+                    tag = tag.att("title", explanation);
+                }
+                let tag = self.start(id, "abbr", "", tag);
                 self.push(tag);
             }
             K::Address => {
@@ -1133,7 +1141,9 @@ impl<'a> Translator<'a> {
                 let tag = self.start(id, "pre", "", Tag::classes(&["code", "python", "doctest"]));
                 self.push(tag);
             }
-            K::Emphasis => {
+            // Sphinx writes its literal emphasis and manual pages as
+            // emphasis, its literal strong as strong.
+            K::Emphasis | K::LiteralEmphasis | K::Manpage => {
                 let tag = self.start(id, "em", "", Tag::default());
                 self.push(tag);
             }
@@ -1472,7 +1482,7 @@ impl<'a> Translator<'a> {
                 let tag = self.start(id, "aside", "\n", Tag::class("sidebar"));
                 self.push(tag);
             }
-            K::Strong => {
+            K::Strong | K::LiteralStrong => {
                 let tag = self.start(id, "strong", "", Tag::default());
                 self.push(tag);
             }
@@ -2065,7 +2075,7 @@ impl<'a> Translator<'a> {
                 self.body.clear();
             }
             K::DoctestBlock => self.push("\n</pre>\n"),
-            K::Emphasis => self.push("</em>"),
+            K::Emphasis | K::LiteralEmphasis | K::Manpage => self.push("</em>"),
             K::EnumeratedList => self.push("</ol>\n"),
             K::FieldList | K::OptionList => self.push("</dl>\n"),
             K::FieldName => self.push("<span class=\"colon\">:</span></dt>\n"),
@@ -2192,7 +2202,7 @@ impl<'a> Translator<'a> {
                 self.push("</section>\n");
             }
             K::Admonition | K::Sidebar | K::SystemMessage => self.push("</aside>\n"),
-            K::Strong => self.push("</strong>"),
+            K::Strong | K::LiteralStrong => self.push("</strong>"),
             K::Subscript => self.push("</sub>"),
             K::Superscript => self.push("</sup>"),
             K::Subtitle => {
