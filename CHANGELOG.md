@@ -22,6 +22,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Changed
 
+- The command-line tool and the language server parse in the Sphinx dialect by default; `rstx --dialect docutils` and the language server's setting `"dialect": "docutils"` choose docutils' directives and roles only.
 - `rstx::parse` and the other parse functions of the `rstx` crate add the directives, roles and transforms of the Sphinx subset (the crate `rstx-sphinx`, behind the new default feature `sphinx`) when `ParseOptions::dialect` is `Dialect::SphinxSubset`, below the host's own extensions. The subset is still empty.
 - The default of `max_nodes` is 2 million instead of 10 million, about 0.5 to 0.9 GB of memory instead of 2.5 to 4.5 GB: no document of the documentation of CPython, Linux, Sphinx or docutils needs more than 17,000 nodes, and 2 million is about 15 MB of such text. Hosts that parse larger documents can raise it.
 - Every 256 bytes of the text and attribute values of a document's nodes count as a node toward the node limits. Transforms copy strings that docutils shares, such as the URL of a target into each reference to it and the section titles into each table of contents, which the node limits did not bound: 300 KB of references to a URL of 9,000 bytes took 970 MB of memory, now 180 MB (with the new default limits), and larger documents end at the limit.

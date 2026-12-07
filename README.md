@@ -113,6 +113,8 @@ cargo run -p rstx-cli -- convert --to html-body README.rst
 cargo run -p rstx-cli -- convert --to json README.rst
 cargo run -p rstx-cli -- convert --to markdown README.rst
 cargo run -p rstx-cli -- tree README.rst
+# ... with docutils' directives and roles only (the default adds the Sphinx subset)
+cargo run -p rstx-cli -- tree --dialect docutils README.rst
 # ... letting include and other directives read files below the current directory
 cargo run -p rstx-cli -- tree --root . README.rst
 

@@ -20,6 +20,7 @@ The client may pass initialization options:
 | Option | Meaning |
 |---|---|
 | `languageCode` | The documents' language, a BCP 47 tag such as `de` (default `en`): localised directive names and labels. |
+| `dialect` | `sphinx` (the default): docutils' directives and roles and a single-document subset of Sphinx's, and directives of other extensions are kept without an error; `docutils`: docutils' only. |
 | `maxDiagnostics` | The most diagnostics shown for a document (default 1000; 0 shows all): the most severe ones, and then one that says how many more there are, which `rstx check` lists. |
 
 ## Kate
@@ -32,7 +33,7 @@ In *Settings → Configure Kate → LSP Client → User Server Settings*, add:
         "rst": {
             "command": ["rstx-lsp"],
             "highlightingModeRegex": "^reStructuredText$",
-            "initializationOptions": {"languageCode": "en"}
+            "initializationOptions": {"languageCode": "en", "dialect": "sphinx"}
         }
     }
 }

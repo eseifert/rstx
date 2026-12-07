@@ -239,3 +239,38 @@ fn session() {
     let status = client.child.wait().unwrap();
     assert!(status.success());
 }
+
+/// The errors the server publishes for `text` with the initialization
+/// options `options`.
+fn errors(options: &Value, text: &str) -> Vec<String> {
+    let mut client = Client::start();
+    client.request(
+        "initialize",
+        &json!({"capabilities": {}, "processId": null, "rootUri": null, "initializationOptions": options}),
+    );
+    client.notify("initialized", &json!({}));
+    client.notify(
+        "textDocument/didOpen",
+        &json!({"textDocument": {"uri": URI, "languageId": "rst", "version": 1, "text": text}}),
+    );
+    let diagnostics = client.notification("textDocument/publishDiagnostics");
+    client.request("shutdown", &Value::Null);
+    client.notify("exit", &Value::Null);
+    client.child.wait().unwrap();
+    diagnostics["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["severity"] == 1)
+        .map(|d| d["message"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn sphinx_by_default() {
+    let text = ".. versionadded:: 1.0\n\n.. code-block:: python\n\n   x = 1\n";
+    assert_eq!(errors(&json!({}), text), Vec::<String>::new());
+    // docutils knows `code-block` as another name of `code`.
+    let errors = errors(&json!({"dialect": "docutils"}), text);
+    assert_eq!(errors, ["Unknown directive type \"versionadded\"."]);
+}

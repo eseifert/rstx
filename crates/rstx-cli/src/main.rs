@@ -21,6 +21,8 @@ FILE defaults to standard input ('-'). The date directive formats the time
 in SOURCE_DATE_EPOCH, or else the current time, in UTC.
 
 Options:
+  --dialect NAME   The directives and roles: sphinx (the default; docutils'
+                   and a single-document subset of Sphinx's) or docutils
   --root DIR       Let directives such as include read files below DIR
   --to FORMAT      Output format of convert: html (a whole page, with
                    docutils' stylesheets), html-body (the content of the
@@ -55,12 +57,24 @@ fn main() -> ExitCode {
         }
         Some(cmd @ ("convert" | "tree" | "check")) => {
             let mut root = None;
+            let mut dialect = rstx::Dialect::SphinxSubset;
             let mut path = None;
             let mut format = Format::Html;
             let mut rest = args.iter().skip(1);
             while let Some(arg) = rest.next() {
                 match arg.as_str() {
                     "--root" => root = rest.next().map(String::as_str),
+                    "--dialect" => {
+                        dialect = match rest.next().map(String::as_str) {
+                            Some("sphinx") => rstx::Dialect::SphinxSubset,
+                            Some("docutils") => rstx::Dialect::Docutils,
+                            other => {
+                                let other = other.unwrap_or_default();
+                                eprintln!("rstx: unknown dialect '{other}'\n\n{USAGE}");
+                                return ExitCode::from(2);
+                            }
+                        };
+                    }
                     "--to" if cmd == "convert" => {
                         format = match rest.next().map(String::as_str) {
                             Some("html") => Format::Html,
@@ -93,7 +107,7 @@ fn main() -> ExitCode {
                 "convert" => Some(format),
                 _ => None,
             };
-            match run(format, path, root) {
+            match run(format, path, root, dialect) {
                 Ok(code) => code,
                 Err(e) => {
                     eprintln!("rstx: {path}: {e}");
@@ -127,9 +141,11 @@ fn run(
     format: Option<Format>,
     path: &str,
     root: Option<&str>,
+    dialect: rstx::Dialect,
 ) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let mut input = Vec::new();
     let mut opts = rstx::ParseOptions::default();
+    opts.dialect = dialect;
     opts.date = Some(date()?);
     let files = root
         .map(rstx::fs::DirResolver::new)

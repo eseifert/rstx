@@ -9,7 +9,9 @@
 //! folding ranges, definitions, references, hovers and document links.
 //!
 //! The client may pass initialization options: `languageCode` (the
-//! documents' language, default `en`). Directives such as `include` read
+//! documents' language, default `en`), `dialect` (`sphinx`, the default,
+//! for the single-document Sphinx subset, or `docutils`) and
+//! `maxDiagnostics`. Directives such as `include` read
 //! files below the first workspace folder.
 
 mod analysis;
@@ -49,6 +51,9 @@ pub type BoxError = Box<dyn Error + Send + Sync>;
 struct Settings {
     encoding: Encoding,
     language_code: String,
+    /// The directives and roles: the Sphinx subset unless the client
+    /// asks for docutils'.
+    dialect: rstx::Dialect,
     files: Option<rstx::fs::DirResolver>,
     /// The most diagnostics published for a document (0: all).
     max_diagnostics: usize,
@@ -179,6 +184,13 @@ fn settings(params: &InitializeParams) -> Settings {
         .and_then(serde_json::Value::as_str)
         .unwrap_or("en")
         .to_owned();
+    let dialect = match options
+        .and_then(|o| o.get("dialect"))
+        .and_then(serde_json::Value::as_str)
+    {
+        Some("docutils") => rstx::Dialect::Docutils,
+        _ => rstx::Dialect::SphinxSubset,
+    };
     let max_diagnostics = options
         .and_then(|o| o.get("maxDiagnostics"))
         .and_then(serde_json::Value::as_u64)
@@ -198,6 +210,7 @@ fn settings(params: &InitializeParams) -> Settings {
             Encoding::Utf16
         },
         language_code,
+        dialect,
         files: root.and_then(|r| rstx::fs::DirResolver::new(r).ok()),
         max_diagnostics,
     }
@@ -236,6 +249,7 @@ impl Server {
     fn analyze(&self, uri: &Uri, text: String) -> Option<Analysis> {
         let mut opts = rstx::ParseOptions::default();
         opts.language_code.clone_from(&self.settings.language_code);
+        opts.dialect = self.settings.dialect;
         if let Some(path) = file_path(uri).and_then(|p| p.to_str().map(str::to_owned)) {
             opts.source_name = path;
         }
