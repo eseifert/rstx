@@ -46,6 +46,8 @@ pub use rstx_render::{html, json, markdown, pseudoxml, text};
 pub use rstx_core::__testing;
 
 mod convert;
+#[cfg(feature = "docstring")]
+pub mod docstring;
 pub mod fs;
 mod parse;
 

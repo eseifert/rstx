@@ -11,8 +11,49 @@
 
 use std::collections::HashMap;
 
-use rstx_core::extension::FinishContext;
+use rstx_core::extension::{
+    Directive, DirectiveContext, DirectiveError, DirectiveSpec, Extensions, FinishContext,
+};
 use rstx_core::{AttrValue, NodeId, NodeKind};
+
+/// The directive whose content is a docstring, which `rstx::docstring`
+/// puts docstrings in.
+const DOCSTRING_DIRECTIVE: &str = "rstx-docstring";
+
+/// Registers the directive of docstrings.
+pub(crate) fn register(extensions: &mut Extensions) {
+    extensions.add_directive(DOCSTRING_DIRECTIVE, Docstring);
+}
+
+/// `.. rstx-docstring::`: its content, a Python docstring, parsed in its
+/// place with the Python domain's doc fields transformed, as in the
+/// content of autodoc's descriptions.
+struct Docstring;
+
+impl Directive for Docstring {
+    fn spec(&self) -> DirectiveSpec {
+        DirectiveSpec::new().content(true)
+    }
+
+    fn run(&self, cx: &mut DirectiveContext<'_>) -> Result<Vec<NodeId>, DirectiveError> {
+        let Some(holder) = cx.new_element(NodeKind::Container) else {
+            return Ok(Vec::new());
+        };
+        cx.parse_content(holder);
+        cx.then(move |fx| {
+            let xrefs = XrefContext {
+                domain: "py",
+                attrs: vec![
+                    ("py:module", AttrValue::None),
+                    ("py:class", AttrValue::None),
+                ],
+            };
+            transform_all(fx, holder, PYTHON, &xrefs);
+            fx.unwrap(holder);
+        });
+        Ok(vec![holder])
+    }
+}
 
 /// How a field is shown (Sphinx's `Field`, `GroupedField`, `TypedField`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -698,3 +698,86 @@ fn symbol_footnote_labels_are_bounded() {
     assert_eq!(labels[99], "\u{2663}".repeat(10));
     assert!(labels.iter().all(|l| l.chars().count() <= 10));
 }
+
+/// Fragments of docstrings in the Google and NumPy conventions.
+const DOCSTRING_PIECES: &[&str] = &[
+    "\n",
+    "    ",
+    "\t",
+    "Args:\n",
+    "Returns:\n",
+    "Raises:\n",
+    "Parameters\n----------\n",
+    "Returns\n-------\n",
+    "See Also\n--------\n",
+    "x (int): ",
+    "x : int, optional\n",
+    "`a`_",
+    ":class:`B`",
+    "{1, 2",
+    "'a",
+    "Example:\n",
+    ">>> x\n",
+    ".. note::",
+    "Note:\n",
+    "*",
+    "**",
+    "```py\n",
+    "```\n",
+    "a or b",
+    "default: 1",
+    "Yields:\n",
+    ":meta x:",
+    "Attributes:\n",
+    "Methods:\n",
+    "Other Parameters:\n",
+    "Keyword Args:\n",
+    "é",
+    "\u{2028}",
+];
+
+#[test]
+fn random_docstrings_never_panic() {
+    use rstx::docstring::{DocstringOptions, DocstringStyle};
+    let mut rng = Rng(0x5851_f42d_4c95_7f2d);
+    let mut opts = ParseOptions::default();
+    let mut options = DocstringOptions::default();
+    let styles = [
+        DocstringStyle::Auto,
+        DocstringStyle::Google,
+        DocstringStyle::Numpy,
+        DocstringStyle::Rest,
+    ];
+    for i in 0..4000 {
+        options.style = styles[i % styles.len()];
+        options.preprocess_types = i % 3 == 0;
+        options.use_param = i % 5 != 0;
+        options.markdown_fences = i % 2 == 0;
+        opts.dialect = if i % 7 == 0 {
+            rstx::Dialect::Docutils
+        } else {
+            rstx::Dialect::SphinxSubset
+        };
+        let len = (rng.next() % 48) as usize;
+        let mut input = String::new();
+        for _ in 0..len {
+            input.push_str(DOCSTRING_PIECES[(rng.next() % DOCSTRING_PIECES.len() as u64) as usize]);
+        }
+        let doc = rstx::docstring::parse(&input, &options, &opts).unwrap();
+        // The positions are in the docstring.
+        assert_eq!(doc.source(), input);
+        let mut stack = vec![doc.root()];
+        while let Some(id) = stack.pop() {
+            let span = doc.get(id).unwrap().span();
+            assert!(
+                span.start <= span.end && span.end <= input.len(),
+                "{span:?}"
+            );
+            stack.extend(doc.children(id));
+        }
+        for d in doc.diagnostics() {
+            assert!(d.span.end <= input.len());
+        }
+        let _ = rstx::html::to_string(&doc, &rstx::html::HtmlOptions::default());
+    }
+}

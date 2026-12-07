@@ -67,6 +67,7 @@ pub fn extensions() -> &'static Extensions {
         let mut extensions = Extensions::new();
         changes::register(&mut extensions);
         code::register(&mut extensions);
+        docfields::register(&mut extensions);
         domains::register(&mut extensions);
         glossary::register(&mut extensions);
         index::register(&mut extensions);
