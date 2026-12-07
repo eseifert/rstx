@@ -6,6 +6,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- The dialect in the C API (`RSTX_OPT_DIALECT` with `RSTX_DIALECT_DOCUTILS` or `RSTX_DIALECT_SPHINX`) and the Python package (`dialect="docutils"` or `"sphinx"`).
 - The parser option `auto_id_prefix` (C: `RSTX_OPT_AUTO_ID_PREFIX`, Python: `auto_id_prefix`), docutils' setting of the same name: the prefix of automatic ids, `%` by default (ids such as `footnote-1`); Sphinx uses `id` (ids such as `id1`).
 - In the Sphinx subset, directives of extensions the subset does not know are kept as `generic` elements with their name, argument, options and unparsed content (in a literal block), with an info diagnostic, instead of docutils' error; the MyST writer writes them back as they were.
 - Sphinx's text roles that do not refer to anything in the Sphinx subset: `abbr`, `kbd`, `guilabel`, `menuselection`, `file`, `samp`, `command`, `dfn`, `mailheader`, `makevar`, `mimetype`, `newsgroup`, `program`, `regexp` and `manpage`, with the new node kinds `literal_emphasis`, `literal_strong` and `manpage` (C: `RSTX_NODE_LITERAL_EMPHASIS`, `RSTX_NODE_LITERAL_STRONG`, `RSTX_NODE_MANPAGE`), which the writers show as emphasis and strong emphasis; the HTML writer gives abbreviations their explanation as title.

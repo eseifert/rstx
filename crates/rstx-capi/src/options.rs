@@ -90,6 +90,14 @@ pub const RSTX_OPT_MAX_NODES_PER_INPUT_BYTE: rstx_option = 26;
 /// The prefix of automatic ids, `%` standing for the tag name at its end
 /// (a string option; default `%`, Sphinx uses `id`).
 pub const RSTX_OPT_AUTO_ID_PREFIX: rstx_option = 27;
+/// The directives and roles: `RSTX_DIALECT_DOCUTILS` (the default) or
+/// `RSTX_DIALECT_SPHINX`, which adds the single-document Sphinx subset.
+pub const RSTX_OPT_DIALECT: rstx_option = 28;
+
+/// `RSTX_OPT_DIALECT`: docutils' directives and roles.
+pub const RSTX_DIALECT_DOCUTILS: i64 = 0;
+/// `RSTX_OPT_DIALECT`: docutils' and those of the Sphinx subset.
+pub const RSTX_DIALECT_SPHINX: i64 = 1;
 
 /// `RSTX_OPT_SMART_QUOTES`: ASCII quotes and dashes stay.
 pub const RSTX_SMART_QUOTES_OFF: i64 = 0;
@@ -222,6 +230,13 @@ fn set_int(opts: &mut rstx::ParseOptions, option: rstx_option, value: i64) -> Re
         RSTX_OPT_MAX_NODES_PER_INPUT_BYTE => {
             opts.limits.max_nodes_per_input_byte = count32()?;
         }
+        RSTX_OPT_DIALECT => {
+            opts.dialect = match value {
+                RSTX_DIALECT_DOCUTILS => rstx::Dialect::Docutils,
+                RSTX_DIALECT_SPHINX => rstx::Dialect::SphinxSubset,
+                _ => return Err(invalid()),
+            };
+        }
         _ => {
             return Err(Error::InvalidArgument(format!(
                 "{option} is not an integer option"
@@ -323,6 +338,15 @@ mod tests {
                 RSTX_OK
             );
             assert_eq!((*options).opts.auto_id_prefix, "id");
+            assert_eq!(
+                rstx_options_set_int(options, RSTX_OPT_DIALECT, RSTX_DIALECT_SPHINX),
+                RSTX_OK
+            );
+            assert_eq!((*options).opts.dialect, rstx::Dialect::SphinxSubset);
+            assert_eq!(
+                rstx_options_set_int(options, RSTX_OPT_DIALECT, 2),
+                RSTX_ERROR_INVALID_ARGUMENT
+            );
             assert!((*options).opts.raw_enabled);
             assert_eq!((*options).opts.language_code, "de");
             assert_eq!((*options).opts.limits.max_nodes_per_input_byte, 0);

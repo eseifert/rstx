@@ -81,10 +81,12 @@ _OPTIONS: Dict[str, Tuple[int, bool]] = {
     "source_name": (25, True),
     "max_nodes_per_input_byte": (26, False),
     "auto_id_prefix": (27, True),
+    "dialect": (28, False),
 }
 
 _SMART_QUOTES_NAMES = {"off": 0, "on": 1, "alternative": 2}
 _SYNTAX_HIGHLIGHT = {"none": 0, "long": 1, "short": 2}
+_DIALECTS = {"docutils": 0, "sphinx": 1}
 
 # Render options (RSTX_RENDER_*): keyword argument -> (id, is a string).
 _RENDER_OPTIONS: Dict[str, Tuple[int, bool]] = {
@@ -158,6 +160,8 @@ def _int_value(name: str, value: OptionValue) -> int:
         return 1 if value else 0
     if name == "syntax_highlight":
         return _SYNTAX_HIGHLIGHT[str(value)]
+    if name == "dialect":
+        return _DIALECTS[str(value)]
     return int(value)
 
 
@@ -227,7 +231,8 @@ def parse(
     Keyword arguments set the parser options: ``raw_enabled``,
     ``report_level``, ``language_code``, ``smart_quotes`` (``True``,
     ``False`` or ``"alternative"``), ``syntax_highlight`` (``"none"``,
-    ``"long"`` or ``"short"``), the ``max_*`` limits and more (the
+    ``"long"`` or ``"short"``), ``dialect`` (``"docutils"`` or ``"sphinx"``,
+    the single-document Sphinx subset), the ``max_*`` limits and more (the
     ``RSTX_OPT_*`` options of ``rstx.h``). ``files`` is a function
     ``files(path, directive)`` that returns the text or bytes of a file for
     directives such as ``include`` (raise ``FileNotFoundError``,

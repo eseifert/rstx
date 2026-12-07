@@ -87,6 +87,10 @@ class DocumentTest(unittest.TestCase):
             rstx.parse("x\n", no_such_option=1)
         with self.assertRaises(rstx.Error):
             rstx.parse("x\n", report_level=9)
+        sphinx = rstx.parse(".. versionadded:: 1.0\n", dialect="sphinx")
+        self.assertIn("Added in version 1.0.", sphinx.render())
+        with self.assertRaises(KeyError):
+            rstx.parse("x\n", dialect="markdown")
 
     def test_node_limit(self) -> None:
         # A table of contents for each of many sections: far more nodes

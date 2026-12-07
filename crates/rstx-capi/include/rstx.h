@@ -341,6 +341,12 @@
 // root, or the first child of a node without children).
 #define RSTX_NO_NODE UINT32_MAX
 
+// `RSTX_OPT_DIALECT`: docutils' directives and roles.
+#define RSTX_DIALECT_DOCUTILS 0
+
+// `RSTX_OPT_DIALECT`: docutils' and those of the Sphinx subset.
+#define RSTX_DIALECT_SPHINX 1
+
 // `RSTX_OPT_SMART_QUOTES`: ASCII quotes and dashes stay.
 #define RSTX_SMART_QUOTES_OFF 0
 
@@ -561,6 +567,10 @@ typedef int32_t rstx_render_option;
 // The prefix of automatic ids, `%` standing for the tag name at its end
 // (a string option; default `%`, Sphinx uses `id`).
 #define RSTX_OPT_AUTO_ID_PREFIX 27
+
+// The directives and roles: `RSTX_DIALECT_DOCUTILS` (the default) or
+// `RSTX_DIALECT_SPHINX`, which adds the single-document Sphinx subset.
+#define RSTX_OPT_DIALECT 28
 
 // The body of an HTML page: a `<main>` element with the document (and the
 // header and footer, if any), as docutils' HTML5 writer writes it.
