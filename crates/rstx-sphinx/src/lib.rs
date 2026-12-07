@@ -5,27 +5,40 @@
 //!
 //! The directives, roles and transforms of the subset, as an
 //! [`Extensions`] registry: the `rstx` crate parses with it when
-//! [`rstx_core::Dialect::SphinxSubset`] is chosen. The subset is meant to
-//! cover `code-block`, `highlight`, the version directives, `seealso`,
-//! `glossary`, `hlist`, `only`, `toctree` (rendered as a list), domain
-//! object directives (signatures kept as text), the common text roles, and
-//! cross-reference roles that resolve within the document or through a
-//! host-supplied resolver. So far it has the version directives
-//! (`versionadded`, `versionchanged`, `deprecated`, `versionremoved`),
-//! `seealso`, `centered`, `code-block` (`sourcecode`), `highlight` and
-//! `glossary`, `index`, `only`, `toctree`, `hlist`, `acks`,
-//! `tabularcolumns`, `productionlist` and `literalinclude`, the object
-//! directives of the standard domain (`option`, `envvar`, `confval`,
-//! `program`, `describe`) and of the reStructuredText domain, the
-//! object directives of the Python domain (with Sphinx's signatures) and
-//! of the C domain,
-//! cross-references, and
-//! the text roles that do not refer to anything (`abbr`, `kbd`, `samp`,
-//! `guilabel`, `menuselection`, `file`, `command`, `manpage`, ...).
+//! [`rstx_core::Dialect::SphinxSubset`] is chosen. It makes the same
+//! document tree as Sphinx 9.2 for a project of one document:
+//!
+//! - directives: the version directives (`versionadded`, `versionchanged`,
+//!   `deprecated`, `versionremoved`), `seealso`, `centered`, `code-block`
+//!   (`sourcecode`), `highlight`, `literalinclude` (with `pyobject` and
+//!   `diff`), `glossary`, `index`, `only` (with the `tags` option),
+//!   `toctree` (other documents through the host's resolver), `hlist`,
+//!   `acks`, `tabularcolumns`, `productionlist`, `sectionauthor`,
+//!   `moduleauthor`, `codeauthor`, `rst-class` (`cssclass`), and Sphinx's
+//!   versions of `math` (numbered equations), `rubric`, `code` and
+//!   `figure`;
+//! - object descriptions: the standard domain's (`option`, `envvar`,
+//!   `confval`, `program`, `describe`), the reStructuredText domain's, the
+//!   Python domain's (with Sphinx's signatures and doc fields, `module` and
+//!   `currentmodule`) and the C domain's (signatures kept as text, with
+//!   namespaces);
+//! - roles: cross-references (`ref`, `doc`, `numref`, `term`, `any`,
+//!   `option`, `envvar`, `eq`, the domains' roles, ...), resolved within the
+//!   document or through the host's resolver; `pep`, `rfc`, `cve`, `cwe`,
+//!   `download`, `index`; and the text roles that do not refer to anything
+//!   (`abbr`, `kbd`, `samp`, `guilabel`, `menuselection`, `file`,
+//!   `command`, `manpage`, ...);
+//! - transforms: Sphinx's default substitutions (`|version|`, `|release|`,
+//!   `|today|`), languages and ids of code blocks, ids of figures and
+//!   tables with captions, and the removal of system messages from the
+//!   tree;
+//! - the `rstx-docstring` directive, which `rstx::docstring` puts Python
+//!   docstrings in, with the Python domain's doc fields.
 //!
 //! Directives of other extensions are kept as `generic` elements with
-//! their name, argument, options and unparsed content, with an info
-//! diagnostic, instead of the error docutils and Sphinx report.
+//! their name, argument, options and unparsed content, and roles as
+//! `inline` elements with their name, with an info diagnostic, instead of
+//! the error docutils and Sphinx report.
 //!
 //! By design it never reads `conf.py` or any other project file and has no
 //! notion of a multi-document project.

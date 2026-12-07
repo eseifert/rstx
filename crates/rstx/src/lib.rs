@@ -25,6 +25,24 @@
 //! # Ok::<(), rstx::InputError>(())
 //! ```
 //!
+//! # What the host supplies
+//!
+//! [`parse_with`] takes a [`Host`] with what the library cannot know: a
+//! [`FileResolver`] for the directives that read files (such as
+//! [`fs::DirResolver`], for the files below a directory), an
+//! [`XrefResolver`] for cross-references to other documents, and
+//! [`Extensions`], the host's own directives, roles and transforms (see
+//! [`extension`]). [`Parser`] combines options and host in a builder.
+//!
+//! # Sphinx and docstrings
+//!
+//! With [`Dialect::SphinxSubset`] in [`ParseOptions::dialect`] (feature
+//! `sphinx`, on by default), documents may use a single-document subset of
+//! Sphinx's directives and roles; the library never reads `conf.py`. The
+//! module `docstring` (feature `docstring`, on by default) parses Python
+//! docstrings, also in the Google and NumPy conventions. [`catalog`] lists
+//! the directives and roles a document can use, for editors.
+//!
 //! # Security
 //!
 //! Defaults are safe for untrusted input: no file access, `raw` disabled, and
