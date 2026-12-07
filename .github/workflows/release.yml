@@ -114,7 +114,11 @@ jobs:
           cargo cbuild -p rstx-capi --profile release-capi --library-type cdylib
           lib=x86_64-unknown-linux-gnu/release-capi/librstx.so
           status=0
-          abidiff --headers-dir1 "$RUNNER_TEMP/previous/crates/rstx-capi/include" \
+          # Before 1.0, cargo-c gives every minor version its own SONAME
+          # (librstx.so.0.2), which abidiff counts as an incompatible
+          # change; only the functions and types are compared.
+          abidiff --ignore-soname \
+                  --headers-dir1 "$RUNNER_TEMP/previous/crates/rstx-capi/include" \
                   --headers-dir2 crates/rstx-capi/include \
                   "$RUNNER_TEMP/previous/target/$lib" "target/$lib" || status=$?
           # Bit 8: an incompatible change, which needs a new ABI revision.
