@@ -6,6 +6,7 @@
 
 use std::borrow::Cow;
 
+use super::super::section::TitleStyle;
 use super::options::{Conv, OptValue, choice};
 use super::{After, Call, DirectiveError, OptName, Run, Signature};
 use crate::block::{Machine, Parser, lines_span};
@@ -68,6 +69,11 @@ pub(in crate::block) struct HostAfter {
     nodes: Vec<NodeId>,
     build: Builder,
     finish: Option<Finish>,
+    /// Whether the content is parsed with section titles.
+    pub(in crate::block) sections: bool,
+    /// The document's title styles, while the content is parsed with its
+    /// own.
+    pub(in crate::block) surrounding: Option<Vec<TitleStyle>>,
 }
 
 /// What a [`DirectiveContext`] asks of the parser, for one directive.
@@ -196,16 +202,19 @@ impl<'s> Parser<'s, '_> {
             message: error.message,
         })?;
         let nodes = build.outputs(self.doc, nodes);
-        let after = HostAfter {
+        let mut after = HostAfter {
             nodes,
             build,
             finish,
+            sections: false,
+            surrounding: None,
         };
         if let [parse] = parses.as_slice()
             && parse.whole
         {
             let (node, content, offset) = (parse.node, call.content, call.content_offset);
-            if after.finish.is_none() {
+            after.sections = parse.sections;
+            if after.finish.is_none() && !after.sections {
                 return Ok(Run::Nested {
                     nodes: after.nodes,
                     node,
@@ -221,7 +230,7 @@ impl<'s> Parser<'s, '_> {
             });
         }
         if parses.is_empty() {
-            return Ok(Run::Done(self.finish_host_directive(after)));
+            return Ok(Run::Done(self.finish_host_directive(m, after)));
         }
         let cells = parses
             .into_iter()
@@ -245,11 +254,17 @@ impl<'s> Parser<'s, '_> {
 
     /// Runs what a host directive does after its parses, and returns its
     /// nodes.
-    pub(in crate::block) fn finish_host_directive(&mut self, after: HostAfter) -> Vec<NodeId> {
+    pub(in crate::block) fn finish_host_directive(
+        &mut self,
+        m: &Machine<'s>,
+        after: HostAfter,
+    ) -> Vec<NodeId> {
         let HostAfter {
             nodes,
             build,
             finish,
+            surrounding,
+            ..
         } = after;
         let mut discarded = Vec::new();
         if let Some(finish) = finish {
@@ -266,6 +281,34 @@ impl<'s> Parser<'s, '_> {
             .into_iter()
             .filter(|n| !discarded.contains(n))
             .collect();
-        build.outputs(self.doc, nodes)
+        let nodes = build.outputs(self.doc, nodes);
+        let Some(surrounding) = surrounding else {
+            return nodes;
+        };
+        let nested = std::mem::replace(&mut self.title_styles, surrounding);
+        // Sphinx's `Only.run`: the nodes go where sections of the content's
+        // first title style are.
+        let Some(level) = nested
+            .first()
+            .and_then(|first| self.title_styles.iter().position(|s| s == first))
+        else {
+            return nodes;
+        };
+        let mut depth: isize = -2;
+        let mut ancestor = Some(m.node);
+        while let Some(id) = ancestor {
+            depth += 1;
+            ancestor = self.doc.get(id).and_then(crate::tree::Node::parent);
+        }
+        let mut parent = m.node;
+        for _ in 0..(depth - level.cast_signed() + 1).max(0) {
+            if let Some(up) = self.doc.get(parent).and_then(crate::tree::Node::parent) {
+                parent = up;
+            }
+        }
+        for node in nodes {
+            self.doc.append_child(parent, node);
+        }
+        Vec::new()
     }
 }

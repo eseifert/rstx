@@ -562,10 +562,7 @@ impl<'s> Parser<'s, '_> {
                 content,
                 offset,
                 after,
-            }) => {
-                let child = Machine::nested(content, offset, node, after.initial_state());
-                Construct::Deferred(child, after, blank_finish)
-            }
+            }) => self.deferred(node, content, offset, after, blank_finish),
             Ok(Run::Cells { cells, after }) => Construct::Cells(cells, after, blank_finish),
             Ok(Run::Insert(lines)) => {
                 if self.insert_input(m, &lines) {
@@ -593,6 +590,27 @@ impl<'s> Parser<'s, '_> {
                 Construct::Done(msg.into_iter().collect(), blank_finish)
             }
         }
+    }
+
+    /// A deferred nested parse of `content` into `node`, which `after`
+    /// finishes.
+    fn deferred(
+        &mut self,
+        node: NodeId,
+        content: Block,
+        offset: isize,
+        mut after: After,
+        blank_finish: bool,
+    ) -> Construct<'s> {
+        let mut child = Machine::nested(content, offset, node, after.initial_state());
+        if let After::Host(host) = &mut after
+            && host.sections
+        {
+            // The content's sections have title styles of their own.
+            child.match_titles = true;
+            host.surrounding = Some(std::mem::take(&mut self.title_styles));
+        }
+        Construct::Deferred(child, after, blank_finish)
     }
 
     /// Runs the implementation of directive `kind`.

@@ -167,7 +167,7 @@ impl<'s> Parser<'s, '_> {
             After::Class { element, classes } => {
                 (self.finish_class(element, &classes), blank_finish)
             }
-            After::Host(after) => (self.finish_host_directive(*after), blank_finish),
+            After::Host(after) => (self.finish_host_directive(m, *after), blank_finish),
         };
         for id in nodes {
             self.doc.append_child(m.node, id);

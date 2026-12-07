@@ -6,6 +6,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- `DirectiveContext::parse_content_with_sections`, a parse of a directive's content with section titles, whose sections join the document's of their level, as in Sphinx's `only`.
 - `DirectiveContext::content_system_message` and `content_diagnostic`, about a line of a directive's content.
 - The node kinds `toctree` and `compact_paragraph` (C: `RSTX_NODE_TOCTREE`, `RSTX_NODE_COMPACT_PARAGRAPH`). The HTML writer writes references the Sphinx subset makes (with an `internal` attribute) as Sphinx's writer does, and the captions of tables of contents.
 - The node kinds `desc`, `desc_signature` and `desc_content` (C: `RSTX_NODE_DESC`, ...), Sphinx's descriptions of objects; the HTML writer writes them as Sphinx's description lists with a permalink after each signature.
@@ -22,7 +23,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - Sphinx's default substitutions in the Sphinx subset: `|version|` and `|release|` are empty, `|today|` is the date of `ParseOptions::date` (if set) and `|translation progress|` Sphinx's text for documents that are not translated, unless the document defines them.
 - The object directives of Sphinx's Python domain (`py:function`, `py:class`, `py:method`, ... and `py:module`, `py:currentmodule`, also without `py:`) and C domain (`c:function`, `c:struct`, ...) in the Sphinx subset: descriptions with the signatures as text (rstx does not parse them as Sphinx does), ids from the objects' names, methods named within their classes, and the targets of `:py:func:`, `:c:func:` and the like. The HTML writer gives references to them their full name as title.
 - Sphinx's `pep`, `rfc`, `cve` and `cwe` roles in the Sphinx subset (with anchors, titles and index entries; they replace docutils' `pep` and `rfc`), `envvar` (with index entries) and `download` (a `download_reference`, which rstx does not resolve).
-- Sphinx's `only` in the Sphinx subset: its content is kept if its expression (names, `not`, `and`, `or`, parentheses, `a if b else c`) holds for the `tags` option, else an empty comment; without tags the content is kept, with an info diagnostic. Sections in the content are not lifted into the surrounding sections as Sphinx does.
+- Sphinx's `only` in the Sphinx subset: its content is kept if its expression (names, `not`, `and`, `or`, parentheses, `a if b else c`) holds for the `tags` option, else an empty comment; without tags the content is kept, with an info diagnostic. Sections in the content join the document's sections of their level, as in Sphinx.
 - Sphinx's `hlist`, `acks` and `tabularcolumns` in the Sphinx subset.
 - Sphinx's `index` directive and role in the Sphinx subset: `index` elements with Sphinx's entries (`single`, `pair`, `triple`, `see`, `seealso`, the shorthand, `!` for main entries) and targets for them, which Sphinx's transform moves after the entries so that docutils' `PropagateTargets` combines them.
 - Sphinx's `glossary` in the Sphinx subset, with the targets of `:term:` (exact, then in any case), index entries, sorted glossaries and Sphinx's warnings; the HTML writer gives glossary terms a permalink, as Sphinx's does.

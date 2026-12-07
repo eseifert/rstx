@@ -665,6 +665,9 @@ pub(crate) struct ContentParse {
     /// Whether this is the whole content as it is
     /// ([`DirectiveContext::parse_content`]).
     pub(crate) whole: bool,
+    /// Whether section titles start sections
+    /// ([`DirectiveContext::parse_content_with_sections`]).
+    pub(crate) sections: bool,
 }
 
 impl DirectiveContext<'_> {
@@ -787,6 +790,22 @@ impl DirectiveContext<'_> {
         self.request(node, 0..self.content.len(), 0, true);
     }
 
+    /// Has the content parsed into `node` like
+    /// [`DirectiveContext::parse_content`], but with section titles, as
+    /// Sphinx's `only` does: the sections' levels follow the title styles
+    /// of the content alone, and if its first title style is one the
+    /// document uses, `node` takes its place among the document's sections
+    /// of that level: it is appended to the end of the section that
+    /// contains them, and the directive leaves no nodes where it is.
+    pub fn parse_content_with_sections(&mut self, node: NodeId) {
+        self.request(node, 0..self.content.len(), 0, true);
+        if let Some(parse) = self.parses.last_mut()
+            && parse.node == node
+        {
+            parse.sections = true;
+        }
+    }
+
     /// Has content lines `lines` (indices into
     /// [`DirectiveContext::content`]) parsed as reStructuredText into
     /// `node` after the directive ran, with `dedent` characters removed
@@ -817,6 +836,7 @@ impl DirectiveContext<'_> {
                 lines,
                 dedent,
                 whole,
+                sections: false,
             });
         }
     }
