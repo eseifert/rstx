@@ -17,7 +17,8 @@
 //! `tabularcolumns`, `productionlist` and `literalinclude`, the object
 //! directives of the standard domain (`option`, `envvar`, `confval`,
 //! `program`, `describe`) and of the reStructuredText domain, the
-//! object directives of the Python and C domains,
+//! object directives of the Python domain (with Sphinx's signatures) and
+//! of the C domain,
 //! cross-references, and
 //! the text roles that do not refer to anything (`abbr`, `kbd`, `samp`,
 //! `guilabel`, `menuselection`, `file`, `command`, `manpage`, ...).
@@ -43,6 +44,8 @@ mod only;
 mod other;
 mod patches;
 mod productions;
+mod py_domain;
+mod pyexpr;
 mod roles;
 mod rst_domain;
 mod standards;
@@ -71,6 +74,7 @@ pub fn extensions() -> &'static Extensions {
         other::register(&mut extensions);
         patches::register(&mut extensions);
         productions::register(&mut extensions);
+        py_domain::register(&mut extensions);
         roles::register(&mut extensions);
         rst_domain::register(&mut extensions);
         standards::register(&mut extensions);

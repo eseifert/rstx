@@ -63,6 +63,8 @@ const PIECES: &[&[u8]] = &[
     b"seealso::",
     b"centered:: ",
     b"productionlist:: ",
+    b"py:function:: f(a=[1, *b), x: int | None = {",
+    b"py:class:: C[T](",
     b"literalinclude:: ",
     b"   :lines: ",
     b": `",

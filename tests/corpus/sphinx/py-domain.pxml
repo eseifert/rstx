@@ -1,0 +1,452 @@
+<document source="<string>">
+    <index entries="['pair',\ 'built-in\ function;\ plain()',\ 'plain',\ '',\ None]">
+    <desc classes="py function" desctype="function" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="function">
+        <desc_signature _toc_name="plain()" _toc_parts="plain" class="" classes="sig sig-object py" fullname="plain" ids="plain" module="True">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                plain
+            <desc_parameterlist xml:space="preserve">
+        <desc_content>
+    <index entries="['pair',\ 'module;\ mod',\ 'module-mod',\ '',\ None]">
+    <index entries="['single',\ 'spam()\ (in\ module\ mod)',\ 'mod.spam',\ '',\ None]">
+    <target ismod="1" refid="module-mod">
+    <desc classes="py function" desctype="function" domain="py" ids="module-mod" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="function">
+        <desc_signature _toc_name="spam()" _toc_parts="mod spam" class="" classes="sig sig-object py" fullname="spam" ids="mod.spam" module="mod">
+            <desc_annotation xml:space="preserve">
+                <desc_sig_keyword classes="k">
+                    async
+                <desc_sig_space classes="w">
+                     
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                mod.
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                spam
+            <desc_parameterlist multi_line_parameter_list="0" multi_line_trailing_comma="1" xml:space="preserve">
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        eggs
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        ham
+                    <desc_sig_operator classes="o">
+                        =
+                    <inline classes="default_value" support_smartquotes="0">
+                        1
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_operator classes="o">
+                        *
+                    <desc_sig_name classes="n">
+                        args
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        key
+                    <desc_sig_punctuation classes="p">
+                        :
+                    <desc_sig_space classes="w">
+                         
+                    <desc_sig_name classes="n">
+                        int
+                    <desc_sig_space classes="w">
+                         
+                    <desc_sig_operator classes="o">
+                        =
+                    <desc_sig_space classes="w">
+                         
+                    <inline classes="default_value" support_smartquotes="0">
+                        2
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_operator classes="o">
+                        **
+                    <desc_sig_name classes="n">
+                        kw
+            <desc_returns xml:space="preserve">
+                list
+                <desc_sig_punctuation classes="p">
+                    [
+                int
+                <desc_sig_punctuation classes="p">
+                    ]
+        <desc_content>
+            <paragraph>
+                Spam.
+    <index entries="['single',\ 'pos()\ (in\ module\ mod)',\ 'mod.pos',\ '',\ None]">
+    <desc classes="py function" desctype="function" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="function">
+        <desc_signature _toc_name="pos()" _toc_parts="mod pos" class="" classes="sig sig-object py" fullname="pos" ids="mod.pos" module="mod">
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                mod.
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                pos
+            <desc_parameterlist multi_line_parameter_list="0" multi_line_trailing_comma="1" xml:space="preserve">
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        a
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        b
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_operator classes="positional-only-separator o">
+                        <abbreviation explanation="Positional-only parameter separator (PEP 570)">
+                            /
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        c
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_operator classes="keyword-only-separator o">
+                        <abbreviation explanation="Keyword-only parameters separator (PEP 3102)">
+                            *
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        d
+                    <desc_sig_operator classes="o">
+                        =
+                    <inline classes="default_value" support_smartquotes="0">
+                        None
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        e
+                    <desc_sig_punctuation classes="p">
+                        :
+                    <desc_sig_space classes="w">
+                         
+                    <desc_sig_name classes="n">
+                        str
+                        <desc_sig_space classes="w">
+                             
+                        <desc_sig_punctuation classes="p">
+                            |
+                        <desc_sig_space classes="w">
+                             
+                        None
+                    <desc_sig_space classes="w">
+                         
+                    <desc_sig_operator classes="o">
+                        =
+                    <desc_sig_space classes="w">
+                         
+                    <inline classes="default_value" support_smartquotes="0">
+                        'x'
+        <desc_content>
+    <index entries="['single',\ 'weird()\ (in\ module\ mod)',\ 'mod.weird',\ '',\ None]">
+    <desc classes="py function" desctype="function" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="function">
+        <desc_signature _toc_name="weird()" _toc_parts="mod weird" class="" classes="sig sig-object py" fullname="weird" ids="mod.weird" module="mod">
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                mod.
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                weird
+            <desc_parameterlist multi_line_parameter_list="0" multi_line_trailing_comma="1" xml:space="preserve">
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        a
+                <desc_optional xml:space="preserve">
+                    <desc_parameter xml:space="preserve">
+                        <desc_sig_name classes="n">
+                            b
+                    <desc_parameter xml:space="preserve">
+                        <desc_sig_name classes="n">
+                            c
+                    <desc_optional xml:space="preserve">
+                        <desc_parameter xml:space="preserve">
+                            <desc_sig_name classes="n">
+                                d
+        <desc_content>
+    <index entries="['single',\ 'odd()\ (in\ module\ mod)',\ 'mod.odd',\ '',\ None]">
+    <desc classes="py function" desctype="function" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="function">
+        <desc_signature _toc_name="odd()" _toc_parts="mod odd" class="" classes="sig sig-object py" fullname="odd" ids="mod.odd" module="mod">
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                mod.
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                odd
+            <desc_parameterlist multi_line_parameter_list="0" multi_line_trailing_comma="1" xml:space="preserve">
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        a
+                    <desc_sig_operator classes="o">
+                        =
+                    <inline classes="default_value" support_smartquotes="0">
+                        1 if x else 2
+        <desc_content>
+    <index entries="['single',\ 'Thing\ (class\ in\ mod)',\ 'mod.Thing',\ '',\ None]">
+    <desc classes="py class" desctype="class" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="class">
+        <desc_signature _toc_name="Thing" _toc_parts="mod Thing" class="" classes="sig sig-object py" fullname="Thing" ids="mod.Thing" module="mod">
+            <desc_annotation xml:space="preserve">
+                <desc_sig_keyword classes="k">
+                    final
+                <desc_sig_space classes="w">
+                     
+                <desc_sig_keyword classes="k">
+                    class
+                <desc_sig_space classes="w">
+                     
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                mod.
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                Thing
+            <desc_parameterlist multi_line_parameter_list="0" multi_line_trailing_comma="1" xml:space="preserve">
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        x
+                    <desc_sig_punctuation classes="p">
+                        :
+                    <desc_sig_space classes="w">
+                         
+                    <desc_sig_name classes="n">
+                        int
+                        <desc_sig_space classes="w">
+                             
+                        <desc_sig_punctuation classes="p">
+                            |
+                        <desc_sig_space classes="w">
+                             
+                        None
+                    <desc_sig_space classes="w">
+                         
+                    <desc_sig_operator classes="o">
+                        =
+                    <desc_sig_space classes="w">
+                         
+                    <inline classes="default_value" support_smartquotes="0">
+                        None
+        <desc_content>
+            <paragraph>
+                A thing.
+            <index entries="['single',\ 'run()\ (mod.Thing\ method)',\ 'mod.Thing.run',\ '',\ None]">
+            <desc classes="py method" desctype="method" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="method">
+                <desc_signature _toc_name="Thing.run()" _toc_parts="mod Thing run" class="Thing" classes="sig sig-object py" fullname="Thing.run" ids="mod.Thing.run" module="mod">
+                    <desc_name classes="sig-name descname" xml:space="preserve">
+                        run
+                    <desc_parameterlist multi_line_parameter_list="0" multi_line_trailing_comma="1" xml:space="preserve">
+                        <desc_parameter xml:space="preserve">
+                            <desc_sig_name classes="n">
+                                self
+                    <desc_returns xml:space="preserve">
+                        None
+                <desc_content>
+            <index entries="['single',\ 'build()\ (mod.Thing\ class\ method)',\ 'mod.Thing.build',\ '',\ None]">
+            <desc classes="py method" desctype="method" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="method">
+                <desc_signature _toc_name="Thing.build()" _toc_parts="mod Thing build" class="Thing" classes="sig sig-object py" fullname="Thing.build" ids="mod.Thing.build" module="mod">
+                    <desc_annotation xml:space="preserve">
+                        <desc_sig_keyword classes="k">
+                            classmethod
+                        <desc_sig_space classes="w">
+                             
+                    <desc_name classes="sig-name descname" xml:space="preserve">
+                        build
+                    <desc_parameterlist multi_line_parameter_list="0" multi_line_trailing_comma="1" xml:space="preserve">
+                        <desc_parameter xml:space="preserve">
+                            <desc_sig_name classes="n">
+                                cls
+                        <desc_parameter xml:space="preserve">
+                            <desc_sig_operator classes="o">
+                                *
+                            <desc_sig_name classes="n">
+                                items
+                            <desc_sig_punctuation classes="p">
+                                :
+                            <desc_sig_space classes="w">
+                                 
+                            <desc_sig_name classes="n">
+                                str
+                    <desc_returns xml:space="preserve">
+                        <reference internal="1" refid="mod.Thing" reftitle="mod.Thing">
+                            Thing
+                <desc_content>
+            <index entries="['single',\ 'helper()\ (mod.Thing\ static\ method)',\ 'mod.Thing.helper',\ '',\ None]">
+            <desc classes="py method" desctype="method" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="method">
+                <desc_signature _toc_name="Thing.helper()" _toc_parts="mod Thing helper" class="Thing" classes="sig sig-object py" fullname="Thing.helper" ids="mod.Thing.helper" module="mod">
+                    <desc_annotation xml:space="preserve">
+                        <desc_sig_keyword classes="k">
+                            static
+                        <desc_sig_space classes="w">
+                             
+                    <desc_name classes="sig-name descname" xml:space="preserve">
+                        helper
+                    <desc_parameterlist multi_line_parameter_list="0" multi_line_trailing_comma="1" xml:space="preserve">
+                        <desc_parameter xml:space="preserve">
+                            <desc_sig_name classes="n">
+                                value
+                            <desc_sig_operator classes="o">
+                                =
+                            <inline classes="default_value" support_smartquotes="0">
+                                [1, 2]
+                <desc_content>
+            <index entries="['single',\ 'size\ (mod.Thing\ attribute)',\ 'mod.Thing.size',\ '',\ None]">
+            <desc classes="py attribute" desctype="attribute" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="attribute">
+                <desc_signature _toc_name="Thing.size" _toc_parts="mod Thing size" class="Thing" classes="sig sig-object py" fullname="Thing.size" ids="mod.Thing.size" module="mod">
+                    <desc_name classes="sig-name descname" xml:space="preserve">
+                        size
+                    <desc_annotation xml:space="preserve">
+                        <desc_sig_punctuation classes="p">
+                            :
+                        <desc_sig_space classes="w">
+                             
+                        int
+                    <desc_annotation xml:space="preserve">
+                        <desc_sig_space classes="w">
+                             
+                        <desc_sig_punctuation classes="p">
+                            =
+                        <desc_sig_space classes="w">
+                             
+                        0
+                <desc_content>
+            <index entries="['single',\ 'area\ (mod.Thing\ property)',\ 'mod.Thing.area',\ '',\ None]">
+            <desc classes="py property" desctype="property" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="property">
+                <desc_signature _toc_name="Thing.area" _toc_parts="mod Thing area" class="Thing" classes="sig sig-object py" fullname="Thing.area" ids="mod.Thing.area" module="mod">
+                    <desc_annotation xml:space="preserve">
+                        <desc_sig_keyword classes="k">
+                            property
+                        <desc_sig_space classes="w">
+                             
+                    <desc_name classes="sig-name descname" xml:space="preserve">
+                        area
+                    <desc_annotation xml:space="preserve">
+                        <desc_sig_punctuation classes="p">
+                            :
+                        <desc_sig_space classes="w">
+                             
+                        float
+                <desc_content>
+            <index entries="['single',\ 'again()\ (mod.Thing\ method)',\ 'mod.Thing.again',\ '',\ None]">
+            <desc classes="py method" desctype="method" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="method">
+                <desc_signature _toc_name="Thing.again()" _toc_parts="mod Thing again" class="Thing" classes="sig sig-object py" fullname="Thing.again" ids="mod.Thing.again" module="mod">
+                    <desc_name classes="sig-name descname" xml:space="preserve">
+                        again
+                    <desc_parameterlist xml:space="preserve">
+                <desc_content>
+    <index entries="['single',\ 'Failure',\ 'mod.Failure',\ '',\ None]">
+    <desc classes="py exception" desctype="exception" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="exception">
+        <desc_signature _toc_name="Failure" _toc_parts="mod Failure" class="" classes="sig sig-object py" fullname="Failure" ids="mod.Failure" module="mod">
+            <desc_annotation xml:space="preserve">
+                <desc_sig_keyword classes="k">
+                    exception
+                <desc_sig_space classes="w">
+                     
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                mod.
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                Failure
+        <desc_content>
+    <index entries="['single',\ 'CONSTANT\ (in\ module\ mod)',\ 'mod.CONSTANT',\ '',\ None]">
+    <desc classes="py data" desctype="data" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="data">
+        <desc_signature _toc_name="CONSTANT" _toc_parts="mod CONSTANT" class="" classes="sig sig-object py" fullname="CONSTANT" ids="mod.CONSTANT" module="mod">
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                mod.
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                CONSTANT
+            <desc_annotation xml:space="preserve">
+                <desc_sig_space classes="w">
+                     
+                = 42
+        <desc_content>
+    <index entries="['single',\ 'wrap()\ (in\ module\ mod)',\ 'mod.wrap',\ '',\ None]">
+    <desc classes="py function" desctype="function" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="function">
+        <desc_signature _toc_name="wrap()" _toc_parts="mod wrap" class="" classes="sig sig-object py" fullname="wrap" ids="mod.wrap" module="mod">
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                @
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                mod.
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                wrap
+            <desc_parameterlist multi_line_parameter_list="0" multi_line_trailing_comma="1" xml:space="preserve">
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        func
+        <desc_content>
+    <index entries="['pair',\ 'built-in\ function;\ other.qualified()',\ 'other.qualified',\ '',\ None]">
+    <desc classes="py function" desctype="function" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="function">
+        <desc_signature _toc_name="other.qualified()" _toc_parts="other qualified" class="other" classes="sig sig-object py" fullname="other.qualified" ids="other.qualified" module="True">
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                other.
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                qualified
+            <desc_parameterlist multi_line_parameter_list="0" multi_line_trailing_comma="1" xml:space="preserve">
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        x
+                    <desc_sig_punctuation classes="p">
+                        :
+                    <desc_sig_space classes="w">
+                         
+                    <desc_sig_name classes="n">
+                        Literal
+                        <desc_sig_punctuation classes="p">
+                            [
+                        <desc_sig_literal_string classes="s">
+                            'a'
+                        <desc_sig_punctuation classes="p">
+                            ,
+                        <desc_sig_space classes="w">
+                             
+                        <desc_sig_literal_string classes="s">
+                            'b'
+                        <desc_sig_punctuation classes="p">
+                            ]
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        y
+                    <desc_sig_punctuation classes="p">
+                        :
+                    <desc_sig_space classes="w">
+                         
+                    <desc_sig_name classes="n">
+                        Any
+        <desc_content>
+    <index entries="['pair',\ 'built-in\ function;\ generic()',\ 'generic',\ '',\ None]">
+    <desc classes="py function" desctype="function" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="function">
+        <desc_signature _toc_name="generic()" _toc_parts="generic" class="" classes="sig sig-object py" fullname="generic" ids="generic" module="True">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                generic
+            <desc_type_parameter_list multi_line_parameter_list="0" multi_line_trailing_comma="1" xml:space="preserve">
+                <desc_type_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        T
+                <desc_type_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        U
+            <desc_parameterlist multi_line_parameter_list="0" multi_line_trailing_comma="1" xml:space="preserve">
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        x
+                    <desc_sig_punctuation classes="p">
+                        :
+                    <desc_sig_space classes="w">
+                         
+                    <desc_sig_name classes="n">
+                        T
+            <desc_returns xml:space="preserve">
+                U
+        <desc_content>
+    <index entries="['single',\ 'plain_data\ (built-in\ variable)',\ 'plain_data',\ '',\ None]">
+    <desc classes="py data" desctype="data" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="data">
+        <desc_signature _toc_name="plain_data" _toc_parts="plain_data" class="" classes="sig sig-object py" fullname="plain_data" ids="plain_data" module="True">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                plain_data
+        <desc_content>
+    <index entries="['pair',\ 'built-in\ function;\ plain()',\ 'id0',\ '',\ None]">
+    <desc classes="py function" desctype="function" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="function">
+        <desc_signature _toc_name="plain()" _toc_parts="plain" class="" classes="sig sig-object py" fullname="plain" ids="id0" module="True">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                plain
+            <desc_parameterlist xml:space="preserve">
+        <desc_content>
+    <paragraph>
+        See 
+        <reference internal="1" refid="mod.spam" reftitle="mod.spam">
+            <literal classes="xref py py-func">
+                mod.spam()
+        , 
+        <reference internal="1" refid="mod.Thing" reftitle="mod.Thing">
+            <literal classes="xref py py-class">
+                mod.Thing
+        , 
+        <reference internal="1" refid="mod.Thing.run" reftitle="mod.Thing.run">
+            <literal classes="xref py py-meth">
+                mod.Thing.run()
+        ,
+        <reference internal="1" refid="mod.Thing.size" reftitle="mod.Thing.size">
+            <literal classes="xref py py-attr">
+                mod.Thing.size
+         and 
+        <reference internal="1" refid="module-mod" reftitle="mod">
+            <literal classes="xref py py-mod">
+                mod
+        .

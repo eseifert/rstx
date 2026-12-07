@@ -258,12 +258,13 @@ See :py:func:`pkg.func`, :func:`func`, :meth:`Thing.run`, :class:`Thing`,
 ";
     let doc = parse(src);
     let tree = rstx::pseudoxml::to_string(&doc);
-    assert!(tree.contains(
-        "<desc_signature classes=\"sig sig-object py\" fullname=\"Thing.run\" ids=\"pkg.Thing.run\" module=\"pkg\">\n                    run()"
-    ), "{tree}");
+    assert!(
+        tree.contains("fullname=\"Thing.run\" ids=\"pkg.Thing.run\" module=\"pkg\">"),
+        "{tree}"
+    );
     let html = rstx::html::parts(&doc, &rstx::html::HtmlOptions::default()).body;
     for expected in [
-        "<dl class=\"py function\" id=\"module-pkg\">\n<dt class=\"sig sig-object py\" id=\"pkg.func\">\nfunc(a, b=1) -&gt; int<a class=\"headerlink\" href=\"#pkg.func\" title=\"Link to this definition\">\u{b6}</a></dt>",
+        "<dl class=\"py function\" id=\"module-pkg\">\n<dt class=\"sig sig-object py\" id=\"pkg.func\">\n<span class=\"sig-prename descclassname\">pkg.</span><span class=\"sig-name descname\">func</span><span class=\"sig-paren\">(</span><em class=\"sig-param\"><span class=\"n\">a</span></em>, <em class=\"sig-param\"><span class=\"n\">b</span><span class=\"o\">=</span><span class=\"default_value\">1</span></em><span class=\"sig-paren\">)</span>",
         "<a class=\"reference internal\" href=\"#pkg.func\" title=\"pkg.func\"><span class=\"xref py py-func docutils literal\">func()</span></a>",
         "href=\"#pkg.Thing.run\"",
         "href=\"#pkg.Thing\"",
@@ -386,5 +387,19 @@ See :c:func:`f`, :c:func:`ns.g`, :c:struct:`ns.inner.s`, :c:expr:`a + b` and :c:
     assert!(
         html.contains("<span class=\"c-expr sig sig-inline c\">a + b</span>"),
         "{html}"
+    );
+}
+
+#[test]
+fn module_content_follows_its_target() {
+    let tree = rstx::pseudoxml::to_string(&parse(".. py:module:: m\n\n   About *m*.\n\nAfter.\n"));
+    let target = tree.find("<target ismod=\"1\"").unwrap();
+    let about = tree.find("About").unwrap();
+    let after = tree.find("After.").unwrap();
+    assert!(target < about && about < after, "{tree}");
+    // The paragraph is in the document itself.
+    assert!(
+        tree.contains("\n    <paragraph ids=\"module-m\">\n        About "),
+        "{tree}"
     );
 }

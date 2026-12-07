@@ -32,3 +32,20 @@ pub(crate) fn make_id(cx: &mut DirectiveContext<'_>, prefix: &str, term: &str) -
         id = Some(format!("{prefix}-{serial}"));
     }
 }
+
+/// Sphinx's `make_id(env, document, '', term)`: `term` made an id, else
+/// `idN` with the next number.
+pub(crate) fn make_plain_id(cx: &mut DirectiveContext<'_>, term: &str) -> String {
+    let mut id = Some(sphinx_make_id(term)).filter(|id| !id.is_empty());
+    loop {
+        if let Some(id) = id.filter(|id| cx.document().element_with_id(id).is_none()) {
+            return id;
+        }
+        let serial = cx.with_data(|serials: &mut Serials| {
+            let serial = serials.0.entry(String::new()).or_default();
+            *serial += 1;
+            *serial - 1
+        });
+        id = Some(format!("id{serial}"));
+    }
+}
