@@ -71,6 +71,8 @@ use crate::tree::{AttrValue, Document, Node, NodeId, NodeKind, Span};
 #[derive(Default, Clone)]
 pub struct Extensions {
     directives: HashMap<String, Arc<dyn Directive>>,
+    /// Other names of standard directives, by name.
+    aliases: HashMap<String, String>,
     roles: HashMap<String, Arc<dyn Role>>,
     transforms: Vec<Arc<dyn DocumentTransform>>,
     fallback_directive: Option<Arc<dyn Directive>>,
@@ -81,6 +83,14 @@ impl Extensions {
     /// An empty registry.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Makes `name` another name of the standard directive `standard` (its
+    /// canonical English name, such as `class`), as Sphinx's `rst-class`
+    /// is. A directive registered under `name` takes precedence.
+    pub fn add_directive_alias(&mut self, name: &str, standard: &str) {
+        self.aliases
+            .insert(name.to_lowercase(), standard.to_lowercase());
     }
 
     /// Registers `directive` under `name`, replacing a directive registered
@@ -137,6 +147,9 @@ impl Extensions {
         for (name, directive) in &other.directives {
             self.directives.insert(name.clone(), Arc::clone(directive));
         }
+        for (name, standard) in &other.aliases {
+            self.aliases.insert(name.clone(), standard.clone());
+        }
         for (name, role) in &other.roles {
             self.roles.insert(name.clone(), Arc::clone(role));
         }
@@ -159,6 +172,12 @@ impl Extensions {
         self.directives.get(name).map(Arc::as_ref)
     }
 
+    /// The canonical name of the standard directive that the lowercase
+    /// `name` is another name of.
+    pub(crate) fn directive_alias(&self, name: &str) -> Option<&str> {
+        self.aliases.get(name).map(String::as_str)
+    }
+
     /// The role registered under the lowercase `name`.
     pub(crate) fn role(&self, name: &str) -> Option<&dyn Role> {
         self.roles.get(name).map(Arc::as_ref)
@@ -171,8 +190,11 @@ impl fmt::Debug for Extensions {
         names.sort_unstable();
         let mut roles: Vec<&str> = self.roles.keys().map(String::as_str).collect();
         roles.sort_unstable();
+        let mut aliases: Vec<(&String, &String)> = self.aliases.iter().collect();
+        aliases.sort_unstable();
         f.debug_struct("Extensions")
             .field("directives", &names)
+            .field("aliases", &aliases)
             .field("roles", &roles)
             .field("transforms", &self.transforms.len())
             .field("fallback_directive", &self.fallback_directive.is_some())

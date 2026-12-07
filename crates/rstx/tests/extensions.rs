@@ -867,3 +867,20 @@ fn directives_read_files_through_the_host() {
     );
     assert!(out.contains("unknown encoding: \"nope\""), "{out}");
 }
+
+#[test]
+fn aliases_name_standard_directives() {
+    let mut extensions = Extensions::new();
+    extensions.add_directive_alias("Rst-Class", "class");
+    extensions.add_directive_alias("broken", "no-such-directive");
+    let mut host = rstx::Host::default();
+    host.extensions = Some(&extensions);
+    let src = ".. rst-class:: special\n\nText.\n\n.. RST-CLASS::\n\n.. broken::\n";
+    let doc = rstx::parse_with(src, &ParseOptions::default(), &host).unwrap();
+    let out = rstx::pseudoxml::to_string(&doc);
+    assert!(out.contains("<paragraph classes=\"special\">"), "{out}");
+    // Errors name the directive as written.
+    assert!(out.contains("Error in \"RST-CLASS\" directive"), "{out}");
+    // An alias of no standard directive is not one.
+    assert!(out.contains("Unknown directive type \"broken\""), "{out}");
+}

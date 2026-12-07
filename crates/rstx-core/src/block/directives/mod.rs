@@ -436,6 +436,15 @@ impl<'s> Parser<'s, '_> {
             let implementation = Implementation::Host(directive);
             return self.run_directive(m, implementation, type_name, end, substitution);
         }
+        let alias = self
+            .host
+            .extensions
+            .and_then(|e| e.directive_alias(&normname))
+            .and_then(Kind::from_canonical);
+        if let Some(kind) = alias {
+            let implementation = Implementation::Standard(kind);
+            return self.run_directive(m, implementation, type_name, end, substitution);
+        }
         let canonical = if let Some(canonical) = self.inline.directives.get(&normname) {
             canonical.clone()
         } else {
