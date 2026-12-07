@@ -1,0 +1,64 @@
+<div class="highlight-udiff notranslate"><div class="highlight"><pre><span></span><span class="gd">--- files/example-old.py</span>
+<span class="gi">+++ files/example.py</span>
+<span class="gu">@@ -1,13 +1,12 @@</span>
+<span class="w"> </span># A module.
+<span class="w"> </span>import os
+<span class="gd">-import sys</span>
+<span class="w"> </span>
+<span class="w"> </span>
+<span class="w"> </span>class Greeter:
+<span class="w"> </span>	"""Greets."""
+<span class="w"> </span>
+<span class="w"> </span>    def greet(self, name):
+<span class="gd">-        return "Hello, " + name</span>
+<span class="gi">+        return f"Hello, {name}!"</span>
+<span class="w"> </span>
+<span class="w"> </span>
+<span class="w"> </span>def main():
+</pre></div>
+</div>
+<div class="literal-block-wrapper docutils container" id="changes">
+<div class="code-block-caption"><span class="caption-text">files/example.py</span><a class="headerlink" href="#changes" title="Link to this code">¶</a></div>
+<div class="highlight-udiff notranslate"><div class="highlight"><pre><span></span><span class="linenos"> 1</span><span class="gd">--- files/example-old.py</span>
+<span class="linenos"> 2</span><span class="gi">+++ files/example.py</span>
+<span class="hll"><span class="linenos"> 3</span><span class="gu">@@ -1,13 +1,12 @@</span>
+</span><span class="linenos"> 4</span><span class="w"> </span># A module.
+<span class="linenos"> 5</span><span class="w"> </span>import os
+<span class="linenos"> 6</span><span class="gd">-import sys</span>
+<span class="linenos"> 7</span><span class="w"> </span>
+<span class="linenos"> 8</span><span class="w"> </span>
+<span class="linenos"> 9</span><span class="w"> </span>class Greeter:
+<span class="linenos">10</span><span class="w"> </span>    """Greets."""
+<span class="linenos">11</span><span class="w"> </span>
+<span class="linenos">12</span><span class="w"> </span>    def greet(self, name):
+<span class="linenos">13</span><span class="gd">-        return "Hello, " + name</span>
+<span class="linenos">14</span><span class="gi">+        return f"Hello, {name}!"</span>
+<span class="linenos">15</span><span class="w"> </span>
+<span class="linenos">16</span><span class="w"> </span>
+<span class="linenos">17</span><span class="w"> </span>def main():
+</pre></div>
+</div>
+</div>
+<div class="highlight-udiff notranslate"><div class="highlight"><pre><span></span>
+</pre></div>
+</div>
+<div class="highlight-udiff notranslate"><div class="highlight"><pre><span></span><span class="gd">--- files/example.py</span>
+<span class="gi">+++ files/latin1.txt</span>
+<span class="gu">@@ -1,13 +1 @@</span>
+<span class="gd">-# A module.</span>
+<span class="gd">-import os</span>
+<span class="gd">-</span>
+<span class="gd">-</span>
+<span class="gd">-class Greeter:</span>
+<span class="gd">-	"""Greets."""</span>
+<span class="gd">-</span>
+<span class="gd">-    def greet(self, name):</span>
+<span class="gd">-        return f"Hello, {name}!"</span>
+<span class="gd">-</span>
+<span class="gd">-</span>
+<span class="gd">-def main():</span>
+<span class="gd">-    print(Greeter().greet("world"))</span>
+<span class="gi">+café</span>
+</pre></div>
+</div>
+<p>See <code class="xref std std-numref docutils literal notranslate"><span class="pre">changes</span></code>.</p>

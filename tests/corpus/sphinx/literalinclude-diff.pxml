@@ -1,0 +1,64 @@
+<document source="<string>">
+    <literal_block force="0" highlight_args="{'linenostart': 1}" language="udiff" linenos="0" source="files/example.py" xml:space="preserve">
+        --- files/example-old.py
+        +++ files/example.py
+        @@ -1,13 +1,12 @@
+         # A module.
+         import os
+        -import sys
+         
+         
+         class Greeter:
+         	"""Greets."""
+         
+             def greet(self, name):
+        -        return "Hello, " + name
+        +        return f"Hello, {name}!"
+         
+         
+         def main():
+    <container classes="literal-block-wrapper" ids="changes" literal_block="1" names="changes">
+        <caption>
+            files/example.py
+        <literal_block force="0" highlight_args="{'hl_lines': [3], 'linenostart': 1}" language="udiff" linenos="1" source="files/example.py" xml:space="preserve">
+            --- files/example-old.py
+            +++ files/example.py
+            @@ -1,13 +1,12 @@
+             # A module.
+             import os
+            -import sys
+             
+             
+             class Greeter:
+                 """Greets."""
+             
+                 def greet(self, name):
+            -        return "Hello, " + name
+            +        return f"Hello, {name}!"
+             
+             
+             def main():
+    <literal_block force="0" highlight_args="{'linenostart': 1}" language="udiff" linenos="0" source="files/example.py" xml:space="preserve">
+    <literal_block force="0" highlight_args="{'linenostart': 1}" language="udiff" linenos="0" source="files/latin1.txt" xml:space="preserve">
+        --- files/example.py
+        +++ files/latin1.txt
+        @@ -1,13 +1 @@
+        -# A module.
+        -import os
+        -
+        -
+        -class Greeter:
+        -	"""Greets."""
+        -
+        -    def greet(self, name):
+        -        return f"Hello, {name}!"
+        -
+        -
+        -def main():
+        -    print(Greeter().greet("world"))
+        +café
+    <paragraph>
+        See 
+        <literal classes="xref std std-numref">
+            changes
+        .

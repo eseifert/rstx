@@ -21,6 +21,7 @@ allow = [
     "ISC",
     "Zlib",
     "Unicode-3.0",
+    "PSF-2.0",
 ]
 confidence-threshold = 0.9
 # The list above is a policy, not an inventory.

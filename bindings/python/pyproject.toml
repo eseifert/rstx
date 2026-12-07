@@ -10,9 +10,9 @@ name = "rstx"
 version = "0.1.0"
 description = "Fast, safe reStructuredText parsing and conversion (docutils-compatible)"
 readme = "README.md"
-# The wheels contain the library, with code under BSD-2-Clause and
-# Unicode-3.0 (see COPYRIGHT.md).
-license = "(MIT OR Apache-2.0) AND BSD-2-Clause AND Unicode-3.0"
+# The wheels contain the library, with code under BSD-2-Clause,
+# PSF-2.0 and Unicode-3.0 (see COPYRIGHT.md).
+license = "(MIT OR Apache-2.0) AND BSD-2-Clause AND PSF-2.0 AND Unicode-3.0"
 requires-python = ">=3.11"
 authors = [{ name = "Erich Seifert", email = "dev@erichseifert.de" }]
 keywords = ["restructuredtext", "rst", "docutils", "markup", "parser"]

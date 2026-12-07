@@ -6,8 +6,10 @@
 //! text of a file, or of the part of it its options select.
 //!
 //! The file is read through the host's resolver, as `include` reads its
-//! file, and only with file insertion enabled. The options `pyobject`,
-//! which needs a Python parser, and `diff` are not supported.
+//! file, and only with file insertion enabled. The option `pyobject`,
+//! which needs a Python parser, is not supported. `diff` shows the
+//! difference to another file as Python's `difflib.unified_diff` does,
+//! unless working it out takes too long.
 
 use rstx_core::__private::repr;
 use rstx_core::extension::{
@@ -17,6 +19,7 @@ use rstx_core::extension::{
 use rstx_core::{AttrValue, Level, NodeId, NodeKind};
 
 use crate::code::{container_wrapper, dedent, parse_line_num_spec, prefix};
+use crate::difflib;
 
 /// Registers the directive.
 pub(crate) fn register(extensions: &mut Extensions) {
@@ -117,39 +120,40 @@ fn include(cx: &mut DirectiveContext<'_>) -> Result<Option<NodeId>, String> {
     if let Some((a, b)) = INVALID_PAIRS.iter().find(|(a, b)| has(cx, a) && has(cx, b)) {
         return Err(format!("Cannot use both \"{a}\" and \"{b}\" options"));
     }
-    for unsupported in ["diff", "pyobject"] {
-        if has(cx, unsupported) {
-            return Err(format!(
-                "The \"{unsupported}\" option of \"literalinclude\" is not supported."
-            ));
-        }
-    }
-    let mut text = read.map_err(|error| match error {
-        ReadFileError::Decode(_) => format!(
-            "Encoding {} used for reading included file '{path}' seems to be wrong, try \
-             giving an :encoding: option",
-            repr(&encoding)
-        ),
-        _ => format!("Include file '{path}' not found or reading it failed"),
-    })?;
-    if let Some(width) = integer(cx, "tab-width") {
-        text = expand_tabs(&text, width);
+    if has(cx, "pyobject") {
+        return Err("The \"pyobject\" option of \"literalinclude\" is not supported.".into());
     }
     let mut reader = Reader {
-        lines: splitlines(&text),
+        lines: file_lines(cx, read, &encoding, &path)?,
         lineno_start: integer(cx, "lineno-start").unwrap_or(1),
         lineno_match: has(cx, "lineno-match"),
         path,
     };
-    reader.start_filter(cx)?;
-    reader.end_filter(cx)?;
-    reader.lines_filter(cx)?;
-    reader.dedent_filter(cx);
-    if let Some(prepend) = self::text(cx, "prepend") {
-        reader.lines.insert(0, format!("{prepend}\n"));
-    }
-    if let Some(append) = self::text(cx, "append") {
-        reader.lines.push(format!("{append}\n"));
+    let diff = text(cx, "diff");
+    if let Some(old) = &diff {
+        // `show_diff`: the other options that select lines cannot be used
+        // with `diff`, and the others are ignored.
+        let old_path = cx.file_path(old);
+        let read = cx.read_file(old, &encoding);
+        let old_lines = file_lines(cx, read, &encoding, &old_path)?;
+        reader.lines = difflib::unified_diff(&old_lines, &reader.lines, &old_path, &reader.path)
+            .map_err(|difflib::TooCostly| {
+                format!(
+                    "The difference between '{old_path}' and '{}' takes too long to work out",
+                    reader.path
+                )
+            })?;
+    } else {
+        reader.start_filter(cx)?;
+        reader.end_filter(cx)?;
+        reader.lines_filter(cx)?;
+        reader.dedent_filter(cx);
+        if let Some(prepend) = self::text(cx, "prepend") {
+            reader.lines.insert(0, format!("{prepend}\n"));
+        }
+        if let Some(append) = self::text(cx, "append") {
+            reader.lines.push(format!("{append}\n"));
+        }
     }
     let code = reader.lines.concat();
     let count = reader.lines.len();
@@ -161,7 +165,9 @@ fn include(cx: &mut DirectiveContext<'_>) -> Result<Option<NodeId>, String> {
     cx.set_attr(literal, "xml:space", AttrValue::Str("preserve".to_owned()));
     cx.set_attr(literal, "source", AttrValue::Str(reader.path.clone()));
     cx.set_attr(literal, "force", AttrValue::Bool(has(cx, "force")));
-    if let Some(language) = self::text(cx, "language") {
+    if diff.is_some() {
+        cx.set_attr(literal, "language", AttrValue::Str("udiff".to_owned()));
+    } else if let Some(language) = self::text(cx, "language") {
         cx.set_attr(literal, "language", AttrValue::Str(language));
     }
     if has(cx, "linenos") || has(cx, "lineno-start") || has(cx, "lineno-match") {
@@ -193,6 +199,29 @@ fn include(cx: &mut DirectiveContext<'_>) -> Result<Option<NodeId>, String> {
     }
     cx.add_name(node);
     Ok(Some(node))
+}
+
+/// `read_file`: the lines of the file at `path` (read as `read`), with
+/// their line ends and tabs expanded as `tab-width` says, or Sphinx's
+/// message.
+fn file_lines(
+    cx: &DirectiveContext<'_>,
+    read: Result<String, ReadFileError>,
+    encoding: &str,
+    path: &str,
+) -> Result<Vec<String>, String> {
+    let mut text = read.map_err(|error| match error {
+        ReadFileError::Decode(_) => format!(
+            "Encoding {} used for reading included file '{path}' seems to be wrong, try \
+             giving an :encoding: option",
+            repr(encoding)
+        ),
+        _ => format!("Include file '{path}' not found or reading it failed"),
+    })?;
+    if let Some(width) = integer(cx, "tab-width") {
+        text = expand_tabs(&text, width);
+    }
+    Ok(splitlines(&text))
 }
 
 /// The numbers of the lines `emphasize-lines` lists among the `count`

@@ -34,6 +34,7 @@ use std::sync::OnceLock;
 
 mod changes;
 mod code;
+mod difflib;
 mod docfields;
 mod domains;
 mod glossary;
