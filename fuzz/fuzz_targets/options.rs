@@ -68,6 +68,12 @@ fuzz_target!(|data: &[u8]| {
     if flags & 64 != 0 {
         opts.source_name = "dir/sub/doc.rst".to_owned();
     }
+    if byte(14) & 8 != 0 {
+        opts.dialect = rstx::Dialect::SphinxSubset;
+    }
+    if byte(14) & 16 != 0 {
+        "id".clone_into(&mut opts.auto_id_prefix);
+    }
 
     let mut host = Host::default();
     host.files = Some(&files);

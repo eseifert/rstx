@@ -81,6 +81,7 @@ version = "0.1.0"
 dependencies = [
  "rstx-core",
  "rstx-render",
+ "rstx-sphinx",
 ]
 
 [[package]]
@@ -97,6 +98,13 @@ dependencies = [
 
 [[package]]
 name = "rstx-render"
+version = "0.1.0"
+dependencies = [
+ "rstx-core",
+]
+
+[[package]]
+name = "rstx-sphinx"
 version = "0.1.0"
 dependencies = [
  "rstx-core",

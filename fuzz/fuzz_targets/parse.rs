@@ -14,6 +14,10 @@ fuzz_target!(|data: &[u8]| {
     // Smart quotes only change text, so the rest of the pipeline is
     // exercised all the same.
     opts.smart_quotes = rstx::SmartQuotes::On;
+    // The Sphinx subset for inputs whose first byte is odd.
+    if data.first().is_some_and(|b| b & 1 == 1) {
+        opts.dialect = rstx::Dialect::SphinxSubset;
+    }
     if let Ok(doc) = rstx::parse_bytes(data, &opts) {
         let _ = rstx::pseudoxml::to_string(&doc);
         let _ = rstx::html::parts(&doc, &rstx::html::HtmlOptions::default());
