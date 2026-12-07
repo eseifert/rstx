@@ -1,0 +1,40 @@
+<document source="<string>">
+    <hlist ncolumns="3">
+        <hlistcol>
+            <bullet_list>
+                <list_item>
+                    <paragraph>
+                        A
+                <list_item>
+                    <paragraph>
+                        B
+        <hlistcol>
+            <bullet_list>
+                <list_item>
+                    <paragraph>
+                        C
+                <list_item>
+                    <paragraph>
+                        D
+        <hlistcol>
+            <bullet_list>
+                <list_item>
+                    <paragraph>
+                        E
+    <hlist ncolumns="2">
+        <hlistcol>
+            <bullet_list>
+                <list_item>
+                    <paragraph>
+                        one
+        <hlistcol>
+            <bullet_list>
+    <acks>
+        <bullet_list bullet="*">
+            <list_item>
+                <paragraph>
+                    Alice
+            <list_item>
+                <paragraph>
+                    Bob
+    <tabular_col_spec spec="|l|r|">

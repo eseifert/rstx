@@ -13,7 +13,8 @@
 //! host-supplied resolver. So far it has the version directives
 //! (`versionadded`, `versionchanged`, `deprecated`, `versionremoved`),
 //! `seealso`, `centered`, `code-block` (`sourcecode`), `highlight` and
-//! `glossary` and `index`, cross-references, and
+//! `glossary`, `index`, `hlist`, `acks` and `tabularcolumns`,
+//! cross-references, and
 //! the text roles that do not refer to anything (`abbr`, `kbd`, `samp`,
 //! `guilabel`, `menuselection`, `file`, `command`, `manpage`, ...).
 //!
