@@ -8,8 +8,13 @@
 
 use rstx_core::__private::strip;
 use rstx_core::extension::{
-    Directive, DirectiveContext, DirectiveError, DirectiveSpec, OptionKind,
+    Directive, DirectiveContext, DirectiveError, DirectiveSpec, FinishContext, OptionKind,
 };
+
+use crate::docfields::{FieldType, XrefContext};
+
+/// What runs after the content of a description was parsed.
+pub(crate) type AfterContent = Box<dyn FnOnce(&mut FinishContext<'_>)>;
 use rstx_core::{AttrValue, NodeId, NodeKind};
 
 /// The flags of `ObjectDescription`, with their old names after them.
@@ -69,9 +74,29 @@ pub(crate) trait Describe: Send + Sync + 'static {
         entries: &mut Vec<String>,
     );
 
-    /// `before_content` (and `after_content`, through
-    /// [`DirectiveContext::then`]), with the names of the objects.
-    fn before_content(&self, _cx: &mut DirectiveContext<'_>, _names: &[String]) {}
+    /// `before_content`, with the names of the objects, and what
+    /// `after_content` does.
+    fn before_content(
+        &self,
+        _cx: &mut DirectiveContext<'_>,
+        _names: &[String],
+    ) -> Option<AfterContent> {
+        None
+    }
+
+    /// The doc fields of the domain (`doc_field_types`).
+    fn field_types(&self) -> &'static [FieldType] {
+        &[]
+    }
+
+    /// The domain and attributes of the cross-references of doc fields,
+    /// when the content was parsed.
+    fn field_xrefs(&self) -> fn(&mut FinishContext<'_>) -> XrefContext {
+        |_| XrefContext {
+            domain: "",
+            attrs: Vec::new(),
+        }
+    }
 
     /// `transform_content`, before the content is parsed into `content`.
     fn content_start(&self, _cx: &mut DirectiveContext<'_>, _content: NodeId) {}
@@ -173,9 +198,23 @@ fn run(describe: &impl Describe, cx: &mut DirectiveContext<'_>) -> Vec<NodeId> {
     let Some(content) = cx.append_element(desc, NodeKind::DescContent) else {
         return vec![index, desc];
     };
-    describe.before_content(cx, &names);
+    let after = describe.before_content(cx, &names);
     describe.content_start(cx, content);
     cx.parse_content(content);
+    // `DocFieldTransformer`, then `after_content`.
+    let fields = describe.field_types();
+    let field_xrefs = describe.field_xrefs();
+    if after.is_some() || !fields.is_empty() {
+        cx.then(move |fx| {
+            if !fields.is_empty() {
+                let xrefs = field_xrefs(fx);
+                crate::docfields::transform_all(fx, content, fields, &xrefs);
+            }
+            if let Some(after) = after {
+                after(fx);
+            }
+        });
+    }
     if no_typesetting {
         return no_typesetting_nodes(cx, index, desc);
     }

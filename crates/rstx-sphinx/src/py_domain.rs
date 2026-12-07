@@ -13,14 +13,16 @@
 
 use rstx_core::__private::{is_py_word, repr, strip};
 use rstx_core::extension::{
-    Directive, DirectiveContext, DirectiveError, DirectiveSpec, Extensions, OptionKind, OptionValue,
+    Directive, DirectiveContext, DirectiveError, DirectiveSpec, Extensions, FinishContext,
+    OptionKind, OptionValue,
 };
 use rstx_core::{AttrValue, Level, NodeId, NodeKind};
 
+use crate::docfields::{FieldType, XrefContext};
 use crate::domains::Objects;
 use crate::ids::{make_id, make_plain_id};
 use crate::index::entry_repr;
-use crate::objects::{Describe, FLAGS, Flags, Object, append_name};
+use crate::objects::{AfterContent, Describe, FLAGS, Flags, Object, append_name};
 use crate::pyexpr::{self, Constant, Expr, Kind as ParamKind};
 
 /// What a directive describes, by the Sphinx class that describes it.
@@ -478,7 +480,11 @@ impl Describe for Py {
         }
     }
 
-    fn before_content(&self, cx: &mut DirectiveContext<'_>, names: &[String]) {
+    fn before_content(
+        &self,
+        cx: &mut DirectiveContext<'_>,
+        names: &[String],
+    ) -> Option<AfterContent> {
         let nesting = self.kind == Kind::Class;
         let module_option = text_option(cx, "module");
         let last = names.last().cloned();
@@ -501,7 +507,7 @@ impl Describe for Py {
         });
         // `after_content`.
         let has_module = module_option.is_some();
-        cx.then(move |fx| {
+        Some(Box::new(move |fx| {
             fx.with_data(|c: &mut Context| {
                 if nesting {
                     c.classes.pop();
@@ -511,7 +517,25 @@ impl Describe for Py {
                     c.module = c.modules.pop().flatten();
                 }
             });
-        });
+        }))
+    }
+
+    fn field_types(&self) -> &'static [FieldType] {
+        crate::docfields::PYTHON
+    }
+
+    fn field_xrefs(&self) -> fn(&mut FinishContext<'_>) -> XrefContext {
+        |fx| {
+            let (module, class) =
+                fx.with_data(|c: &mut Context| (c.module.clone(), c.class.clone()));
+            XrefContext {
+                domain: "py",
+                attrs: vec![
+                    ("py:module", module.map_or(AttrValue::None, AttrValue::Str)),
+                    ("py:class", class.map_or(AttrValue::None, AttrValue::Str)),
+                ],
+            }
+        }
     }
 }
 

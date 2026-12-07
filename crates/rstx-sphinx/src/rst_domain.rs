@@ -14,7 +14,7 @@ use rstx_core::{AttrValue, Level, NodeId, NodeKind};
 
 use crate::ids::make_id;
 use crate::index::entry_repr;
-use crate::objects::{Describe, Flags, Object, append_name};
+use crate::objects::{AfterContent, Describe, Flags, Object, append_name};
 
 /// Registers the directives.
 pub(crate) fn register(extensions: &mut Extensions) {
@@ -159,17 +159,21 @@ impl Describe for Rst {
 
     /// `ReSTDirective.before_content` and `after_content`: the options
     /// described in the content belong to the directive.
-    fn before_content(&self, cx: &mut DirectiveContext<'_>, names: &[String]) {
+    fn before_content(
+        &self,
+        cx: &mut DirectiveContext<'_>,
+        names: &[String],
+    ) -> Option<AfterContent> {
         if self.kind != Kind::Directive {
-            return;
+            return None;
         }
         if let Some(name) = names.first() {
             let name = name.clone();
             cx.with_data(|rst: &mut RstObjects| rst.directives.push(name));
         }
-        cx.then(|fx| {
+        Some(Box::new(|fx| {
             fx.with_data(|rst: &mut RstObjects| rst.directives.pop());
-        });
+        }))
     }
 }
 

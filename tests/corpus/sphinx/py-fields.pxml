@@ -1,0 +1,212 @@
+<document source="<string>">
+    <index entries="['single',\ 'Thing\ (built-in\ class)',\ 'Thing',\ '',\ None]">
+    <desc classes="py class" desctype="class" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="class">
+        <desc_signature _toc_name="Thing" _toc_parts="Thing" class="" classes="sig sig-object py" fullname="Thing" ids="Thing" module="True">
+            <desc_annotation xml:space="preserve">
+                <desc_sig_keyword classes="k">
+                    class
+                <desc_sig_space classes="w">
+                     
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                Thing
+        <desc_content>
+    <index entries="['pair',\ 'built-in\ function;\ send()',\ 'send',\ '',\ None]">
+    <desc classes="py function" desctype="function" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="function">
+        <desc_signature _toc_name="send()" _toc_parts="send" class="" classes="sig sig-object py" fullname="send" ids="send" module="True">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                send
+            <desc_parameterlist multi_line_parameter_list="0" multi_line_trailing_comma="1" xml:space="preserve">
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        message
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        recipient
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        priority
+                    <desc_sig_operator classes="o">
+                        =
+                    <inline classes="default_value" support_smartquotes="0">
+                        1
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_operator classes="o">
+                        *
+                    <desc_sig_name classes="n">
+                        extra
+        <desc_content>
+            <paragraph>
+                Send a message.
+            <field_list>
+                <field>
+                    <field_name>
+                        Parameters
+                    <field_body>
+                        <bullet_list>
+                            <list_item>
+                                <paragraph>
+                                    <literal_strong>
+                                        message
+                                     (
+                                    <literal_emphasis>
+                                        str
+                                    )
+                                     -- 
+                                    The message.
+                            <list_item>
+                                <paragraph>
+                                    <literal_strong>
+                                        recipient
+                                     (
+                                    <literal_emphasis>
+                                        Thing
+                                    <literal_emphasis>
+                                         or 
+                                    <literal_emphasis>
+                                        None
+                                    )
+                                     -- 
+                                    Who gets it.
+                            <list_item>
+                                <paragraph>
+                                    <literal_strong>
+                                        priority
+                                     (
+                                    <literal_emphasis>
+                                        int
+                                    <literal_emphasis>
+                                        , 
+                                    <literal_emphasis>
+                                        optional
+                                    )
+                                     -- 
+                                    How urgent, 
+                                    <emphasis>
+                                        low
+                                     first.
+                            <list_item>
+                                <paragraph>
+                                    <literal_strong>
+                                        extra
+                                     -- 
+                                    More.
+                            <list_item>
+                                <paragraph>
+                                    <literal_strong>
+                                        timeout
+                                     (
+                                    <literal_emphasis>
+                                        list
+                                    <literal_emphasis>
+                                        [
+                                    <literal_emphasis>
+                                        float
+                                    <literal_emphasis>
+                                        ] 
+                                    <literal_emphasis>
+                                        | 
+                                    <literal_emphasis>
+                                        None
+                                    )
+                                     -- 
+                                    Seconds.
+                <field>
+                    <field_name>
+                        Raises
+                    <field_body>
+                        <bullet_list>
+                            <list_item>
+                                <paragraph>
+                                    <literal_strong>
+                                        ValueError
+                                     -- 
+                                    if the message is empty.
+                            <list_item>
+                                <paragraph>
+                                    <literal_strong>
+                                        TypeError
+                                     -- 
+                                    if it is not text.
+                <field>
+                    <field_name>
+                        Returns
+                    <field_body>
+                        <paragraph>
+                            The id of the message.
+                <field>
+                    <field_name>
+                        Return type
+                    <field_body>
+                        <paragraph>
+                            int
+                <field>
+                    <field_name>
+                        Variables
+                    <field_body>
+                        <paragraph>
+                            <literal_strong>
+                                count
+                             (
+                            <literal_emphasis>
+                                int
+                            )
+                             -- 
+                            Messages sent.
+                <field>
+                    <field_name>
+                        Other
+                    <field_body>
+                        <paragraph>
+                            An unknown field.
+                <field>
+                    <field_name>
+                        Param
+                    <field_body>
+                        <paragraph>
+                            no name
+            <paragraph>
+                More text.
+            <field_list>
+                <field>
+                    <field_name>
+                        Returns
+                    <field_body>
+                        <paragraph>
+                            Second list.
+    <index entries="['pair',\ 'built-in\ function;\ one()',\ 'one',\ '',\ None]">
+    <desc classes="py function" desctype="function" domain="py" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="function">
+        <desc_signature _toc_name="one()" _toc_parts="one" class="" classes="sig sig-object py" fullname="one" ids="one" module="True">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                one
+            <desc_parameterlist multi_line_parameter_list="0" multi_line_trailing_comma="1" xml:space="preserve">
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        x
+        <desc_content>
+            <field_list>
+                <field>
+                    <field_name>
+                        Parameters
+                    <field_body>
+                        <paragraph>
+                            <literal_strong>
+                                x
+                             -- 
+                            Only one.
+                <field>
+                    <field_name>
+                        Raises
+                    <field_body>
+                        <paragraph>
+                            <reference internal="1" refid="Thing" reftitle="Thing">
+                                <literal_strong>
+                                    Thing
+                             -- 
+                            Always.
+                <field>
+                    <field_name>
+                        Return type
+                    <field_body>
+                        <paragraph>
+                            <reference internal="1" refid="Thing" reftitle="Thing">
+                                Thing
