@@ -354,6 +354,60 @@ fn many_footnotes_render_linearly() {
     }
 }
 
+#[test]
+fn nodes_are_bounded_by_the_input() {
+    // 2,000 tables of contents of 2,000 sections would be millions of
+    // nodes, gigabytes of memory, from 50 KB.
+    use std::fmt::Write as _;
+    let mut src = String::new();
+    for i in 0..2_000 {
+        writeln!(src, "S{i}\n========\n\n.. contents::\n").unwrap();
+    }
+    let start = std::time::Instant::now();
+    let doc = parse(&src, &ParseOptions::default()).unwrap();
+    assert!(start.elapsed().as_secs() < 10, "took {:?}", start.elapsed());
+    // Four nodes per byte of input, as that is more than the minimum of
+    // 100,000 nodes.
+    let limit = 4 * src.len();
+    assert!(limit > 100_000);
+    assert_eq!(doc.len(), limit);
+    let last = doc.diagnostics().last().unwrap();
+    assert_eq!(last.level, rstx::Level::Severe);
+    assert_eq!(
+        last.message,
+        format!("node limit of {limit} reached; rest of the document ignored")
+    );
+
+    // Without the relative limit, the absolute one applies.
+    let mut opts = ParseOptions::default();
+    opts.limits.max_nodes_per_input_byte = 0;
+    opts.limits.max_nodes = 300_000;
+    let doc = parse(&src, &opts).unwrap();
+    assert_eq!(doc.len(), 300_000);
+}
+
+/// One large file, which `doc.rst` includes.
+struct LargeFile;
+
+impl rstx::FileResolver for LargeFile {
+    fn read(&self, _: &rstx::FileRequest<'_>) -> Result<Vec<u8>, rstx::FileError> {
+        Ok("a\n\n".repeat(60_000).into_bytes())
+    }
+}
+
+#[test]
+fn included_files_count_as_input() {
+    // The file makes 120,000 nodes, more than the limit of a document of
+    // a few bytes would allow.
+    let mut opts = ParseOptions::default();
+    opts.file_insertion_enabled = true;
+    let mut host = rstx::Host::default();
+    host.files = Some(&LargeFile);
+    let doc = rstx::parse_with(".. include:: large.rst\n", &opts, &host).unwrap();
+    assert_eq!(doc.diagnostics(), []);
+    assert!(doc.len() > 120_000);
+}
+
 /// Files that include the next one many times over: `f0.rst` includes
 /// `f1.rst` 50 times, and so on, which would be 50^8 inclusions.
 struct IncludeBomb;

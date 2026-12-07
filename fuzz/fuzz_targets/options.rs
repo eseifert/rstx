@@ -60,6 +60,7 @@ fuzz_target!(|data: &[u8]| {
         opts.limits.max_substitution_bytes = usize::from(byte(4)) * 16;
         opts.limits.max_table_cells = u32::from(byte(5)) * 2;
         opts.limits.max_input_bytes = 64 + usize::from(byte(6)) * 64;
+        opts.limits.max_nodes_per_input_byte = u32::from(byte(6) % 8);
     }
     opts.tab_width = 1 + u32::from(byte(7) % 12);
     opts.language_code = LANGUAGES[usize::from(byte(8)) % LANGUAGES.len()].to_owned();

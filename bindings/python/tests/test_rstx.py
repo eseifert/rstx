@@ -88,6 +88,15 @@ class DocumentTest(unittest.TestCase):
         with self.assertRaises(rstx.Error):
             rstx.parse("x\n", report_level=9)
 
+    def test_node_limit(self) -> None:
+        # A table of contents for each of many sections: far more nodes
+        # than the input has bytes.
+        src = "".join(f"S{i}\n{'=' * 8}\n\n.. contents::\n\n" for i in range(300))
+        doc = rstx.parse(src)
+        self.assertIn("node limit", doc.diagnostics[-1].message)
+        doc = rstx.parse(src, max_nodes_per_input_byte=0)
+        self.assertNotIn("node limit", " ".join(d.message for d in doc.diagnostics))
+
     def test_render_options(self) -> None:
         doc = rstx.parse("Title\n=====\n\nIntro.\n\nSection\n-------\n\nText.\n")
         page = doc.render("html-page", initial_header_level=3, stylesheet_links=["a.css"])

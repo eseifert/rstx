@@ -66,8 +66,17 @@ pub struct Limits {
     pub max_input_bytes: usize,
     /// Maximum nesting depth of body elements (block quotes, lists, directives, ...).
     pub max_nesting_depth: u32,
-    /// Maximum number of nodes in one document.
+    /// Maximum number of nodes in one document. A node takes about 250
+    /// bytes of memory, so the default allows about 2.5 GB; see also
+    /// [`Limits::max_nodes_per_input_byte`].
     pub max_nodes: u32,
+    /// Maximum number of nodes per byte of input (the document and the
+    /// files directives read), but at least 100,000 nodes in all; 0 turns
+    /// this limit off. Parsing makes at most about one node per byte, but
+    /// transforms can make many more, such as a table of contents of all
+    /// sections for each of many `contents` directives: this keeps a small
+    /// document from taking gigabytes of memory.
+    pub max_nodes_per_input_byte: u32,
     /// Maximum depth of substitution references in the expansions of other
     /// substitution references; deeper ones become errors. This also ends
     /// expansions that go round in circles.
@@ -86,6 +95,7 @@ impl Default for Limits {
             max_input_bytes: 64 * 1024 * 1024,
             max_nesting_depth: 128,
             max_nodes: 10_000_000,
+            max_nodes_per_input_byte: 4,
             max_substitution_depth: 16,
             max_substitution_bytes: 16 * 1024 * 1024,
             max_include_depth: 8,

@@ -106,6 +106,7 @@ pub fn parse(src: &str, opts: &ParseOptions) -> Result<Document, InputError> {
 pub fn parse_with(src: &str, opts: &ParseOptions, host: &Host<'_>) -> Result<Document, InputError> {
     check_size(src.len(), opts)?;
     let mut doc = Document::new(src.to_owned(), &opts.source_name, opts.limits.max_nodes);
+    doc.set_nodes_per_input_byte(opts.limits.max_nodes_per_input_byte);
     doc.set_legacy_ids(opts.legacy_ids);
     doc.set_language_code(&opts.language_code);
     // `lines` borrows from `src`, the caller's copy; the document owns its own.

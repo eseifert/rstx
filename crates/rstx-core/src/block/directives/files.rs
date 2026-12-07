@@ -44,7 +44,7 @@ impl<'s> Parser<'s, '_> {
     /// directory of the source of `m`'s current line. Returns the adapted
     /// path in either case.
     pub(super) fn read_file(
-        &self,
+        &mut self,
         m: &Machine<'s>,
         call: &Call,
         path: &str,
@@ -65,6 +65,10 @@ impl<'s> Parser<'s, '_> {
         };
         let text = result
             .and_then(|data| crate::py::read_text(&data, encoding).map_err(ReadError::Decode));
+        // What is read is input, for the node limit.
+        if let Ok(text) = &text {
+            self.doc.add_input_bytes(text.len());
+        }
         (path, text)
     }
 }

@@ -83,6 +83,9 @@ pub const RSTX_OPT_LANGUAGE_CODE: rstx_option = 24;
 /// The name of the source in messages (a string option; default
 /// `<string>`).
 pub const RSTX_OPT_SOURCE_NAME: rstx_option = 25;
+/// The most nodes per byte of input (the document and the files directives
+/// read), but at least 100,000; 0 turns this limit off (default 4).
+pub const RSTX_OPT_MAX_NODES_PER_INPUT_BYTE: rstx_option = 26;
 
 /// `RSTX_OPT_SMART_QUOTES`: ASCII quotes and dashes stay.
 pub const RSTX_SMART_QUOTES_OFF: i64 = 0;
@@ -212,6 +215,9 @@ fn set_int(opts: &mut rstx::ParseOptions, option: rstx_option, value: i64) -> Re
         RSTX_OPT_MAX_SUBSTITUTION_BYTES => opts.limits.max_substitution_bytes = count()?,
         RSTX_OPT_MAX_INCLUDE_DEPTH => opts.limits.max_include_depth = count32()?,
         RSTX_OPT_MAX_TABLE_CELLS => opts.limits.max_table_cells = count32()?,
+        RSTX_OPT_MAX_NODES_PER_INPUT_BYTE => {
+            opts.limits.max_nodes_per_input_byte = count32()?;
+        }
         _ => {
             return Err(Error::InvalidArgument(format!(
                 "{option} is not an integer option"
@@ -297,8 +303,13 @@ mod tests {
                 ),
                 RSTX_OK
             );
+            assert_eq!(
+                rstx_options_set_int(options, RSTX_OPT_MAX_NODES_PER_INPUT_BYTE, 0),
+                RSTX_OK
+            );
             assert!((*options).opts.raw_enabled);
             assert_eq!((*options).opts.language_code, "de");
+            assert_eq!((*options).opts.limits.max_nodes_per_input_byte, 0);
             rstx_options_free(options);
         }
     }

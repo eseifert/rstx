@@ -365,6 +365,10 @@ pub struct Document {
     line_starts: Vec<usize>,
     diagnostics: Vec<Diagnostic>,
     max_nodes: u32,
+    /// [`crate::Limits::max_nodes_per_input_byte`].
+    nodes_per_input_byte: u32,
+    /// The bytes of input: the source and the files directives read.
+    input_bytes: usize,
     node_limit_hit: bool,
     source_name: String,
     names: Registry,
@@ -420,6 +424,7 @@ impl Document {
                     .map(|(i, _)| i + 1),
             )
             .collect();
+        let input_bytes = source.len();
         let root = Node {
             kind: NodeKind::Document,
             parent: None,
@@ -441,6 +446,8 @@ impl Document {
             line_starts,
             diagnostics: Vec::new(),
             max_nodes: max_nodes.max(1),
+            nodes_per_input_byte: 0,
+            input_bytes,
             node_limit_hit: false,
             source_name: source_name.into(),
             names: Registry::default(),
@@ -523,6 +530,28 @@ impl Document {
             }
         }
         out
+    }
+
+    /// Limits the number of nodes to `n` per byte of input as well (0: no
+    /// such limit; see [`crate::Limits::max_nodes_per_input_byte`]).
+    pub(crate) fn set_nodes_per_input_byte(&mut self, n: u32) {
+        self.nodes_per_input_byte = n;
+    }
+
+    /// Counts `n` more bytes of input (a file a directive read).
+    pub(crate) fn add_input_bytes(&mut self, n: usize) {
+        self.input_bytes = self.input_bytes.saturating_add(n);
+    }
+
+    /// The most nodes the document may have now.
+    fn node_limit(&self) -> usize {
+        /// The relative limit allows at least this many nodes.
+        const FLOOR: usize = 100_000;
+        let absolute = self.max_nodes as usize;
+        match self.nodes_per_input_byte {
+            0 => absolute,
+            n => absolute.min(FLOOR.max(self.input_bytes.saturating_mul(n as usize))),
+        }
     }
 
     /// Whether a node of `kind` was ever made (it may have been removed).
@@ -887,15 +916,13 @@ impl Document {
     /// Returns `None` once the node limit is reached; the first time that
     /// happens a severe diagnostic is recorded.
     pub(crate) fn new_node(&mut self, kind: NodeKind, span: Span) -> Option<NodeId> {
-        if self.nodes.len() >= self.max_nodes as usize {
+        let limit = self.node_limit();
+        if self.nodes.len() >= limit {
             if !self.node_limit_hit {
                 self.node_limit_hit = true;
                 self.diagnostics.push(Diagnostic {
                     level: Level::Severe,
-                    message: format!(
-                        "node limit of {} reached; rest of the document ignored",
-                        self.max_nodes
-                    ),
+                    message: format!("node limit of {limit} reached; rest of the document ignored"),
                     span,
                     line: None,
                     source: None,

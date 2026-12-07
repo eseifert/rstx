@@ -532,6 +532,10 @@ typedef int32_t rstx_render_option;
 // `<string>`).
 #define RSTX_OPT_SOURCE_NAME 25
 
+// The most nodes per byte of input (the document and the files directives
+// read), but at least 100,000; 0 turns this limit off (default 4).
+#define RSTX_OPT_MAX_NODES_PER_INPUT_BYTE 26
+
 // The body of an HTML page: a `<main>` element with the document (and the
 // header and footer, if any), as docutils' HTML5 writer writes it.
 #define RSTX_FORMAT_HTML 0

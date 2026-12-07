@@ -79,6 +79,7 @@ _OPTIONS: Dict[str, Tuple[int, bool]] = {
     "max_table_cells": (23, False),
     "language_code": (24, True),
     "source_name": (25, True),
+    "max_nodes_per_input_byte": (26, False),
 }
 
 _SMART_QUOTES_NAMES = {"off": 0, "on": 1, "alternative": 2}
