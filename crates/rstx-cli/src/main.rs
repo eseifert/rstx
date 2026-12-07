@@ -32,6 +32,8 @@ Options:
                    literal or py:obj (Sphinx's default_role)
   --flavor NAME    The HTML of convert: docutils (the default) or sphinx
                    (Sphinx's HTML, for its themes; sections start at h1)
+  --profile NAME   What renders the HTML of convert: browser (the default)
+                   or qt (Qt's rich text, as in QTextBrowser)
   --root DIR       Let directives such as include read files below DIR
   --to FORMAT      Output format of convert: html (a whole page, with
                    docutils' stylesheets), html-body (the content of the
@@ -107,6 +109,7 @@ fn command<'a>(cmd: &str, args: &'a [String]) -> Result<Command<'a>, ExitCode> {
     let mut default_role = None;
     let mut docstring = None;
     let mut flavor = rstx::html::HtmlFlavor::Docutils;
+    let mut profile = rstx::html::HtmlProfile::Browser;
     let mut path = None;
     let mut format = Format::Html;
     let mut rest = args.iter();
@@ -119,6 +122,13 @@ fn command<'a>(cmd: &str, args: &'a [String]) -> Result<Command<'a>, ExitCode> {
                     ("sphinx", rstx::html::HtmlFlavor::Sphinx),
                 ];
                 flavor = choice(rest.next(), "flavor", &flavors)?;
+            }
+            "--profile" if cmd == "convert" => {
+                let profiles = [
+                    ("browser", rstx::html::HtmlProfile::Browser),
+                    ("qt", rstx::html::HtmlProfile::QtRichText),
+                ];
+                profile = choice(rest.next(), "profile", &profiles)?;
             }
             "--docstring" => {
                 use rstx::docstring::DocstringStyle as S;
@@ -184,6 +194,7 @@ fn command<'a>(cmd: &str, args: &'a [String]) -> Result<Command<'a>, ExitCode> {
         dialect,
         default_role,
         flavor,
+        profile,
     })
 }
 
@@ -194,6 +205,7 @@ struct Command<'a> {
     dialect: rstx::Dialect,
     default_role: Option<String>,
     flavor: rstx::html::HtmlFlavor,
+    profile: rstx::html::HtmlProfile,
 }
 
 /// The value of `choices` named by `value`, or the exit code after the
@@ -229,6 +241,7 @@ fn run(command: &Command<'_>) -> Result<ExitCode, Box<dyn std::error::Error>> {
         dialect,
         ref default_role,
         flavor,
+        profile,
     } = *command;
     let mut input = Vec::new();
     let mut opts = rstx::ParseOptions::default();
@@ -266,6 +279,7 @@ fn run(command: &Command<'_>) -> Result<ExitCode, Box<dyn std::error::Error>> {
     };
     if let Some(format) = format {
         let mut html = rstx::html::HtmlOptions::default();
+        html.profile = profile;
         if flavor == rstx::html::HtmlFlavor::Sphinx {
             html.flavor = flavor;
             html.initial_header_level = 1;

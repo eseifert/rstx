@@ -6,6 +6,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- The Qt rich-text profile of the HTML writer (`HtmlOptions::profile`, `HtmlProfile::QtRichText`; C: `RSTX_RENDER_PROFILE` with `RSTX_HTML_PROFILE_QT`; Python: `profile="qt"`; CLI: `convert --profile qt`), for previews in Qt's `QTextBrowser` without a web engine: HTML5's sectioning elements become `<div>`s, admonitions, topics and sidebars bordered tables of one cell, field lists, option lists, the bibliographic information and footnotes tables, and inline literals `<code>`; whole pages embed `QT_CSS`, a stylesheet for Qt.
 - Formatting in the language server: section titles' adornments made as long as their titles, trailing whitespace removed and one line end at the end, done only if the document parses the same afterwards.
 - `rstx::column_width`, docutils' width of text in columns, by which section titles and tables are measured.
 - Renaming labels in the language server: the target's definition, the hyperlink references and indirect targets of its document, and the `:ref:` and `:numref:` cross-references of the workspace's documents.

@@ -21,8 +21,11 @@
 //! assert!(to_string(&doc, &HtmlOptions::default()).starts_with("<!DOCTYPE html>"));
 //! ```
 
+mod qt;
 mod translator;
 mod uni2tex;
+
+pub use qt::QT_CSS;
 
 use rstx_core::Document;
 
@@ -61,6 +64,26 @@ pub enum HtmlFlavor {
     /// tables with Sphinx's classes, and no comments. Use it with
     /// [`HtmlOptions::initial_header_level`] 1, as Sphinx does.
     Sphinx,
+}
+
+/// What renders the HTML.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum HtmlProfile {
+    /// Web browsers (the default).
+    #[default]
+    Browser,
+    /// Qt's rich text (`QTextDocument`, `QTextBrowser`, `QLabel`), which
+    /// knows HTML 4 and a part of CSS: HTML5's sectioning elements become
+    /// `<div>`s, admonitions, topics and sidebars tables of one cell with a
+    /// border, field lists, option lists and the bibliographic information
+    /// tables of two columns, footnotes tables with the label beside the
+    /// text, and inline literals `<code>`; tables get borders. A whole page
+    /// embeds [`QT_CSS`] instead of docutils' stylesheets if
+    /// [`HtmlOptions::stylesheets`] are the default ones; for a part, give
+    /// it to `QTextDocument::setDefaultStyleSheet`. Mathematics is best
+    /// written as LaTeX ([`MathOutput::Latex`]): Qt has no `MathML`.
+    QtRichText,
 }
 
 /// How block quote attributions are marked (docutils' `attribution`).
@@ -126,6 +149,8 @@ pub struct HtmlOptions {
     pub initial_header_level: u8,
     /// Whose HTML to write (see [`HtmlFlavor`]); docutils' by default.
     pub flavor: HtmlFlavor,
+    /// What renders it (see [`HtmlProfile`]); web browsers by default.
+    pub profile: HtmlProfile,
     /// How footnote references look.
     pub footnote_references: FootnoteReferences,
     /// How block quote attributions are marked.
@@ -173,6 +198,7 @@ impl Default for HtmlOptions {
         Self {
             initial_header_level: 2,
             flavor: HtmlFlavor::Docutils,
+            profile: HtmlProfile::Browser,
             footnote_references: FootnoteReferences::default(),
             attribution: Attribution::default(),
             compact_lists: true,
@@ -281,13 +307,47 @@ impl Parts {
 
 /// Renders `doc` as HTML5 and returns its parts.
 pub fn parts(doc: &Document, opts: &HtmlOptions) -> Parts {
-    translator::Translator::new(doc, opts).run()
+    match opts.profile {
+        HtmlProfile::Browser => translator::Translator::new(doc, opts).run(),
+        HtmlProfile::QtRichText => {
+            let own;
+            let opts = if opts.stylesheets == HtmlOptions::default().stylesheets {
+                let mut qt = opts.clone();
+                qt.stylesheets = vec![Stylesheet::Embed(QT_CSS.to_owned())];
+                own = qt;
+                &own
+            } else {
+                opts
+            };
+            let mut parts = translator::Translator::new(doc, opts).run();
+            for part in [
+                &mut parts.whole,
+                &mut parts.body_prefix,
+                &mut parts.body_pre_docinfo,
+                &mut parts.body_suffix,
+                &mut parts.html_body,
+                &mut parts.body,
+                &mut parts.html_title,
+                &mut parts.html_subtitle,
+                &mut parts.docinfo,
+                &mut parts.header,
+                &mut parts.footer,
+            ] {
+                *part = qt::rewrite(part);
+            }
+            parts
+        }
+    }
 }
 
 /// Renders node `id` of `doc` and its descendants as HTML5, as they
 /// appear in the body of the document's page.
 pub fn node_to_string(doc: &Document, id: rstx_core::NodeId, opts: &HtmlOptions) -> String {
-    translator::Translator::new(doc, opts).run_node(id)
+    let html = translator::Translator::new(doc, opts).run_node(id);
+    match opts.profile {
+        HtmlProfile::Browser => html,
+        HtmlProfile::QtRichText => qt::rewrite(&html),
+    }
 }
 
 /// Renders `doc` as a whole HTML5 page ([`Parts::whole`]).

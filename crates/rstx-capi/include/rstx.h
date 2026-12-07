@@ -502,6 +502,12 @@
 // `RSTX_RENDER_FLAVOR`: Sphinx's HTML.
 #define RSTX_HTML_FLAVOR_SPHINX 1
 
+// `RSTX_RENDER_PROFILE`: web browsers.
+#define RSTX_HTML_PROFILE_BROWSER 0
+
+// `RSTX_RENDER_PROFILE`: Qt's rich text.
+#define RSTX_HTML_PROFILE_QT 1
+
 // The version of the binary format, the `uint32_t` after its magic bytes.
 // A reader of one version reads every later one with the same number;
 // later versions of the library may append fields to the records (see the
@@ -903,6 +909,12 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // HTML: whose HTML to write, `RSTX_HTML_FLAVOR_DOCUTILS` (the default) or
 // `RSTX_HTML_FLAVOR_SPHINX` (Sphinx's, for its themes).
 #define RSTX_RENDER_FLAVOR 13
+
+// HTML: what renders it, `RSTX_HTML_PROFILE_BROWSER` (the default) or
+// `RSTX_HTML_PROFILE_QT` (Qt's rich text, as in `QTextBrowser`: HTML 4,
+// with admonitions, field lists and footnotes as tables; whole pages and
+// the `stylesheet` part embed a stylesheet for Qt instead of docutils').
+#define RSTX_RENDER_PROFILE 14
 
 // The binary format of `docs/serialization.md`: flat little-endian arrays
 // of nodes, attributes and strings, for bindings that read the whole tree

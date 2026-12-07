@@ -157,6 +157,8 @@ class RenderOptions(TypedDict, total=False):
     """Link these stylesheets instead of embedding docutils'."""
     flavor: Literal["docutils", "sphinx"]
     """Whose HTML to write: docutils' or Sphinx's (for its themes)."""
+    profile: Literal["browser", "qt"]
+    """What renders it: web browsers, or Qt's rich text (``QTextBrowser``)."""
 
 
 def _flag(value: object) -> int:
@@ -258,6 +260,7 @@ _RENDER_OPTIONS: dict[str, tuple[int, _Converter]] = {
     "mathjax_url": (11, _text),
     "stylesheet_links": (12, _comma_list),
     "flavor": (13, _choice({"docutils": 0, "sphinx": 1})),
+    "profile": (14, _choice({"browser": 0, "qt": 1})),
 }
 
 

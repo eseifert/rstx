@@ -112,3 +112,61 @@ c &amp;= d
     assert_eq!(html.html_body, mathjax);
     assert!(html.head.ends_with("</title>\n<script type=\"text/javascript\" src=\"https://cdn.example.org/MathJax.js?config=TeX-AMS_CHTML\"></script>\n"));
 }
+
+/// The `.rst` files below `dir`.
+fn rst_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            rst_files(&path, out);
+        } else if path.extension().is_some_and(|e| e == "rst") {
+            out.push(path);
+        }
+    }
+}
+
+#[test]
+fn qt_profile_uses_html_qt_knows() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/corpus");
+    let mut files = Vec::new();
+    rst_files(&root, &mut files);
+    for flavor in [
+        rstx::html::HtmlFlavor::Docutils,
+        rstx::html::HtmlFlavor::Sphinx,
+    ] {
+        let mut opts = HtmlOptions::default();
+        opts.profile = rstx::html::HtmlProfile::QtRichText;
+        opts.flavor = flavor;
+        for path in &files {
+            let Ok(text) = std::fs::read_to_string(path) else {
+                continue;
+            };
+            let mut parse_opts = ParseOptions::default();
+            parse_opts.dialect = rstx::Dialect::SphinxSubset;
+            let doc = parse(&text, &parse_opts).unwrap();
+            let html = parts(&doc, &opts);
+            for part in [&html.whole, &html.html_body, &html.body] {
+                for tag in [
+                    "<main", "<section", "<aside", "<nav", "<figure", "<header", "<footer",
+                ] {
+                    assert!(!part.contains(tag), "{}: {tag} in\n{part}", path.display());
+                }
+                let open = part.matches("<table").count();
+                let close = part.matches("</table>").count();
+                assert_eq!(open, close, "{}:\n{part}", path.display());
+            }
+            assert!(html.whole.contains("table.admonition"));
+        }
+    }
+}
+
+#[test]
+fn qt_profile_boxes_admonitions() {
+    let mut opts = HtmlOptions::default();
+    opts.profile = rstx::html::HtmlProfile::QtRichText;
+    let html = body(".. note:: A note.\n\n:Field: value\n", &opts);
+    assert_eq!(
+        html,
+        "<div>\n<table class=\"admonition note\" border=\"1\" cellspacing=\"0\" cellpadding=\"8\" width=\"100%\"><tr><td>\n<p class=\"admonition-title\">Note</p>\n<p>A note.</p>\n</td></tr></table>\n<table class=\"field-list simple\" border=\"0\" cellspacing=\"0\" cellpadding=\"2\">\n<tr><th align=\"left\" valign=\"top\">Field<span class=\"colon\">:</span></th>\n<td valign=\"top\"><p>value</p>\n</td></tr>\n</table>\n</div>\n"
+    );
+}

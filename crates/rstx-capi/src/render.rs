@@ -97,6 +97,17 @@ pub const RSTX_HTML_FLAVOR_DOCUTILS: i64 = 0;
 /// `RSTX_RENDER_FLAVOR`: Sphinx's HTML.
 pub const RSTX_HTML_FLAVOR_SPHINX: i64 = 1;
 
+/// HTML: what renders it, `RSTX_HTML_PROFILE_BROWSER` (the default) or
+/// `RSTX_HTML_PROFILE_QT` (Qt's rich text, as in `QTextBrowser`: HTML 4,
+/// with admonitions, field lists and footnotes as tables; whole pages and
+/// the `stylesheet` part embed a stylesheet for Qt instead of docutils').
+pub const RSTX_RENDER_PROFILE: rstx_render_option = 14;
+
+/// `RSTX_RENDER_PROFILE`: web browsers.
+pub const RSTX_HTML_PROFILE_BROWSER: i64 = 0;
+/// `RSTX_RENDER_PROFILE`: Qt's rich text.
+pub const RSTX_HTML_PROFILE_QT: i64 = 1;
+
 /// Renders `doc` in `format` with `opts`.
 fn render(doc: &rstx::Document, format: rstx_format, opts: &HtmlOptions) -> Result<String, Error> {
     let markdown = |flavor| {
@@ -307,6 +318,13 @@ pub unsafe extern "C" fn rstx_render_options_set_int(
                     _ => return Err(invalid()),
                 };
             }
+            RSTX_RENDER_PROFILE => {
+                html.profile = match value {
+                    RSTX_HTML_PROFILE_BROWSER => rstx::html::HtmlProfile::Browser,
+                    RSTX_HTML_PROFILE_QT => rstx::html::HtmlProfile::QtRichText,
+                    _ => return Err(invalid()),
+                };
+            }
             _ => {
                 return Err(Error::InvalidArgument(format!(
                     "{option} is not an integer option"
@@ -492,6 +510,23 @@ mod tests {
                 "{page}"
             );
             assert!(page.contains("MathJax.js?config=TeX-AMS_CHTML"), "{page}");
+            assert_eq!(
+                rstx_render_options_set_int(options, RSTX_RENDER_PROFILE, RSTX_HTML_PROFILE_QT),
+                RSTX_OK
+            );
+            assert_eq!(
+                rstx_render_options_set_int(options, RSTX_RENDER_PROFILE, 2),
+                RSTX_ERROR_INVALID_ARGUMENT
+            );
+            assert_eq!(
+                rstx_render(doc, RSTX_FORMAT_HTML, options, &raw mut buffer),
+                RSTX_OK
+            );
+            let body = take(buffer);
+            assert!(
+                body.starts_with("<div id=\"title\">\n<h1 class=\"title\">"),
+                "{body}"
+            );
             rstx_render_options_free(options);
             rstx_document_free(doc);
         }
