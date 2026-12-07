@@ -1228,6 +1228,36 @@ impl<'a> Writer<'a> {
             | K::Warning => kind.name(),
             K::Admonition => "admonition",
             K::Seealso => "seealso",
+            // A directive the Sphinx subset does not know, as it was.
+            K::Generic if self.attr(id, "directive").is_some() => {
+                let name = self.attr(id, "directive").unwrap_or_default();
+                let argument = self.attr(id, "arguments").unwrap_or_default();
+                let options: Vec<(String, String)> = self
+                    .node(id)
+                    .map(|n| {
+                        n.attrs()
+                            .iter()
+                            .filter_map(|a| {
+                                let option = a.name.strip_prefix("option:")?;
+                                Some((option.to_owned(), self.attr(id, &a.name)?))
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let content: Vec<String> = self
+                    .doc
+                    .children(id)
+                    .flat_map(|c| {
+                        self.astext(c)
+                            .split('\n')
+                            .map(str::to_owned)
+                            .collect::<Vec<_>>()
+                    })
+                    .collect();
+                return Some(Out::Blocks(vec![directive(
+                    &name, &argument, &options, &content,
+                )]));
+            }
             K::VersionModified => {
                 // The label is the directive's; the content is the rest.
                 let name = self.attr(id, "type").unwrap_or_default();

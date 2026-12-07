@@ -16,6 +16,10 @@
 //! the text roles that do not refer to anything (`abbr`, `kbd`, `samp`,
 //! `guilabel`, `menuselection`, `file`, `command`, `manpage`, ...).
 //!
+//! Directives of other extensions are kept as `generic` elements with
+//! their name, argument, options and unparsed content, with an info
+//! diagnostic, instead of the error docutils and Sphinx report.
+//!
 //! By design it never reads `conf.py` or any other project file and has no
 //! notion of a multi-document project.
 
@@ -26,6 +30,7 @@ mod code;
 mod other;
 mod roles;
 mod transforms;
+mod unknown;
 
 pub use rstx_core::Dialect;
 use rstx_core::extension::Extensions;
@@ -40,6 +45,7 @@ pub fn extensions() -> &'static Extensions {
         other::register(&mut extensions);
         roles::register(&mut extensions);
         transforms::register(&mut extensions);
+        unknown::register(&mut extensions);
         extensions
     })
 }

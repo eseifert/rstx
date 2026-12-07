@@ -117,3 +117,39 @@ Literal::
         "```python\nprint(1)\n```\n\n```\ndefault\n```\n\nLiteral:\n\n```c\nint x;\n```\n"
     );
 }
+
+#[test]
+fn unknown_directives_are_kept() {
+    let src = "\
+.. mermaid:: graph TD
+   :caption: A graph
+   :zoom:
+
+   A --> B
+
+Text.
+";
+    let doc = parse(src);
+    assert_eq!(
+        rstx::pseudoxml::to_string(&doc),
+        "\
+<document source=\"<string>\">
+    <generic arguments=\"graph TD\" directive=\"mermaid\" option:caption=\"A graph\" option:zoom=\"\">
+        <literal_block language=\"none\" linenos=\"0\" xml:space=\"preserve\">
+            A --> B
+    <paragraph>
+        Text.
+"
+    );
+    let levels: Vec<_> = doc.diagnostics().iter().map(|d| d.level).collect();
+    // docutils' message about the lookup, and the subset's.
+    assert_eq!(levels, [rstx::Level::Info, rstx::Level::Info]);
+    assert_eq!(
+        doc.diagnostics()[1].message,
+        "Unknown directive type \"mermaid\"; kept as it is."
+    );
+    assert_eq!(
+        markdown(src, Flavor::Myst),
+        "```{mermaid} graph TD\n:caption: A graph\n:zoom:\n\nA --> B\n```\n\nText.\n"
+    );
+}
