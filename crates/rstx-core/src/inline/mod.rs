@@ -47,6 +47,8 @@ pub(crate) struct Context {
     /// docutils' `syntax_highlight` is not `none`: code in a language
     /// cannot be analysed (there is no highlighter).
     pub(crate) highlight: bool,
+    /// docutils' `trim_footnote_reference_space`.
+    pub(crate) trim_footnote_reference_space: bool,
     /// Keep the escapes (NUL characters, see `escape2null`) in the text
     /// nodes between inline elements, as docutils' `Text` nodes do, for a
     /// caller that processes them further.
@@ -240,7 +242,7 @@ impl Inliner<'_> {
                 label,
                 end,
                 citation,
-            } => self.footnote_reference(start, label, end, citation),
+            } => self.footnote_reference(r, start, label, end, citation),
             Initial::Backquote {
                 start,
                 role,
@@ -806,6 +808,7 @@ impl Inliner<'_> {
     /// or a citation reference `[label]_`.
     fn footnote_reference(
         &mut self,
+        r: usize,
         start: usize,
         (label_start, label_end): (usize, usize),
         end: usize,
@@ -850,8 +853,22 @@ impl Inliner<'_> {
                 }
             }
         }
+        // docutils strips the text before a footnote reference (from the
+        // end of the previous match) of trailing whitespace.
+        let mut before_end = start;
+        if self.ctx.trim_footnote_reference_space && !citation {
+            while before_end > r
+                && self
+                    .sc
+                    .s
+                    .get(before_end - 1)
+                    .is_some_and(|&c| crate::lines::py_isspace(c))
+            {
+                before_end -= 1;
+            }
+        }
         Step {
-            before_end: start,
+            before_end,
             inlines: node.into_iter().collect(),
             next: end,
             messages: Vec::new(),

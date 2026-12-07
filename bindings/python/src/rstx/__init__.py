@@ -132,6 +132,8 @@ class ParseOptions(TypedDict, total=False):
     """Sphinx's tags, for ``only``."""
     default_role: str
     """The role of interpreted text without one, such as ``"literal"``."""
+    trim_footnote_reference_space: bool
+    """Remove the whitespace before footnote references."""
 
 
 class RenderOptions(TypedDict, total=False):
@@ -238,6 +240,7 @@ _OPTIONS: dict[str, tuple[int, _Converter]] = {
     "dialect": (28, _choice({"docutils": 0, "sphinx": 1})),
     "tags": (29, _words),
     "default_role": (30, _text),
+    "trim_footnote_reference_space": (31, _flag),
 }
 
 # Render option name -> (RSTX_RENDER_* id, conversion).

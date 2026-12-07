@@ -311,6 +311,9 @@ pub mod __testing {
                 // docutils reads `trim_footnote_reference_space`; this name
                 // (used by its smart quotes tests) has no effect.
                 ("trim_footnote_ref_space", _) => {}
+                ("trim_footnote_reference_space", "True" | "False") => {
+                    opts.trim_footnote_reference_space = value == "True";
+                }
                 ("syntax_highlight", "'long'") => opts.syntax_highlight = SyntaxHighlight::Long,
                 ("syntax_highlight", "'short'") => opts.syntax_highlight = SyntaxHighlight::Short,
                 ("syntax_highlight", "'none'") => opts.syntax_highlight = SyntaxHighlight::None,

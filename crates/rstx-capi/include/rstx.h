@@ -820,6 +820,10 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // default.
 #define RSTX_OPT_DEFAULT_ROLE 30
 
+// Remove the whitespace before footnote references (0 or 1; default 0),
+// docutils' `trim_footnote_reference_space`.
+#define RSTX_OPT_TRIM_FOOTNOTE_REFERENCE_SPACE 31
+
 // The body of an HTML page: a `<main>` element with the document (and the
 // header and footer, if any), as docutils' HTML5 writer writes it.
 #define RSTX_FORMAT_HTML 0

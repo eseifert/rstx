@@ -181,6 +181,10 @@ pub struct ParseOptions {
     /// docutils' `strip_comments` (default off): the transforms remove
     /// comments.
     pub strip_comments: bool,
+    /// docutils' `trim_footnote_reference_space` (default off): the
+    /// whitespace before footnote references is removed, as docutils' LaTeX
+    /// writer and superscript footnote references want.
+    pub trim_footnote_reference_space: bool,
     /// docutils' `strip_elements_with_classes`: the transforms remove
     /// elements with any of these classes.
     pub strip_elements_with_classes: Vec<String>,
@@ -234,6 +238,7 @@ impl Default for ParseOptions {
             default_role: None,
             line_length_limit: 10_000,
             strip_comments: false,
+            trim_footnote_reference_space: false,
             strip_elements_with_classes: Vec::new(),
             strip_classes: Vec::new(),
             doctitle_xform: true,

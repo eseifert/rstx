@@ -539,6 +539,34 @@ fn syntax_highlight() {
     assert_eq!(tree(src, &opts), expected);
 }
 
+#[test]
+fn trim_footnote_reference_space() {
+    let src = "Text [1]_ and   [#]_, [CIT]_ and *e* [*]_.\n";
+    let mut opts = ParseOptions::default();
+    opts.apply_transforms = false;
+    opts.trim_footnote_reference_space = true;
+    // Only the space before footnote references goes, not that before
+    // citation references.
+    let expected = "\
+<document source=\"<string>\">
+    <paragraph>
+        Text
+        <footnote_reference ids=\"footnote-reference-1\" refname=\"1\">
+            1
+         and
+        <footnote_reference auto=\"1\" ids=\"footnote-reference-2\">
+        , 
+        <citation_reference ids=\"citation-reference-1\" refname=\"cit\">
+            CIT
+         and 
+        <emphasis>
+            e
+        <footnote_reference auto=\"*\" ids=\"footnote-reference-3\">
+        .
+";
+    assert_eq!(tree(src, &opts), expected);
+}
+
 /// Inline nodes have the spans of their source.
 #[test]
 fn inline_spans() {

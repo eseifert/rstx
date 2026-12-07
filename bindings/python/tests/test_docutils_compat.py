@@ -114,13 +114,16 @@ class PublishPartsTest(unittest.TestCase):
 
     def test_writers_rstx_does_not_have(self) -> None:
         # docutils writes the tree rstx parsed.
-        # (Without footnotes: docutils' LaTeX writer turns on the parser's
-        # trim_footnote_reference_space, which rstx does not have.)
-        latex = SAMPLE.replace(" with a footnote [#]_", "").replace(".. [#] The note.\n\n", "")
-        self.assertSameParts("latex", latex, QUIET, ["body", "title"])
+        # (docutils' LaTeX writer trims the space before footnote references.)
+        self.assertSameParts("latex", SAMPLE, QUIET, ["body", "title"])
         self.assertSameParts("html4", SAMPLE, QUIET, ["body", "html_body"])
         # Settings rstx's writer does not take, and math as MathML.
-        overrides = {**QUIET, "embed_stylesheet": False, "stylesheet_path": "a.css", "table_style": "booktabs"}
+        overrides = {
+            **QUIET,
+            "embed_stylesheet": False,
+            "stylesheet_path": "a.css",
+            "footnote_references": "superscript",
+        }
         self.assertSameParts("html5", SAMPLE, overrides, ["stylesheet", "body"])
         self.assertSameParts("html5", "Math :math:`a^2`.\n", QUIET, ["body"])
         self.assertSameParts("html5", "Math :math:`a^2`.\n", {**QUIET, "math_output": "LaTeX"}, ["body"])

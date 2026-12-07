@@ -19,6 +19,7 @@ links to harmless URLs.
 from __future__ import annotations
 
 import codecs
+import copy
 import os
 import sys
 import warnings
@@ -139,7 +140,6 @@ _UNSUPPORTED = frozenset(
         "rfc_references",
         "sectnum_xform",
         "smartquotes_locales",
-        "trim_footnote_reference_space",
     )
 )
 
@@ -163,16 +163,25 @@ def _parse(
     source_path: str | os.PathLike[str] | None,
     overrides: Mapping[str, Any],
     options: Mapping[str, Any],
+    writer: writers.Writer | None = None,
 ) -> Document:
     """Parses ``source`` with the parser options among ``overrides`` (and
-    ``options``), and reports its messages as docutils' reporter does."""
-    defaults = frontend.get_default_settings(Parser)
+    ``options``), and reports its messages as docutils' reporter does.
+    ``writer`` is the docutils writer whose defaults apply too."""
+    defaults = frontend.get_default_settings(Parser, *([] if writer is None else [writer]))
     for name in sorted(_UNSUPPORTED & overrides.keys()):
         if overrides[name] != getattr(defaults, name, None):
             warnings.warn(f"rstx ignores the docutils setting {name!r}", UnsupportedSettingWarning, stacklevel=3)
     parser: dict[str, Any] = {k: v for k, v in overrides.items() if k in ParseOptions.__optional_keys__}
     if parser.get("smart_quotes") == "alt":
         parser["smart_quotes"] = "alternative"
+    # docutils trims the space before footnote references if the setting
+    # says so, or by default for superscript references (as writers such
+    # as LaTeX's ask for).
+    settings = copy.copy(defaults)
+    for name, value in overrides.items():
+        setattr(settings, name, value)
+    parser["trim_footnote_reference_space"] = bool(utils.get_trim_footnote_ref_space(settings))
     parser.update(options)
     if source_path is not None:
         parser.setdefault("source_name", os.fspath(source_path))
@@ -306,11 +315,14 @@ def publish_parts(
     docutils does with the settings given; otherwise docutils' writer writes
     the tree rstx parsed."""
     overrides = dict(settings_overrides or {})
-    doc = _parse(source, source_path, overrides, options)
     if isinstance(writer, writers.Writer):
-        return _docutils_parts(doc, writer, overrides, destination_path)
+        return _docutils_parts(
+            _parse(source, source_path, overrides, options, writer), writer, overrides, destination_path
+        )
     name = (writer if isinstance(writer, str) else writer_name) or "pseudoxml"
     name = _WRITER_ALIASES.get(name, name)
+    instance = writers.get_writer_class(name)()
+    doc = _parse(source, source_path, overrides, options, instance)
     encoding = overrides.get("output_encoding", "utf-8")
     if name == "pseudoxml":
         errors = overrides.get("output_encoding_error_handler", "strict")
@@ -333,7 +345,7 @@ def publish_parts(
             html_head=parts["head"].replace('<meta charset="utf-8" />', '<meta charset="%s" />'),
         )
         return parts
-    return _docutils_parts(doc, writers.get_writer_class(name)(), overrides, destination_path)
+    return _docutils_parts(doc, instance, overrides, destination_path)
 
 
 def _docutils_parts(
