@@ -66,7 +66,11 @@ pub struct Limits {
     /// `<isonum.txt>`, `raw` and `csv-table`) together. A file that would
     /// exceed it is not used, with an error.
     pub max_input_bytes: usize,
-    /// Maximum nesting depth of body elements (block quotes, lists, directives, ...).
+    /// Maximum nesting depth of body elements (block quotes, lists,
+    /// directives, line blocks, ...), counted through documents that
+    /// `include` parses separately (with a `parser` option) too. It also
+    /// bounds the depth of the document tree, to a few times this number,
+    /// for consumers that walk it recursively.
     pub max_nesting_depth: u32,
     /// Maximum number of nodes in one document. A node takes about 250
     /// bytes of memory, so the default allows about 2.5 GB; see also

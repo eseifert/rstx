@@ -552,3 +552,37 @@ fn tree_depth(doc: &rstx::Document) -> usize {
     }
     deepest
 }
+
+#[test]
+fn line_block_nesting_is_bounded() {
+    // Each line is indented further, which docutils nests one line block
+    // deeper each time: a tree as deep as the input has lines.
+    let mut src = String::new();
+    for i in 0..2_000 {
+        src.push_str("| ");
+        src.push_str(&" ".repeat(i));
+        src.push_str("x\n");
+    }
+    let doc = parse(&src, &ParseOptions::default()).unwrap();
+    assert!(tree_depth(&doc) < 140, "depth {}", tree_depth(&doc));
+    let limited =
+        |d: &rstx::Diagnostic| d.message.starts_with("Nesting depth limit (128) exceeded");
+    assert_eq!(doc.diagnostics().iter().filter(|d| limited(d)).count(), 1);
+
+    // Lines beyond the limit stay in the deepest block, in their order.
+    let mut opts = ParseOptions::default();
+    opts.limits.max_nesting_depth = 3;
+    for src in [
+        "| a\n|  b\n|   c\n|    d\n",
+        ".. line-block::\n\n   a\n    b\n     c\n      d\n",
+    ] {
+        let doc = parse(src, &opts).unwrap();
+        let tree = pseudoxml::to_string(&doc);
+        let expected = "    <line_block>\n        <line>\n            a\n        <line_block>\n            <line>\n                b\n            <line_block>\n                <line>\n                    c\n                <line>\n                    d\n";
+        assert!(tree.contains(expected), "{tree}");
+        assert!(
+            tree.contains("more deeply indented lines of the line block are not nested"),
+            "{tree}"
+        );
+    }
+}

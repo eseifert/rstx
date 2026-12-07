@@ -305,7 +305,7 @@ impl<'s> Parser<'s, '_> {
             self.line_indents.insert(node, indent);
             self.doc.append_child(block, node);
         }
-        self.nest_line_block_lines(block);
+        nodes.extend(self.nest_line_block_lines(m, block, call.lineno));
         // The messages follow the block.
         Ok(Run::Done(nodes))
     }

@@ -570,7 +570,9 @@ impl<'s> Parser<'s, '_> {
                 self.doc.append_child(m.node, id);
             }
         }
-        self.nest_line_block_lines(block);
+        if let Some(msg) = self.nest_line_block_lines(m, block, lineno) {
+            self.doc.append_child(m.node, msg);
+        }
         Outcome::Next(m.state)
     }
 
@@ -599,7 +601,18 @@ impl<'s> Parser<'s, '_> {
     /// `Body.nest_line_block_lines` and `nest_line_block_segment`: lines
     /// indented more than their neighbours go into nested line blocks.
     /// Iterative, so the depth of the nesting does not matter.
-    pub(super) fn nest_line_block_lines(&mut self, block: NodeId) {
+    ///
+    /// Each nested line block counts against the nesting depth limit, like
+    /// a nested state machine: docutils nests them without a limit, so
+    /// indenting each line further made trees as deep as the input has
+    /// lines. At the limit, more deeply indented lines stay in the deepest
+    /// block, and the returned warning (for line `lineno`) says so.
+    pub(super) fn nest_line_block_lines(
+        &mut self,
+        m: &Machine<'s>,
+        block: NodeId,
+        lineno: isize,
+    ) -> Option<NodeId> {
         let mut items = Vec::new();
         let mut prev = 0;
         for line in self.doc.take_children(block) {
@@ -607,24 +620,41 @@ impl<'s> Parser<'s, '_> {
             prev = indent;
             items.push((line, indent));
         }
-        let mut work = vec![(block, items)];
-        while let Some((container, items)) = work.pop() {
+        // How many levels of nested blocks the limit allows here.
+        let levels = self.max_depth.saturating_sub(self.depth() + 1);
+        let mut limited = false;
+        let mut work = vec![(block, items, 0)];
+        while let Some((container, items, level)) = work.pop() {
             let least = items.iter().map(|&(_, i)| i).min().unwrap_or(0);
+            let nest = level < levels;
             let mut run = Vec::new();
             for (line, indent) in items {
                 if indent > least {
-                    run.push((line, indent));
-                    continue;
+                    if nest {
+                        run.push((line, indent));
+                        continue;
+                    }
+                    limited = true;
                 }
                 if !run.is_empty() {
-                    work.push(self.nested_line_block(container, std::mem::take(&mut run)));
+                    let nested = self.nested_line_block(container, std::mem::take(&mut run));
+                    work.push((nested.0, nested.1, level + 1));
                 }
                 self.doc.append_child(container, line);
             }
             if !run.is_empty() {
-                work.push(self.nested_line_block(container, run));
+                let nested = self.nested_line_block(container, run);
+                work.push((nested.0, nested.1, level + 1));
             }
         }
+        if !limited {
+            return None;
+        }
+        let msg = format!(
+            "Nesting depth limit ({}) exceeded; more deeply indented lines of the line block are not nested.",
+            self.max_depth
+        );
+        self.report(m, Level::Warning, &msg, Some(lineno))
     }
 
     /// A new line block appended to `container`, paired with its lines.
