@@ -35,6 +35,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Changed
 
+- In the Sphinx dialect, system messages are removed from the document after the transforms, as Sphinx does by default (`keep_warnings = False`); they remain diagnostics.
 - The command-line tool and the language server parse in the Sphinx dialect by default; `rstx --dialect docutils` and the language server's setting `"dialect": "docutils"` choose docutils' directives and roles only.
 - `rstx::parse` and the other parse functions of the `rstx` crate add the directives, roles and transforms of the Sphinx subset (the crate `rstx-sphinx`, behind the new default feature `sphinx`) when `ParseOptions::dialect` is `Dialect::SphinxSubset`, below the host's own extensions. The subset is still empty.
 - The default of `max_nodes` is 2 million instead of 10 million, about 0.5 to 0.9 GB of memory instead of 2.5 to 4.5 GB: no document of the documentation of CPython, Linux, Sphinx or docutils needs more than 17,000 nodes, and 2 million is about 15 MB of such text. Hosts that parse larger documents can raise it.

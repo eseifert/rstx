@@ -11,6 +11,35 @@ use rstx_core::{NodeId, NodeKind};
 /// Registers the transforms.
 pub(crate) fn register(extensions: &mut Extensions) {
     extensions.add_transform(AutoNumbering);
+    extensions.add_transform(FilterSystemMessages);
+}
+
+/// Sphinx's `FilterSystemMessages` with its default `keep_warnings =
+/// False`: system messages are removed from the document, after every
+/// other transform. They remain diagnostics; unlike docutils'
+/// `FilterMessages`, the `problematic` nodes that refer to them stay.
+struct FilterSystemMessages;
+
+impl DocumentTransform for FilterSystemMessages {
+    fn priority(&self) -> u32 {
+        999
+    }
+
+    fn apply(&self, cx: &mut TransformContext<'_>) {
+        let doc = cx.document();
+        let mut messages = Vec::new();
+        let mut stack = vec![doc.root()];
+        while let Some(id) = stack.pop() {
+            if doc.get(id).map(rstx_core::Node::kind) == Some(NodeKind::SystemMessage) {
+                messages.push(id);
+                continue;
+            }
+            stack.extend(doc.children(id));
+        }
+        for id in messages {
+            cx.remove(id);
+        }
+    }
 }
 
 /// Sphinx's `AutoNumbering`: figures, tables and code blocks with a
