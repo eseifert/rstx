@@ -307,7 +307,7 @@ Releases are made from tags: pushing a signed tag starts a workflow that checks,
   4. *Benchmark* the tagged commit against docutils on the benchmark corpus and keep the numbers for the release notes.
   5. *Attest*: `SHA256SUMS`, an SBOM (`cargo-cyclonedx`) and GitHub artifact attestations (build provenance).
   6. *Publish*, in a job that starts only after everything else succeeded, in the `release` environment, which only `v*` tags may deploy to: the crates to crates.io in dependency order, the Python package to PyPI and the JavaScript package to npm (release candidates with the dist-tag `next`), all through trusted publishing (OIDC, no stored tokens; npm also attests the package's provenance), the tag `bindings/go/vX.Y.Z` on the same commit, by which Go finds the module's version, then the GitHub Release with the changelog section as notes, the artifacts, checksums, SBOM and benchmark numbers. Release candidates become pre-releases everywhere.
-- **If publishing fails halfway**: re-running the publish job finishes it, as it skips the crates and files that are already published. crates.io and PyPI do not allow replacing a version, so a broken release is fixed forward with a new patch version (and yanked if it is harmful), never by moving a tag.
+- **If publishing fails halfway**: re-running the publish job finishes it, as it skips the crates and files that are already published. crates.io and PyPI do not allow replacing a version, so a broken release is fixed forward with a new patch version (and yanked if it is harmful), never by moving a tag. Only a tag whose run published nothing (because a build or test failed before the publish job) may be deleted and made again on the commit that fixes the failure.
 
 ---
 

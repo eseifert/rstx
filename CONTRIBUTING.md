@@ -20,7 +20,7 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace --all-features
 ```
 
-CI also runs on macOS and Windows, checks the MSRV (1.94), builds the C library and runs the C and C++ examples with sanitizers, runs the C ABI's tests under Miri, tests the Python, Go and JavaScript packages, runs `cargo-deny` and `reuse lint`, and fuzzes briefly.
+CI also runs on macOS and Windows, checks the MSRV (1.94), builds the C library and runs the C and C++ examples with sanitizers, runs the C ABI's tests under Miri, tests the Python package (also built from the checkout on Windows and macOS), the Go and JavaScript packages, runs `cargo-deny` and `reuse lint`, and fuzzes briefly.
 
 User-visible changes get an entry in the "Unreleased" section of [CHANGELOG.md](CHANGELOG.md).
 
