@@ -12,7 +12,7 @@
 //! fails on the errors of Python's tokenizer but finds definitions in
 //! code with other syntax errors.
 
-use std::collections::HashMap;
+use rstx_core::hash::HashMap;
 
 use rstx_core::__private::strip;
 
@@ -43,7 +43,7 @@ pub(crate) fn find_tags(code: &str) -> Result<HashMap<String, Definition>, Strin
         decorator: None,
         context: Vec::new(),
         indents: Vec::new(),
-        definitions: HashMap::new(),
+        definitions: HashMap::default(),
         lines: &lines,
     };
     finder.parse()?;

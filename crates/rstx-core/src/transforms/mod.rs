@@ -11,7 +11,7 @@
 //! `Decorations` and `ExposeInternals` do nothing yet: their work depends
 //! on settings rstx does not have yet, which are off in docutils' defaults.
 
-use std::collections::HashMap;
+use crate::hash::HashMap;
 
 use crate::extension::{Data, DocumentTransform, Extensions, TransformContext};
 use crate::options::ParseOptions;

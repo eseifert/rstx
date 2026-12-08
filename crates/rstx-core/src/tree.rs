@@ -480,11 +480,11 @@ pub struct Document {
     /// takes such a number for a line of the root state machine's input
     /// (the `line` here is that line), and attaching the node to the
     /// document gives it the current source (see `setup_child`).
-    unsourced_lines: std::collections::HashMap<NodeId, usize>,
+    unsourced_lines: crate::hash::HashMap<NodeId, usize>,
     /// Nodes the parser has attached but docutils would not have yet,
     /// while their content is parsed: nodes below them are not attached to
     /// the document for `setup_child`.
-    building: std::collections::HashSet<NodeId>,
+    building: crate::hash::HashSet<NodeId>,
     /// Every system message, in the order they were made (docutils'
     /// `parse_messages` and `transform_messages`).
     messages: Vec<NodeId>,
@@ -492,7 +492,7 @@ pub struct Document {
     parse_message_count: Option<usize>,
     /// docutils' `rawsource` of the nodes whose transforms need it: the
     /// source text of a substitution reference or definition.
-    raw_sources: std::collections::HashMap<NodeId, String>,
+    raw_sources: crate::hash::HashMap<NodeId, String>,
     /// The line docutils' reporter gives messages without a line once
     /// parsing ended: the one after the root state machine's last line.
     end_line: Option<usize>,
@@ -501,21 +501,21 @@ pub struct Document {
     current_line: Option<usize>,
     /// The parent a node was removed from. docutils' nodes keep their
     /// `parent` when removed, so their line is still found through it.
-    former_parents: std::collections::HashMap<NodeId, NodeId>,
+    former_parents: crate::hash::HashMap<NodeId, NodeId>,
     /// docutils' `legacy_ids` setting.
     legacy_ids: bool,
     /// docutils' `auto_id_prefix` setting.
     auto_id_prefix: String,
     /// docutils' `str()` of text nodes whose text had escapes: the text with
     /// a NUL before each escaped character (see `escape2null`).
-    escaped_texts: std::collections::HashMap<NodeId, String>,
+    escaped_texts: crate::hash::HashMap<NodeId, String>,
     /// The language module of the document's language, once looked up
     /// (docutils' `languages.get_language`, which caches it).
     language: Option<&'static Language>,
     /// The `language_code` the document was parsed with.
     language_code: String,
     /// The diagnostic of each system message node.
-    message_diagnostics: std::collections::HashMap<NodeId, usize>,
+    message_diagnostics: crate::hash::HashMap<NodeId, usize>,
     /// For each kind (by its number), whether a node of the kind was made.
     kinds_made: Vec<bool>,
 }
@@ -563,20 +563,20 @@ impl Document {
             pending: BTreeMap::new(),
             line_sources: Vec::new(),
             next_line_offset: 0,
-            unsourced_lines: std::collections::HashMap::new(),
-            building: std::collections::HashSet::new(),
+            unsourced_lines: crate::hash::HashMap::default(),
+            building: crate::hash::HashSet::default(),
             messages: Vec::new(),
             parse_message_count: None,
-            raw_sources: std::collections::HashMap::new(),
+            raw_sources: crate::hash::HashMap::default(),
             end_line: None,
             current_line: None,
-            former_parents: std::collections::HashMap::new(),
+            former_parents: crate::hash::HashMap::default(),
             legacy_ids: true,
             auto_id_prefix: String::from("%"),
-            escaped_texts: std::collections::HashMap::new(),
+            escaped_texts: crate::hash::HashMap::default(),
             language: None,
             language_code: String::from("en"),
-            message_diagnostics: std::collections::HashMap::new(),
+            message_diagnostics: crate::hash::HashMap::default(),
             kinds_made: NodeKind::ALL
                 .iter()
                 .map(|&k| k == NodeKind::Document)

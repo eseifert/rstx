@@ -5,7 +5,7 @@
 //! Sphinx's `make_id` (`util/nodes.py`), the ids of the objects that
 //! directives describe.
 
-use std::collections::HashMap;
+use rstx_core::hash::HashMap;
 
 use rstx_core::__private::sphinx_make_id;
 use rstx_core::extension::DirectiveContext;

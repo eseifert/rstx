@@ -4,7 +4,8 @@
 //! docutils' `transforms/misc.py`: the `class` directive's pending
 //! transform and the post-processing of transitions.
 
-use std::collections::{HashMap, VecDeque};
+use crate::hash::HashMap;
+use std::collections::VecDeque;
 
 use crate::diagnostics::Level;
 use crate::pending::Detail;
@@ -107,7 +108,7 @@ pub(super) fn class_attribute(doc: &mut Document, pending: NodeId, next: &HashMa
 /// them up one directive after another took time quadratic in the number
 /// of directives and invisible elements.
 pub(super) fn next_elements(doc: &Document) -> HashMap<NodeId, NodeId> {
-    let mut next_elements = HashMap::new();
+    let mut next_elements = HashMap::default();
     let root = doc.root();
     for parent in std::iter::once(root).chain(doc.descendants(root)) {
         let children: Vec<NodeId> = doc.children(parent).collect();

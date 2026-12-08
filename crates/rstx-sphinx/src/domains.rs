@@ -13,7 +13,7 @@
 //! expressions of `:c:expr:` and `:c:texpr:` are kept as text, as Sphinx
 //! keeps those it cannot parse.
 
-use std::collections::{HashMap, HashSet};
+use rstx_core::hash::{HashMap, HashSet};
 
 use rstx_core::__private::{sphinx_make_id, strip};
 use rstx_core::extension::{

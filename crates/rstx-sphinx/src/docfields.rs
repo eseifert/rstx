@@ -9,7 +9,7 @@
 //! `DocFieldTransformer` makes them. The Python domain's fields split
 //! types at Sphinx's delimiters (`PyXrefMixin`).
 
-use std::collections::HashMap;
+use rstx_core::hash::HashMap;
 
 use rstx_core::extension::{
     Directive, DirectiveContext, DirectiveError, DirectiveSpec, Extensions, FinishContext,
@@ -244,8 +244,8 @@ fn split_name(name: &str) -> (&str, &str) {
 /// `DocFieldTransformer.transform`: replaces the field list `list`.
 fn transform(fx: &mut FinishContext<'_>, list: NodeId, types: &[FieldType], xrefs: &XrefContext) {
     let mut entries: Vec<Entry> = Vec::new();
-    let mut groups: HashMap<&'static str, usize> = HashMap::new();
-    let mut argtypes: HashMap<&'static str, HashMap<String, Vec<NodeId>>> = HashMap::new();
+    let mut groups: HashMap<&'static str, usize> = HashMap::default();
+    let mut argtypes: HashMap<&'static str, HashMap<String, Vec<NodeId>>> = HashMap::default();
     let fields: Vec<NodeId> = fx.document().children(list).collect();
     for field in fields {
         let mut children = fx.document().children(field);

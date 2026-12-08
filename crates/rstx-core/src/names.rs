@@ -5,7 +5,7 @@
 //! them: name normalisation, `make_id`, and the registry behind
 //! `note_implicit_target`, `note_explicit_target` and `set_id`.
 
-use std::collections::{HashMap, HashSet};
+use crate::hash::{HashMap, HashSet};
 use std::fmt::Write as _;
 
 use crate::diagnostics::Level;
@@ -234,17 +234,17 @@ impl Default for Notes {
             symbol_footnotes: Vec::new(),
             symbol_footnote_refs: Vec::new(),
             footnotes: Vec::new(),
-            footnote_refs: HashMap::new(),
+            footnote_refs: HashMap::default(),
             citations: Vec::new(),
-            citation_refs: HashMap::new(),
-            refnames: HashMap::new(),
-            refids: HashMap::new(),
+            citation_refs: HashMap::default(),
+            refnames: HashMap::default(),
+            refids: HashMap::default(),
             indirect_targets: Vec::new(),
-            expect_by_name: HashMap::new(),
-            expect_by_id: HashMap::new(),
+            expect_by_name: HashMap::default(),
+            expect_by_id: HashMap::default(),
             autofootnote_start: 1,
             symbol_footnote_start: 0,
-            resolved: HashSet::new(),
+            resolved: HashSet::default(),
         }
     }
 }

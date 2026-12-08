@@ -6,3 +6,10 @@ allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
 doc-valid-idents = ["CommonMark", "MyST", "NumPy", "reStructuredText", "docutils", ".."]
+# Hash maps keyed by the document's names need seeds attackers cannot
+# predict, which std's do not have on wasm32-unknown-unknown (see
+# rstx_core::hash).
+disallowed-types = [
+    { path = "std::collections::HashMap", reason = "use rstx_core::hash::HashMap, whose seeds are random on every target" },
+    { path = "std::collections::HashSet", reason = "use rstx_core::hash::HashSet, whose seeds are random on every target" },
+]

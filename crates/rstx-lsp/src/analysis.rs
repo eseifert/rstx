@@ -10,7 +10,7 @@ use lsp_types::{
 };
 use rstx::{AttrValue, Document, Level, Node, NodeId, NodeKind};
 
-use std::collections::HashMap;
+use rstx::hash::HashMap;
 
 use crate::index::LineIndex;
 
@@ -210,9 +210,9 @@ struct Targets<'a> {
 impl<'a> Targets<'a> {
     fn new(doc: &'a Document) -> Self {
         let mut targets = Targets {
-            ids: HashMap::new(),
-            explicit: HashMap::new(),
-            implicit: HashMap::new(),
+            ids: HashMap::default(),
+            explicit: HashMap::default(),
+            implicit: HashMap::default(),
         };
         for id in nodes(doc) {
             if let Some(AttrValue::List(ids)) = doc.get(id).and_then(|n| n.attr("ids")) {

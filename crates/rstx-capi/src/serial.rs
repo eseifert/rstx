@@ -4,7 +4,7 @@
 //! Bulk export of a document tree in one call: the binary format of
 //! `docs/serialization.md`, or JSON.
 
-use std::collections::HashMap;
+use rstx::hash::HashMap;
 
 use rstx::{AttrValue, Document, NodeId};
 

@@ -15,7 +15,7 @@
 //! entities that the document type declares, within a budget, but not
 //! external ones, and it ignores default attribute values declared there.
 
-use std::collections::{HashMap, HashSet};
+use rstx_core::hash::{HashMap, HashSet};
 use std::fmt::Write as _;
 
 const SVG_NS: &str = "http://www.w3.org/2000/svg";
@@ -158,7 +158,7 @@ impl Svg {
     /// writes it.
     pub(crate) fn to_xml(&self) -> String {
         let mut namespaces = Namespaces::default();
-        let mut qnames: HashMap<&str, String> = HashMap::new();
+        let mut qnames: HashMap<&str, String> = HashMap::default();
         let mut order = Vec::new();
         let mut stack = vec![0];
         while let Some(index) = stack.pop() {
@@ -312,11 +312,11 @@ pub(crate) fn parse(text: &str) -> Result<Svg, String> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut parser = Parser {
         doc: text,
-        entities: HashMap::new(),
+        entities: HashMap::default(),
         undeclared_ok: false,
         elements: Vec::new(),
         open: Vec::new(),
-        bindings: HashMap::new(),
+        bindings: HashMap::default(),
         scopes: Vec::new(),
         expanding: Vec::new(),
         budget: text.len().saturating_mul(16).saturating_add(ENTITY_BUDGET),
@@ -783,7 +783,7 @@ impl Parser<'_> {
     fn start_tag(&mut self, src: Src<'_>, i: usize) -> Result<usize, Error> {
         let (name, mut j) = src.name(i + 1).ok_or_else(|| src.err(INVALID, i + 1))?;
         let mut attrs: Vec<(String, String)> = Vec::new();
-        let mut seen = HashSet::new();
+        let mut seen = HashSet::default();
         let self_closing;
         loop {
             let before = j;
@@ -941,7 +941,7 @@ impl Parser<'_> {
             },
         };
         let mut resolved: Vec<(String, String)> = Vec::new();
-        let mut seen = HashSet::new();
+        let mut seen = HashSet::default();
         for (attr, value) in plain {
             let attr = match attr.split_once(':') {
                 Some((prefix, local)) => {

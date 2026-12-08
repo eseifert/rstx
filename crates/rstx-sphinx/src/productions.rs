@@ -6,7 +6,7 @@
 //! productions, whose names `:token:` and the tokens in other productions
 //! refer to.
 
-use std::collections::HashMap;
+use rstx_core::hash::HashMap;
 
 use rstx_core::__private::{is_py_word, sphinx_make_id, strip};
 use rstx_core::extension::{

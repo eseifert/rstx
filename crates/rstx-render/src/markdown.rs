@@ -16,7 +16,7 @@
 //! assert_eq!(to_string(&doc, &MarkdownOptions::default()), "# Title\n\nSome *text*.\n");
 //! ```
 
-use std::collections::HashSet;
+use rstx_core::hash::HashSet;
 use std::fmt::Write as _;
 
 use rstx_core::{AttrValue, Document, Node, NodeId, NodeKind, Span};
@@ -394,7 +394,7 @@ impl<'a> Writer<'a> {
         let titled = doc
             .children(root)
             .any(|c| doc.get(c).is_some_and(|n| n.kind() == NodeKind::Title));
-        let mut referenced = HashSet::new();
+        let mut referenced = HashSet::default();
         let mut stack = vec![root];
         while let Some(id) = stack.pop() {
             if let Some(AttrValue::Str(refid)) = doc.get(id).and_then(|n| n.attr("refid")) {

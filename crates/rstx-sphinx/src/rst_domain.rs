@@ -6,7 +6,7 @@
 //! `rst:directive:option` and `rst:role`, which `:rst:dir:` and
 //! `:rst:role:` refer to.
 
-use std::collections::HashMap;
+use rstx_core::hash::HashMap;
 
 use rstx_core::__private::strip;
 use rstx_core::extension::{DirectiveContext, DirectiveSpec, Extensions, OptionKind, OptionValue};

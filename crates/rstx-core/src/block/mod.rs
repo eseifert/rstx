@@ -137,7 +137,7 @@ impl<'s, 'd> Parser<'s, 'd> {
             max_depth: depth,
             base_depth: 0,
             title_styles: Vec::new(),
-            line_indents: std::collections::HashMap::new(),
+            line_indents: crate::hash::HashMap::default(),
             include_log: Vec::new(),
             insert_budget: opts.limits.max_input_bytes / 16,
             meta_last: None,
@@ -571,7 +571,7 @@ struct Parser<'s, 'd> {
     /// Section title styles in order of first use (docutils' `memo.title_styles`).
     title_styles: Vec<section::TitleStyle>,
     /// The indentation of `line` elements of line blocks being parsed.
-    line_indents: std::collections::HashMap<NodeId, Option<usize>>,
+    line_indents: crate::hash::HashMap<NodeId, Option<usize>>,
     /// Upper bound on steps, as a safety net against non-termination.
     step_budget: usize,
     /// The inline parser's document-wide state.

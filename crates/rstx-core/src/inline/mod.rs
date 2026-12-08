@@ -41,7 +41,7 @@ pub(crate) struct Context {
     pub(crate) language_loaded: bool,
     /// docutils' `directives._directives`: the canonical names of the
     /// directives looked up so far, by lowercased name.
-    pub(crate) directives: std::collections::HashMap<String, String>,
+    pub(crate) directives: crate::hash::HashMap<String, String>,
     /// docutils' `raw_enabled`.
     pub(crate) raw_enabled: bool,
     /// docutils' `syntax_highlight` is not `none`: code in a language

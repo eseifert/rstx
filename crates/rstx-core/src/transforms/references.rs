@@ -4,7 +4,7 @@
 //! docutils' `transforms/references.py`: substitutions, footnotes and
 //! hyperlinks.
 
-use std::collections::{HashMap, HashSet};
+use crate::hash::{HashMap, HashSet};
 use std::fmt::Write as _;
 
 use crate::diagnostics::Level;
@@ -21,12 +21,12 @@ pub(super) fn substitutions(doc: &mut Document, opts: &ParseOptions) {
     let root = doc.root();
     let mut refs = doc.descendants_of(root, &[NodeKind::SubstitutionReference]);
     // Definitions a definition's references were expanded from.
-    let mut nested: HashMap<String, HashSet<String>> = HashMap::new();
+    let mut nested: HashMap<String, HashSet<String>> = HashMap::default();
     // The reference a nested reference was copied for (`ref-origin`).
-    let mut origin: HashMap<NodeId, NodeId> = HashMap::new();
+    let mut origin: HashMap<NodeId, NodeId> = HashMap::default();
     // How deep nested references are in the expansion of the reference
     // they were copied for.
-    let mut depths: HashMap<NodeId, u32> = HashMap::new();
+    let mut depths: HashMap<NodeId, u32> = HashMap::default();
     let mut expanded = 0usize;
     let mut i = 0;
     while let Some(&reference) = refs.get(i) {
@@ -623,7 +623,7 @@ impl Carried {
 /// targets in between, which end up without names and ids, do not keep
 /// what they expected to be referenced by.
 pub(super) fn propagate_targets(doc: &mut Document) {
-    let mut carried: HashMap<NodeId, Carried> = HashMap::new();
+    let mut carried: HashMap<NodeId, Carried> = HashMap::default();
     for target in all_of(doc, NodeKind::Target) {
         let received = carried.remove(&target);
         let parent = doc.get(target).and_then(crate::tree::Node::parent);

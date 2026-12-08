@@ -10,7 +10,6 @@
 //! does, as the title and bibliographic information move to their own
 //! parts once they are complete.
 
-use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::hash::{BuildHasherDefault, Hasher};
 
@@ -568,7 +567,9 @@ pub(super) struct Translator<'a> {
 }
 
 /// A map from node ids, which are looked up for every node.
-type IdMap<V> = HashMap<NodeId, V, BuildHasherDefault<IdHasher>>;
+// Node ids are not chosen by the document, so they need no seeded hashes.
+#[allow(clippy::disallowed_types)]
+type IdMap<V> = std::collections::HashMap<NodeId, V, BuildHasherDefault<IdHasher>>;
 
 /// A hasher for node ids. They are numbers the parser gives the nodes one
 /// after the other, which the input cannot choose, so they need none of

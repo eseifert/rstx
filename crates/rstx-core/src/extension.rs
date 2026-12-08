@@ -48,8 +48,8 @@
 //! # Ok::<(), rstx_core::InputError>(())
 //! ```
 
+use crate::hash::HashMap;
 use std::any::{Any, TypeId};
-use std::collections::HashMap;
 use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
@@ -679,7 +679,7 @@ impl Builder {
     /// The nodes of `nodes` that this run made and that have no parent,
     /// each once, in order.
     pub(crate) fn outputs(self, doc: &Document, nodes: Vec<NodeId>) -> Vec<NodeId> {
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = crate::hash::HashSet::default();
         nodes
             .into_iter()
             .filter(|&id| {
@@ -1261,7 +1261,7 @@ impl TransformContext<'_> {
         let Some(parent) = self.doc.get(old).and_then(Node::parent) else {
             return;
         };
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = crate::hash::HashSet::default();
         let new: Vec<NodeId> = new
             .iter()
             .copied()

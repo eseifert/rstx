@@ -4,7 +4,7 @@
 //! docutils' `transforms/parts.py`: section numbers and tables of
 //! contents, which the `sectnum` and `contents` directives ask for.
 
-use std::collections::HashMap;
+use crate::hash::HashMap;
 
 use crate::pending::Detail;
 use crate::tree::{AttrValue, Document, Node, NodeId, NodeKind};
@@ -21,7 +21,7 @@ pub(super) struct Sections(HashMap<NodeId, Vec<NodeId>>);
 
 impl Sections {
     pub(super) fn new(doc: &Document) -> Self {
-        let mut sections: HashMap<NodeId, Vec<NodeId>> = HashMap::new();
+        let mut sections: HashMap<NodeId, Vec<NodeId>> = HashMap::default();
         for section in doc.descendants_of(doc.root(), &[NodeKind::Section]) {
             if let Some(parent) = doc.get(section).and_then(Node::parent) {
                 sections.entry(parent).or_default().push(section);

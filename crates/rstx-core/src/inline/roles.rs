@@ -4,7 +4,7 @@
 //! Interpreted text roles (docutils' `roles.py`): the lookup of role names
 //! and the standard roles.
 
-use std::collections::HashMap;
+use crate::hash::HashMap;
 
 use crate::extension::Extensions;
 use crate::languages::{Names, RstLanguage, canonical_name};

@@ -12,7 +12,7 @@
 //! host's [`XrefResolver`](rstx_core::XrefResolver) knows it, or else
 //! with the text it shows, with Sphinx's warning.
 
-use std::collections::HashMap;
+use rstx_core::hash::HashMap;
 
 use rstx_core::__private::{repr, strip};
 use rstx_core::extension::{

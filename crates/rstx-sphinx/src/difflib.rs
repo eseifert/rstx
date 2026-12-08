@@ -14,7 +14,7 @@
 //! second), which the difference of two versions of a file of 100,000
 //! lines with changes every 500 lines takes a tenth of.
 
-use std::collections::HashMap;
+use rstx_core::hash::HashMap;
 
 /// The steps of the matcher allowed: lines of `a` and the matches with
 /// lines of `b` looked at.
@@ -205,7 +205,7 @@ impl Lengths {
 impl Matcher {
     /// `__init__` with `__chain_b`.
     fn new<'a>(a: &'a [String], b: &'a [String]) -> Self {
-        let mut numbers: HashMap<&'a str, u32> = HashMap::new();
+        let mut numbers: HashMap<&'a str, u32> = HashMap::default();
         let mut number = |line: &'a str| {
             let next = u32::try_from(numbers.len()).unwrap_or(u32::MAX);
             *numbers.entry(line).or_insert(next)

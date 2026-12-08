@@ -6,7 +6,7 @@
 //! `program`, `option` (`cmdoption`), `envvar` and `confval`, and the
 //! generic `describe` (`object`) of `directives/__init__.py`.
 
-use std::collections::HashMap;
+use rstx_core::hash::HashMap;
 
 use rstx_core::__private::strip;
 use rstx_core::extension::{

@@ -6,7 +6,7 @@
 //! transform (`transforms/__init__.py`): a definition list whose terms are
 //! targets of `:term:`.
 
-use std::collections::HashMap;
+use rstx_core::hash::HashMap;
 use std::ops::Range;
 
 use rstx_core::__private::{ascii_fold, repr, sphinx_make_id};

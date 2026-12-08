@@ -5,7 +5,7 @@
 //! subset's `:ref:` and `:doc:` find what other documents define, as
 //! Sphinx does in a project.
 
-use std::collections::HashMap;
+use rstx::hash::HashMap;
 use std::fmt::Write as _;
 use std::path::{Component, Path, PathBuf};
 
@@ -59,7 +59,7 @@ impl Workspace {
     ) -> Self {
         let mut workspace = Workspace {
             root,
-            docs: HashMap::new(),
+            docs: HashMap::default(),
         };
         let mut dirs = vec![workspace.root.clone()];
         let mut files = 0;
@@ -123,7 +123,7 @@ impl Workspace {
         let index = LineIndex::new(text, encoding);
         // The elements by id, from the tree: the transforms may have moved
         // ids (a document's title section dissolves into the document).
-        let mut elements: HashMap<&str, NodeId> = HashMap::new();
+        let mut elements: HashMap<&str, NodeId> = HashMap::default();
         let mut stack = vec![doc.root()];
         while let Some(node) = stack.pop() {
             if let Some(rstx::AttrValue::List(ids)) = doc.get(node).and_then(|n| n.attr("ids")) {
@@ -133,7 +133,7 @@ impl Workspace {
             }
             stack.extend(doc.children(node));
         }
-        let mut labels = HashMap::new();
+        let mut labels = HashMap::default();
         for target in doc.target_names() {
             let Some(id) = target.id.filter(|_| target.explicit) else {
                 continue;

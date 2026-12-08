@@ -29,7 +29,8 @@ mod rename;
 mod semantic;
 mod workspace;
 
-use std::collections::{HashMap, VecDeque};
+use rstx::hash::HashMap;
+use std::collections::VecDeque;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -160,7 +161,7 @@ pub fn run(connection: &Connection) -> Result<(), BoxError> {
     let catalog = Catalog::new(&options(&settings));
     let mut server = Server {
         settings,
-        documents: HashMap::new(),
+        documents: HashMap::default(),
         workspace,
         catalog,
     };
@@ -628,7 +629,7 @@ impl Server {
         };
         let new = params.new_name.trim();
         rename::check_name(new).map_err(|e| format!("cannot rename to {new:?}: {e}"))?;
-        let mut changes: HashMap<Uri, Vec<TextEdit>> = HashMap::new();
+        let mut changes: HashMap<Uri, Vec<TextEdit>> = HashMap::default();
         let mut add = |uri: &Uri, a: &Analysis| {
             let edits: Vec<TextEdit> = rename::edits(a, &old, new)
                 .into_iter()

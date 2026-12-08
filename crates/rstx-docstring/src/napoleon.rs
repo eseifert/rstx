@@ -14,7 +14,7 @@ mod regex;
 mod see_also;
 mod types;
 
-use std::collections::HashMap;
+use rstx_core::hash::HashMap;
 
 use crate::DocstringOptions;
 use regex::is_space;

@@ -8,7 +8,7 @@
 //! `rubric` with a heading level, `code` as a code block, the `code` role,
 //! and `figure`, which takes the name docutils gives its image.
 
-use std::collections::HashMap;
+use rstx_core::hash::HashMap;
 
 use rstx_core::__private::make_id;
 use rstx_core::extension::{
