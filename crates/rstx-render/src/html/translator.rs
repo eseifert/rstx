@@ -415,6 +415,11 @@ fn uri_to_path(uri: &str) -> Result<String, String> {
                 rstx_core::__private::repr(uri)
             ));
         }
+        if cfg!(windows)
+            && let Some(path) = without_slash_before_drive(&path)
+        {
+            return Ok(path.to_owned());
+        }
         return Ok(path);
     }
     // `urllib.parse.urlsplit`.
@@ -438,6 +443,17 @@ fn uri_to_path(uri: &str) -> Result<String, String> {
     }
     let path = rest.split(['?', '#']).next().unwrap_or_default();
     Ok(percent_decode(path))
+}
+
+/// The path of a `file:` URI as Python's `WindowsPath.from_uri` makes
+/// it, if it has a drive letter (`/C:/x` becomes `C:/x`): Windows does not
+/// accept the slash in front of the drive.
+fn without_slash_before_drive(path: &str) -> Option<&str> {
+    let rest = path.strip_prefix('/')?;
+    let mut chars = rest.chars();
+    let drive = chars.next()?.is_ascii_alphabetic() && chars.next() == Some(':');
+    let after = chars.next();
+    (drive && matches!(after, None | Some('/' | '\\'))).then_some(rest)
 }
 
 /// `urllib.parse.unquote`: `%XX` escapes decoded as UTF-8 (invalid
@@ -3340,6 +3356,22 @@ mod tests {
         assert!(is_safe_url("data:image/png;base64,AAAA", true));
         assert!(!is_safe_url("data:image/png;base64,AAAA", false));
         assert!(!is_safe_url("data:image/svg+xml,<svg/>", true));
+    }
+
+    #[test]
+    fn drive_letters() {
+        assert_eq!(
+            without_slash_before_drive("/C:/Users/x"),
+            Some("C:/Users/x")
+        );
+        assert_eq!(without_slash_before_drive("/d:"), Some("d:"));
+        assert_eq!(without_slash_before_drive("/usr/x"), None);
+        assert_eq!(without_slash_before_drive("/C:x"), None);
+        assert_eq!(without_slash_before_drive("C:/x"), None);
+        // POSIX keeps the path as docutils' `Path.from_uri` gives it.
+        if !cfg!(windows) {
+            assert_eq!(uri_to_path("file:///C:/x"), Ok("/C:/x".to_owned()));
+        }
     }
 
     #[test]
