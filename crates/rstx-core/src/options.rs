@@ -56,6 +56,21 @@ pub enum SmartQuotes {
     Alternative,
 }
 
+/// Where the section titles of a table of contents link back to (docutils'
+/// `toc_backlinks`), unless the `contents` directive's `backlinks` option
+/// says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub enum TocBacklinks {
+    /// To the title's entry in the table of contents (docutils' default).
+    #[default]
+    Entry,
+    /// To the table of contents.
+    Top,
+    /// Nowhere.
+    None,
+}
+
 /// Upper bounds on resources the parser may use.
 ///
 /// Exceeding a limit never panics: the parser stops descending or expanding and
@@ -181,6 +196,9 @@ pub struct ParseOptions {
     /// docutils' `strip_comments` (default off): the transforms remove
     /// comments.
     pub strip_comments: bool,
+    /// docutils' `toc_backlinks`: where section titles link back to from a
+    /// table of contents (default: its entries).
+    pub toc_backlinks: TocBacklinks,
     /// docutils' `trim_footnote_reference_space` (default off): the
     /// whitespace before footnote references is removed, as docutils' LaTeX
     /// writer and superscript footnote references want.
@@ -249,6 +267,7 @@ impl Default for ParseOptions {
             language_code: String::from("en"),
             syntax_highlight: SyntaxHighlight::default(),
             smart_quotes: SmartQuotes::default(),
+            toc_backlinks: TocBacklinks::default(),
             smartquotes_locales: Vec::new(),
             apply_transforms: true,
         }

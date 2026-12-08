@@ -134,6 +134,9 @@ class ParseOptions(TypedDict, total=False):
     """The role of interpreted text without one, such as ``"literal"``."""
     trim_footnote_reference_space: bool
     """Remove the whitespace before footnote references."""
+    toc_backlinks: Literal["entry", "top", "none"]
+    """Where section titles link back to from a table of contents: its
+    entries (the default), the table itself, or nowhere."""
 
 
 class RenderOptions(TypedDict, total=False):
@@ -251,6 +254,7 @@ _OPTIONS: dict[str, tuple[int, _Converter]] = {
     "tags": (29, _words),
     "default_role": (30, _text),
     "trim_footnote_reference_space": (31, _flag),
+    "toc_backlinks": (32, _choice({"entry": 0, "top": 1, "none": 2})),
 }
 
 # Render option name -> (RSTX_RENDER_* id, conversion).

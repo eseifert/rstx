@@ -109,6 +109,18 @@ pub const RSTX_OPT_DEFAULT_ROLE: rstx_option = 30;
 /// Remove the whitespace before footnote references (0 or 1; default 0),
 /// docutils' `trim_footnote_reference_space`.
 pub const RSTX_OPT_TRIM_FOOTNOTE_REFERENCE_SPACE: rstx_option = 31;
+/// Where section titles link back to from a table of contents, unless the
+/// `contents` directive says (docutils' `toc_backlinks`):
+/// `RSTX_TOC_BACKLINKS_ENTRY` (the default), `RSTX_TOC_BACKLINKS_TOP` or
+/// `RSTX_TOC_BACKLINKS_NONE`.
+pub const RSTX_OPT_TOC_BACKLINKS: rstx_option = 32;
+
+/// `RSTX_OPT_TOC_BACKLINKS`: to the title's entry in the table of contents.
+pub const RSTX_TOC_BACKLINKS_ENTRY: i64 = 0;
+/// `RSTX_OPT_TOC_BACKLINKS`: to the table of contents.
+pub const RSTX_TOC_BACKLINKS_TOP: i64 = 1;
+/// `RSTX_OPT_TOC_BACKLINKS`: nowhere.
+pub const RSTX_TOC_BACKLINKS_NONE: i64 = 2;
 
 /// `RSTX_OPT_DIALECT`: docutils' directives and roles.
 pub const RSTX_DIALECT_DOCUTILS: i64 = 0;
@@ -239,6 +251,14 @@ fn set_int(opts: &mut rstx::ParseOptions, option: rstx_option, value: i64) -> Re
         RSTX_OPT_LEGACY_IDS => opts.legacy_ids = flag()?,
         RSTX_OPT_STRIP_COMMENTS => opts.strip_comments = flag()?,
         RSTX_OPT_TRIM_FOOTNOTE_REFERENCE_SPACE => opts.trim_footnote_reference_space = flag()?,
+        RSTX_OPT_TOC_BACKLINKS => {
+            opts.toc_backlinks = match value {
+                RSTX_TOC_BACKLINKS_ENTRY => rstx::TocBacklinks::Entry,
+                RSTX_TOC_BACKLINKS_TOP => rstx::TocBacklinks::Top,
+                RSTX_TOC_BACKLINKS_NONE => rstx::TocBacklinks::None,
+                _ => return Err(invalid()),
+            };
+        }
         RSTX_OPT_MAX_INPUT_BYTES => opts.limits.max_input_bytes = count()?,
         RSTX_OPT_MAX_NESTING_DEPTH => opts.limits.max_nesting_depth = count32()?,
         RSTX_OPT_MAX_NODES => opts.limits.max_nodes = count32()?,

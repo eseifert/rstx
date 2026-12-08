@@ -128,7 +128,12 @@ enum Backlinks {
 
 /// `Contents`: the pending node becomes a nested bullet list of the
 /// sections of the document, or of the section that contains it (`local`).
-pub(super) fn contents(doc: &mut Document, pending: NodeId, sections: &Sections) {
+pub(super) fn contents(
+    doc: &mut Document,
+    pending: NodeId,
+    sections: &Sections,
+    toc_backlinks: crate::TocBacklinks,
+) {
     let Some(topic) = doc.get(pending).and_then(Node::parent) else {
         return;
     };
@@ -151,8 +156,11 @@ pub(super) fn contents(doc: &mut Document, pending: NodeId, sections: &Sections)
         Some(Detail::Str(b)) if b == "top" => Backlinks::Top,
         Some(Detail::Str(b)) if b == "entry" => Backlinks::Entry,
         Some(_) => Backlinks::None,
-        // docutils' default `toc_backlinks` setting.
-        None => Backlinks::Entry,
+        None => match toc_backlinks {
+            crate::TocBacklinks::Top => Backlinks::Top,
+            crate::TocBacklinks::None => Backlinks::None,
+            _ => Backlinks::Entry,
+        },
     };
     let depth = match detail("depth") {
         Some(Detail::Int(depth)) => depth,

@@ -470,6 +470,15 @@
 // root, or the first child of a node without children).
 #define RSTX_NO_NODE UINT32_MAX
 
+// `RSTX_OPT_TOC_BACKLINKS`: to the title's entry in the table of contents.
+#define RSTX_TOC_BACKLINKS_ENTRY 0
+
+// `RSTX_OPT_TOC_BACKLINKS`: to the table of contents.
+#define RSTX_TOC_BACKLINKS_TOP 1
+
+// `RSTX_OPT_TOC_BACKLINKS`: nowhere.
+#define RSTX_TOC_BACKLINKS_NONE 2
+
 // `RSTX_OPT_DIALECT`: docutils' directives and roles.
 #define RSTX_DIALECT_DOCUTILS 0
 
@@ -839,6 +848,12 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // Remove the whitespace before footnote references (0 or 1; default 0),
 // docutils' `trim_footnote_reference_space`.
 #define RSTX_OPT_TRIM_FOOTNOTE_REFERENCE_SPACE 31
+
+// Where section titles link back to from a table of contents, unless the
+// `contents` directive says (docutils' `toc_backlinks`):
+// `RSTX_TOC_BACKLINKS_ENTRY` (the default), `RSTX_TOC_BACKLINKS_TOP` or
+// `RSTX_TOC_BACKLINKS_NONE`.
+#define RSTX_OPT_TOC_BACKLINKS 32
 
 // The body of an HTML page: a `<main>` element with the document (and the
 // header and footer, if any), as docutils' HTML5 writer writes it.

@@ -192,7 +192,13 @@ struct Lookups {
 }
 
 /// Runs the transform of the pending node `node`.
-fn run_pending(doc: &mut Document, node: NodeId, transform: Transform, lookups: &mut Lookups) {
+fn run_pending(
+    doc: &mut Document,
+    node: NodeId,
+    transform: Transform,
+    lookups: &mut Lookups,
+    opts: &ParseOptions,
+) {
     if transform != Transform::ClassAttribute {
         lookups.next = None;
     }
@@ -214,7 +220,7 @@ fn run_pending(doc: &mut Document, node: NodeId, transform: Transform, lookups: 
             let sections = lookups
                 .sections
                 .get_or_insert_with(|| parts::Sections::new(doc));
-            parts::contents(doc, node, sections);
+            parts::contents(doc, node, sections, opts.toc_backlinks);
         }
         Transform::TargetNotes => references::target_notes(doc, node),
     }
@@ -278,7 +284,9 @@ impl<'h> Transformer<'h> {
                     lookups = Lookups::default();
                     step.run(doc, opts);
                 }
-                Job::Pending(node, transform) => run_pending(doc, node, transform, &mut lookups),
+                Job::Pending(node, transform) => {
+                    run_pending(doc, node, transform, &mut lookups, opts);
+                }
                 Job::Host(transform) => {
                     lookups = Lookups::default();
                     transform.apply(&mut TransformContext {

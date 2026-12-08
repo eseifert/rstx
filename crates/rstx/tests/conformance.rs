@@ -526,6 +526,7 @@ fn functional_options(
             ("report_level", _) => opts.report_level = value.parse().unwrap(),
             ("smart_quotes", "'yes'") => opts.smart_quotes = rstx::SmartQuotes::On,
             ("section_self_link", _) => html.section_self_link = flag,
+            ("toc_backlinks", "'top'") => opts.toc_backlinks = rstx::TocBacklinks::Top,
             ("image_loading", "'embed'") => html.embed_images = true,
             ("math_output", "'MathML'") => html.math_output = rstx::html::MathOutput::MathMl,
             ("footnote_references", "'superscript'") => {

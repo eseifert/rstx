@@ -8,7 +8,8 @@
 #![allow(clippy::unwrap_used)]
 
 use rstx::{
-    FileError, FileRequest, FileResolver, Host, ParseOptions, parse, parse_with, pseudoxml,
+    FileError, FileRequest, FileResolver, Host, ParseOptions, TocBacklinks, parse, parse_with,
+    pseudoxml,
 };
 
 fn tree(src: &str, opts: &ParseOptions) -> String {
@@ -470,6 +471,32 @@ fn included_lines() {
                 Hyperlink target "after" is not referenced.
 "#;
     assert_eq!(pseudoxml::to_string(&doc), expected);
+}
+
+/// docutils' `toc_backlinks`: where section titles link back to from a
+/// table of contents, unless the `contents` directive's `backlinks` option
+/// says. The expected titles are those of docutils' full publisher.
+#[test]
+fn toc_backlinks() {
+    let titles = |src: &str, backlinks| {
+        let mut opts = ParseOptions::default();
+        opts.toc_backlinks = backlinks;
+        let tree = pseudoxml::to_string(&parse(src, &opts).unwrap());
+        tree.lines()
+            .filter(|l| l.trim_start().starts_with("<title"))
+            .map(str::trim)
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let src = ".. contents::\n\nA\n=\n\nB\n-\n";
+    let to = |target| format!("<title> <title refid=\"{target}\"> <title refid=\"{target}\">");
+    assert_eq!(titles(src, TocBacklinks::Top), to("contents"));
+    assert_eq!(titles(src, TocBacklinks::None), "<title> <title> <title>");
+    let src = ".. contents::\n   :backlinks: entry\n\nA\n=\n\nB\n-\n";
+    assert_eq!(
+        titles(src, TocBacklinks::Top),
+        "<title> <title refid=\"toc-entry-1\"> <title refid=\"toc-entry-2\">"
+    );
 }
 
 /// The localised names and labels of `language_code`; the expected output

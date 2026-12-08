@@ -175,6 +175,9 @@ def _parse(
     parser: dict[str, Any] = {k: v for k, v in overrides.items() if k in ParseOptions.__optional_keys__}
     if parser.get("smart_quotes") == "alt":
         parser["smart_quotes"] = "alternative"
+    if "toc_backlinks" in parser:
+        # docutils' value for "none" is False.
+        parser["toc_backlinks"] = parser["toc_backlinks"] or "none"
     # docutils trims the space before footnote references if the setting
     # says so, or by default for superscript references (as writers such
     # as LaTeX's ask for).
@@ -275,6 +278,10 @@ def _html_options(doc: Document, overrides: Mapping[str, Any]) -> dict[str, Any]
     defaults = frontend.get_default_settings(Parser, html5_polyglot.Writer)
     options: dict[str, Any] = {}
     for name, value in overrides.items():
+        if name == "toc_backlinks":
+            # The parser's setting, which links the contents' title too.
+            options[name] = bool(value)
+            continue
         if name in _HANDLED or name in ParseOptions.__optional_keys__ or name in _UNSUPPORTED:
             continue
         if name in _HTML_SETTINGS:
