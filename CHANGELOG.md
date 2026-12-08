@@ -4,11 +4,11 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-12-08
+## [0.3.1] - 2026-12-08
 
-The third release. It adds packages for Go (over the C library, with cgo) and JavaScript (WebAssembly, for browsers, Node.js, Deno and bundlers; `@rstx/rstx` on npm), both with directives and roles of their own, file reading, cross-reference resolution and Python docstrings; images embedded in HTML and the sizes of scaled images read from their files, as docutils does; Sphinx's JavaScript and C++ domains, and C object descriptions as Sphinx makes them; docutils' `toc_backlinks` setting; and a conformance corpus of docutils' functional tests, which rstx passes. In WebAssembly, the parser's hash maps now get random seeds, as they do natively.
+The third release (0.3.0 was tagged but not published). It adds packages for Go (over the C library, with cgo) and JavaScript (WebAssembly, for browsers, Node.js, Deno and bundlers; `@rstx/rstx` on npm), both with directives and roles of their own, file reading, cross-reference resolution and Python docstrings; images embedded in HTML and the sizes of scaled images read from their files, as docutils does; Sphinx's JavaScript and C++ domains, and C object descriptions as Sphinx makes them; docutils' `toc_backlinks` setting; and a conformance corpus of docutils' functional tests, which rstx passes. In WebAssembly, the parser's hash maps now get random seeds, as they do natively.
 
-The C API only gained functions and constants (`RSTX_ABI_VERSION` is still 1), so C and C++ programs written for 0.2 build against 0.3 unchanged; as before 1.0 each minor version has its own SONAME (`librstx.so.0.3`), so they need to be linked again. The Rust API only gained items (cargo-semver-checks finds no breaking change), and the Python package only options. The Go module and the JavaScript package are released for the first time.
+The C API only gained functions and constants (`RSTX_ABI_VERSION` is still 1), so C and C++ programs written for 0.2 build against 0.3.1 unchanged; as before 1.0 each minor version has its own SONAME (`librstx.so.0.3`), so they need to be linked again. The Rust API only gained items (cargo-semver-checks finds no breaking change), and the Python package only options. The Go module and the JavaScript package are released for the first time.
 
 ### Added
 
@@ -28,8 +28,13 @@ The C API only gained functions and constants (`RSTX_ABI_VERSION` is still 1), s
 
 ### Fixed
 
+- Images given as `file:` URIs with a drive letter (`file:///C:/...`) are read on Windows, where the path kept the slash in front of the drive (as on POSIX) and could not be opened; this kept 0.3.0's Windows wheels from passing their tests.
 - Roles derived from `raw` with the `role` directive and its `format` option (such as `.. role:: html(raw)`) make raw nodes, as in docutils, when `raw_enabled` is on; they always reported that no format was associated with them.
 - System messages about targets, parsed literals and doctest blocks in included files have docutils' source and line. They had the line of the whole input, which differs once a file was included before them.
+
+## [0.3.0] - 2026-12-08
+
+Tagged but not published: the release workflow's tests of the Windows wheels failed (images from `file:` URIs with drive letters), so nothing was published. 0.3.1 contains its changes and the fix.
 
 ## [0.2.0] - 2026-12-07
 
@@ -163,7 +168,8 @@ The first release. rstx is licensed under MIT OR Apache-2.0; code ported from do
 - The Python package `rstx` for Python 3.11 and later, pure Python over `librstx` with `ctypes`.
 - The language server `rstx-lsp`: diagnostics, the outline, folding, go to definition, find references, hover and document links (see `docs/editors.md`).
 
-[Unreleased]: https://github.com/eseifert/rstx/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/eseifert/rstx/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/eseifert/rstx/compare/v0.2.0...v0.3.1
 [0.3.0]: https://github.com/eseifert/rstx/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/eseifert/rstx/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/eseifert/rstx/releases/tag/v0.1.0

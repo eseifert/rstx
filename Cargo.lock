@@ -353,7 +353,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "rstx"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "criterion",
  "rstx-core",
@@ -365,28 +365,28 @@ dependencies = [
 
 [[package]]
 name = "rstx-capi"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "rstx",
 ]
 
 [[package]]
 name = "rstx-cli"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "rstx",
 ]
 
 [[package]]
 name = "rstx-core"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "rstx-docstring"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "rstx-core",
  "serde_json",
@@ -394,7 +394,7 @@ dependencies = [
 
 [[package]]
 name = "rstx-lsp"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "lsp-server",
  "lsp-types",
@@ -405,7 +405,7 @@ dependencies = [
 
 [[package]]
 name = "rstx-render"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "rstx-core",
  "serde_json",
@@ -413,14 +413,14 @@ dependencies = [
 
 [[package]]
 name = "rstx-sphinx"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "rstx-core",
 ]
 
 [[package]]
 name = "rstx-wasm"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "js-sys",
  "rstx",
