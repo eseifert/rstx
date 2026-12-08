@@ -311,7 +311,6 @@ class FilesTest(unittest.TestCase):
         tree = rstx.parse(".. include:: x.rst\n", files=files).render("pseudoxml")
         self.assertIn("disk on fire", tree)
 
-
     def test_embedded_images(self) -> None:
         requests: list[tuple[str, str]] = []
 
