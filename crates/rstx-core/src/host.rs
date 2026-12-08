@@ -15,16 +15,18 @@
 
 use std::fmt;
 
-/// A file a directive asks for.
+/// A file a directive, or the HTML writer, asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct FileRequest<'a> {
     /// The path: the directive's path, relative to the directory of the
     /// source that contains the directive (as docutils' `adapt_path` makes
-    /// it). Absolute paths stay absolute; `/` is the separator.
+    /// it). Absolute paths stay absolute; `/` is the separator. For an
+    /// image the HTML writer embeds, the path of the image's URI, which is
+    /// relative to where the page goes.
     pub path: &'a str,
     /// The name of the directive asking (`include`, `raw` or `csv-table`,
-    /// as written).
+    /// as written), or `image` for the HTML writer.
     pub directive: &'a str,
     /// The most bytes the file may have: what is left of
     /// [`crate::Limits::max_input_bytes`]. A longer file is not used, so a

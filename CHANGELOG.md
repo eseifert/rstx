@@ -4,6 +4,10 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- Images embedded in HTML, as docutils embeds them: with `HtmlOptions::embed_images` (docutils' `image_loading` `embed`) or an image's `loading` option `embed`, raster images become `data:` URLs and SVG images `<svg>` elements with the image's size, classes and `alt` text as title, parsed and written as Python's `ElementTree` parses and writes them (with expat's messages for malformed files). The writer reads the files only through a resolver the host passes to `html::parts_with` or `html::to_string_with` (the `Parser` builder passes its own); without one, or when a file cannot be read, the image stays a link, with docutils' error in the page. Safe output embeds SVG images as `data:` URLs of `<img>` elements instead, whose scripts browsers do not run. With this, rstx's HTML matches docutils' on all of its directive test cases.
+
 ### Fixed
 
 - Roles derived from `raw` with the `role` directive and its `format` option (such as `.. role:: html(raw)`) make raw nodes, as in docutils, when `raw_enabled` is on; they always reported that no format was associated with them.

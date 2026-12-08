@@ -42,9 +42,10 @@ How rstx compares with docutils 0.23 and Sphinx, which builds on docutils. ✓ m
 
 | | docutils | Sphinx | rstx |
 |---|---|---|---|
-| HTML5 | ✓ | ✓ (themes) | ✓, the same body as docutils' `html5` writer on its test cases, but two that embed image files; a Sphinx flavour with the markup of Sphinx's writer, for its themes; a profile for Qt's rich text (`QTextBrowser`) |
+| HTML5 | ✓ | ✓ (themes) | ✓, the same body as docutils' `html5` writer on its test cases; a Sphinx flavour with the markup of Sphinx's writer, for its themes; a profile for Qt's rich text (`QTextBrowser`) |
 | Math in HTML | HTML and CSS, MathML, MathJax, LaTeX | MathJax, images | LaTeX, MathML (docutils' converter, ported), MathJax |
-| Images embedded in HTML, image sizes read from the files | ✓ | ✓ | —; image files are never read |
+| Images embedded in HTML | ✓ | — | ✓ (`HtmlOptions::embed_images`, an image's `loading` option): raster images as `data:` URLs, SVG images as `<svg>` elements as docutils writes them, read only through a resolver the host supplies; safe output embeds SVG images as `data:` URLs, which keeps their scripts from running |
+| Image sizes read from the files (for `scale`) | ✓ (Pillow) | ✓ | — |
 | Markdown: GitHub Flavored Markdown, CommonMark, MyST ([docs/markdown.md](docs/markdown.md)) | — | — | ✓ |
 | Plain text | — | ✓ | ✓ |
 | The document tree | XML, pseudo-XML | XML, pseudo-XML | JSON ([docs/json.md](docs/json.md)), pseudo-XML |

@@ -15,8 +15,9 @@ use std::fmt::Write as _;
 use std::hash::{BuildHasherDefault, Hasher};
 
 use rstx_core::__private::{is_py_word, length_or_percentage_or_unitless};
-use rstx_core::{AttrValue, Document, Node, NodeId, NodeKind};
+use rstx_core::{AttrValue, Document, FileRequest, FileResolver, Node, NodeId, NodeKind};
 
+use super::svg::Prepare;
 use super::{
     Attribution, HtmlFlavor, HtmlOptions, MathOutput, Parts, SAFE_URL_SCHEMES, Stylesheet,
 };
@@ -283,18 +284,184 @@ fn parse_measure(measure: &str) -> Option<(f64, &str)> {
     Some((number.parse().ok()?, unit))
 }
 
-/// The MIME type Python's `mimetypes.guess_type` gives `uri`, as far as
-/// the writer cares: videos and SVG images.
+/// The MIME type Python's `mimetypes.guess_type` gives `uri` (from its
+/// own table of images, audio and video, without the system's).
 fn mime_type(uri: &str) -> Option<&'static str> {
     let path = uri.split(['?', '#']).next().unwrap_or_default();
     let ext = path.rsplit_once('.')?.1.to_ascii_lowercase();
-    Some(match ext.as_str() {
-        "mp4" => "video/mp4",
-        "webm" => "video/webm",
-        "ogv" => "video/ogg",
-        "svg" => "image/svg+xml",
-        _ => return None,
-    })
+    MIME_TYPES
+        .iter()
+        .find(|(e, _)| *e == ext)
+        .map(|(_, mime)| *mime)
+}
+
+/// Python's default MIME types of images, audio and video.
+const MIME_TYPES: &[(&str, &str)] = &[
+    ("3gp", "audio/3gpp"),
+    ("3gpp", "audio/3gpp"),
+    ("3g2", "audio/3gpp2"),
+    ("3gpp2", "audio/3gpp2"),
+    ("aac", "audio/aac"),
+    ("adts", "audio/aac"),
+    ("loas", "audio/aac"),
+    ("ass", "audio/aac"),
+    ("au", "audio/basic"),
+    ("snd", "audio/basic"),
+    ("flac", "audio/flac"),
+    ("mka", "audio/matroska"),
+    ("m4a", "audio/mp4"),
+    ("mp3", "audio/mpeg"),
+    ("mp2", "audio/mpeg"),
+    ("ogg", "audio/ogg"),
+    ("opus", "audio/opus"),
+    ("aif", "audio/x-aiff"),
+    ("aifc", "audio/x-aiff"),
+    ("aiff", "audio/x-aiff"),
+    ("ra", "audio/x-pn-realaudio"),
+    ("wav", "audio/vnd.wave"),
+    ("weba", "audio/webm"),
+    ("avif", "image/avif"),
+    ("bmp", "image/bmp"),
+    ("emf", "image/emf"),
+    ("fits", "image/fits"),
+    ("g3", "image/g3fax"),
+    ("gif", "image/gif"),
+    ("ief", "image/ief"),
+    ("jp2", "image/jp2"),
+    ("jpg", "image/jpeg"),
+    ("jpe", "image/jpeg"),
+    ("jpeg", "image/jpeg"),
+    ("jpm", "image/jpm"),
+    ("jpx", "image/jpx"),
+    ("heic", "image/heic"),
+    ("heif", "image/heif"),
+    ("png", "image/png"),
+    ("svg", "image/svg+xml"),
+    ("t38", "image/t38"),
+    ("tiff", "image/tiff"),
+    ("tif", "image/tiff"),
+    ("tfx", "image/tiff-fx"),
+    ("ico", "image/vnd.microsoft.icon"),
+    ("webp", "image/webp"),
+    ("wmf", "image/wmf"),
+    ("ras", "image/x-cmu-raster"),
+    ("pnm", "image/x-portable-anymap"),
+    ("pbm", "image/x-portable-bitmap"),
+    ("pgm", "image/x-portable-graymap"),
+    ("ppm", "image/x-portable-pixmap"),
+    ("rgb", "image/x-rgb"),
+    ("xbm", "image/x-xbitmap"),
+    ("xpm", "image/x-xpixmap"),
+    ("xwd", "image/x-xwindowdump"),
+    ("mkv", "video/matroska"),
+    ("mk3d", "video/matroska-3d"),
+    ("mp4", "video/mp4"),
+    ("mpeg", "video/mpeg"),
+    ("m1v", "video/mpeg"),
+    ("mpa", "video/mpeg"),
+    ("mpe", "video/mpeg"),
+    ("mpg", "video/mpeg"),
+    ("ogv", "video/ogg"),
+    ("mov", "video/quicktime"),
+    ("qt", "video/quicktime"),
+    ("webm", "video/webm"),
+    ("avi", "video/vnd.avi"),
+    ("m4v", "video/x-m4v"),
+    ("wmv", "video/x-ms-wmv"),
+    ("movie", "video/x-sgi-movie"),
+];
+
+/// docutils' `videotypes`: the videos its HTML writer shows with `<video>`.
+fn is_video(mime: Option<&str>) -> bool {
+    matches!(mime, Some("video/mp4" | "video/webm" | "video/ogg"))
+}
+
+/// An image to embed: an SVG image's text, or other bytes.
+enum Image {
+    Svg(String),
+    Data(Vec<u8>),
+}
+
+/// What embedding an image gives: nothing, an `<svg>` element as it is
+/// written, or a `data:` URL.
+enum Embedded {
+    Not,
+    Svg(String),
+    Uri(String),
+}
+
+/// docutils' `uri2path` (without `root_prefix` and `output_path`): the
+/// path of the file a URI reference refers to, unquoted, or the message of
+/// Python's `ValueError`.
+fn uri_to_path(uri: &str) -> Result<String, String> {
+    if let Some(rest) = uri.strip_prefix("file:") {
+        // `Path.from_uri`.
+        let path = match rest.strip_prefix("//") {
+            Some(authority) => {
+                let start = authority.find('/').unwrap_or(authority.len());
+                let host = authority.get(..start).unwrap_or_default();
+                let path = authority.get(start..).unwrap_or_default();
+                if host.is_empty() || host == "localhost" {
+                    path.to_owned()
+                } else {
+                    format!("//{host}{path}")
+                }
+            }
+            None => rest.to_owned(),
+        };
+        let path = percent_decode(&path);
+        if !path.starts_with('/') {
+            return Err(format!(
+                "URI is not absolute: {}",
+                rstx_core::__private::repr(uri)
+            ));
+        }
+        return Ok(path);
+    }
+    // `urllib.parse.urlsplit`.
+    let mut rest = uri;
+    if let Some(colon) = uri.find(':')
+        && colon > 0
+        && uri.get(..colon).is_some_and(|scheme| {
+            scheme.starts_with(|c: char| c.is_ascii_alphabetic())
+                && scheme
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+        })
+    {
+        return Err(format!("Cannot get file path corresponding to {uri}."));
+    }
+    if let Some(after) = rest.strip_prefix("//") {
+        rest = after
+            .find(['/', '?', '#'])
+            .and_then(|i| after.get(i..))
+            .unwrap_or("");
+    }
+    let path = rest.split(['?', '#']).next().unwrap_or_default();
+    Ok(percent_decode(path))
+}
+
+/// `urllib.parse.unquote`: `%XX` escapes decoded as UTF-8 (invalid
+/// sequences become U+FFFD).
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while let Some(&b) = bytes.get(i) {
+        let hex = bytes
+            .get(i + 1..i + 3)
+            .and_then(|h| std::str::from_utf8(h).ok())
+            .filter(|h| h.bytes().all(|c| c.is_ascii_hexdigit()))
+            .and_then(|h| u8::from_str_radix(h, 16).ok());
+        if let (b'%', Some(value)) = (b, hex) {
+            out.push(value);
+            i += 3;
+        } else {
+            out.push(b);
+            i += 1;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// Whether `url` is relative or has one of the safe schemes (for images,
@@ -370,8 +537,10 @@ pub(super) struct Translator<'a> {
     /// The script element of `MathJax`, once math needs it.
     math_header: Option<String>,
     /// The writer's messages not written yet (docutils' `messages`): the
-    /// node each is about and its text.
-    messages: Vec<(NodeId, String)>,
+    /// node each is about, its level (2 or 3) and its text.
+    messages: Vec<(NodeId, u8, String)>,
+    /// Reads the images to embed.
+    files: Option<&'a dyn FileResolver>,
     context: Vec<Ctx>,
     section_level: usize,
     compact_simple: bool,
@@ -430,6 +599,12 @@ impl Hasher for IdHasher {
 }
 
 impl<'a> Translator<'a> {
+    /// Lets the translator read images to embed through `files`.
+    pub(super) fn with_files(mut self, files: Option<&'a dyn FileResolver>) -> Self {
+        self.files = files;
+        self
+    }
+
     pub(super) fn new(doc: &'a Document, opts: &'a HtmlOptions) -> Self {
         Translator {
             doc,
@@ -458,6 +633,7 @@ impl<'a> Translator<'a> {
             head: Vec::new(),
             math_header: None,
             messages: Vec::new(),
+            files: None,
             context: Vec::new(),
             section_level: 0,
             compact_simple: false,
@@ -1973,15 +2149,16 @@ impl<'a> Translator<'a> {
     }
 
     fn visit_image(&mut self, id: NodeId, parent: Option<NodeId>) {
-        let uri = self.attr(id, "uri").unwrap_or_default();
-        let alt = self.attr(id, "alt").unwrap_or_else(|| uri.clone());
-        let uri = self.url(uri, true);
-        let mime = mime_type(&uri);
+        let node_uri = self.attr(id, "uri").unwrap_or_default();
+        let alt = self.attr(id, "alt").unwrap_or_else(|| node_uri.clone());
+        let mut uri = self.url(node_uri.clone(), true);
+        let mime = mime_type(&node_uri);
         let mut tag = Tag::default();
         let mut declarations = Vec::new();
         let scale = self.int(id, "scale").map_or(1.0, |s| {
             f64::from(i32::try_from(s).unwrap_or(i32::MAX)) / 100.0
         });
+        let mut size = (None, None);
         for dimension in ["width", "height"] {
             let Some(measure) = self.attr(id, dimension) else {
                 continue;
@@ -1991,28 +2168,55 @@ impl<'a> Translator<'a> {
             };
             let value = value * scale;
             if unit.is_empty() {
-                tag = tag.att(dimension, format!("{}", py_round(value)));
+                let value = format!("{}", py_round(value));
+                if dimension == "width" {
+                    size.0 = Some(value.clone());
+                } else {
+                    size.1 = Some(value.clone());
+                }
+                tag = tag.att(dimension, value);
             } else {
                 declarations.push(format!("{dimension}: {}{unit};", format_g(value)));
             }
         }
-        if !declarations.is_empty() {
-            tag = tag.att("style", declarations.join(" "));
+        let style = (!declarations.is_empty()).then(|| declarations.join(" "));
+        if let Some(style) = &style {
+            tag = tag.att("style", style.clone());
         }
-        if let Some(align) = self.attr(id, "align") {
-            tag.classes.push(format!("align-{align}"));
+        let align = self.attr(id, "align").map(|a| format!("align-{a}"));
+        if let Some(align) = &align {
+            tag.classes.push(align.clone());
         }
-        let video = mime.is_some_and(|m| m.starts_with("video/"));
+        let video = is_video(mime);
         let loading = if video {
-            "link".to_owned()
+            "link"
+        } else if self.opts.embed_images {
+            "embed"
         } else if self.opts.lazy_images {
-            "lazy".to_owned()
+            "lazy"
         } else {
-            "link".to_owned()
+            "link"
         };
-        let loading = self.attr(id, "loading").unwrap_or(loading);
+        let loading = self
+            .attr(id, "loading")
+            .unwrap_or_else(|| loading.to_owned());
+        // An embedded SVG image, as it is written.
+        let mut svg = None;
         if loading == "lazy" {
             tag = tag.att("loading", "lazy");
+        } else if loading == "embed" {
+            let size = Prepare {
+                style: style.as_deref(),
+                width: size.0.as_deref(),
+                height: size.1.as_deref(),
+                classes: align.map(|a| vec![a]),
+                alt: None,
+            };
+            match self.embed_image(id, &node_uri, mime, size) {
+                Embedded::Not => {}
+                Embedded::Svg(text) => svg = Some(text),
+                Embedded::Uri(data) => uri = data,
+            }
         }
         let parent_kind = self.kind(parent);
         let grandparent_kind = self.kind(parent.and_then(|p| self.parent(p)));
@@ -2028,11 +2232,14 @@ impl<'a> Translator<'a> {
                 self.classes.insert(id, classes);
                 tag = tag.att("controls", "controls");
             }
-            let start = self.start(id, "video", suffix, tag.att("src", uri.clone()));
+            let start = self.start(id, "video", suffix, tag.att("src", uri));
             // docutils writes the URI and text of the fallback link as
             // they are, which lets them inject markup.
-            let (uri, alt) = (self.attval(&uri), encode(&alt));
-            format!("{start}<a href=\"{uri}\">{alt}</a>{suffix}</video>{suffix}")
+            let link = self.url(node_uri, true);
+            let (link, alt) = (self.attval(&link), encode(&alt));
+            format!("{start}<a href=\"{link}\">{alt}</a>{suffix}</video>{suffix}")
+        } else if let Some(svg) = svg {
+            format!("{svg}{suffix}")
         } else {
             let tag = tag.att("alt", alt).att("src", uri);
             self.starttag(Some(id), "img", suffix, true, &tag)
@@ -2040,6 +2247,79 @@ impl<'a> Translator<'a> {
         self.push(element);
         if block {
             self.report_messages(id);
+        }
+    }
+
+    /// The embedded image `id` at `uri`: an SVG image as `<svg>`, with the
+    /// attributes of `image` (whose `classes` are those of its alignment)
+    /// and the node's, else a `data:` URL; or nothing, with an error.
+    fn embed_image(
+        &mut self,
+        id: NodeId,
+        uri: &str,
+        mime: Option<&str>,
+        image: Prepare<'_>,
+    ) -> Embedded {
+        match self.read_image(uri, mime) {
+            Err(message) => {
+                let message = format!("Cannot embed image \"{uri}\":\n  {message}");
+                self.messages.push((id, 3, message));
+                Embedded::Not
+            }
+            Ok(Image::Svg(text)) if !self.opts.safe => {
+                let classes = self.node_classes(id);
+                let alt = self.attr(id, "alt");
+                let prepare = Prepare {
+                    classes: (image.classes.is_some() || !classes.is_empty()).then(|| {
+                        classes
+                            .into_iter()
+                            .chain(image.classes.into_iter().flatten())
+                            .collect()
+                    }),
+                    alt: alt.as_deref(),
+                    ..image
+                };
+                match super::svg::parse(&text) {
+                    Ok(mut svg) => {
+                        svg.prepare(&prepare);
+                        Embedded::Svg(svg.to_xml())
+                    }
+                    Err(error) => {
+                        let message = format!("Cannot parse SVG image \"{uri}\":\n  {error}");
+                        self.messages.push((id, 3, message));
+                        Embedded::Svg(text)
+                    }
+                }
+            }
+            // Safe output keeps the scripts an SVG image may have from
+            // running: browsers do not run those of an `<img>`.
+            Ok(Image::Svg(text)) => Embedded::Uri(format!(
+                "data:image/svg+xml;base64,{}",
+                super::svg::base64(text.as_bytes())
+            )),
+            Ok(Image::Data(data)) => Embedded::Uri(format!(
+                "data:{};base64,{}",
+                mime.unwrap_or("None"),
+                super::svg::base64(&data)
+            )),
+        }
+    }
+
+    /// The image at `uri` to embed, read through the host's resolver
+    /// (docutils' `uri2path` and reading), or the message why it cannot be.
+    fn read_image(&self, uri: &str, mime: Option<&str>) -> Result<Image, String> {
+        let path = uri_to_path(uri)?;
+        let mut request = FileRequest::new(&path, "image");
+        request.max_bytes = rstx_core::Limits::default().max_input_bytes;
+        let data = match self.files {
+            Some(files) => files.read(&request),
+            None => Err(rstx_core::FileError::NotAllowed),
+        }
+        .map_err(|e| rstx_core::__private::file_error_message(&e, &path))?;
+        if mime == Some("image/svg+xml") {
+            super::svg::decode(&data).map(Image::Svg)
+        } else {
+            Ok(Image::Data(data))
         }
     }
 
@@ -2134,7 +2414,7 @@ impl<'a> Translator<'a> {
             MathOutput::MathMl => match super::mathml::tex2mathml(&code, block) {
                 Ok(mathml) => (mathml, ("", "div"), ""),
                 Err(error) => {
-                    self.messages.push((id, error.0));
+                    self.messages.push((id, 2, error.0));
                     (
                         encode(&self.astext(id)),
                         ("span", "pre"),
@@ -2182,11 +2462,12 @@ impl<'a> Translator<'a> {
         if matches!(parent_kind, Some(NodeKind::SystemMessage | NodeKind::Entry)) {
             return;
         }
-        for (about, text) in std::mem::take(&mut self.messages) {
+        for (about, level, text) in std::mem::take(&mut self.messages) {
             let (source, line) = rstx_core::__private::source_line(self.doc, about);
             let line = line.map(|l| format!(", line {l}")).unwrap_or_default();
+            let level = if level == 3 { "ERROR/3" } else { "WARNING/2" };
             self.push(format!(
-                "<aside class=\"system-message\">\n<p class=\"system-message-title\">System Message: WARNING/2 (<span class=\"docutils literal\">{}</span>{line})</p>\n<p>{}</p>\n</aside>\n",
+                "<aside class=\"system-message\">\n<p class=\"system-message-title\">System Message: {level} (<span class=\"docutils literal\">{}</span>{line})</p>\n<p>{}</p>\n</aside>\n",
                 encode(&source),
                 encode(&text)
             ));

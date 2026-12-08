@@ -163,7 +163,9 @@ impl<'h> Parser<'h> {
     }
 
     /// Lets directives such as `include` read files through `resolver`
-    /// (and turns [`ParseOptions::file_insertion_enabled`] on).
+    /// (and turns [`ParseOptions::file_insertion_enabled`] on); the HTML
+    /// writer reads the images it embeds through it too (see
+    /// [`html::HtmlOptions::embed_images`]).
     #[must_use]
     pub fn files(mut self, resolver: &'h dyn FileResolver) -> Self {
         self.host.files = Some(resolver);
@@ -263,8 +265,8 @@ impl<'h> Parser<'h> {
         let doc = self.parse(src)?;
         let mut diagnostics = doc.diagnostics().to_vec();
         let output = match format {
-            Format::Html => html::parts(&doc, &self.html).html_body,
-            Format::HtmlPage => html::to_string(&doc, &self.html),
+            Format::Html => html::parts_with(&doc, &self.html, self.host.files).html_body,
+            Format::HtmlPage => html::to_string_with(&doc, &self.html, self.host.files),
             Format::Json => json::to_string(&doc),
             Format::Markdown => {
                 let converted = markdown::convert(&doc, &markdown::MarkdownOptions::default());

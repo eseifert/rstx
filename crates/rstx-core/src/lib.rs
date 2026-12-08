@@ -192,6 +192,12 @@ pub mod __private {
         crate::py::repr(s)
     }
 
+    /// The message of `error` for the file at `path`, as Python's `str()`
+    /// of the corresponding `OSError`.
+    pub fn file_error_message(error: &crate::FileError, path: &str) -> String {
+        error.message(path)
+    }
+
     /// Python's `int()` of a string, or `None` if it raises `ValueError`.
     pub fn int(s: &str) -> Option<i128> {
         crate::py::int(s)

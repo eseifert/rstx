@@ -4,6 +4,8 @@
 //! Deterministic stress tests that run with every `cargo test`, as a cheap
 //! complement to the cargo-fuzz targets in `fuzz/`.
 
+use std::fmt::Write as _;
+
 use rstx::{ParseOptions, parse, parse_bytes, pseudoxml};
 
 /// Small deterministic PRNG (xorshift64*), so failures are reproducible.
@@ -779,5 +781,72 @@ fn random_docstrings_never_panic() {
             assert!(d.span.end <= input.len());
         }
         let _ = rstx::html::to_string(&doc, &rstx::html::HtmlOptions::default());
+    }
+}
+
+/// Serves the same bytes as every file.
+struct OneFile(Vec<u8>);
+
+impl rstx::FileResolver for OneFile {
+    fn read(&self, _: &rstx::FileRequest<'_>) -> Result<Vec<u8>, rstx::FileError> {
+        Ok(self.0.clone())
+    }
+}
+
+#[test]
+fn embedded_svg_images_are_linear() {
+    // Hostile SVG images: many attributes on one element, deep nesting
+    // with namespace declarations, many namespaces, and a long chain of
+    // entities.
+    let images: [fn(usize) -> String; 4] = [
+        |n| {
+            let mut svg = String::from("<svg");
+            for i in 0..n {
+                let _ = write!(svg, " a{i}=\"{i}\"");
+            }
+            svg + "/>"
+        },
+        |n| {
+            let mut svg = String::from("<svg>");
+            for i in 0..n {
+                let _ = write!(svg, "<g xmlns:p{i}=\"urn:{i}\" p{i}:a=\"x\">");
+            }
+            svg + &"</g>".repeat(n) + "</svg>"
+        },
+        |n| {
+            let mut svg = String::from("<svg>");
+            for i in 0..n {
+                let _ = write!(svg, "<p{i}:g xmlns:p{i}=\"urn:{i}\"/>");
+            }
+            svg + "</svg>"
+        },
+        |n| {
+            let mut svg = String::from("<!DOCTYPE svg [<!ENTITY e0 \"x\">");
+            for i in 1..n {
+                let _ = write!(svg, "<!ENTITY e{i} \"&e{};\">", i - 1);
+            }
+            let _ = write!(svg, "]><svg>&e{};</svg>", n - 1);
+            svg
+        },
+    ];
+    let doc = parse(
+        ".. image:: x.svg\n   :loading: embed\n",
+        &ParseOptions::default(),
+    )
+    .unwrap();
+    let mut opts = rstx::html::HtmlOptions::default();
+    opts.safe = false;
+    for image in images {
+        let time = |n: usize| {
+            let files = OneFile(image(n).into_bytes());
+            let start = std::time::Instant::now();
+            let html = rstx::html::parts_with(&doc, &opts, Some(&files)).html_body;
+            assert!(!html.is_empty());
+            start.elapsed()
+        };
+        let small = time(5_000);
+        let large = time(20_000);
+        let bound = small * 10 + std::time::Duration::from_millis(100);
+        assert!(large < bound, "{small:?} for 5000, {large:?} for 20000");
     }
 }

@@ -283,7 +283,7 @@ fn check_published(corpus: &str, opts: &rstx::ParseOptions) {
 
 /// The HTML body with docutils' default settings, except that math is
 /// written as LaTeX (`math_output: latex`). Unlike docutils, rstx checks
-/// URLs by default.
+/// URLs by default. Images to embed are not found.
 fn check_html(corpus: &str, opts: &rstx::ParseOptions) {
     let mut html_opts = rstx::html::HtmlOptions::default();
     html_opts.safe = false;
@@ -292,7 +292,7 @@ fn check_html(corpus: &str, opts: &rstx::ParseOptions) {
         host.files = Some(&NoFiles);
         rstx::parse_bytes_with(input, opts, &host).map_or_else(
             |e| format!("<input error: {e}>\n"),
-            |doc| rstx::html::parts(&doc, &html_opts).html_body,
+            |doc| rstx::html::parts_with(&doc, &html_opts, Some(&NoFiles)).html_body,
         )
     });
 }

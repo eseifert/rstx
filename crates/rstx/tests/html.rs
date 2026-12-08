@@ -7,8 +7,8 @@
 
 #![allow(clippy::unwrap_used)]
 
-use rstx::html::{HtmlOptions, MathOutput, parts};
-use rstx::{ParseOptions, parse};
+use rstx::html::{HtmlOptions, MathOutput, parts, parts_with};
+use rstx::{FileError, FileRequest, FileResolver, ParseOptions, parse};
 
 fn body(src: &str, opts: &HtmlOptions) -> String {
     parts(&parse(src, &ParseOptions::default()).unwrap(), opts).html_body
@@ -32,6 +32,136 @@ fn unsafe_urls_become_empty() {
     let mut opts = HtmlOptions::default();
     opts.safe = false;
     assert!(body(src, &opts).contains("href=\"javascript:alert(1)\""));
+}
+
+/// Images in memory, by path.
+struct Images;
+
+impl FileResolver for Images {
+    fn read(&self, request: &FileRequest<'_>) -> Result<Vec<u8>, FileError> {
+        assert_eq!(request.directive, "image");
+        let data: &[u8] = match request.path {
+            "a.png" => b"\x89PNG\r\n\x1a\nxyz",
+            "b.svg" => b"<?xml version=\"1.0\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 2 2\" class=\"c\">\n  <script>alert(1)</script>\n  <rect width=\"1\" height=\"1\"/>\n</svg>\n",
+            "t.svg" => b"<svg xmlns=\"http://www.w3.org/2000/svg\"><title>Own</title></svg>",
+            "bad.svg" => b"<svg><g></svg>",
+            "v.mp4" => b"vid",
+            _ => return Err(FileError::NotFound),
+        };
+        Ok(data.to_vec())
+    }
+}
+
+const EMBEDDED: &str = r".. image:: a.png
+   :loading: embed
+
+.. image:: b.svg
+   :loading: embed
+   :width: 20
+   :height: 2em
+   :scale: 50
+   :align: left
+   :class: x
+   :alt: B & C
+
+.. image:: t.svg
+   :loading: embed
+   :alt: Other
+
+.. image:: bad.svg
+   :loading: embed
+
+.. image:: missing.png
+   :loading: embed
+
+.. image:: v.mp4
+   :loading: embed
+
+.. image:: v.mp4
+
+.. image:: http://example.org/x.png
+   :loading: embed
+
+An |inline| image.
+
+.. |inline| image:: a.png
+   :loading: embed
+";
+
+/// Images with the `loading` option `embed`; the expected output is
+/// docutils' (the body of its HTML5 page).
+#[test]
+fn embedded_images() {
+    let doc = parse(EMBEDDED, &ParseOptions::default()).unwrap();
+    let mut opts = HtmlOptions::default();
+    opts.safe = false;
+    let expected = r#"<main>
+<img alt="a.png" src="data:image/png;base64,iVBORw0KGgp4eXo=" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2" class="c x align-left" style="height: 1em;" width="10">
+  <title>B &amp; C</title><script>alert(1)</script>
+  <rect width="1" height="1" />
+</svg>
+<svg xmlns="http://www.w3.org/2000/svg"><title>Own</title></svg>
+<svg><g></svg>
+<aside class="system-message">
+<p class="system-message-title">System Message: ERROR/3 (<span class="docutils literal">&lt;string&gt;</span>, line 17)</p>
+<p>Cannot parse SVG image &quot;bad.svg&quot;:
+  mismatched tag: line 1, column 10</p>
+</aside>
+<img alt="missing.png" src="missing.png" />
+<aside class="system-message">
+<p class="system-message-title">System Message: ERROR/3 (<span class="docutils literal">&lt;string&gt;</span>, line 20)</p>
+<p>Cannot embed image &quot;missing.png&quot;:
+  [Errno 2] No such file or directory: 'missing.png'</p>
+</aside>
+<video src="data:video/mp4;base64,dmlk" title="v.mp4">
+<a href="v.mp4">v.mp4</a>
+</video>
+<video src="v.mp4" title="v.mp4">
+<a href="v.mp4">v.mp4</a>
+</video>
+<img alt="http://example.org/x.png" src="http://example.org/x.png" />
+<aside class="system-message">
+<p class="system-message-title">System Message: ERROR/3 (<span class="docutils literal">&lt;string&gt;</span>, line 28)</p>
+<p>Cannot embed image &quot;http://example.org/x.png&quot;:
+  Cannot get file path corresponding to http://example.org/x.png.</p>
+</aside>
+<p>An <img alt="inline" src="data:image/png;base64,iVBORw0KGgp4eXo=" /> image.</p>
+</main>
+"#;
+    assert_eq!(parts_with(&doc, &opts, Some(&Images)).html_body, expected);
+
+    // Without a resolver, nothing is read.
+    let html = parts(&doc, &opts).html_body;
+    assert!(
+        html.contains("<img alt=\"a.png\" src=\"a.png\" />"),
+        "{html}"
+    );
+    assert!(html.contains("Cannot embed image &quot;a.png&quot;:\n  Access not allowed: 'a.png'"));
+
+    // Safe output embeds SVG images as data URLs of `<img>` elements,
+    // which keeps their scripts from running.
+    opts.safe = true;
+    let html = parts_with(&doc, &opts, Some(&Images)).html_body;
+    assert!(!html.contains("<script>"), "{html}");
+    assert!(html.contains(
+        "<img alt=\"B &amp; C\" class=\"align-left x\" src=\"data:image/svg+xml;base64,"
+    ));
+}
+
+/// `embed_images` embeds every image but videos.
+#[test]
+fn embed_images_option() {
+    let doc = parse(
+        ".. image:: a.png\n\n.. image:: v.mp4\n",
+        &ParseOptions::default(),
+    )
+    .unwrap();
+    let mut opts = HtmlOptions::default();
+    opts.embed_images = true;
+    let html = parts_with(&doc, &opts, Some(&Images)).html_body;
+    assert!(html.contains("<img alt=\"a.png\" src=\"data:image/png;base64,iVBORw0KGgp4eXo=\" />"));
+    assert!(html.contains("<video src=\"v.mp4\""), "{html}");
 }
 
 #[test]

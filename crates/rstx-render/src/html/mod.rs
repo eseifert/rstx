@@ -24,15 +24,13 @@
 mod math_tables;
 mod mathml;
 mod qt;
-// Not used yet.
-#[allow(dead_code)]
 mod svg;
 mod translator;
 mod uni2tex;
 
 pub use qt::QT_CSS;
 
-use rstx_core::Document;
+use rstx_core::{Document, FileResolver};
 
 /// How footnote references look (docutils' `footnote_references`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -188,6 +186,18 @@ pub struct HtmlOptions {
     /// Let browsers load images lazily (docutils' `image_loading` `lazy`;
     /// default off: `link`).
     pub lazy_images: bool,
+    /// Embed images in the page (docutils' `image_loading` `embed`;
+    /// default off), as images with a `loading` option of `embed` always
+    /// are: raster images as `data:` URLs, SVG images as `<svg>` elements
+    /// with the image's size, classes and `alt` text as title, as docutils
+    /// embeds them. Videos are embedded only by their `loading` option.
+    /// The files are read through the resolver given to [`parts_with`] or
+    /// [`to_string_with`], at the image's URI (a relative path, or a
+    /// `file:` URI), which the resolver takes relative to where the page
+    /// goes; an image that cannot be read stays a link, with an error in
+    /// the page. With [`safe`](Self::safe) on, SVG images become `data:`
+    /// URLs too, as browsers do not run the scripts of an `<img>`.
+    pub embed_images: bool,
     /// The stylesheets of a whole page. By default docutils' own,
     /// [`MINIMAL_CSS`] and [`PLAIN_CSS`], embedded (as docutils does).
     pub stylesheets: Vec<Stylesheet>,
@@ -220,6 +230,7 @@ impl Default for HtmlOptions {
             toc_backlinks: true,
             section_self_link: false,
             lazy_images: false,
+            embed_images: false,
             stylesheets: vec![
                 Stylesheet::Embed(MINIMAL_CSS.to_owned()),
                 Stylesheet::Embed(PLAIN_CSS.to_owned()),
@@ -317,8 +328,15 @@ impl Parts {
 
 /// Renders `doc` as HTML5 and returns its parts.
 pub fn parts(doc: &Document, opts: &HtmlOptions) -> Parts {
+    parts_with(doc, opts, None)
+}
+
+/// Renders `doc` as HTML5 and returns its parts, reading the images it
+/// embeds through `files` (see [`HtmlOptions::embed_images`]).
+pub fn parts_with(doc: &Document, opts: &HtmlOptions, files: Option<&dyn FileResolver>) -> Parts {
+    let translator = |opts| translator::Translator::new(doc, opts).with_files(files);
     match opts.profile {
-        HtmlProfile::Browser => translator::Translator::new(doc, opts).run(),
+        HtmlProfile::Browser => translator(opts).run(),
         HtmlProfile::QtRichText => {
             let own;
             let opts = if opts.stylesheets == HtmlOptions::default().stylesheets {
@@ -329,7 +347,7 @@ pub fn parts(doc: &Document, opts: &HtmlOptions) -> Parts {
             } else {
                 opts
             };
-            let mut parts = translator::Translator::new(doc, opts).run();
+            let mut parts = translator(opts).run();
             for part in [
                 &mut parts.whole,
                 &mut parts.body_prefix,
@@ -363,4 +381,14 @@ pub fn node_to_string(doc: &Document, id: rstx_core::NodeId, opts: &HtmlOptions)
 /// Renders `doc` as a whole HTML5 page ([`Parts::whole`]).
 pub fn to_string(doc: &Document, opts: &HtmlOptions) -> String {
     parts(doc, opts).whole
+}
+
+/// Renders `doc` as a whole HTML5 page, reading the images it embeds
+/// through `files` (see [`HtmlOptions::embed_images`]).
+pub fn to_string_with(
+    doc: &Document,
+    opts: &HtmlOptions,
+    files: Option<&dyn FileResolver>,
+) -> String {
+    parts_with(doc, opts, files).whole
 }
