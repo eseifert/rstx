@@ -148,6 +148,20 @@ final class Native {
             function("rstx_xref_sink_set_uri", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG);
     private static final MethodHandle XREF_SINK_SET_TITLE =
             function("rstx_xref_sink_set_title", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG);
+    private static final MethodHandle DOCSTRING_OPTIONS_NEW =
+            function("rstx_docstring_options_new", JAVA_INT, ADDRESS);
+    private static final MethodHandle DOCSTRING_OPTIONS_FREE =
+            function("rstx_docstring_options_free", null, ADDRESS);
+    private static final MethodHandle DOCSTRING_OPTIONS_SET_INT =
+            function("rstx_docstring_options_set_int", JAVA_INT, ADDRESS, JAVA_INT, JAVA_LONG);
+    private static final MethodHandle DOCSTRING_OPTIONS_SET_STR =
+            function("rstx_docstring_options_set_str", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_LONG);
+    private static final MethodHandle DOCSTRING_OPTIONS_ADD_TYPE_ALIAS =
+            function("rstx_docstring_options_add_type_alias", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS, JAVA_LONG);
+    private static final MethodHandle DOCSTRING_OPTIONS_ADD_SECTION =
+            function("rstx_docstring_options_add_section", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS, JAVA_LONG);
+    private static final MethodHandle PARSE_DOCSTRING =
+            function("rstx_parse_docstring", JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS, ADDRESS);
     private static final MethodHandle FILE_SINK_SET_ERROR =
             function("rstx_file_sink_set_error", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG);
 
@@ -472,6 +486,62 @@ final class Native {
     static int xrefSinkSetTitle(MemorySegment sink, MemorySegment title, long len) {
         try {
             return (int) XREF_SINK_SET_TITLE.invokeExact(sink, title, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int docstringOptionsNew(MemorySegment out) {
+        try {
+            return (int) DOCSTRING_OPTIONS_NEW.invokeExact(out);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static void docstringOptionsFree(MemorySegment options) {
+        try {
+            DOCSTRING_OPTIONS_FREE.invokeExact(options);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int docstringOptionsSetInt(MemorySegment options, int option, long value) {
+        try {
+            return (int) DOCSTRING_OPTIONS_SET_INT.invokeExact(options, option, value);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int docstringOptionsSetStr(MemorySegment options, int option, MemorySegment value, long len) {
+        try {
+            return (int) DOCSTRING_OPTIONS_SET_STR.invokeExact(options, option, value, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int docstringOptionsAddTypeAlias(MemorySegment options, MemorySegment name, long nameLen, MemorySegment target, long targetLen) {
+        try {
+            return (int) DOCSTRING_OPTIONS_ADD_TYPE_ALIAS.invokeExact(options, name, nameLen, target, targetLen);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int docstringOptionsAddSection(MemorySegment options, MemorySegment name, long nameLen, MemorySegment like, long likeLen) {
+        try {
+            return (int) DOCSTRING_OPTIONS_ADD_SECTION.invokeExact(options, name, nameLen, like, likeLen);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int parseDocstring(MemorySegment src, long len, MemorySegment docstringOptions, MemorySegment options, MemorySegment out) {
+        try {
+            return (int) PARSE_DOCSTRING.invokeExact(src, len, docstringOptions, options, out);
         } catch (Throwable t) {
             throw rethrow(t);
         }

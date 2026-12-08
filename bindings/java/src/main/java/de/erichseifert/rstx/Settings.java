@@ -49,6 +49,11 @@ final class Settings {
         values.put(option, value);
     }
 
+    /** Returns whether {@code option} is set. */
+    boolean contains(int option) {
+        return values.containsKey(option);
+    }
+
     /** Sets the options of the library's {@code handle}. */
     void apply(MemorySegment handle, Arena arena, IntSetter setInt, StrSetter setStr) {
         for (Map.Entry<Integer, Object> e : values.entrySet()) {

@@ -94,7 +94,7 @@ public final class Document implements AutoCloseable {
      */
     public static Document parse(String source, ParseOptions options) {
         Objects.requireNonNull(source, "source");
-        return parse(arena -> Native.utf8(arena, source), options);
+        return parse(arena -> Native.utf8(arena, source), options, null);
     }
 
     /**
@@ -107,10 +107,12 @@ public final class Document implements AutoCloseable {
     public static Document parse(byte[] source, ParseOptions options) {
         Objects.requireNonNull(source, "source");
         return parse(arena -> source.length == 0 ? MemorySegment.NULL : arena.allocateFrom(JAVA_BYTE, source),
-                options);
+                options, null);
     }
 
-    private static Document parse(Function<Arena, MemorySegment> source, ParseOptions options) {
+    /** Parses a docstring with {@code docstring} options, or a document if they are null. */
+    private static Document parse(Function<Arena, MemorySegment> source, ParseOptions options,
+            DocstringOptions docstring) {
         Objects.requireNonNull(options, "options");
         Document doc = null;
         Callbacks callbacks = new Callbacks();
@@ -119,7 +121,16 @@ public final class Document implements AutoCloseable {
             MemorySegment nativeOptions = options.toNative(arena, callbacks);
             try {
                 MemorySegment out = arena.allocate(ADDRESS);
-                Native.check(Native.parse(src, src.byteSize(), nativeOptions, out));
+                if (docstring == null) {
+                    Native.check(Native.parse(src, src.byteSize(), nativeOptions, out));
+                } else {
+                    MemorySegment nativeDocstring = docstring.toNative(arena);
+                    try {
+                        Native.check(Native.parseDocstring(src, src.byteSize(), nativeDocstring, nativeOptions, out));
+                    } finally {
+                        Native.docstringOptionsFree(nativeDocstring);
+                    }
+                }
                 doc = new Document(out.get(ADDRESS, 0));
             } finally {
                 Native.optionsFree(nativeOptions);
@@ -140,6 +151,30 @@ public final class Document implements AutoCloseable {
             }
             throw e;
         }
+    }
+
+    /**
+     * Parses the Python docstring {@code docstring} with the default options, as
+     * {@link #parseDocstring(String, DocstringOptions, ParseOptions)}.
+     */
+    public static Document parseDocstring(String docstring) {
+        return parseDocstring(docstring, DocstringOptions.defaults(), ParseOptions.defaults());
+    }
+
+    /**
+     * Parses the Python docstring {@code docstring}: its indentation removed as Python's {@code inspect.cleandoc}
+     * removes it, the sections of Google's and NumPy's conventions converted as Sphinx's napoleon converts them with
+     * {@code docstringOptions}, and parsed with {@code options}, in {@link Dialect#SPHINX} unless they set a dialect.
+     * Spans and diagnostics point into {@code docstring}, which is the document's {@link #source()}.
+     *
+     * @throws RstxException if the input is too large
+     * @throws IllegalArgumentException if the library refuses a value of the options
+     */
+    public static Document parseDocstring(String docstring, DocstringOptions docstringOptions, ParseOptions options) {
+        Objects.requireNonNull(docstring, "docstring");
+        Objects.requireNonNull(docstringOptions, "docstringOptions");
+        return parse(arena -> Native.utf8(arena, docstring), options.withDefaultDialect(Dialect.SPHINX),
+                docstringOptions);
     }
 
     private static List<RawDiagnostic> readDiagnostics(MemorySegment handle, Arena arena) {

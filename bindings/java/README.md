@@ -41,6 +41,13 @@ XrefResolver resolver = ref -> ref.kind().equals("doc")
 ParseOptions options = ParseOptions.newBuilder().dialect(Dialect.SPHINX).tags("html").xrefs(resolver).build();
 ```
 
+Python docstrings in reStructuredText or in the Google and NumPy conventions are converted as Sphinx's napoleon converts them, with its settings in `DocstringOptions`, and parsed in the Sphinx dialect unless the parse options set another; spans and diagnostics point into the docstring:
+
+```java
+DocstringOptions napoleon = DocstringOptions.newBuilder().style(DocstringStyle.GOOGLE).useRtype(false).build();
+try (Document doc = Document.parseDocstring(docstring, napoleon, ParseOptions.defaults())) { ... }
+```
+
 ## Requirements
 
 Java 22 or later, for the Foreign Function and Memory API, and the C library `librstx` of the same version, for example installed with [cargo-c](https://github.com/lu-zero/cargo-c) from rstx's sources:

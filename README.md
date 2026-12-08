@@ -147,7 +147,7 @@ How rstx compares with docutils 0.23 and Sphinx in detail (✓ supported, — no
 | New directives and roles written in code | ✓ (Python) | ✓ (extensions) | directives, roles and transforms in Rust (`rstx::extension`), directives and roles in C, C++, Python, Go and JavaScript |
 | Sphinx directives and roles (`versionadded`, `glossary`, `toctree`, `:ref:`, domains, ...) | — | ✓ | a single-document subset ([docs/sphinx.md](docs/sphinx.md)): Sphinx's common directives and roles, the Python, JavaScript, C, C++ and reStructuredText domains, and cross-references within the document (others through a resolver of the host), with the same document tree as Sphinx; directives of other extensions are kept without an error |
 | Projects of several documents, `conf.py`, a global `toctree`, intersphinx | — | ✓ | — by design; references to other documents go through a callback of the host |
-| Python docstrings in the Google and NumPy styles | — | ✓ (napoleon) | ✓ (`rstx::docstring`, C `rstx_parse_docstring`, Python `parse_docstring`, Go `ParseDocstring`, JavaScript `parseDocstring`, CLI `--docstring`): napoleon's conversion, ported and checked against its tests, with positions in the docstring |
+| Python docstrings in the Google and NumPy styles | — | ✓ (napoleon) | ✓ (`rstx::docstring`, C `rstx_parse_docstring`, Python `parse_docstring`, Go `ParseDocstring`, Java `Document.parseDocstring`, JavaScript `parseDocstring`, CLI `--docstring`): napoleon's conversion, ported and checked against its tests, with positions in the docstring |
 | Configuration | `docutils.conf` files | `conf.py` | options set through the API; no files are read |
 
 ### Output

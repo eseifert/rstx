@@ -119,6 +119,11 @@ public final class ParseOptions {
         return handle;
     }
 
+    /** Returns these options with {@code dialect} if they do not set one. */
+    ParseOptions withDefaultDialect(Dialect dialect) {
+        return settings.contains(DIALECT) ? this : toBuilder().dialect(dialect).build();
+    }
+
     @Override
     public boolean equals(Object o) {
         return o instanceof ParseOptions p && settings.equals(p.settings) && Objects.equals(files, p.files)
