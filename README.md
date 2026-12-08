@@ -72,7 +72,7 @@ How rstx compares with docutils 0.23 and Sphinx, which builds on docutils. ✓ m
 | Language server `rstx-lsp` | `cargo install rstx-lsp`, or the binary from a release; see [docs/editors.md](docs/editors.md) |
 | Python package | `pip install rstx` (wheels include the C library) |
 | Go package | `go get github.com/eseifert/rstx/bindings/go`, with the C library installed (see [bindings/go](bindings/go/README.md)) |
-| JavaScript package | built from the sources with `npm run build` in `bindings/js` (see [bindings/js](bindings/js/README.md)) |
+| JavaScript package | `npm install rstx` from the release after 0.2.0 on (the WebAssembly module is included), or built from the sources with `npm run build` in `bindings/js` (see [bindings/js](bindings/js/README.md)) |
 | C library and C++ header | the archive for your platform from a release (library, `rstx.h`, `rstx.hpp`, pkg-config file), or build it with cargo-c as below |
 
 ```rust

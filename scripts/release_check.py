@@ -7,11 +7,13 @@ Usage: python3 -I scripts/release_check.py VERSION [--notes]
 
 VERSION is the tag without its ``v`` (``X.Y.Z`` or ``X.Y.Z-rc.N``). Checks
 that the workspace version in Cargo.toml is VERSION, that the Python
-package's version is the same in PEP 440 form (``X.Y.ZrcN``), and that
-CHANGELOG.md has a section ``## [VERSION]``. With ``--notes``, prints that
+package's version is the same in PEP 440 form (``X.Y.ZrcN``), that the
+JavaScript package's is VERSION, and that CHANGELOG.md has a section
+``## [VERSION]``. With ``--notes``, prints that
 section's text instead (the release notes).
 """
 
+import json
 import pathlib
 import re
 import sys
@@ -52,6 +54,9 @@ def main(argv: list[str]) -> int:
     python = tomllib.loads(pathlib.Path("bindings/python/pyproject.toml").read_text(encoding="utf-8"))
     if python["project"]["version"] != pep440(version):
         problems.append(f"bindings/python/pyproject.toml has version {python['project']['version']}, not {pep440(version)}")
+    js = json.loads(pathlib.Path("bindings/js/package.json").read_text(encoding="utf-8"))
+    if js["version"] != version:
+        problems.append(f"bindings/js/package.json has version {js['version']}")
     if section is None:
         problems.append(f"CHANGELOG.md has no section ## [{version}]")
     for problem in problems:
