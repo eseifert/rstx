@@ -24,6 +24,8 @@ type parseConfig struct {
 	files      *FileOption
 	xrefs      XrefResolver
 	extensions *Extensions
+	// The docstring options, which only ParseDocstring uses.
+	docstring []func(*C.rstx_docstring_options) C.rstx_status
 }
 
 // A setting is an integer or string option of the C library.
@@ -66,6 +68,7 @@ func flag(value bool) int64 {
 type options struct {
 	ptr *C.rstx_options
 	callbacks
+	docstring []func(*C.rstx_docstring_options) C.rstx_status
 }
 
 func (o *options) free() {
@@ -94,6 +97,7 @@ func newOptions(opts []ParseOption) (*options, error) {
 		o.free()
 		return nil, err
 	}
+	o.docstring = cfg.docstring
 	return o, nil
 }
 

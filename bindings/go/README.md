@@ -53,6 +53,12 @@ resolve := rstx.XrefResolverFunc(func(ref rstx.Xref) (uri, title string, ok bool
 doc, err := rstx.ParseString(text, rstx.DialectSphinx, rstx.Tags("html"), rstx.Xrefs(resolve))
 ```
 
+Python docstrings in reStructuredText or in the Google and NumPy conventions are converted as Sphinx's napoleon converts them, and parsed in the Sphinx dialect; spans and diagnostics point into the docstring:
+
+```go
+doc, err := rstx.ParseDocstring(docstring, rstx.DocstringGoogle, rstx.UseRtype(false))
+```
+
 Directives and roles can be written in Go. A function builds nodes with its `*rstx.Context` and returns those that take the place of the directive or role; an error becomes a system message (`*rstx.ExtensionError` chooses its level). An `*rstx.Extensions` is a parse option:
 
 ```go
