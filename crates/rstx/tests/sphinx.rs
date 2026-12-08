@@ -390,6 +390,50 @@ See :c:func:`f`, :c:func:`ns.g`, :c:struct:`ns.inner.s`, :c:expr:`a + b` and :c:
     );
 }
 
+/// C objects: index entries, members nested in structures and
+/// enumerations (an enumerator is a name of the enumeration's scope too),
+/// entries of tables of contents and doc fields, as Sphinx's.
+#[test]
+fn c_objects_have_members_and_fields() {
+    let doc = parse(
+        "\
+.. c:function:: int c_func(int a)
+
+   :param a: The value.
+   :type a: int
+   :retval 0: Success.
+   :returns: The result.
+
+.. c:struct:: s
+
+   .. c:member:: int m
+
+.. c:enum:: color
+
+   .. c:enumerator:: RED
+
+.. c:macro:: MAX(a, b)
+
+See :c:member:`s.m`, :c:enumerator:`color.RED` and :c:enumerator:`RED`.
+",
+    );
+    let tree = rstx::pseudoxml::to_string(&doc);
+    for expected in [
+        "<index entries=\"['single',\\ 'c_func\\ (C\\ function)',\\ 'c.c_func',\\ '',\\ None]\">",
+        "<desc_signature _toc_name=\"c_func()\" _toc_parts=\"c_func\" classes=\"sig sig-object c\" ids=\"c.c_func\">",
+        "<index entries=\"['single',\\ 's.m\\ (C\\ member)',\\ 'c.s.m',\\ '',\\ None]\">",
+        "<desc_signature _toc_name=\"m\" _toc_parts=\"s m\" classes=\"sig sig-object c\" ids=\"c.s.m\">",
+        "_toc_name=\"MAX()\"",
+        "<inline>\n                                        <desc_inline classes=\"c-expr sig sig-inline c\" domain=\"c\">\n                                            int",
+        "Return values",
+        "<reference internal=\"1\" refid=\"c.s.m\" reftitle=\"s.m\">",
+        "<reference internal=\"1\" refid=\"c.color.RED\" reftitle=\"color.RED\">",
+        "<reference internal=\"1\" refid=\"c.color.RED\" reftitle=\"RED\">",
+    ] {
+        assert!(tree.contains(expected), "{expected}: {tree}");
+    }
+}
+
 /// C++ objects, with their signatures as text: the index entries, ids
 /// (Sphinx's for names; functions with parameters differ), entries of
 /// tables of contents and references are Sphinx's.

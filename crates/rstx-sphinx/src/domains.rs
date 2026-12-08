@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: (MIT OR Apache-2.0) AND BSD-2-Clause
 
 //! The object directives of Sphinx's C domain (`domains/c`): `c:function`
-//! and the like, and the objects that the domains' directives describe
+//! and the like, with the nesting of members in structures, unions and
+//! enumerations; and the objects that the domains' directives describe
 //! (the Python domain is in `py_domain`).
 //!
 //! Unlike Sphinx, rstx does not parse C signatures: a signature is kept as
@@ -15,12 +16,15 @@
 use std::collections::{HashMap, HashSet};
 
 use rstx_core::__private::{sphinx_make_id, strip};
-use rstx_core::Level;
 use rstx_core::extension::{
-    Directive, DirectiveContext, DirectiveError, DirectiveSpec, Extensions, Role, RoleContext,
-    RoleError,
+    Directive, DirectiveContext, DirectiveError, DirectiveSpec, Extensions, OptionKind, Role,
+    RoleContext, RoleError,
 };
-use rstx_core::{AttrValue, NodeId, NodeKind};
+use rstx_core::{AttrValue, Level, NodeId, NodeKind};
+
+use crate::docfields::{FieldType, Shape};
+use crate::index::entry_repr;
+use crate::objects::{AfterContent, Describe, FLAGS, Flags, Object};
 
 /// The object types of the C domain.
 const C: &[&str] = &[
@@ -38,11 +42,7 @@ const C: &[&str] = &[
 /// Registers the directives.
 pub(crate) fn register(extensions: &mut Extensions) {
     for &objtype in C {
-        let directive = Object {
-            domain: "c",
-            objtype,
-        };
-        extensions.add_directive(&format!("c:{objtype}"), directive);
+        extensions.add_directive(&format!("c:{objtype}"), Object(CObject { objtype }));
     }
     for (name, change) in [
         ("c:namespace", Namespace::Set),
@@ -76,6 +76,11 @@ pub(crate) struct Objects {
     /// The C namespace of the objects described (`c_parent_symbol`), by
     /// full name; `None` for the global scope.
     c_namespace: Option<String>,
+    /// The structures, unions and enumerations whose members are being
+    /// described, by full name.
+    c_scopes: Vec<String>,
+    /// The signature handled last and the full name it declares.
+    c_signature: (String, Option<String>),
 }
 
 impl Objects {
@@ -142,73 +147,184 @@ fn domain_name(domain: &str) -> Option<&'static str> {
     }
 }
 
-/// An object directive (Sphinx's `ObjectDescription`): a `desc` with a
-/// `desc_signature` for each line of the argument and the content in a
-/// `desc_content`.
+/// An object directive of the domain (`CObject`).
 #[derive(Debug, Clone, Copy)]
-struct Object {
-    domain: &'static str,
+struct CObject {
     objtype: &'static str,
 }
 
-impl Directive for Object {
-    fn spec(&self) -> DirectiveSpec {
-        // The options differ by domain and type; all are accepted.
-        DirectiveSpec::new()
-            .arguments(1, 0)
-            .final_argument_whitespace(true)
-            .any_options(true)
-            .content(true)
-    }
-
-    fn run(&self, cx: &mut DirectiveContext<'_>) -> Result<Vec<NodeId>, DirectiveError> {
-        let noindex = ["no-index", "noindex"]
-            .iter()
-            .any(|o| cx.option(o).is_some());
-        let Some(desc) = cx.new_element(NodeKind::Desc) else {
-            return Ok(Vec::new());
-        };
-        cx.set_attr(desc, "domain", AttrValue::Str(self.domain.to_owned()));
-        cx.set_attr(desc, "objtype", AttrValue::Str(self.objtype.to_owned()));
-        cx.set_attr(desc, "desctype", AttrValue::Str(self.objtype.to_owned()));
-        cx.set_attr(desc, "noindex", AttrValue::Bool(noindex));
-        cx.add_class(desc, self.domain);
-        cx.add_class(desc, self.objtype);
-        let argument = cx.arguments().first().cloned().unwrap_or_default();
-        for signature in argument.split('\n') {
-            let signature = strip(signature);
-            let Some(node) = cx.append_element(desc, NodeKind::DescSignature) else {
-                break;
-            };
-            for class in ["sig", "sig-object", self.domain] {
-                cx.add_class(node, class);
-            }
-            cx.append_text(node, signature);
-            let Some(name) = c_name(signature) else {
-                continue;
-            };
-            let fullname = cx
-                .with_data(|o: &mut Objects| o.c_namespace.clone())
-                .map_or_else(|| name.clone(), |ns| format!("{ns}.{name}"));
-            cx.set_attr(node, "fullname", AttrValue::Str(name));
-            if noindex {
-                continue;
-            }
-            let id = format!("c.{}", sphinx_make_id(&fullname));
-            if id.is_empty() || cx.document().element_with_id(&id).is_some() {
-                continue;
-            }
-            cx.set_attr(node, "ids", AttrValue::List(vec![id.clone()]));
-            cx.note_explicit_target(node);
-            cx.with_data(|o: &mut Objects| o.note(self.domain, &fullname, &id, false));
-        }
-        let Some(content) = cx.append_element(desc, NodeKind::DescContent) else {
-            return Ok(vec![desc]);
-        };
-        cx.parse_content(content);
-        Ok(vec![desc])
+impl CObject {
+    /// Whether members are described in the content.
+    fn scope(self) -> bool {
+        matches!(self.objtype, "struct" | "union" | "enum")
     }
 }
+
+impl Describe for CObject {
+    fn names(&self) -> (&'static str, &'static str) {
+        ("c", self.objtype)
+    }
+
+    fn spec(&self, spec: DirectiveSpec) -> DirectiveSpec {
+        FLAGS
+            .iter()
+            .chain(&["single-line-parameter-list"])
+            .fold(spec, |spec, flag| spec.option(flag, OptionKind::Flag))
+    }
+
+    fn handle_signature(
+        &self,
+        cx: &mut DirectiveContext<'_>,
+        node: NodeId,
+        signature: &str,
+    ) -> Option<String> {
+        cx.append_text(node, signature);
+        let name = c_name(signature);
+        cx.with_data(|o: &mut Objects| {
+            let scope = o.c_scopes.last().or(o.c_namespace.as_ref());
+            let fullname = name.map(|name| match scope {
+                Some(scope) => format!("{scope}.{name}"),
+                None => name,
+            });
+            o.c_signature = (signature.to_owned(), fullname.clone());
+            fullname
+        })
+    }
+
+    fn toc(&self, cx: &mut DirectiveContext<'_>, _node: NodeId) -> (Vec<String>, String) {
+        let (signature, fullname) = cx.with_data(|o: &mut Objects| o.c_signature.clone());
+        let Some(fullname) = fullname else {
+            return (Vec::new(), String::new());
+        };
+        let parts: Vec<String> = fullname.split('.').map(str::to_owned).collect();
+        let parens =
+            self.objtype == "function" || (self.objtype == "macro" && signature.contains('('));
+        let name = parts.last().map_or("", String::as_str);
+        let name = format!("{name}{}", if parens { "()" } else { "" });
+        (parts, name)
+    }
+
+    fn add_target_and_index(
+        &self,
+        cx: &mut DirectiveContext<'_>,
+        node: NodeId,
+        name: &str,
+        flags: Flags,
+        entries: &mut Vec<String>,
+    ) {
+        let id = format!("c.{}", sphinx_make_id(name));
+        if cx.document().element_with_id(&id).is_some() {
+            let signature = cx.with_data(|o: &mut Objects| o.c_signature.0.clone());
+            // Sphinx names the other document and line.
+            let message = format!(
+                "Duplicate C declaration, also defined in this document.\nDeclaration is '.. \
+                 c:{}:: {signature}'.",
+                self.objtype
+            );
+            cx.diagnostic(Level::Warning, &message);
+            return;
+        }
+        cx.set_attr(node, "ids", AttrValue::List(vec![id.clone()]));
+        cx.note_explicit_target(node);
+        cx.with_data(|o: &mut Objects| {
+            o.note("c", name, &id, false);
+            // `_add_enumerator_to_parent`: an enumerator is a name of the
+            // enumeration's scope too.
+            if self.objtype == "enumerator"
+                && let Some((enumeration, member)) = name.rsplit_once('.')
+            {
+                let parent = enumeration.rsplit_once('.').map(|(p, _)| p);
+                let alias = parent.map_or_else(|| member.to_owned(), |p| format!("{p}.{member}"));
+                o.note("c", &alias, &id, true);
+            }
+        });
+        if !flags.no_index_entry {
+            let text = format!("{name} (C {})", self.objtype);
+            entries.push(entry_repr(&("single".to_owned(), text, id, "", None)));
+        }
+    }
+
+    fn before_content(
+        &self,
+        cx: &mut DirectiveContext<'_>,
+        names: &[String],
+    ) -> Option<AfterContent> {
+        let name = names.last().filter(|_| self.scope())?.clone();
+        cx.with_data(|o: &mut Objects| o.c_scopes.push(name));
+        Some(Box::new(|fx| {
+            fx.with_data(|o: &mut Objects| o.c_scopes.pop());
+        }))
+    }
+
+    fn field_types(&self) -> &'static [FieldType] {
+        if matches!(self.objtype, "function" | "macro") {
+            FUNCTION_FIELDS
+        } else {
+            &[]
+        }
+    }
+
+    fn field_xrefs(
+        &self,
+    ) -> fn(&mut rstx_core::extension::FinishContext<'_>) -> crate::docfields::XrefContext {
+        |_| crate::docfields::XrefContext {
+            domain: "c",
+            attrs: Vec::new(),
+        }
+    }
+}
+
+/// The doc fields of functions and macros (`_function_doc_field_types`).
+const FUNCTION_FIELDS: &[FieldType] = &[
+    FieldType {
+        name: "parameter",
+        label: "Parameters",
+        names: &["param", "parameter", "arg", "argument"],
+        typenames: &["type"],
+        has_arg: true,
+        shape: Shape::Typed,
+        can_collapse: false,
+        rolename: "",
+        typerolename: "expr",
+        bodyrolename: "",
+    },
+    FieldType {
+        name: "retval",
+        label: "Return values",
+        names: &["retvals", "retval"],
+        typenames: &[],
+        has_arg: true,
+        shape: Shape::Grouped,
+        can_collapse: true,
+        rolename: "",
+        typerolename: "",
+        bodyrolename: "",
+    },
+    FieldType {
+        name: "returnvalue",
+        label: "Returns",
+        names: &["returns", "return"],
+        typenames: &[],
+        has_arg: false,
+        shape: Shape::Single,
+        can_collapse: false,
+        rolename: "",
+        typerolename: "",
+        bodyrolename: "",
+    },
+    FieldType {
+        name: "returntype",
+        label: "Return type",
+        names: &["rtype"],
+        typenames: &[],
+        has_arg: false,
+        shape: Shape::Single,
+        can_collapse: false,
+        rolename: "",
+        typerolename: "",
+        bodyrolename: "",
+    },
+];
 
 /// The name of a C object: the last identifier before the parameters of a
 /// function or macro, else the last identifier.

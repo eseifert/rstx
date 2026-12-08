@@ -651,8 +651,9 @@ fn make_xref(
 }
 
 /// `Field.make_xref` outside the Python domain, which runs the domain's
-/// role (here the JavaScript domain's `JSXRefRole`): an `inline` around
-/// the role's `pending_xref` to `target`.
+/// role (here the JavaScript domain's `JSXRefRole` or the C domain's
+/// `CExprRole`): an `inline` around the role's `pending_xref` to `target`
+/// (or the expression).
 fn role_xref(
     fx: &mut FinishContext<'_>,
     rolename: &str,
@@ -669,8 +670,25 @@ fn role_xref(
         None => (reftarget.to_owned(), false),
     };
     let holder = fx.new_element(NodeKind::Inline)?;
-    let xref = fx.new_element(NodeKind::PendingXref)?;
     let domain = xrefs.domain;
+    if matches!(rolename, "expr" | "texpr") {
+        // The C domain's `CExprRole`, which keeps the text.
+        let inline = fx.new_element(NodeKind::DescInline)?;
+        let classes = [
+            format!("{domain}-{rolename}"),
+            "sig".to_owned(),
+            "sig-inline".to_owned(),
+            domain.to_owned(),
+        ];
+        fx.set_attr(inline, "classes", AttrValue::List(classes.to_vec()));
+        fx.set_attr(inline, "domain", AttrValue::Str(domain.to_owned()));
+        if let Some(text) = fx.new_text(target) {
+            fx.append_child(inline, text);
+        }
+        fx.append_child(holder, inline);
+        return Some(holder);
+    }
+    let xref = fx.new_element(NodeKind::PendingXref)?;
     fx.set_attr(xref, "refdomain", AttrValue::Str(domain.to_owned()));
     fx.set_attr(xref, "reftype", AttrValue::Str(rolename.to_owned()));
     fx.set_attr(xref, "refexplicit", AttrValue::Bool(false));
