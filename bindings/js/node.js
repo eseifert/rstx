@@ -8,4 +8,4 @@ import { initSync } from "./dist/rstx_wasm.js";
 
 initSync({ module: readFileSync(new URL("./dist/rstx_wasm_bg.wasm", import.meta.url)) });
 
-export { Document, convert, parse, version } from "./dist/rstx_wasm.js";
+export { Document, convert, parse, parseDocstring, version } from "./dist/rstx_wasm.js";

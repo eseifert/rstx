@@ -39,6 +39,14 @@ const doc = parse(text, {
 
 The functions are called during `parse` and `render`. An exception of `xrefs` is thrown again by `parse`.
 
+## Docstrings
+
+Python docstrings in reStructuredText or in the Google and NumPy conventions are converted as Sphinx's napoleon converts them, and parsed in the Sphinx dialect; positions point into the docstring. The options are those of `parse` and napoleon's settings:
+
+```js
+const doc = parseDocstring(docstring, { style: "google", useRtype: false, customSections: ["Side Effects"] });
+```
+
 ## The tree
 
 `doc.root` is the document tree as plain objects in the shape of [unist](https://github.com/syntax-tree/unist), so tools such as `unist-util-visit` work with it: each node has a `type` (docutils' element name, such as `"paragraph"`, or `"#text"`), `children` (elements), `value` (text), `attributes` (docutils' attributes: strings, arrays of strings, numbers, booleans or `null`) and a `position` whose `start` and `end` have a 1-based `line` and `column` and an `offset` into `doc.source`, counted in UTF-16 code units as JavaScript strings are:

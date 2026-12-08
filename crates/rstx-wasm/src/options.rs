@@ -7,6 +7,7 @@
 //! go unnoticed.
 
 use js_sys::{Array, Function, Object, RangeError, TypeError};
+use rstx::docstring::{CustomSection, DocstringOptions, DocstringStyle};
 use rstx::html::{HtmlFlavor, HtmlOptions, HtmlProfile, MathOutput, Stylesheet};
 use rstx::{Dialect, ParseOptions, SmartQuotes, SyntaxHighlight, TocBacklinks};
 use wasm_bindgen::{JsCast, JsValue};
@@ -118,9 +119,17 @@ pub(crate) struct Parse {
     pub(crate) xrefs: Option<Function>,
 }
 
-/// The parser options of a `ParseOptions` object.
-pub(crate) fn parse_options(options: &JsValue) -> Result<Parse, JsValue> {
+/// The parser options of a `ParseOptions` object, and for a docstring
+/// (`docstring` given) napoleon's settings of a `DocstringOptions` object,
+/// in the Sphinx dialect unless the options say otherwise.
+pub(crate) fn parse_options(
+    options: &JsValue,
+    mut docstring: Option<&mut DocstringOptions>,
+) -> Result<Parse, JsValue> {
     let mut opts = ParseOptions::default();
+    if docstring.is_some() {
+        opts.dialect = Dialect::SphinxSubset;
+    }
     let (mut files, mut xrefs, mut insertion) = (None, None, None);
     for (key, value) in entries(options, "options")? {
         if value.is_undefined() {
@@ -205,12 +214,75 @@ pub(crate) fn parse_options(options: &JsValue) -> Result<Parse, JsValue> {
                 let role = string(k, &value)?;
                 opts.default_role = (!role.is_empty()).then_some(role);
             }
-            _ => return Err(TypeError::new(&format!("unknown parse option {key}")).into()),
+            _ => match docstring.as_deref_mut() {
+                Some(d) => docstring_option(d, k, &value)?,
+                None => return Err(TypeError::new(&format!("unknown parse option {key}")).into()),
+            },
         }
     }
     // A files function turns file insertion on, unless the options say.
     opts.file_insertion_enabled = insertion.unwrap_or(files.is_some());
     Ok(Parse { opts, files, xrefs })
+}
+
+/// Sets napoleon's setting `key` of a `DocstringOptions` object.
+fn docstring_option(d: &mut DocstringOptions, key: &str, value: &JsValue) -> Result<(), JsValue> {
+    match key {
+        "style" => {
+            d.style = choice(
+                key,
+                value,
+                &[
+                    ("auto", DocstringStyle::Auto),
+                    ("rest", DocstringStyle::Rest),
+                    ("google", DocstringStyle::Google),
+                    ("numpy", DocstringStyle::Numpy),
+                ],
+            )?;
+        }
+        "what" => d.what = string(key, value)?,
+        "name" => d.name = string(key, value)?,
+        "useAdmonitionForExamples" => d.use_admonition_for_examples = boolean(key, value)?,
+        "useAdmonitionForNotes" => d.use_admonition_for_notes = boolean(key, value)?,
+        "useAdmonitionForReferences" => d.use_admonition_for_references = boolean(key, value)?,
+        "useIvar" => d.use_ivar = boolean(key, value)?,
+        "useParam" => d.use_param = boolean(key, value)?,
+        "useRtype" => d.use_rtype = boolean(key, value)?,
+        "useKeyword" => d.use_keyword = boolean(key, value)?,
+        "preprocessTypes" => d.preprocess_types = boolean(key, value)?,
+        "markdownFences" => d.markdown_fences = boolean(key, value)?,
+        "typeAliases" => {
+            for (name, target) in entries(value, "option typeAliases")? {
+                d.type_aliases.push((name, string(key, &target)?));
+            }
+        }
+        "customSections" => {
+            if !Array::is_array(value) {
+                return Err(type_error(key, "an array"));
+            }
+            for section in Array::from(value).iter() {
+                let expected = "an array of names and [name, like] pairs";
+                d.custom_sections
+                    .push(if let Some(name) = section.as_string() {
+                        CustomSection::Generic(name)
+                    } else if Array::is_array(&section) {
+                        let pair = Array::from(&section);
+                        match (
+                            pair.length(),
+                            pair.get(0).as_string(),
+                            pair.get(1).as_string(),
+                        ) {
+                            (2, Some(name), Some(like)) => CustomSection::Alias(name, like),
+                            _ => return Err(type_error(key, expected)),
+                        }
+                    } else {
+                        return Err(type_error(key, expected));
+                    });
+            }
+        }
+        _ => return Err(TypeError::new(&format!("unknown docstring option {key}")).into()),
+    }
+    Ok(())
 }
 
 /// Seconds since the Unix epoch of a `Date` or a number of milliseconds,

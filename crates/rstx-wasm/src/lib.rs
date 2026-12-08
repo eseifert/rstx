@@ -135,6 +135,39 @@ export interface ParseOptions {
   defaultRole?: string;
 }
 
+/** The options of `parseDocstring`: those of `parse` (the dialect is
+ * `"sphinx"` unless they say otherwise) and napoleon's settings. */
+export interface DocstringOptions extends ParseOptions {
+  /** The convention: `"auto"` (Google's and NumPy's, the default),
+   * `"rest"`, `"google"` or `"numpy"`. */
+  style?: "auto" | "rest" | "google" | "numpy";
+  /** What the docstring documents, such as `"function"` or `"class"`. */
+  what?: string;
+  /** The name of what it documents. */
+  name?: string;
+  useAdmonitionForExamples?: boolean;
+  useAdmonitionForNotes?: boolean;
+  useAdmonitionForReferences?: boolean;
+  /** Attributes as `:ivar:` fields (default false). */
+  useIvar?: boolean;
+  /** Parameters as `:param:` fields (default true). */
+  useParam?: boolean;
+  /** Return types as `:rtype:` fields (default true). */
+  useRtype?: boolean;
+  /** Keyword arguments as `:keyword:` fields (default true). */
+  useKeyword?: boolean;
+  /** Types as cross-references (default false). */
+  preprocessTypes?: boolean;
+  /** Markdown code fences as `code-block` directives (default false). */
+  markdownFences?: boolean;
+  /** Types written as others, with `preprocessTypes`. */
+  typeAliases?: Record<string, string>;
+  /** Sections napoleon does not know: a name (a generic section), or the
+   * name and the section it is parsed as (a known section,
+   * `"params_style"` or `"returns_style"`). */
+  customSections?: (string | [string, string])[];
+}
+
 /** The writers' options; the defaults are safe for untrusted input. */
 export interface RenderOptions {
   /** Only harmless URLs, no `<meta http-equiv>` (default true). */
@@ -167,6 +200,9 @@ extern "C" {
     /// A `ParseOptions` object.
     #[wasm_bindgen(typescript_type = "ParseOptions")]
     pub type ParseOptions;
+    /// A `DocstringOptions` object.
+    #[wasm_bindgen(typescript_type = "DocstringOptions")]
+    pub type DocstringOptions;
     /// A `RenderOptions` object.
     #[wasm_bindgen(typescript_type = "RenderOptions")]
     pub type RenderOptions;
@@ -227,8 +263,8 @@ pub struct Document {
 /// `TypeError` or `RangeError` for invalid options.
 #[wasm_bindgen]
 pub fn parse(source: &Source, options: Option<ParseOptions>) -> Result<Document, JsValue> {
-    let parse =
-        options::parse_options(options.as_ref().map_or(&JsValue::UNDEFINED, |o| o.as_ref()))?;
+    let options: JsValue = options.map_or(JsValue::UNDEFINED, Into::into);
+    let parse = options::parse_options(&options, None)?;
     let files = parse.files.map(callbacks::Files);
     let xrefs = parse.xrefs.map(|function| callbacks::Xrefs {
         function,
@@ -248,12 +284,39 @@ pub fn parse(source: &Source, options: Option<ParseOptions>) -> Result<Document,
     if let Some(xrefs) = &xrefs {
         xrefs.thrown.take()?;
     }
-    let doc = doc.map_err(|e| input_error(&e))?;
-    Ok(Document {
-        doc,
-        root: None,
-        diagnostics: None,
-    })
+    Document::new(doc)
+}
+
+/// Parses a Python docstring: its indentation removed, the sections of
+/// Google's and NumPy's conventions converted as Sphinx's napoleon
+/// converts them, and parsed with `options`, in the `"sphinx"` dialect
+/// unless they say otherwise. The options are those of `parse` and
+/// napoleon's settings. Positions point into `source`.
+///
+/// # Errors
+///
+/// As `parse`.
+#[wasm_bindgen(js_name = parseDocstring)]
+pub fn parse_docstring(
+    source: &str,
+    options: Option<DocstringOptions>,
+) -> Result<Document, JsValue> {
+    let options: JsValue = options.map_or(JsValue::UNDEFINED, Into::into);
+    let mut docstring = rstx::docstring::DocstringOptions::default();
+    let parse = options::parse_options(&options, Some(&mut docstring))?;
+    let files = parse.files.map(callbacks::Files);
+    let xrefs = parse.xrefs.map(|function| callbacks::Xrefs {
+        function,
+        thrown: callbacks::Thrown::default(),
+    });
+    let mut host = rstx::Host::default();
+    host.files = files.as_ref().map(|f| f as &dyn rstx::FileResolver);
+    host.xrefs = xrefs.as_ref().map(|x| x as &dyn rstx::XrefResolver);
+    let doc = rstx::docstring::parse_with(source, &docstring, &parse.opts, &host);
+    if let Some(xrefs) = &xrefs {
+        xrefs.thrown.take()?;
+    }
+    Document::new(doc)
 }
 
 fn format_name(name: Option<FormatName>) -> Result<String, JsValue> {
@@ -296,6 +359,16 @@ fn render(
             .into());
         }
     })
+}
+
+impl Document {
+    fn new(doc: Result<Doc, InputError>) -> Result<Document, JsValue> {
+        Ok(Document {
+            doc: doc.map_err(|e| input_error(&e))?,
+            root: None,
+            diagnostics: None,
+        })
+    }
 }
 
 #[wasm_bindgen]
@@ -349,7 +422,7 @@ impl Document {
         options: Option<RenderOptions>,
     ) -> Result<String, JsValue> {
         let (html, files) =
-            options::render_options(options.as_ref().map_or(&JsValue::UNDEFINED, |o| o.as_ref()))?;
+            options::render_options(&options.map_or(JsValue::UNDEFINED, Into::into))?;
         let files = files.map(callbacks::Files);
         render(
             &self.doc,
@@ -369,7 +442,7 @@ impl Document {
     #[wasm_bindgen(js_name = htmlParts)]
     pub fn html_parts(&self, options: Option<RenderOptions>) -> Result<Parts, JsValue> {
         let (html, files) =
-            options::render_options(options.as_ref().map_or(&JsValue::UNDEFINED, |o| o.as_ref()))?;
+            options::render_options(&options.map_or(JsValue::UNDEFINED, Into::into))?;
         let files = files.map(callbacks::Files);
         let parts = rstx::html::parts_with(
             &self.doc,
