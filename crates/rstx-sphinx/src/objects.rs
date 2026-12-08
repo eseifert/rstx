@@ -222,11 +222,14 @@ fn run(describe: &impl Describe, cx: &mut DirectiveContext<'_>) -> Vec<NodeId> {
 }
 
 /// Appends a `desc_name`, `desc_addname` or `desc_annotation` with `text`
-/// to `node`.
-pub(crate) fn append_name(cx: &mut DirectiveContext<'_>, node: NodeId, kind: NodeKind, text: &str) {
-    let Some(name) = cx.append_element(node, kind) else {
-        return;
-    };
+/// to `node`, and returns it.
+pub(crate) fn append_name(
+    cx: &mut DirectiveContext<'_>,
+    node: NodeId,
+    kind: NodeKind,
+    text: &str,
+) -> Option<NodeId> {
+    let name = cx.append_element(node, kind)?;
     let classes: &[&str] = match kind {
         NodeKind::DescName => &["sig-name", "descname"],
         NodeKind::DescAddname => &["sig-prename", "descclassname"],
@@ -239,6 +242,7 @@ pub(crate) fn append_name(cx: &mut DirectiveContext<'_>, node: NodeId, kind: Nod
     if !text.is_empty() {
         cx.append_text(name, text);
     }
+    Some(name)
 }
 
 /// The nodes of a `no-typesetting` description: the index and a target

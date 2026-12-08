@@ -1,0 +1,264 @@
+<document source="<string>">
+    <index entries="['single',\ '$.getJSON()\ ($\ method)',\ 'getJSON',\ '',\ None]">
+    <desc classes="js function" desctype="function" domain="js" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="function">
+        <desc_signature _toc_name="$.getJSON()" _toc_parts="$ getJSON" classes="sig sig-object js" fullname="$.getJSON" ids="getJSON" module="True" object="$">
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                <desc_sig_name classes="n">
+                    $
+                <desc_sig_punctuation classes="p">
+                    .
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                <desc_sig_name classes="n">
+                    getJSON
+            <desc_parameterlist multi_line_parameter_list="0" multi_line_trailing_comma="1" xml:space="preserve">
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        href
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        callback
+                <desc_optional xml:space="preserve">
+                    <desc_parameter xml:space="preserve">
+                        <desc_sig_name classes="n">
+                            errback
+        <desc_content>
+            <field_list>
+                <field>
+                    <field_name>
+                        Arguments
+                    <field_body>
+                        <bullet_list>
+                            <list_item>
+                                <paragraph>
+                                    <literal_strong>
+                                        href
+                                     (
+                                    <inline>
+                                        <literal classes="xref js js-class">
+                                            string
+                                    )
+                                     -- 
+                                    An URI to the location of the resource.
+                            <list_item>
+                                <paragraph>
+                                    <literal_strong>
+                                        callback
+                                     -- 
+                                    Gets called with the object.
+                            <list_item>
+                                <paragraph>
+                                    <literal_strong>
+                                        errback
+                                     -- 
+                                    Gets called in case the request fails. And a lot of other
+                                    text so we need multiple lines.
+                <field>
+                    <field_name>
+                        Throws
+                    <field_body>
+                        <paragraph>
+                            <inline>
+                                <literal classes="xref js js-class">
+                                    SomeError
+                             -- 
+                            For whatever reason in that case.
+                <field>
+                    <field_name>
+                        Returns
+                    <field_body>
+                        <paragraph>
+                            Something.
+                <field>
+                    <field_name>
+                        Return type
+                    <field_body>
+                        <paragraph>
+                            string
+    <index entries="['single',\ 'limit\ (global\ variable\ or\ constant)',\ 'limit',\ '',\ None]">
+    <desc classes="js data" desctype="data" domain="js" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="data">
+        <desc_signature _toc_name="limit" _toc_parts="limit" classes="sig sig-object js" fullname="limit" ids="limit" module="True" object="True">
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                <desc_sig_name classes="n">
+                    limit
+        <desc_content>
+            <paragraph>
+                A global.
+    <index entries="['single',\ 'mod\ (module)',\ 'module-mod',\ '',\ None]">
+    <index entries="['single',\ 'MyAnimal()\ (class)',\ 'mod.MyAnimal',\ '',\ None]">
+    <target ismod="1" refid="module-mod">
+    <desc classes="js class" desctype="class" domain="js" ids="module-mod" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="class">
+        <desc_signature _toc_name="MyAnimal" _toc_parts="mod MyAnimal" classes="sig sig-object js" fullname="MyAnimal" ids="mod.MyAnimal" module="mod" object="True">
+            <desc_annotation xml:space="preserve">
+                <desc_sig_keyword classes="k">
+                    class
+                <desc_sig_space classes="w">
+                     
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                <desc_sig_name classes="n">
+                    mod
+                <desc_sig_punctuation classes="p">
+                    .
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                <desc_sig_name classes="n">
+                    MyAnimal
+            <desc_parameterlist multi_line_parameter_list="0" multi_line_trailing_comma="1" xml:space="preserve">
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        name
+                <desc_optional xml:space="preserve">
+                    <desc_parameter xml:space="preserve">
+                        <desc_sig_name classes="n">
+                            age
+        <desc_content>
+            <paragraph>
+                An animal.
+            <index entries="">
+            <desc classes="js method" desctype="method" domain="js" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="method">
+                <desc_signature _toc_name="MyAnimal.speak()" _toc_parts="mod MyAnimal speak" classes="sig sig-object js" fullname="MyAnimal.speak" ids="mod.MyAnimal.speak" module="mod" object="MyAnimal">
+                    <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                        <desc_sig_name classes="n">
+                            MyAnimal
+                        <desc_sig_punctuation classes="p">
+                            .
+                    <desc_name classes="sig-name descname" xml:space="preserve">
+                        <desc_sig_name classes="n">
+                            speak
+                    <desc_parameterlist multi_line_parameter_list="0" multi_line_trailing_comma="1" xml:space="preserve">
+                        <desc_parameter xml:space="preserve">
+                            <desc_sig_name classes="n">
+                                words
+                <desc_content>
+                    <paragraph>
+                        Says 
+                        <reference internal="1" refid="mod.MyAnimal.speak" reftitle="mod.MyAnimal.speak">
+                            <literal classes="xref js js-meth">
+                                speak()
+                         and 
+                        <reference internal="1" refid="mod.MyAnimal.speak" reftitle="mod.MyAnimal.speak">
+                            <literal classes="xref js js-meth">
+                                speak()
+                        , see 
+                        <reference internal="1" refid="mod.MyAnimal.legs" reftitle="mod.MyAnimal.legs">
+                            <literal classes="xref js js-attr">
+                                legs
+                        .
+            <index entries="['single',\ 'MyAnimal.legs\ (MyAnimal\ attribute)',\ 'mod.MyAnimal.legs',\ '',\ None]">
+            <desc classes="js attribute" desctype="attribute" domain="js" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="attribute">
+                <desc_signature _toc_name="MyAnimal.legs" _toc_parts="mod MyAnimal legs" classes="sig sig-object js" fullname="MyAnimal.legs" ids="mod.MyAnimal.legs" module="mod" object="MyAnimal">
+                    <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                        <desc_sig_name classes="n">
+                            MyAnimal
+                        <desc_sig_punctuation classes="p">
+                            .
+                    <desc_name classes="sig-name descname" xml:space="preserve">
+                        <desc_sig_name classes="n">
+                            legs
+                <desc_content>
+                    <paragraph>
+                        The number of legs.
+    <index entries="['single',\ 'helper()\ (built-in\ function)',\ 'mod.helper',\ '',\ None]">
+    <desc classes="js function" desctype="function" domain="js" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="function">
+        <desc_signature _toc_name="helper()" _toc_parts="mod helper" classes="sig sig-object js" fullname="helper" ids="mod.helper" module="mod" object="True">
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                <desc_sig_name classes="n">
+                    mod
+                <desc_sig_punctuation classes="p">
+                    .
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                <desc_sig_name classes="n">
+                    helper
+            <desc_parameterlist xml:space="preserve">
+        <desc_content>
+            <field_list>
+                <field>
+                    <field_name>
+                        Arguments
+                    <field_body>
+                        <bullet_list>
+                            <list_item>
+                                <paragraph>
+                                    <literal_strong>
+                                        x
+                                     -- 
+                                    Unused.
+    <index entries="['single',\ 'Util.trim()\ (Util\ method)',\ 'mod.Util.trim',\ '',\ None]">
+    <desc classes="js function" desctype="function" domain="js" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="function">
+        <desc_signature _toc_name="Util.trim()" _toc_parts="mod Util trim" classes="sig sig-object js" fullname="Util.trim" ids="mod.Util.trim" module="mod" object="Util">
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                <desc_sig_name classes="n">
+                    Util
+                <desc_sig_punctuation classes="p">
+                    .
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                <desc_sig_name classes="n">
+                    trim
+            <desc_parameterlist multi_line_parameter_list="0" multi_line_trailing_comma="1" xml:space="preserve">
+                <desc_parameter xml:space="preserve">
+                    <desc_sig_name classes="n">
+                        text
+        <desc_content>
+    <index entries="['single',\ 'free\ (None\ attribute)',\ 'mod.free',\ '',\ None]">
+    <desc classes="js attribute" desctype="attribute" domain="js" no-contents-entry="0" no-index="0" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="0" noindexentry="0" objtype="attribute">
+        <desc_signature _toc_name="free" _toc_parts="mod free" classes="sig sig-object js" fullname="free" ids="mod.free" module="mod" object="True">
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                <desc_sig_name classes="n">
+                    mod
+                <desc_sig_punctuation classes="p">
+                    .
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                <desc_sig_name classes="n">
+                    free
+        <desc_content>
+    <index entries="">
+    <desc classes="js function" desctype="function" domain="js" no-contents-entry="0" no-index="1" no-index-entry="0" no-typesetting="0" nocontentsentry="0" noindex="1" noindexentry="0" objtype="function">
+        <desc_signature _toc_name="hidden()" _toc_parts="mod hidden" classes="sig sig-object js" fullname="hidden" module="mod" object="True">
+            <desc_addname classes="sig-prename descclassname" xml:space="preserve">
+                <desc_sig_name classes="n">
+                    mod
+                <desc_sig_punctuation classes="p">
+                    .
+            <desc_name classes="sig-name descname" xml:space="preserve">
+                <desc_sig_name classes="n">
+                    hidden
+            <desc_parameterlist xml:space="preserve">
+        <desc_content>
+    <paragraph>
+        References: 
+        <reference internal="1" refid="mod.MyAnimal" reftitle="mod.MyAnimal">
+            <literal classes="xref js js-class">
+                MyAnimal
+        , 
+        <reference internal="1" refid="mod.helper" reftitle="mod.helper">
+            <literal classes="xref js js-func">
+                helper()
+        , 
+        <reference internal="1" refid="mod.helper" reftitle="mod.helper">
+            <literal classes="xref js js-func">
+                mod.helper()
+        ,
+        <reference internal="1" refid="mod.MyAnimal.speak" reftitle="mod.MyAnimal.speak">
+            <literal classes="xref js js-meth">
+                MyAnimal.speak()
+        , 
+        <reference internal="1" refid="mod.Util.trim" reftitle="mod.Util.trim">
+            <literal classes="xref js js-func">
+                Util.trim()
+        , 
+        <reference internal="1" refid="limit" reftitle="limit">
+            <literal classes="xref js js-data">
+                limit
+        ,
+        <reference internal="1" refid="module-mod" reftitle="mod">
+            <literal classes="xref js js-mod">
+                mod
+        , 
+        <literal classes="xref js js-func">
+            missing()
+        , 
+        <literal classes="xref js js-func">
+            plain()
+         and 
+        <reference internal="1" refid="mod.MyAnimal" reftitle="mod.MyAnimal">
+            <literal classes="xref js js-class">
+                Animal
+        .

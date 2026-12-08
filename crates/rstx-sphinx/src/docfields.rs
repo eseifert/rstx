@@ -610,6 +610,9 @@ fn make_xref(
     if rolename.is_empty() {
         return inner_node(fx, inner, target);
     }
+    if xrefs.domain != "py" {
+        return role_xref(fx, rolename, xrefs, target);
+    }
     let xref = fx.new_element(NodeKind::PendingXref)?;
     fx.set_attr(xref, "refdomain", AttrValue::Str(xrefs.domain.to_owned()));
     fx.set_attr(xref, "refexplicit", AttrValue::Bool(false));
@@ -645,6 +648,53 @@ fn make_xref(
         fx.append_child(xref, node);
     }
     Some(xref)
+}
+
+/// `Field.make_xref` outside the Python domain, which runs the domain's
+/// role (here the JavaScript domain's `JSXRefRole`): an `inline` around
+/// the role's `pending_xref` to `target`.
+fn role_xref(
+    fx: &mut FinishContext<'_>,
+    rolename: &str,
+    xrefs: &XrefContext,
+    target: &str,
+) -> Option<NodeId> {
+    let mut title = target.trim_start_matches('.').to_owned();
+    if let Some(rest) = title.strip_prefix('~') {
+        title = rest.rsplit('.').next().unwrap_or(rest).to_owned();
+    }
+    let reftarget = target.trim_start_matches('~');
+    let (reftarget, specific) = match reftarget.strip_prefix('.') {
+        Some(rest) => (rest.to_owned(), true),
+        None => (reftarget.to_owned(), false),
+    };
+    let holder = fx.new_element(NodeKind::Inline)?;
+    let xref = fx.new_element(NodeKind::PendingXref)?;
+    let domain = xrefs.domain;
+    fx.set_attr(xref, "refdomain", AttrValue::Str(domain.to_owned()));
+    fx.set_attr(xref, "reftype", AttrValue::Str(rolename.to_owned()));
+    fx.set_attr(xref, "refexplicit", AttrValue::Bool(false));
+    fx.set_attr(xref, "refwarn", AttrValue::Bool(false));
+    if specific {
+        fx.set_attr(xref, "refspecific", AttrValue::Bool(true));
+    }
+    for (name, value) in &xrefs.attrs {
+        fx.set_attr(xref, name, value.clone());
+    }
+    fx.set_attr(xref, "reftarget", AttrValue::Str(reftarget));
+    let literal = fx.new_element(NodeKind::Literal)?;
+    let classes = [
+        "xref".to_owned(),
+        domain.to_owned(),
+        format!("{domain}-{rolename}"),
+    ];
+    fx.set_attr(literal, "classes", AttrValue::List(classes.to_vec()));
+    if let Some(text) = fx.new_text(&title) {
+        fx.append_child(literal, text);
+    }
+    fx.append_child(xref, literal);
+    fx.append_child(holder, xref);
+    Some(holder)
 }
 
 /// `parse_reftarget`: the type, target and title of a reference.

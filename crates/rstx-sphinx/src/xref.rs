@@ -32,6 +32,9 @@ enum Link {
     Python,
     /// `CXRefRole`: `~` shows the last part only.
     C,
+    /// `JSXRefRole`: as `PyXRefRole`, and the reference remembers the
+    /// current module and object.
+    Js,
     /// `TokenXRefRole`: `~` shows the part after a `:`.
     Token,
 }
@@ -155,12 +158,22 @@ const C: &[XrefRole] = &[
     XrefRole::new("c", "type", Link::C),
 ];
 
+/// The roles of the JavaScript domain (`domains/javascript.py`).
+const JS: &[XrefRole] = &[
+    XrefRole::new("js", "func", Link::Js).parens(),
+    XrefRole::new("js", "meth", Link::Js).parens(),
+    XrefRole::new("js", "class", Link::Js),
+    XrefRole::new("js", "data", Link::Js),
+    XrefRole::new("js", "attr", Link::Js),
+    XrefRole::new("js", "mod", Link::Js),
+];
+
 /// Registers the roles and the resolver. Sphinx looks a role without a
 /// domain up in the default domain (Python), then in the standard
 /// domain; registering the standard domain's first lets the Python
 /// domain's take their place.
 pub(crate) fn register(extensions: &mut Extensions) {
-    for roles in [STD, PY, C, RST] {
+    for roles in [STD, PY, C, JS, RST] {
         for &role in roles {
             extensions.add_role(&format!("{}:{}", role.domain, role.kind), role);
         }
@@ -188,7 +201,7 @@ impl XrefRole {
         let mut specific = false;
         match self.link {
             Link::Plain => *target = collapse_whitespace(target),
-            Link::Python => {
+            Link::Python | Link::Js => {
                 if !explicit {
                     *title = String::from(title.trim_start_matches('.'));
                     *target = String::from(target.trim_start_matches('~'));
@@ -281,6 +294,14 @@ impl Role for XrefRole {
             cx.set_attr(node, "refspecific", AttrValue::Bool(true));
         }
         cx.set_attr(node, "reftarget", AttrValue::Str(target.clone()));
+        if self.link == Link::Js {
+            let (module, object) = cx.with_data(|js: &mut crate::js_domain::JsObjects| {
+                (js.module.clone(), js.object.clone())
+            });
+            for (name, value) in [("js:object", object), ("js:module", module)] {
+                cx.set_attr(node, name, value.map_or(AttrValue::None, AttrValue::Str));
+            }
+        }
         if self.kind == "option" {
             // `OptionXRefRole`: the current program.
             let program =
@@ -648,6 +669,7 @@ fn resolve(cx: &mut TransformContext<'_>, labels: &Labels, xref: &Pending) {
                 })
         }
         ("", "any") => resolve_ref(labels, &lowercased(xref), &shown),
+        ("js", _) => resolve_js(cx, xref),
         // Objects the document describes.
         (domain @ ("py" | "c"), _) => cx
             .with_data(|objects: &mut crate::domains::Objects| objects.find(domain, &xref.target))
@@ -672,6 +694,22 @@ fn resolve(cx: &mut TransformContext<'_>, labels: &Labels, xref: &Pending) {
         cx.diagnostic(Level::Warning, &message, xref.node);
     }
     apply(cx, xref, Resolution::Text, false);
+}
+
+/// `JavaScriptDomain.resolve_xref`: the object of the reference's module
+/// and object.
+fn resolve_js(cx: &mut TransformContext<'_>, xref: &Pending) -> Option<Resolution> {
+    let doc = cx.document();
+    let module = str_attr(doc, xref.node, "js:module");
+    let object = str_attr(doc, xref.node, "js:object");
+    let specific = bool_attr(doc, xref.node, "refspecific");
+    cx.with_data(|js: &mut crate::js_domain::JsObjects| {
+        js.find(module.as_deref(), object.as_deref(), &xref.target, specific)
+    })
+    .map(|(name, refid)| Resolution::Content {
+        refid,
+        title: Some(name),
+    })
 }
 
 /// `StandardDomain._resolve_option_xref`: the id of the option `target`

@@ -53,6 +53,7 @@ mod domains;
 mod glossary;
 mod ids;
 mod index;
+mod js_domain;
 mod literalinclude;
 mod objects;
 mod only;
@@ -87,6 +88,7 @@ pub fn extensions() -> &'static Extensions {
         domains::register(&mut extensions);
         glossary::register(&mut extensions);
         index::register(&mut extensions);
+        js_domain::register(&mut extensions);
         literalinclude::register(&mut extensions);
         only::register(&mut extensions);
         other::register(&mut extensions);

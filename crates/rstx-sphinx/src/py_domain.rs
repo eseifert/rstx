@@ -601,7 +601,7 @@ fn note_object(cx: &mut DirectiveContext<'_>, name: &str, id: &str, aliased: boo
 }
 
 /// Appends a signature element of `kind` (a `desc_sig_*`) with `text`.
-fn sig(
+pub(crate) fn sig(
     cx: &mut DirectiveContext<'_>,
     parent: NodeId,
     kind: NodeKind,
@@ -736,7 +736,11 @@ fn type_params(cx: &mut DirectiveContext<'_>, node: NodeId, types: &str) {
 }
 
 /// A new parameter list at the end of `node`.
-fn parameter_list(cx: &mut DirectiveContext<'_>, node: NodeId, attrs: bool) -> Option<NodeId> {
+pub(crate) fn parameter_list(
+    cx: &mut DirectiveContext<'_>,
+    node: NodeId,
+    attrs: bool,
+) -> Option<NodeId> {
     let list = cx.append_element(node, NodeKind::DescParameterlist)?;
     if attrs {
         cx.set_attr(list, "multi_line_parameter_list", AttrValue::Bool(false));
@@ -886,7 +890,7 @@ fn separator(cx: &mut DirectiveContext<'_>, list: NodeId, which: &str) {
 
 /// `_pseudo_parse_arglist`: parameters split at commas, optional ones in
 /// brackets; if the brackets do not match, the whole list as one.
-fn pseudo_arguments(cx: &mut DirectiveContext<'_>, node: NodeId, arglist: &str) {
+pub(crate) fn pseudo_arguments(cx: &mut DirectiveContext<'_>, node: NodeId, arglist: &str) {
     // Built apart, as Sphinx discards a list whose brackets do not match.
     let mut plan: Vec<Pseudo> = Vec::new();
     let mut depth = 0usize;

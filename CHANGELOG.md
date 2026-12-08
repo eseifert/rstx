@@ -13,6 +13,8 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - The parser option `toc_backlinks` (`TocBacklinks`; C: `RSTX_OPT_TOC_BACKLINKS`; Python: `toc_backlinks="entry"|"top"|"none"`), docutils' setting of the same name: where the section titles of a table of contents link back to when the `contents` directive does not say. `rstx.docutils_compat` passes docutils' value on.
 - A conformance corpus of docutils' functional tests with an HTML5 or pseudo-XML writer (whole documents with the files they read and docutils' settings); rstx gives docutils' output on all seven.
 
+- Sphinx's JavaScript domain in the Sphinx subset: `js:function`, `js:method`, `js:class`, `js:data`, `js:attribute` and `js:module`, with Sphinx's signatures (prefixes, parameters with optional ones in brackets), nesting in classes and modules, index entries and doc fields (`:param:`, `:throws:`, `:returns:`, ...), and the roles `:js:func:`, `:js:meth:`, `:js:class:`, `:js:data:`, `:js:attr:` and `:js:mod:`, resolved within the document as Sphinx resolves them; the tree and HTML are Sphinx's.
+
 ### Fixed
 
 - Roles derived from `raw` with the `role` directive and its `format` option (such as `.. role:: html(raw)`) make raw nodes, as in docutils, when `raw_enabled` is on; they always reported that no format was associated with them.
