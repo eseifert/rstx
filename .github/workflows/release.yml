@@ -264,8 +264,9 @@ jobs:
         with:
           python-version: "3.13"
       - name: Package the crates
+        # rstx-wasm is published to npm as part of the JavaScript package.
         run: |
-          cargo package --workspace
+          cargo package --workspace --exclude rstx-wasm
           mkdir -p dist && cp target/package/*.crate dist/
       - name: Build the sdist
         run: |
