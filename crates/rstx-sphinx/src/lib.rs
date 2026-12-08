@@ -47,6 +47,7 @@ use std::sync::OnceLock;
 
 mod changes;
 mod code;
+mod cpp_domain;
 mod difflib;
 mod docfields;
 mod domains;
@@ -84,6 +85,7 @@ pub fn extensions() -> &'static Extensions {
         let mut extensions = Extensions::new();
         changes::register(&mut extensions);
         code::register(&mut extensions);
+        cpp_domain::register(&mut extensions);
         docfields::register(&mut extensions);
         domains::register(&mut extensions);
         glossary::register(&mut extensions);

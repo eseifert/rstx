@@ -51,8 +51,17 @@ pub(crate) fn register(extensions: &mut Extensions) {
     ] {
         extensions.add_directive(name, change);
     }
-    extensions.add_role("c:expr", CExpr("c-expr"));
-    extensions.add_role("c:texpr", CExpr("c-texpr"));
+    for domain in ["c", "cpp"] {
+        for kind in ["expr", "texpr"] {
+            let class: &'static str = match (domain, kind) {
+                ("c", "expr") => "c-expr",
+                ("c", _) => "c-texpr",
+                (_, "expr") => "cpp-expr",
+                _ => "cpp-texpr",
+            };
+            extensions.add_role(&format!("{domain}:{kind}"), CExpr(domain, class));
+        }
+    }
 }
 
 /// The objects the document describes, and the C context.
@@ -99,12 +108,18 @@ impl Objects {
     }
 
     /// The id of the object `target` of `domain`: its full name, else a
-    /// name that ends with `.target`, if only one does.
+    /// name that ends with `.target` (C++: `::target`), if only one does.
     pub(crate) fn find(&self, domain: &str, target: &str) -> Option<(String, String)> {
+        let target = if domain == "cpp" {
+            target.trim_start_matches("::")
+        } else {
+            target
+        };
         if let Some(id) = self.ids.get(&(domain_name(domain)?, target.to_owned())) {
             return Some((target.to_owned(), id.clone()));
         }
-        let suffix = format!(".{target}");
+        let separator = if domain == "cpp" { "::" } else { "." };
+        let suffix = format!("{separator}{target}");
         let mut found = self
             .ids
             .iter()
@@ -122,6 +137,7 @@ fn domain_name(domain: &str) -> Option<&'static str> {
     match domain {
         "py" => Some("py"),
         "c" => Some("c"),
+        "cpp" => Some("cpp"),
         _ => None,
     }
 }
@@ -260,19 +276,20 @@ impl Directive for Namespace {
     }
 }
 
-/// `CExprRole`: a C expression (`c-expr`) or type (`c-texpr`) in a
+/// `CExprRole` (and the C++ domain's): an expression (`c-expr`,
+/// `cpp-expr`) or type (`c-texpr`, `cpp-texpr`) of the domain in a
 /// `desc_inline`, as text.
-struct CExpr(&'static str);
+struct CExpr(&'static str, &'static str);
 
 impl Role for CExpr {
     fn run(&self, cx: &mut RoleContext<'_>) -> Result<Vec<NodeId>, RoleError> {
         let Some(node) = cx.new_element(NodeKind::DescInline) else {
             return Ok(Vec::new());
         };
-        for class in [self.0, "sig", "sig-inline", "c"] {
+        for class in [self.1, "sig", "sig-inline", self.0] {
             cx.add_class(node, class);
         }
-        cx.set_attr(node, "domain", AttrValue::Str("c".to_owned()));
+        cx.set_attr(node, "domain", AttrValue::Str(self.0.to_owned()));
         let text = cx.text().to_owned();
         cx.append_text(node, &text);
         Ok(vec![node])

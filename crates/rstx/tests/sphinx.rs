@@ -390,6 +390,70 @@ See :c:func:`f`, :c:func:`ns.g`, :c:struct:`ns.inner.s`, :c:expr:`a + b` and :c:
     );
 }
 
+/// C++ objects, with their signatures as text: the index entries, ids
+/// (Sphinx's for names; functions with parameters differ), entries of
+/// tables of contents and references are Sphinx's.
+#[test]
+fn cpp_objects_are_in_their_scopes() {
+    let doc = parse(
+        "\
+.. cpp:namespace:: ns
+
+.. cpp:class:: template<typename T> Foo : public Base<T>
+
+   .. cpp:function:: void run(int a) const
+
+   .. cpp:member:: int size
+
+.. cpp:function:: int f()
+
+.. cpp:enum-class:: Color
+
+   .. cpp:enumerator:: Red
+
+.. cpp:namespace-push:: inner
+
+.. cpp:type:: using Id = int
+
+.. cpp:namespace-pop::
+
+.. cpp:class:: Foo
+
+See :cpp:class:`Foo`, :cpp:func:`Foo::run`, :cpp:func:`~ns::f`, :cpp:enumerator:`Color::Red`,
+:cpp:type:`inner::Id`, :cpp:any:`Foo`, :cpp:func:`missing` and :cpp:expr:`a + b`.
+",
+    );
+    let tree = rstx::pseudoxml::to_string(&doc);
+    for expected in [
+        "<index entries=\"['single',\\ 'ns::Foo\\ (C++\\ class)',\\ '_CPPv4N2ns3FooE',\\ '',\\ None]\">",
+        "_toc_name=\"Foo::run()\" _toc_parts=\"ns Foo run\" classes=\"sig sig-object cpp\" ids=\"_CPPv4N2ns3Foo3runE\"",
+        "ids=\"_CPPv4N2ns1fEv\"",
+        "'ns::Color::Red\\ (C++\\ enumerator)'",
+        "ids=\"_CPPv4N2ns5inner2IdE\"",
+        "<reference internal=\"1\" refid=\"_CPPv4N2ns3FooE\" reftitle=\"ns::Foo\">",
+        "<reference internal=\"1\" refid=\"_CPPv4N2ns3Foo3runE\" reftitle=\"ns::Foo::run\">",
+        "<reference internal=\"1\" refid=\"_CPPv4N2ns1fEv\" reftitle=\"ns::f\">\n            <literal classes=\"xref cpp cpp-func\">\n                f()",
+        "refid=\"_CPPv4N2ns5Color3RedE\"",
+        "refid=\"_CPPv4N2ns5inner2IdE\"",
+        "<literal classes=\"xref cpp cpp-func\">\n            missing()",
+        "<desc_inline classes=\"cpp-expr sig sig-inline cpp\" domain=\"cpp\">",
+    ] {
+        assert!(tree.contains(expected), "{expected}: {tree}");
+    }
+    let warnings: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.message.as_str())
+        .collect();
+    assert_eq!(
+        warnings,
+        [
+            "Duplicate C++ declaration, also defined in this document.\nDeclaration is '.. \
+             cpp:class:: Foo'."
+        ]
+    );
+}
+
 #[test]
 fn module_content_follows_its_target() {
     let tree = rstx::pseudoxml::to_string(&parse(".. py:module:: m\n\n   About *m*.\n\nAfter.\n"));

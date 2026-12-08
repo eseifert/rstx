@@ -32,6 +32,8 @@ enum Link {
     Python,
     /// `CXRefRole`: `~` shows the last part only.
     C,
+    /// `CPPXRefRole`: `~` shows the part after the last `::` only.
+    Cpp,
     /// `JSXRefRole`: as `PyXRefRole`, and the reference remembers the
     /// current module and object.
     Js,
@@ -158,6 +160,22 @@ const C: &[XrefRole] = &[
     XrefRole::new("c", "type", Link::C),
 ];
 
+/// The roles of the C++ domain (`domains/cpp`), without `expr` and
+/// `texpr`.
+const CPP: &[XrefRole] = &[
+    XrefRole::new("cpp", "any", Link::Cpp),
+    XrefRole::new("cpp", "class", Link::Cpp),
+    XrefRole::new("cpp", "struct", Link::Cpp),
+    XrefRole::new("cpp", "union", Link::Cpp),
+    XrefRole::new("cpp", "func", Link::Cpp).parens(),
+    XrefRole::new("cpp", "member", Link::Cpp),
+    XrefRole::new("cpp", "var", Link::Cpp),
+    XrefRole::new("cpp", "type", Link::Cpp),
+    XrefRole::new("cpp", "concept", Link::Cpp),
+    XrefRole::new("cpp", "enum", Link::Cpp),
+    XrefRole::new("cpp", "enumerator", Link::Cpp),
+];
+
 /// The roles of the JavaScript domain (`domains/javascript.py`).
 const JS: &[XrefRole] = &[
     XrefRole::new("js", "func", Link::Js).parens(),
@@ -173,7 +191,7 @@ const JS: &[XrefRole] = &[
 /// domain; registering the standard domain's first lets the Python
 /// domain's take their place.
 pub(crate) fn register(extensions: &mut Extensions) {
-    for roles in [STD, PY, C, JS, RST] {
+    for roles in [STD, PY, C, CPP, JS, RST] {
         for &role in roles {
             extensions.add_role(&format!("{}:{}", role.domain, role.kind), role);
         }
@@ -220,6 +238,27 @@ impl XrefRole {
                     *target = String::from(target.trim_start_matches('~'));
                     if let Some(rest) = title.strip_prefix('~') {
                         *title = String::from(last_part(rest, '.'));
+                    }
+                }
+            }
+            Link::Cpp => {
+                if !explicit {
+                    *title = anonymous_names(title);
+                }
+                if self.kind == "any" {
+                    // The parentheses of functions are added when the
+                    // reference is resolved.
+                    if !explicit && let Some(rest) = title.strip_suffix("()") {
+                        *title = rest.to_owned();
+                    }
+                    if let Some(rest) = target.strip_suffix("()") {
+                        *target = rest.to_owned();
+                    }
+                }
+                if !explicit {
+                    *target = String::from(target.trim_start_matches('~'));
+                    if let Some(rest) = title.strip_prefix('~') {
+                        *title = rest.rsplit("::").next().unwrap_or(rest).to_owned();
                     }
                 }
             }
@@ -671,7 +710,7 @@ fn resolve(cx: &mut TransformContext<'_>, labels: &Labels, xref: &Pending) {
         ("", "any") => resolve_ref(labels, &lowercased(xref), &shown),
         ("js", _) => resolve_js(cx, xref),
         // Objects the document describes.
-        (domain @ ("py" | "c"), _) => cx
+        (domain @ ("py" | "c" | "cpp"), _) => cx
             .with_data(|objects: &mut crate::domains::Objects| objects.find(domain, &xref.target))
             .map(|(name, refid)| Resolution::Content {
                 refid,
