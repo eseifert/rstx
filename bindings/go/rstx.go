@@ -34,7 +34,7 @@ import (
 	"unsafe"
 )
 
-// Version returns the version of the C library, such as "0.2.0".
+// Version returns the version of the C library, such as "0.3.0".
 func Version() string {
 	v := uint32(C.rstx_version())
 	return fmt.Sprintf("%d.%d.%d", v>>16, v>>8&0xff, v&0xff)

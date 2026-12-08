@@ -3,6 +3,8 @@
 [![CI](https://github.com/eseifert/rstx/actions/workflows/ci.yml/badge.svg)](https://github.com/eseifert/rstx/actions/workflows/ci.yml)
 [![crates.io](https://img.shields.io/crates/v/rstx.svg)](https://crates.io/crates/rstx)
 [![PyPI](https://img.shields.io/pypi/v/rstx.svg)](https://pypi.org/project/rstx/)
+[![npm](https://img.shields.io/npm/v/@rstx/rstx.svg)](https://www.npmjs.com/package/@rstx/rstx)
+[![Go Reference](https://pkg.go.dev/badge/github.com/eseifert/rstx/bindings/go.svg)](https://pkg.go.dev/github.com/eseifert/rstx/bindings/go)
 [![docs.rs](https://img.shields.io/docsrs/rstx)](https://docs.rs/rstx)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 
@@ -16,7 +18,7 @@ rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into th
 - **Sphinx markup, per document.** Sphinx's common directives and roles and its Python, JavaScript, C, C++ and reStructuredText domains, without `conf.py` or a project model ([docs/sphinx.md](docs/sphinx.md)).
 - **Embeddable everywhere.** A stable C ABI (`librstx`, `rstx.h`), a header-only C++17 API, and packages for Python (`ctypes`, no compiled extension), Go (cgo) and JavaScript (WebAssembly).
 
-> **Status:** version 0.2. rstx parses, transforms and converts reStructuredText as docutils does, checked against docutils' own tests; the interfaces may still change before 1.0. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+> **Status:** version 0.3. rstx parses, transforms and converts reStructuredText as docutils does, checked against docutils' own tests; the interfaces may still change before 1.0. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Quick start
 
@@ -27,7 +29,7 @@ rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into th
 | Python 3.11+ | `pip install rstx` (wheels include the C library) |
 | C and C++ | the archive for your platform from the [releases](https://github.com/eseifert/rstx/releases) (library, `rstx.h`, `rstx.hpp`, pkg-config file), or [build it](CONTRIBUTING.md#building-everything) with cargo-c |
 | Go | `go get github.com/eseifert/rstx/bindings/go`, with the C library installed ([bindings/go](bindings/go/README.md)) |
-| JavaScript | `npm install @rstx/rstx` from the next release on ([bindings/js](bindings/js/README.md)); browsers, Node.js 22+, Deno and bundlers |
+| JavaScript | `npm install @rstx/rstx` ([bindings/js](bindings/js/README.md)); browsers, Node.js 22+, Deno and bundlers |
 | Editors | `cargo install rstx-lsp`, then configure the editor ([docs/editors.md](docs/editors.md)) |
 
 ```sh
