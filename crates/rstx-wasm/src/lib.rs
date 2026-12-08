@@ -250,6 +250,37 @@ extern "C" {
     pub type Parts;
 }
 
+/// Seeds the parser's hash maps when the module is instantiated:
+/// WebAssembly has no source of randomness of its own, so hashes would
+/// otherwise be the same in every run, and documents could be crafted to
+/// make them collide (see `rstx::hash`). The seed comes from
+/// `crypto.getRandomValues`, which browsers, Node.js and Deno have; where
+/// it is missing, from `Math.random` and the time, which is weaker.
+#[wasm_bindgen(start)]
+fn seed_hashes() {
+    let bytes = js_sys::Uint8Array::new_with_length(16);
+    let crypto = Reflect::get(&js_sys::global(), &JsValue::from_str("crypto"));
+    let filled = crypto.is_ok_and(|crypto| {
+        Reflect::get(&crypto, &JsValue::from_str("getRandomValues"))
+            .ok()
+            .and_then(|f| f.dyn_into::<js_sys::Function>().ok())
+            .is_some_and(|get| get.call1(&crypto, &bytes).is_ok())
+    });
+    let mut seed = [0u8; 16];
+    if filled {
+        bytes.copy_to(&mut seed);
+    } else {
+        let now = js_sys::Date::now().to_bits().to_le_bytes();
+        let random = js_sys::Math::random().to_bits().to_le_bytes();
+        for (i, b) in seed.iter_mut().enumerate() {
+            *b = if i < 8 { now.get(i) } else { random.get(i - 8) }
+                .copied()
+                .unwrap_or(0);
+        }
+    }
+    rstx::hash::set_hash_seed(seed);
+}
+
 /// The version of rstx, such as `"0.3.0"`.
 #[wasm_bindgen]
 pub fn version() -> String {
