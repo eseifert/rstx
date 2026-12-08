@@ -24,6 +24,71 @@ CI also runs on macOS and Windows, checks the MSRV (1.94), builds the C library 
 
 User-visible changes get an entry in the "Unreleased" section of [CHANGELOG.md](CHANGELOG.md).
 
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `crates/rstx` | The public Rust crate (re-exports the crates below) |
+| `crates/rstx-core` | Parser, document tree, transforms (`#![forbid(unsafe_code)]`, no I/O) |
+| `crates/rstx-render` | Output writers |
+| `crates/rstx-sphinx` | Single-document Sphinx subset |
+| `crates/rstx-docstring` | Python docstrings: the Google and NumPy conventions as reStructuredText, as Sphinx's napoleon converts them |
+| `crates/rstx-capi` | C ABI: `librstx`, `include/rstx.h` and the header-only C++17 API `include/rstx.hpp` (built and installed with cargo-c) |
+| `crates/rstx-cli` | `rstx` command-line tool |
+| `bindings/python` | The Python package `rstx`: pure Python over `librstx` with `ctypes` |
+| `bindings/go` | The Go package `rstx`: Go over `librstx` with cgo |
+| `crates/rstx-wasm`, `bindings/js` | The JavaScript package `@rstx/rstx`: rstx compiled to WebAssembly, with bindings made by wasm-bindgen |
+| `crates/rstx-lsp` | `rstx-lsp` language server (see [docs/editors.md](docs/editors.md)) |
+| `tests/corpus/docutils` | Conformance fixtures; expected output comes from docutils |
+| `tests/corpus/docutils-parser` | docutils' parser test cases, checked against docutils' parser output, its full publisher's output and its HTML |
+| `tests/corpus/docutils-directives` | docutils' directive test cases, checked the same way |
+| `tests/corpus/docutils-transforms` | docutils' transform test cases, checked against docutils' output after the same transforms |
+| `tests/corpus/docutils-functional` | docutils' functional tests with an HTML5 or pseudo-XML writer (whole documents with the files they read), checked against docutils' expected output |
+| `tests/corpus/sphinx` | Fixtures of the Sphinx subset, checked against the document tree and HTML Sphinx makes of them |
+| `tests/corpus/mathml` | docutils' `MathML` of LaTeX formulas, and documents with math with docutils' HTML |
+| `tests/corpus/napoleon` | The docstrings of napoleon's tests and napoleon's reStructuredText for them |
+| `fuzz` | cargo-fuzz targets |
+| `examples/c`, `examples/cpp` | C and C++ examples, built against the installed library and run with sanitizers in CI |
+
+## Building everything
+
+```sh
+cargo build --workspace
+cargo test --workspace
+
+# Command-line tool: an HTML page, the page's body, or the document tree
+cargo run -p rstx-cli -- convert README.rst > README.html
+cargo run -p rstx-cli -- convert --to html-body README.rst
+# ... in Sphinx's HTML, for its themes
+cargo run -p rstx-cli -- convert --to html-body --flavor sphinx README.rst
+cargo run -p rstx-cli -- convert --to json README.rst
+cargo run -p rstx-cli -- convert --to markdown README.rst
+cargo run -p rstx-cli -- tree README.rst
+# ... with docutils' directives and roles only (the default adds the Sphinx subset)
+cargo run -p rstx-cli -- tree --dialect docutils README.rst
+# ... letting include and other directives read files below the current directory
+cargo run -p rstx-cli -- tree --root . README.rst
+# ... and embedding the images in the page, read from there too
+cargo run -p rstx-cli -- convert --root . --embed-images README.rst > README.html
+
+# C library, the headers rstx.h and rstx.hpp (C++17) and the pkg-config file (needs cargo-c)
+cargo cinstall -p rstx-capi --profile release-capi --prefix /usr/local
+cc example.c $(pkg-config --cflags --libs rstx)
+c++ -std=c++17 example.cpp $(pkg-config --cflags --libs rstx)
+
+# Python package: tests against the library, then a wheel that bundles it
+RSTX_LIBRARY=/usr/local/lib/librstx.so PYTHONPATH=bindings/python/src python3 -m unittest discover -s bindings/python/tests
+RSTX_LIBRARY=/usr/local/lib/librstx.so python3 -m build --wheel bindings/python
+
+# Go package: tests against the library
+(cd bindings/go && PKG_CONFIG_PATH=/usr/local/lib/pkgconfig go test ./...)
+
+# JavaScript package (needs the target wasm32-unknown-unknown and wasm-bindgen-cli of the version in Cargo.lock)
+(cd bindings/js && npm run build && npm test)
+```
+
+The minimum supported Rust version is 1.94. The JavaScript package needs rustup's `wasm32-unknown-unknown` target and `wasm-bindgen-cli` of the version in `Cargo.lock` (`cargo install wasm-bindgen-cli --version VERSION`).
+
 ## Rules of the codebase
 
 - **No `unsafe`** outside `crates/rstx-capi`. Every `unsafe` block there needs a `// SAFETY:` comment.

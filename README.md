@@ -1,27 +1,131 @@
 # rstx
 
-**Fast, safe reStructuredText parsing and conversion: a Rust core with a stable C ABI.**
+[![CI](https://github.com/eseifert/rstx/actions/workflows/ci.yml/badge.svg)](https://github.com/eseifert/rstx/actions/workflows/ci.yml)
+[![crates.io](https://img.shields.io/crates/v/rstx.svg)](https://crates.io/crates/rstx)
+[![PyPI](https://img.shields.io/pypi/v/rstx.svg)](https://pypi.org/project/rstx/)
+[![docs.rs](https://img.shields.io/docsrs/rstx)](https://docs.rs/rstx)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 
-rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into a docutils-compatible document tree. It converts that tree to HTML, Markdown and other formats. It is built to be embedded: editors, viewers and tools in any language can use it through the C ABI, the C++ header, the Python package, the Go package or WebAssembly.
+**A fast, embeddable reStructuredText engine with docutils' semantics.**
 
-> **Status: early.** Version 0.2 parses, transforms and converts reStructuredText as docutils does, checked against docutils' own tests, and supports a single-document subset of Sphinx and Python docstrings. The interfaces may change before 1.0. See [Compatibility](#compatibility) for what is supported.
+rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into the same document tree as docutils and writes HTML, Markdown, plain text and JSON. It is a library first, for editors, documentation tools and applications: a Rust core with a stable C ABI, used from Rust, C, C++, Python, Go and JavaScript, plus a command-line tool and a language server.
 
-## Goals
+- **docutils-compatible.** The same document tree and HTML as docutils 0.23 on docutils' own parser, directive and functional test cases, checked byte for byte in CI ([Compatibility](#compatibility)).
+- **Fast.** Parsing the Linux kernel's documentation runs about 57 times as fast as docutils, converting it to HTML about 48 times ([Performance](#performance)).
+- **Safe defaults for untrusted input.** No file or network access unless the host allows it, `raw` disabled, limits on input size, nesting, nodes and substitutions, no panics on any input, and fuzzing in CI.
+- **Sphinx markup, per document.** Sphinx's common directives and roles and its Python, JavaScript, C, C++ and reStructuredText domains, without `conf.py` or a project model ([docs/sphinx.md](docs/sphinx.md)).
+- **Embeddable everywhere.** A stable C ABI (`librstx`, `rstx.h`), a header-only C++17 API, and packages for Python (`ctypes`, no compiled extension), Go (cgo) and JavaScript (WebAssembly).
 
-- **Complete docutils coverage**: every standard directive, role and transform. The output is checked against docutils itself, byte for byte, in its pseudo-XML test format.
-- **A reasonable Sphinx subset, strictly per document**: `code-block`, version directives, `glossary`, `toctree` (as a list), domain directives and the common roles. rstx never reads `conf.py` and has no multi-document project model. Cross-references to other files go through an optional resolver callback.
-- **Safe on hostile input**: no `unsafe` in the parser, no panics, bounded resources, and no file or network access unless the host allows it. Fuzzed continuously.
-- **Fast**: a single pass over the lines, an arena-allocated tree, zero-copy text where possible.
-- **Many outputs**: HTML5 (docutils-compatible classes), Markdown (CommonMark/GFM/MyST), JSON, plain text and pseudo-XML; the language server formats reStructuredText by editing the source.
-- **Stable interfaces**: the Rust crate `rstx`, the C library `librstx` with `rstx.h`, the header-only `rstx.hpp`, a pure-Python `rstx` package using `ctypes`, a Go package using cgo, a JavaScript package in WebAssembly, and any language that can call C.
-- **Editor integration**: a language server (`rstx-lsp`) for Kate, VS Code, Neovim and other editors.
-- **Python docstrings**: an opt-in docstring mode that also understands the Google and NumPy styles.
+> **Status:** version 0.2. rstx parses, transforms and converts reStructuredText as docutils does, checked against docutils' own tests; the interfaces may still change before 1.0. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
-See [docs/design.md](docs/design.md) for the architecture, security model, API stability rules and roadmap.
+## Quick start
+
+| Interface | Install |
+|---|---|
+| Command line | `cargo install rstx-cli`, or a binary from the [releases](https://github.com/eseifert/rstx/releases) |
+| Rust | `cargo add rstx` |
+| Python 3.11+ | `pip install rstx` (wheels include the C library) |
+| C and C++ | the archive for your platform from the [releases](https://github.com/eseifert/rstx/releases) (library, `rstx.h`, `rstx.hpp`, pkg-config file), or [build it](CONTRIBUTING.md#building-everything) with cargo-c |
+| Go | `go get github.com/eseifert/rstx/bindings/go`, with the C library installed ([bindings/go](bindings/go/README.md)) |
+| JavaScript | `npm install @rstx/rstx` from the next release on ([bindings/js](bindings/js/README.md)); browsers, Node.js 22+, Deno and bundlers |
+| Editors | `cargo install rstx-lsp`, then configure the editor ([docs/editors.md](docs/editors.md)) |
+
+```sh
+rstx convert README.rst > README.html        # an HTML page with docutils' stylesheets
+rstx convert --to markdown README.rst        # GitHub Flavored Markdown; also commonmark, myst, text, json
+rstx check docs/index.rst                    # diagnostics; exit status 1 on warnings
+rstx tree --dialect docutils README.rst      # docutils' pseudo-XML tree
+```
+
+```rust
+let html = rstx::to_html("Hello, *world*!\n")?;
+let doc = rstx::parse(text, &rstx::ParseOptions::default())?;
+for d in doc.diagnostics() { println!("{:?}: {}", d.line, d.message); }
+```
+
+```python
+import rstx
+html = rstx.to_html("Hello, *world*!\n")
+doc = rstx.parse(text, dialect="sphinx", language_code="de")
+links = [ref["refuri"] for ref in doc.root.iter("reference") if "refuri" in ref]
+```
+
+```c
+rstx_buffer *html;
+if (rstx_convert(src, strlen(src), RSTX_FORMAT_HTML, &html) == RSTX_OK) { /* rstx_buffer_data, rstx_buffer_free */ }
+```
+
+```cpp
+std::string html = rstx::to_html("Hello, *world*!\n");   // #include <rstx.hpp>
+```
+
+```go
+html, err := rstx.Convert("Hello, *world*!\n", rstx.FormatHTML)
+doc, err := rstx.ParseString(text, rstx.DialectSphinx)
+```
+
+```js
+import { convert, parse } from "@rstx/rstx";
+const html = convert("Hello, *world*!\n");
+const doc = parse(text, { dialect: "sphinx" });   // doc.root is a unist tree
+```
+
+The [examples](examples) directory has complete C and C++ programs; each package's README shows its API in more detail.
+
+## Use cases
+
+| Use case | What rstx offers |
+|---|---|
+| Editor support | The language server [`rstx-lsp`](#language-server); for applications with their own editor, the document tree with source positions of every node and diagnostic, through any of the interfaces |
+| Previews | HTML that is safe for untrusted input by default; a profile for Qt's rich text (`QTextBrowser`), for previews without a web engine; the WebAssembly package for previews in the browser |
+| Python docstrings | Docstrings in plain reStructuredText or in the Google and NumPy conventions, converted as Sphinx's napoleon converts them, with positions that point into the docstring |
+| Documentation migration | Markdown as GitHub Flavored Markdown, CommonMark or MyST (for Sphinx with `myst-parser`); what Markdown cannot express is reported ([docs/markdown.md](docs/markdown.md)) |
+| Indexing and analysis | Plain text for search indexes; the whole tree as JSON ([docs/json.md](docs/json.md)) or as objects in each language, with docutils' node types and attributes |
+| Untrusted documents | Secure defaults, resource limits and fuzzing (see the [security model](docs/design.md#security-model-a-primary-requirement) and [SECURITY.md](SECURITY.md)) |
+| Existing docutils code | `rstx.docutils_compat` in the Python package: `publish_parts` and `publish_doctree` that parse with rstx, and conversion of rstx's trees into `docutils.nodes` |
+
+## Language server
+
+`rstx-lsp` brings reStructuredText support to editors with a Language Server Protocol client; [docs/editors.md](docs/editors.md) shows the setup for Kate, Neovim, Helix and Emacs. It offers diagnostics, the outline, folding, go to definition, references, hover, document links, completion of directives, options, roles, labels and documents, semantic tokens, renaming of labels, and formatting. In the Sphinx dialect, its default, it indexes the workspace's files so that `:ref:` and `:doc:` resolve across documents, as in a Sphinx project, without reading `conf.py`.
+
+## Performance
+
+Throughput on the Linux kernel's documentation (the 5,300 `.rst` and `.txt` files of `Documentation/` in version 5.15, 27.9 MB, each a document of its own), with docutils 0.23 on the same files and with the same settings: the standard transforms, no file insertion, no syntax highlighting, math as LaTeX.
+
+| | docutils 0.23 | rstx |
+|---|---|---|
+| Parsing, with the standard transforms | 0.34 MB/s | 19.6 MB/s (about 57 times docutils) |
+| Writing HTML from the parsed document | | 43.2 MB/s |
+| Converting to HTML: parsing and writing | 0.27 MB/s | 13.1 MB/s (about 48 times docutils) |
+
+Measured in December 2026 on an AMD Ryzen 7 4800H (Linux), with Rust 1.100.1 and Python 3.14.10; both run on one thread. rstx's figures are criterion's estimates (20 samples), docutils' the best of three runs.
+
+To reproduce, with the documentation of any project:
+
+```sh
+RSTX_BENCH_CORPUS=path/to/Documentation cargo bench -p rstx --bench parse     # parse, html, convert, json
+python3 -I scripts/bench_docutils.py path/to/Documentation                    # parse and html (= convert)
+```
+
+Each release's notes also include the release workflow's figures, measured on GitHub's runners with docutils' own documentation as the corpus.
 
 ## Compatibility
 
-How rstx compares with docutils 0.23 and Sphinx, which builds on docutils. ✓ means supported, — not supported.
+rstx is checked against docutils and Sphinx themselves: their test cases, with the output they generate, run in CI on every change.
+
+| Corpus | Cases | Result |
+|---|---|---|
+| docutils' parser test cases: the parser's tree, the tree after the standard transforms, and the HTML5 writer's body | 498 | all identical to docutils' |
+| docutils' directive test cases, checked the same way | 253 | all identical |
+| docutils' transform test cases | 163 | 162 identical; one uses `expose_internals`, which rstx does not support |
+| docutils' functional tests with an HTML5 or pseudo-XML writer (whole documents) | 7 | all identical |
+| docutils' MathML conversion of LaTeX formulas | 760 | all identical |
+| Sphinx 9.2's document tree and HTML body, for single documents that use the Sphinx subset | 24 | all trees identical; 22 HTML bodies identical, 2 differ only in Pygments' highlighting |
+| Sphinx's napoleon conversion of Google and NumPy docstrings, on napoleon's own test cases | 283 | all identical |
+
+The main limitations: rstx does not highlight code (the language is kept as a class), has no LaTeX, man page or ODT writers, does not support docutils' `expose_internals`, `generator`, `datestamp` and `source_link` settings, and supports Sphinx only per document ([docs/sphinx.md](docs/sphinx.md)). Where rstx deviates from docutils on purpose, it is for security: file insertion and `raw` are off by default.
+
+How rstx compares with docutils 0.23 and Sphinx in detail (✓ supported, — not supported):
 
 ### Input
 
@@ -33,7 +137,7 @@ How rstx compares with docutils 0.23 and Sphinx, which builds on docutils. ✓ m
 | Localised directive names, labels and smart quotes of 29 languages | ✓ | ✓ | ✓ |
 | Syntax highlighting of code | ✓ (Pygments) | ✓ (Pygments) | —; the language is kept as a class |
 | New directives and roles written in code | ✓ (Python) | ✓ (extensions) | directives, roles and transforms in Rust (`rstx::extension`), directives and roles in C, C++, Python, Go and JavaScript |
-| Sphinx directives and roles (`versionadded`, `glossary`, `toctree`, `:ref:`, domains, ...) | — | ✓ | a single-document subset: the version directives, `seealso`, `centered`, `code-block`, `highlight`, the text roles such as `kbd`, `samp` and `abbr`, the `pep`, `rfc`, `cve` and `cwe` roles, `glossary`, `index`, `only`, `toctree` (as a list; other documents through a resolver of the host), `hlist`, `acks`, `tabularcolumns`, `productionlist`, `literalinclude`, `sectionauthor`, `rst-class`, `option`, `envvar`, `confval`, `program`, `describe`, the reStructuredText domain, Sphinx's versions of `math` (numbered equations, `:eq:`), `figure`, `rubric` and `code`, Python object descriptions with Sphinx's signatures (parameters, defaults and annotations) and doc fields (`:param:`, `:rtype:`, ...), `module` and `currentmodule`, JavaScript object descriptions with Sphinx's signatures and doc fields, C and C++ object descriptions (signatures kept as text, C's doc fields), and cross-references (labels, terms, options, objects and equations within the document, others through a resolver of the host), with the same document tree as Sphinx; directives of other extensions are kept without an error |
+| Sphinx directives and roles (`versionadded`, `glossary`, `toctree`, `:ref:`, domains, ...) | — | ✓ | a single-document subset ([docs/sphinx.md](docs/sphinx.md)): Sphinx's common directives and roles, the Python, JavaScript, C, C++ and reStructuredText domains, and cross-references within the document (others through a resolver of the host), with the same document tree as Sphinx; directives of other extensions are kept without an error |
 | Projects of several documents, `conf.py`, a global `toctree`, intersphinx | — | ✓ | — by design; references to other documents go through a callback of the host |
 | Python docstrings in the Google and NumPy styles | — | ✓ (napoleon) | ✓ (`rstx::docstring`, C `rstx_parse_docstring`, Python `parse_docstring`, Go `ParseDocstring`, JavaScript `parseDocstring`, CLI `--docstring`): napoleon's conversion, ported and checked against its tests, with positions in the docstring |
 | Configuration | `docutils.conf` files | `conf.py` | options set through the API; no files are read |
@@ -59,104 +163,27 @@ How rstx compares with docutils 0.23 and Sphinx, which builds on docutils. ✓ m
 | `raw` | enabled by default | enabled | disabled by default |
 | Network access (`url` options) | ✓ | ✓ | never |
 | Resource limits | line length | line length | also input size, nesting depth, nodes, substitutions, includes and table cells |
-| Throughput (parsing the Linux kernel's documentation) | 0.33 MB/s | — | 19 MiB/s, about 60 times docutils |
 | Interfaces | Python | Python | Rust, C, C++, Python (`ctypes`), Go (cgo) and JavaScript (WebAssembly, for browsers, Node.js and Deno), other languages through C |
 | Editors | — | third-party language servers | the language server `rstx-lsp` ([docs/editors.md](docs/editors.md)): diagnostics, outline, folding, go to definition, references, hover, links, completion, semantic tokens, renaming of labels and formatting |
 
-## Installation
+## Documentation
 
-| What | How |
-|---|---|
-| Rust library | `cargo add rstx` |
-| Command-line tool `rstx` | `cargo install rstx-cli`, or the binary from a [release](https://github.com/eseifert/rstx/releases) |
-| Language server `rstx-lsp` | `cargo install rstx-lsp`, or the binary from a release; see [docs/editors.md](docs/editors.md) |
-| Python package | `pip install rstx` (wheels include the C library) |
-| Go package | `go get github.com/eseifert/rstx/bindings/go`, with the C library installed (see [bindings/go](bindings/go/README.md)) |
-| JavaScript package | `npm install @rstx/rstx` from the release after 0.2.0 on (the WebAssembly module is included), or built from the sources with `npm run build` in `bindings/js` (see [bindings/js](bindings/js/README.md)) |
-| C library and C++ header | the archive for your platform from a release (library, `rstx.h`, `rstx.hpp`, pkg-config file), or build it with cargo-c as below |
+- [API documentation of the Rust crate](https://docs.rs/rstx) (docs.rs); the C API is documented in [`rstx.h`](crates/rstx-capi/include/rstx.h), the C++ API in [`rstx.hpp`](crates/rstx-capi/include/rstx.hpp)
+- The packages: [Python](bindings/python/README.md), [Go](bindings/go/README.md), [JavaScript](bindings/js/README.md)
+- [Editor setup](docs/editors.md) for the language server
+- [Design](docs/design.md): architecture, security model, ABI rules, releases and roadmap
+- [The Sphinx subset](docs/sphinx.md), [Markdown output](docs/markdown.md), [the JSON format](docs/json.md), [the binary tree format](docs/serialization.md)
+- [Security policy](SECURITY.md) and [changelog](CHANGELOG.md)
 
-```rust
-let html = rstx::to_html("Hello, *world*!\n")?;
-```
+## Contributing
 
-```python
-import rstx
-html = rstx.to_html("Hello, *world*!\n")
-```
+Contributions are welcome, and so are reports from projects that build on rstx:
 
-```go
-html, err := rstx.Convert("Hello, *world*!\n", rstx.FormatHTML)
-```
+- **Compatibility reports**: a document that rstx parses or renders differently from docutils or Sphinx is a bug. An issue with the input, the versions and both outputs (for example `rstx tree` next to docutils' `rst2pseudoxml`) helps most.
+- **Integrations**: if you embed rstx in an editor, a documentation tool or a binding for another language, feedback on the interfaces is especially useful before 1.0.
+- **Security issues**: please report them privately, as [SECURITY.md](SECURITY.md) describes.
 
-```js
-import { convert } from "@rstx/rstx";
-const html = convert("Hello, *world*!\n");
-```
-
-## Repository layout
-
-| Path | Contents |
-|---|---|
-| `crates/rstx` | The public Rust crate (re-exports the crates below) |
-| `crates/rstx-core` | Parser, document tree, transforms (`#![forbid(unsafe_code)]`, no I/O) |
-| `crates/rstx-render` | Output writers |
-| `crates/rstx-sphinx` | Single-document Sphinx subset |
-| `crates/rstx-docstring` | Python docstrings: the Google and NumPy conventions as reStructuredText, as Sphinx's napoleon converts them |
-| `crates/rstx-capi` | C ABI: `librstx`, `include/rstx.h` and the header-only C++17 API `include/rstx.hpp` (built and installed with cargo-c) |
-| `crates/rstx-cli` | `rstx` command-line tool |
-| `bindings/python` | The Python package `rstx`: pure Python over `librstx` with `ctypes` |
-| `bindings/go` | The Go package `rstx`: Go over `librstx` with cgo |
-| `crates/rstx-wasm`, `bindings/js` | The JavaScript package `@rstx/rstx`: rstx compiled to WebAssembly, with bindings made by wasm-bindgen |
-| `crates/rstx-lsp` | `rstx-lsp` language server (see [docs/editors.md](docs/editors.md)) |
-| `tests/corpus/docutils` | Conformance fixtures; expected output comes from docutils |
-| `tests/corpus/docutils-parser` | docutils' parser test cases, checked against docutils' parser output, its full publisher's output and its HTML |
-| `tests/corpus/docutils-directives` | docutils' directive test cases, checked the same way |
-| `tests/corpus/docutils-transforms` | docutils' transform test cases, checked against docutils' output after the same transforms |
-| `tests/corpus/docutils-functional` | docutils' functional tests with an HTML5 or pseudo-XML writer (whole documents with the files they read), checked against docutils' expected output |
-| `tests/corpus/sphinx` | Fixtures of the Sphinx subset, checked against the document tree and HTML Sphinx makes of them |
-| `tests/corpus/mathml` | docutils' `MathML` of LaTeX formulas, and documents with math with docutils' HTML |
-| `tests/corpus/napoleon` | The docstrings of napoleon's tests and napoleon's reStructuredText for them |
-| `fuzz` | cargo-fuzz targets |
-| `examples/c`, `examples/cpp` | C and C++ examples, built against the installed library and run with sanitizers in CI |
-
-## Building
-
-```sh
-cargo build --workspace
-cargo test --workspace
-
-# Command-line tool: an HTML page, the page's body, or the document tree
-cargo run -p rstx-cli -- convert README.rst > README.html
-cargo run -p rstx-cli -- convert --to html-body README.rst
-# ... in Sphinx's HTML, for its themes
-cargo run -p rstx-cli -- convert --to html-body --flavor sphinx README.rst
-cargo run -p rstx-cli -- convert --to json README.rst
-cargo run -p rstx-cli -- convert --to markdown README.rst
-cargo run -p rstx-cli -- tree README.rst
-# ... with docutils' directives and roles only (the default adds the Sphinx subset)
-cargo run -p rstx-cli -- tree --dialect docutils README.rst
-# ... letting include and other directives read files below the current directory
-cargo run -p rstx-cli -- tree --root . README.rst
-# ... and embedding the images in the page, read from there too
-cargo run -p rstx-cli -- convert --root . --embed-images README.rst > README.html
-
-# C library, the headers rstx.h and rstx.hpp (C++17) and the pkg-config file (needs cargo-c)
-cargo cinstall -p rstx-capi --profile release-capi --prefix /usr/local
-cc example.c $(pkg-config --cflags --libs rstx)
-c++ -std=c++17 example.cpp $(pkg-config --cflags --libs rstx)
-
-# Python package: tests against the library, then a wheel that bundles it
-RSTX_LIBRARY=/usr/local/lib/librstx.so PYTHONPATH=bindings/python/src python3 -m unittest discover -s bindings/python/tests
-RSTX_LIBRARY=/usr/local/lib/librstx.so python3 -m build --wheel bindings/python
-
-# Go package: tests against the library
-(cd bindings/go && PKG_CONFIG_PATH=/usr/local/lib/pkgconfig go test ./...)
-
-# JavaScript package (needs the target wasm32-unknown-unknown and wasm-bindgen-cli of the version in Cargo.lock)
-(cd bindings/js && npm run build && npm test)
-```
-
-The minimum supported Rust version is 1.94.
+[CONTRIBUTING.md](CONTRIBUTING.md) describes the repository's layout, how to build and test everything, the rules of the codebase and the conformance fixtures. Commits are signed off under the [Developer Certificate of Origin](https://developercertificate.org/); no CLA is needed.
 
 ## License
 
@@ -167,6 +194,6 @@ Licensed under either of
 
 at your option.
 
-Code ported from docutils, Sphinx and Python and tables generated from Unicode data keep their licenses besides (BSD-2-Clause, PSF-2.0, Unicode-3.0 and docutils' public domain dedication): [COPYRIGHT.md](COPYRIGHT.md) lists them, and every crate, archive and Python package includes it with the license texts.
+Code ported from docutils, Sphinx and Python and tables generated from Unicode data keep their licenses besides (BSD-2-Clause, PSF-2.0, Unicode-3.0 and docutils' public domain dedication): [COPYRIGHT.md](COPYRIGHT.md) lists them, and every crate, archive and package includes it with the license texts.
 
 Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this project by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
