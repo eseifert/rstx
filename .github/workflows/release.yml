@@ -429,7 +429,9 @@ jobs:
           else
             tag=latest
             [ "$PRERELEASE" = true ] && tag=next
-            npm publish "release/rstx-rstx-$VERSION.tgz" --access public --tag "$tag"
+            # The ./ makes it a file: npm reads "release/..." as a GitHub
+            # repository.
+            npm publish "./release/rstx-rstx-$VERSION.tgz" --access public --tag "$tag"
           fi
       - name: Tag the Go module
         # Go finds the versions of the module in bindings/go by tags with
