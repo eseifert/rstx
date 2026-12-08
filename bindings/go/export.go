@@ -54,3 +54,18 @@ func rstxGoResolveXref(userData unsafe.Pointer, domain *C.char, domainLen C.size
 	}
 	return resolveXref(cb.value.(XrefResolver), ref, sink)
 }
+
+// rstxGoRunExtension is the rstx_extension_fn of every directive and role
+// of Extensions; the callback's value is its ExtensionFunc.
+//
+//export rstxGoRunExtension
+func rstxGoRunExtension(userData unsafe.Pointer, cx *C.rstx_extension_context) (status C.rstx_status) {
+	cb := callbackOf(userData)
+	defer func() {
+		if r := recover(); r != nil {
+			cb.owner.keep(r)
+			status = C.RSTX_ERROR_INTERNAL
+		}
+	}()
+	return runExtension(cb.value.(ExtensionFunc), cx)
+}

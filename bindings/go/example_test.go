@@ -6,6 +6,7 @@ package rstx_test
 import (
 	"fmt"
 	"log"
+	"strings"
 
 	rstx "github.com/eseifert/rstx/bindings/go"
 )
@@ -69,4 +70,27 @@ func ExampleDocument_Render() {
 	// # Title
 	//
 	// Text.
+}
+
+func ExampleExtensions() {
+	var ext rstx.Extensions
+	ext.Role("shout", func(cx *rstx.Context) ([]rstx.NodeID, error) {
+		node := cx.NewElement(rstx.KindLiteral)
+		cx.AppendText(node, strings.ToUpper(cx.Text()))
+		return []rstx.NodeID{node}, nil
+	})
+	doc, err := rstx.ParseString("Say :shout:`hello`.\n", &ext)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer doc.Close()
+	html, err := doc.Render(rstx.FormatHTML)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Print(html)
+	// Output:
+	// <main>
+	// <p>Say <span class="docutils literal">HELLO</span>.</p>
+	// </main>
 }

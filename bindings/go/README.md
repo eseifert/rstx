@@ -53,6 +53,21 @@ resolve := rstx.XrefResolverFunc(func(ref rstx.Xref) (uri, title string, ok bool
 doc, err := rstx.ParseString(text, rstx.DialectSphinx, rstx.Tags("html"), rstx.Xrefs(resolve))
 ```
 
+Directives and roles can be written in Go. A function builds nodes with its `*rstx.Context` and returns those that take the place of the directive or role; an error becomes a system message (`*rstx.ExtensionError` chooses its level). An `*rstx.Extensions` is a parse option:
+
+```go
+var ext rstx.Extensions
+ext.Role("shout", func(cx *rstx.Context) ([]rstx.NodeID, error) {
+	node := cx.NewElement(rstx.KindLiteral)
+	cx.AppendText(node, strings.ToUpper(cx.Text()))
+	return []rstx.NodeID{node}, nil
+})
+ext.Directive("aside", rstx.Directive{Arguments: 1, Content: true, Run: aside})
+doc, err := rstx.ParseString("Say :shout:`hello`.\n", &ext)
+```
+
+The context's methods that build nodes keep the first error, as `bufio.Writer` does, so a function checks `cx.Err()` only if it needs to; that error makes the directive or role fail.
+
 Callbacks run on the goroutine that parses or renders, during the call. If one panics, the library call ends normally and the panic continues in `Parse` or `Render`.
 
 ## Requirements

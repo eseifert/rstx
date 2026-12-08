@@ -20,9 +20,10 @@ type ParseOption interface {
 }
 
 type parseConfig struct {
-	settings []setting
-	files    *FileOption
-	xrefs    XrefResolver
+	settings   []setting
+	files      *FileOption
+	xrefs      XrefResolver
+	extensions *Extensions
 }
 
 // A setting is an integer or string option of the C library.
@@ -116,6 +117,11 @@ func (o *options) apply(cfg *parseConfig) error {
 	}
 	if cfg.xrefs != nil {
 		if err := setXrefs(o, cfg.xrefs); err != nil {
+			return err
+		}
+	}
+	if cfg.extensions != nil {
+		if err := setExtensions(o, cfg.extensions); err != nil {
 			return err
 		}
 	}
