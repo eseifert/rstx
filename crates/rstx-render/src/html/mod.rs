@@ -24,6 +24,9 @@
 mod math_tables;
 mod mathml;
 mod qt;
+// Not used yet.
+#[allow(dead_code)]
+mod svg;
 mod translator;
 mod uni2tex;
 
