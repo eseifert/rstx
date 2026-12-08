@@ -1,9 +1,11 @@
 # rstx for JavaScript
 
+`@rstx/rstx` on npm.
+
 Fast, safe reStructuredText parsing and conversion in WebAssembly: the JavaScript package of [rstx](https://github.com/eseifert/rstx), whose Rust core parses reStructuredText into the same document tree as docutils and writes HTML (like docutils' HTML5 writer), Markdown (GitHub Flavored Markdown, CommonMark or MyST), plain text, JSON and pseudo-XML. It also reads a single-document subset of Sphinx. It runs in browsers, Node.js (22 or later), Deno and bundlers, without native code.
 
 ```js
-import { convert, parse } from "rstx";
+import { convert, parse } from "@rstx/rstx";
 
 const html = convert("Hello, *world*!\n");            // the body of a page
 const markdown = convert("Hello, *world*!\n", "markdown");

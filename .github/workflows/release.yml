@@ -423,12 +423,12 @@ jobs:
         run: |
           printf '%s\n' 11.5.1 "$(npm --version)" | sort -V -C ||
             { echo "::error::npm $(npm --version) cannot publish with trusted publishing."; exit 1; }
-          if npm view "rstx@$VERSION" version > /dev/null 2>&1; then
-            echo "rstx $VERSION is already on npm"
+          if npm view "@rstx/rstx@$VERSION" version > /dev/null 2>&1; then
+            echo "@rstx/rstx $VERSION is already on npm"
           else
             tag=latest
             [ "$PRERELEASE" = true ] && tag=next
-            npm publish "release/rstx-$VERSION.tgz" --access public --tag "$tag"
+            npm publish "release/rstx-rstx-$VERSION.tgz" --access public --tag "$tag"
           fi
       - name: Tag the Go module
         # Go finds the versions of the module in bindings/go by tags with

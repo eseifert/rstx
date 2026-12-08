@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { parse } from "rstx";
+import { parse } from "@rstx/rstx";
 
 const messages = (doc) => doc.diagnostics.map((d) => d.message).join("\n");
 const text = (node) => (node.type === "#text" ? node.value : (node.children ?? []).map(text).join(""));

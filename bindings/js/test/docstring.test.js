@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { parseDocstring } from "rstx";
+import { parseDocstring } from "@rstx/rstx";
 
 const google = `Fetch rows.
 

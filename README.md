@@ -72,7 +72,7 @@ How rstx compares with docutils 0.23 and Sphinx, which builds on docutils. ✓ m
 | Language server `rstx-lsp` | `cargo install rstx-lsp`, or the binary from a release; see [docs/editors.md](docs/editors.md) |
 | Python package | `pip install rstx` (wheels include the C library) |
 | Go package | `go get github.com/eseifert/rstx/bindings/go`, with the C library installed (see [bindings/go](bindings/go/README.md)) |
-| JavaScript package | `npm install rstx` from the release after 0.2.0 on (the WebAssembly module is included), or built from the sources with `npm run build` in `bindings/js` (see [bindings/js](bindings/js/README.md)) |
+| JavaScript package | `npm install @rstx/rstx` from the release after 0.2.0 on (the WebAssembly module is included), or built from the sources with `npm run build` in `bindings/js` (see [bindings/js](bindings/js/README.md)) |
 | C library and C++ header | the archive for your platform from a release (library, `rstx.h`, `rstx.hpp`, pkg-config file), or build it with cargo-c as below |
 
 ```rust
@@ -89,7 +89,7 @@ html, err := rstx.Convert("Hello, *world*!\n", rstx.FormatHTML)
 ```
 
 ```js
-import { convert } from "rstx";
+import { convert } from "@rstx/rstx";
 const html = convert("Hello, *world*!\n");
 ```
 
@@ -106,7 +106,7 @@ const html = convert("Hello, *world*!\n");
 | `crates/rstx-cli` | `rstx` command-line tool |
 | `bindings/python` | The Python package `rstx`: pure Python over `librstx` with `ctypes` |
 | `bindings/go` | The Go package `rstx`: Go over `librstx` with cgo |
-| `crates/rstx-wasm`, `bindings/js` | The JavaScript package `rstx`: rstx compiled to WebAssembly, with bindings made by wasm-bindgen |
+| `crates/rstx-wasm`, `bindings/js` | The JavaScript package `@rstx/rstx`: rstx compiled to WebAssembly, with bindings made by wasm-bindgen |
 | `crates/rstx-lsp` | `rstx-lsp` language server (see [docs/editors.md](docs/editors.md)) |
 | `tests/corpus/docutils` | Conformance fixtures; expected output comes from docutils |
 | `tests/corpus/docutils-parser` | docutils' parser test cases, checked against docutils' parser output, its full publisher's output and its HTML |

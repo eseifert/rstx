@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { parse } from "rstx";
+import { parse } from "@rstx/rstx";
 
 const extensions = {
   directives: {

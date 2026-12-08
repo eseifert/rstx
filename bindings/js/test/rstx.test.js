@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { Document, convert, parse, version } from "rstx";
+import { Document, convert, parse, version } from "@rstx/rstx";
 
 /** The node and its descendants in document order. */
 function* walk(node) {
