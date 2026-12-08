@@ -5,8 +5,12 @@
 // instantiate it, which the entry points call.
 export { Document, convert, parse, parseDocstring, version } from "./dist/rstx_wasm.js";
 export type {
+  Context,
   Diagnostic,
+  DirectiveDescription,
   DocstringOptions,
+  ExtensionFunction,
+  Extensions,
   FileReader,
   Format,
   Node,

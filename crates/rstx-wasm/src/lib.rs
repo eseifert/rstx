@@ -16,6 +16,7 @@
 #![allow(clippy::needless_pass_by_value)]
 
 mod callbacks;
+mod extensions;
 mod options;
 mod tree;
 
@@ -82,6 +83,30 @@ export interface Xref { domain: string; kind: string; target: string; title?: st
  * which are shown as text. An exception is thrown again by `parse`. */
 export type XrefResolver = (ref: Xref) => string | { uri: string; title?: string } | null | undefined;
 
+/** A directive or role function: it builds nodes with `cx` and returns the
+ * ids of those that take its place. A thrown error becomes a system
+ * message: of the error's `level` (0 to 4) with its `message` if it has a
+ * numeric `level`, else an error naming it. */
+export type ExtensionFunction = (cx: Context) => number[] | undefined;
+
+/** A directive written in JavaScript: the numbers of arguments it requires
+ * and accepts besides, whether the last may contain whitespace, and whether
+ * it takes content. Options are given as text. */
+export interface DirectiveDescription {
+  run: ExtensionFunction;
+  arguments?: number;
+  optionalArguments?: number;
+  finalArgumentWhitespace?: boolean;
+  content?: boolean;
+}
+
+/** Directives and roles written in JavaScript, by name. A directive of a
+ * standard directive's name takes its place. */
+export interface Extensions {
+  directives?: Record<string, DirectiveDescription>;
+  roles?: Record<string, ExtensionFunction>;
+}
+
 /** The parser options; the defaults are safe for untrusted input. */
 export interface ParseOptions {
   /** Allow the `raw` directive and role (default false). */
@@ -94,6 +119,8 @@ export interface ParseOptions {
   /** Resolves the cross-references the document cannot resolve itself
    * (in the `"sphinx"` dialect). */
   xrefs?: XrefResolver;
+  /** Directives and roles written in JavaScript. */
+  extensions?: Extensions;
   /** Replace invalid UTF-8 in a `Uint8Array` instead of refusing it. */
   lossyUtf8?: boolean;
   /** Ignore a byte order mark at the start (default false). */
@@ -270,9 +297,16 @@ pub fn parse(source: &Source, options: Option<ParseOptions>) -> Result<Document,
         function,
         thrown: callbacks::Thrown::default(),
     });
+    // The registry's functions stay registered until the parse is done.
+    let extensions = parse
+        .extensions
+        .as_ref()
+        .map(extensions::extensions)
+        .transpose()?;
     let mut host = rstx::Host::default();
     host.files = files.as_ref().map(|f| f as &dyn rstx::FileResolver);
     host.xrefs = xrefs.as_ref().map(|x| x as &dyn rstx::XrefResolver);
+    host.extensions = extensions.as_ref().map(|(ext, _)| ext);
     let value: &JsValue = source.as_ref();
     let doc = if let Some(text) = value.as_string() {
         rstx::parse_with(&text, &parse.opts, &host)
@@ -309,9 +343,16 @@ pub fn parse_docstring(
         function,
         thrown: callbacks::Thrown::default(),
     });
+    // The registry's functions stay registered until the parse is done.
+    let extensions = parse
+        .extensions
+        .as_ref()
+        .map(extensions::extensions)
+        .transpose()?;
     let mut host = rstx::Host::default();
     host.files = files.as_ref().map(|f| f as &dyn rstx::FileResolver);
     host.xrefs = xrefs.as_ref().map(|x| x as &dyn rstx::XrefResolver);
+    host.extensions = extensions.as_ref().map(|(ext, _)| ext);
     let doc = rstx::docstring::parse_with(source, &docstring, &parse.opts, &host);
     if let Some(xrefs) = &xrefs {
         xrefs.thrown.take()?;

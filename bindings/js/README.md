@@ -39,6 +39,35 @@ const doc = parse(text, {
 
 The functions are called during `parse` and `render`. An exception of `xrefs` is thrown again by `parse`.
 
+## Directives and roles
+
+Directives and roles can be written in JavaScript. A function builds nodes with its context and returns the ids of those that take the place of the directive or role; an exception becomes a system message, of the exception's `level` (0 to 4) if it has one:
+
+```js
+const extensions = {
+  roles: {
+    shout(cx) {
+      const node = cx.newElement("literal");
+      cx.appendText(node, cx.text.toUpperCase());
+      return [node];
+    },
+  },
+  directives: {
+    aside: {
+      arguments: 1,
+      content: true,
+      run(cx) {
+        const box = cx.newElement("container");
+        cx.addClass(box, "aside");
+        cx.parseContent(box);
+        return [box];
+      },
+    },
+  },
+};
+const doc = parse("Say :shout:`hello`.\n", { extensions });
+```
+
 ## Docstrings
 
 Python docstrings in reStructuredText or in the Google and NumPy conventions are converted as Sphinx's napoleon converts them, and parsed in the Sphinx dialect; positions point into the docstring. The options are those of `parse` and napoleon's settings:

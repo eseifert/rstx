@@ -117,6 +117,7 @@ pub(crate) struct Parse {
     pub(crate) opts: ParseOptions,
     pub(crate) files: Option<Function>,
     pub(crate) xrefs: Option<Function>,
+    pub(crate) extensions: Option<JsValue>,
 }
 
 /// The parser options of a `ParseOptions` object, and for a docstring
@@ -130,7 +131,7 @@ pub(crate) fn parse_options(
     if docstring.is_some() {
         opts.dialect = Dialect::SphinxSubset;
     }
-    let (mut files, mut xrefs, mut insertion) = (None, None, None);
+    let (mut files, mut xrefs, mut insertion, mut extensions) = (None, None, None, None);
     for (key, value) in entries(options, "options")? {
         if value.is_undefined() {
             continue;
@@ -141,6 +142,7 @@ pub(crate) fn parse_options(
             "fileInsertionEnabled" => insertion = Some(boolean(k, &value)?),
             "files" => files = Some(function(k, &value)?),
             "xrefs" => xrefs = Some(function(k, &value)?),
+            "extensions" => extensions = Some(value),
             "lossyUtf8" => opts.lossy_utf8 = boolean(k, &value)?,
             "stripBom" => opts.strip_bom = boolean(k, &value)?,
             "reportLevel" => opts.report_level = number(k, &value, 0, 5)? as u8,
@@ -188,14 +190,6 @@ pub(crate) fn parse_options(
                     ],
                 )?;
             }
-            "maxInputBytes" => opts.limits.max_input_bytes = size(k, &value)?,
-            "maxNestingDepth" => opts.limits.max_nesting_depth = count32(k, &value)?,
-            "maxNodes" => opts.limits.max_nodes = count32(k, &value)?,
-            "maxNodesPerInputByte" => opts.limits.max_nodes_per_input_byte = count32(k, &value)?,
-            "maxSubstitutionDepth" => opts.limits.max_substitution_depth = count32(k, &value)?,
-            "maxSubstitutionBytes" => opts.limits.max_substitution_bytes = size(k, &value)?,
-            "maxIncludeDepth" => opts.limits.max_include_depth = count32(k, &value)?,
-            "maxTableCells" => opts.limits.max_table_cells = count32(k, &value)?,
             "languageCode" => opts.language_code = string(k, &value)?,
             "sourceName" => opts.source_name = string(k, &value)?,
             "autoIdPrefix" => opts.auto_id_prefix = string(k, &value)?,
@@ -214,6 +208,7 @@ pub(crate) fn parse_options(
                 let role = string(k, &value)?;
                 opts.default_role = (!role.is_empty()).then_some(role);
             }
+            _ if limit_option(&mut opts.limits, k, &value)? => {}
             _ => match docstring.as_deref_mut() {
                 Some(d) => docstring_option(d, k, &value)?,
                 None => return Err(TypeError::new(&format!("unknown parse option {key}")).into()),
@@ -222,7 +217,28 @@ pub(crate) fn parse_options(
     }
     // A files function turns file insertion on, unless the options say.
     opts.file_insertion_enabled = insertion.unwrap_or(files.is_some());
-    Ok(Parse { opts, files, xrefs })
+    Ok(Parse {
+        opts,
+        files,
+        xrefs,
+        extensions,
+    })
+}
+
+/// Sets the limit `key`; false if there is no such limit.
+fn limit_option(limits: &mut rstx::Limits, key: &str, value: &JsValue) -> Result<bool, JsValue> {
+    match key {
+        "maxInputBytes" => limits.max_input_bytes = size(key, value)?,
+        "maxNestingDepth" => limits.max_nesting_depth = count32(key, value)?,
+        "maxNodes" => limits.max_nodes = count32(key, value)?,
+        "maxNodesPerInputByte" => limits.max_nodes_per_input_byte = count32(key, value)?,
+        "maxSubstitutionDepth" => limits.max_substitution_depth = count32(key, value)?,
+        "maxSubstitutionBytes" => limits.max_substitution_bytes = size(key, value)?,
+        "maxIncludeDepth" => limits.max_include_depth = count32(key, value)?,
+        "maxTableCells" => limits.max_table_cells = count32(key, value)?,
+        _ => return Ok(false),
+    }
+    Ok(true)
 }
 
 /// Sets napoleon's setting `key` of a `DocstringOptions` object.
