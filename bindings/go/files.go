@@ -10,8 +10,8 @@ package rstx
 // The file reader, exported by export.go.
 extern rstx_file_result rstxGoReadFile(void *, const char *, size_t, const char *, size_t, rstx_file_sink *);
 
-// These pass a cgo.Handle as the callback's user data; Go code must not
-// turn integers into pointers.
+// These pass a cgo.Handle (see callbacks.go) as the callback's user data;
+// Go code must not turn integers into pointers.
 static rstx_status rstx_go_options_set_files(rstx_options *options, uintptr_t handle) {
 	return rstx_options_set_file_reader(options, rstxGoReadFile, (void *)handle);
 }
@@ -27,8 +27,6 @@ import (
 	"io"
 	"io/fs"
 	"path"
-	"runtime/cgo"
-	"unsafe"
 )
 
 // A FileOption says where files are read from: by directives such as
@@ -48,7 +46,8 @@ type FileOption struct {
 // (with "..", or absolute ones) are refused, as fs.FS paths cannot
 // express them. os.DirFS(dir) reads the files below a directory;
 // (*os.Root).FS also refuses symbolic links that lead out of it.
-// Files(nil) reads no files.
+// Files(nil) reads no files. If fsys panics, [Parse] or [Document.Render]
+// panics with the same value once the library returns.
 func Files(fsys fs.FS) FileOption { return FileOption{fsys: fsys} }
 
 // FileRoot lets the library read files itself, only those below the
@@ -69,9 +68,7 @@ func (o *FileOption) setParse(opts *options) error {
 		if o.fsys == nil {
 			return C.rstx_options_set_file_reader(opts.ptr, nil, nil)
 		}
-		h := cgo.NewHandle(o.fsys)
-		opts.handles = append(opts.handles, h)
-		return C.rstx_go_options_set_files(opts.ptr, C.uintptr_t(h))
+		return C.rstx_go_options_set_files(opts.ptr, opts.add(o.fsys))
 	})
 }
 
@@ -84,9 +81,7 @@ func (o *FileOption) setRender(opts *renderOptions) error {
 		if o.fsys == nil {
 			return C.rstx_render_options_set_file_reader(opts.ptr, nil, nil)
 		}
-		h := cgo.NewHandle(o.fsys)
-		opts.handles = append(opts.handles, h)
-		return C.rstx_go_render_options_set_files(opts.ptr, C.uintptr_t(h))
+		return C.rstx_go_render_options_set_files(opts.ptr, opts.add(o.fsys))
 	})
 }
 
@@ -139,10 +134,4 @@ func fileError(sink *C.rstx_file_sink, err error) C.rstx_file_result {
 func setFileError(sink *C.rstx_file_sink, message string) {
 	ptr, n := cString(message)
 	C.rstx_file_sink_set_error(sink, ptr, n)
-}
-
-// fsysOf returns the file system of a reader's user data.
-func fsysOf(userData unsafe.Pointer) fs.FS {
-	fsys, _ := cgo.Handle(uintptr(userData)).Value().(fs.FS)
-	return fsys
 }

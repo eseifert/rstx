@@ -5,7 +5,9 @@ package rstx
 
 // The callbacks the C library calls. A file with //export may only
 // declare in its preamble, so the C code that passes them to the library
-// is in the files that use them.
+// is in the files that use them. Their user data is a handle of a
+// *callback (callbacks.go); they keep panics there instead of unwinding
+// into the library.
 
 /*
 #include <rstx.h>
@@ -13,21 +15,42 @@ package rstx
 import "C"
 
 import (
-	"fmt"
+	"io/fs"
 	"unsafe"
 )
 
 // rstxGoReadFile is the rstx_file_reader of Files, which does not need the
-// directive: userData is a cgo.Handle of an fs.FS. No panic may unwind
-// into the library.
+// directive; the callback's value is an fs.FS.
 //
 //export rstxGoReadFile
 func rstxGoReadFile(userData unsafe.Pointer, path *C.char, pathLen C.size_t, directive *C.char, directiveLen C.size_t, sink *C.rstx_file_sink) (result C.rstx_file_result) {
+	cb := callbackOf(userData)
 	defer func() {
 		if r := recover(); r != nil {
-			setFileError(sink, fmt.Sprint("panic: ", r))
+			cb.owner.keep(r)
 			result = C.RSTX_FILE_ERROR
 		}
 	}()
-	return readFile(fsysOf(userData), goString(path, pathLen), sink)
+	return readFile(cb.value.(fs.FS), goString(path, pathLen), sink)
+}
+
+// rstxGoResolveXref is the rstx_xref_resolver of Xrefs; the callback's
+// value is an XrefResolver.
+//
+//export rstxGoResolveXref
+func rstxGoResolveXref(userData unsafe.Pointer, domain *C.char, domainLen C.size_t, kind *C.char, kindLen C.size_t, target *C.char, targetLen C.size_t, title *C.char, titleLen C.size_t, sink *C.rstx_xref_sink) (result C.rstx_xref_result) {
+	cb := callbackOf(userData)
+	defer func() {
+		if r := recover(); r != nil {
+			cb.owner.keep(r)
+			result = C.RSTX_XREF_NOT_FOUND
+		}
+	}()
+	ref := Xref{
+		Domain: goString(domain, domainLen),
+		Kind:   goString(kind, kindLen),
+		Target: goString(target, targetLen),
+		Title:  goString(title, titleLen),
+	}
+	return resolveXref(cb.value.(XrefResolver), ref, sink)
 }

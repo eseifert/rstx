@@ -41,6 +41,20 @@ html, err := doc.Render(rstx.FormatHTML, rstx.Files(root.FS()), rstx.EmbedImages
 
 `rstx.FileRoot(dir)` instead lets the library read the files below a directory itself, with paths relative to the working directory, as docutils opens them.
 
+In the Sphinx dialect, rstx knows Sphinx's directives and roles (`code-block`, `versionadded`, `glossary`, `only`, Python object descriptions, `:ref:`, ...). It never reads `conf.py`: tags are an option, and references to other documents go to a resolver of yours, an `rstx.XrefResolver` or a function:
+
+```go
+resolve := rstx.XrefResolverFunc(func(ref rstx.Xref) (uri, title string, ok bool) {
+	if ref.Kind == "doc" {
+		return ref.Target + ".html", "", true
+	}
+	return "", "", false // shown as text
+})
+doc, err := rstx.ParseString(text, rstx.DialectSphinx, rstx.Tags("html"), rstx.Xrefs(resolve))
+```
+
+Callbacks run on the goroutine that parses or renders, during the call. If one panics, the library call ends normally and the panic continues in `Parse` or `Render`.
+
 ## Requirements
 
 The package calls the C library `librstx` through cgo and finds it with pkg-config, so the library must be installed, for example with [cargo-c](https://github.com/lu-zero/cargo-c) from rstx's sources:

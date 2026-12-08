@@ -81,7 +81,6 @@ func TestFilesErrors(t *testing.T) {
 		{fs.ErrPermission, "ermission"},
 		{&fs.PathError{Op: "open", Path: "x.rst", Err: fs.ErrNotExist}, "No such file"},
 		{errors.New("the disk is on fire"), "the disk is on fire"},
-		{nil, "panic: broken"},
 	}
 	for _, c := range cases {
 		doc := mustParse(t, ".. include:: x.rst\n", rstx.Files(failingFS{c.err}))
@@ -89,6 +88,16 @@ func TestFilesErrors(t *testing.T) {
 			t.Errorf("%v: messages %q, want %q", c.err, got, c.message)
 		}
 	}
+}
+
+func TestFilesPanic(t *testing.T) {
+	defer func() {
+		if r := recover(); r != "broken" {
+			t.Errorf("recovered %v", r)
+		}
+	}()
+	rstx.ParseString(".. include:: x.rst\n", rstx.Files(failingFS{}))
+	t.Error("no panic")
 }
 
 func TestFileRoot(t *testing.T) {

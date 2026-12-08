@@ -9,7 +9,6 @@ package rstx
 import "C"
 
 import (
-	"runtime/cgo"
 	"strings"
 	"time"
 )
@@ -23,6 +22,7 @@ type ParseOption interface {
 type parseConfig struct {
 	settings []setting
 	files    *FileOption
+	xrefs    XrefResolver
 }
 
 // A setting is an integer or string option of the C library.
@@ -60,18 +60,16 @@ func flag(value bool) int64 {
 	return 0
 }
 
-// The library's options, and the handles of the Go values its callbacks
-// use, which live until the options are freed.
+// The library's options, and the Go values its callbacks use, which live
+// until the options are freed.
 type options struct {
-	ptr     *C.rstx_options
-	handles []cgo.Handle
+	ptr *C.rstx_options
+	callbacks
 }
 
 func (o *options) free() {
 	C.rstx_options_free(o.ptr)
-	for _, h := range o.handles {
-		h.Delete()
-	}
+	o.release()
 }
 
 // newOptions makes the library's options from opts (a nil pointer if
@@ -113,6 +111,11 @@ func (o *options) apply(cfg *parseConfig) error {
 	}
 	if cfg.files != nil {
 		if err := cfg.files.setParse(o); err != nil {
+			return err
+		}
+	}
+	if cfg.xrefs != nil {
+		if err := setXrefs(o, cfg.xrefs); err != nil {
 			return err
 		}
 	}
@@ -342,18 +345,16 @@ func renderStr(id C.int32_t, value string) RenderOption {
 	})
 }
 
-// The library's render options, and the handles of the Go values its
-// callbacks use, which live until the options are freed.
+// The library's render options, and the Go values its callbacks use,
+// which live until the options are freed.
 type renderOptions struct {
-	ptr     *C.rstx_render_options
-	handles []cgo.Handle
+	ptr *C.rstx_render_options
+	callbacks
 }
 
 func (o *renderOptions) free() {
 	C.rstx_render_options_free(o.ptr)
-	for _, h := range o.handles {
-		h.Delete()
-	}
+	o.release()
 }
 
 // newRenderOptions makes the library's render options from opts (a nil
