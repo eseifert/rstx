@@ -1,0 +1,135 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+package de.erichseifert.rstx;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import org.junit.jupiter.api.Test;
+
+class ExtensionsTest {
+    private static final Extensions EXTENSIONS = Extensions.newBuilder()
+            .directive("aside", new Directive(1, 0, true, true, context -> {
+                ExtensionContext.Element box = context.newElement(NodeKind.CONTAINER).addClass("aside");
+                context.option("tone").ifPresent(tone -> box.setAttribute("tone", tone));
+                ExtensionContext.Element title = context.newElement(NodeKind.PARAGRAPH)
+                        .parseInline(context.arguments().getFirst());
+                box.appendChild(title).parseContent().addName();
+                return List.of(box);
+            }))
+            .role("shout", context -> {
+                if (context.text().length() > 10) {
+                    throw new ExtensionException(Level.WARNING, "Too loud.");
+                }
+                return List.of(context.newElement(NodeKind.LITERAL)
+                        .appendText(context.text().toUpperCase(Locale.ROOT) + " (" + context.name() + ")"));
+            })
+            .role("broken", context -> {
+                throw new ExtensionException("it broke");
+            })
+            .build();
+
+    private static ParseOptions options(Extensions extensions) {
+        return ParseOptions.newBuilder().extensions(extensions).build();
+    }
+
+    @Test
+    void extensions() {
+        String source = ".. aside:: A *note*\n   :tone: calm\n   :name: the-aside\n\n   Say :shout:`hello`.\n";
+        try (Document doc = Document.parse(source, options(EXTENSIONS))) {
+            String xml = doc.render(Format.PSEUDOXML);
+            for (String part : List.of(
+                    "<container classes=\"aside\" ids=\"the-aside\" names=\"the-aside\" tone=\"calm\">",
+                    "<emphasis>", "HELLO (shout)", "Say ")) {
+                assertTrue(xml.contains(part), part + " in " + xml);
+            }
+            assertTrue(doc.diagnostics().isEmpty(), doc.diagnostics()::toString);
+        }
+        assertEquals(List.of("aside"), List.copyOf(EXTENSIONS.directives().keySet()));
+        assertEquals(EXTENSIONS, EXTENSIONS.toBuilder().build());
+    }
+
+    @Test
+    void extensionExceptions() {
+        record Case(String source, Level level, String message) {}
+        for (Case c : List.of(
+                new Case(":shout:`much too loud`\n", Level.WARNING, "Too loud."),
+                new Case(":broken:`x`\n", Level.ERROR, "it broke"))) {
+            try (Document doc = Document.parse(c.source(), options(EXTENSIONS))) {
+                List<Diagnostic> diagnostics = doc.diagnostics();
+                assertEquals(1, diagnostics.size(), diagnostics::toString);
+                assertEquals(c.level(), diagnostics.getFirst().level());
+                assertTrue(diagnostics.getFirst().message().startsWith(c.message()), diagnostics::toString);
+            }
+        }
+    }
+
+    @Test
+    void arguments() {
+        List<String> got = new ArrayList<>();
+        Extensions extensions = Extensions.newBuilder()
+                .directive("args", new Directive(1, 1, false, false, context -> {
+                    got.addAll(context.arguments());
+                    got.add(context.content());
+                    got.add(context.text());
+                    return List.of();
+                }))
+                .build();
+        Document.parse(".. args:: one two\n", options(extensions)).close();
+        assertEquals(List.of("one", "two", "", ""), got);
+        assertThrows(IllegalArgumentException.class, () -> new Directive(-1, 0, false, false, context -> List.of()));
+    }
+
+    @Test
+    void unexpectedExceptionsAreThrownAgain() {
+        IllegalStateException boom = new IllegalStateException("boom");
+        Extensions extensions = Extensions.newBuilder().role("boom", context -> {
+            throw boom;
+        }).build();
+        assertSame(boom, assertThrows(IllegalStateException.class,
+                () -> Document.parse(":boom:`x`\n", options(extensions))));
+    }
+
+    @Test
+    void misuse() {
+        Extensions extensions = Extensions.newBuilder().role("twice", context -> {
+            ExtensionContext.Element child = context.newElement(NodeKind.LITERAL);
+            context.newElement(NodeKind.INLINE).appendChild(child);
+            context.newElement(NodeKind.INLINE).appendChild(child); // it has a parent already
+            return List.of();
+        }).build();
+        assertThrows(IllegalArgumentException.class, () -> Document.parse(":twice:`x`\n", options(extensions)));
+    }
+
+    @Test
+    void contextAfterItsCall() {
+        List<ExtensionContext> kept = new ArrayList<>();
+        Extensions extensions = Extensions.newBuilder().role("keep", context -> {
+            kept.add(context);
+            return List.of();
+        }).build();
+        Document.parse(":keep:`x`\n", options(extensions)).close();
+        assertThrows(IllegalStateException.class, () -> kept.getFirst().newElement(NodeKind.LITERAL));
+        assertThrows(IllegalStateException.class, () -> kept.getFirst().text());
+    }
+
+    @Test
+    void elementsOfAnotherContext() {
+        List<ExtensionContext.Element> kept = new ArrayList<>();
+        Extensions extensions = Extensions.newBuilder().role("keep", context -> {
+            if (kept.isEmpty()) {
+                kept.add(context.newElement(NodeKind.LITERAL));
+                return List.of();
+            }
+            return List.of(kept.getFirst());
+        }).build();
+        assertThrows(IllegalArgumentException.class,
+                () -> Document.parse(":keep:`x` :keep:`y`\n", options(extensions)));
+    }
+}

@@ -71,11 +71,13 @@ public final class ParseOptions {
     private final Settings settings;
     private final FileReading files;
     private final XrefResolver xrefs;
+    private final Extensions extensions;
 
     private ParseOptions(Builder builder) {
         settings = new Settings(builder.settings);
         files = builder.files;
         xrefs = builder.xrefs;
+        extensions = builder.extensions;
     }
 
     /** Returns the default options, which are safe for untrusted input. */
@@ -93,6 +95,7 @@ public final class ParseOptions {
         Builder builder = new Builder(new Settings(settings));
         builder.files = files;
         builder.xrefs = xrefs;
+        builder.extensions = extensions;
         return builder;
     }
 
@@ -112,6 +115,9 @@ public final class ParseOptions {
             if (xrefs != null) {
                 XrefCallback.apply(handle, xrefs, callbacks);
             }
+            if (extensions != null) {
+                extensions.apply(handle, arena, callbacks);
+            }
         } catch (RuntimeException e) {
             Native.optionsFree(handle);
             throw e;
@@ -127,12 +133,12 @@ public final class ParseOptions {
     @Override
     public boolean equals(Object o) {
         return o instanceof ParseOptions p && settings.equals(p.settings) && Objects.equals(files, p.files)
-                && Objects.equals(xrefs, p.xrefs);
+                && Objects.equals(xrefs, p.xrefs) && Objects.equals(extensions, p.extensions);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(settings, files, xrefs);
+        return Objects.hash(settings, files, xrefs, extensions);
     }
 
     /**
@@ -143,6 +149,7 @@ public final class ParseOptions {
         private final Settings settings;
         private FileReading files;
         private XrefResolver xrefs;
+        private Extensions extensions;
 
         private Builder(Settings settings) {
             this.settings = settings;
@@ -211,6 +218,18 @@ public final class ParseOptions {
         /** Resolves no cross-references outside the document (the default), undoing {@link #xrefs}. */
         public Builder noXrefs() {
             xrefs = null;
+            return this;
+        }
+
+        /** Lets documents use the directives and roles of {@code extensions}, which are written in Java. */
+        public Builder extensions(Extensions extensions) {
+            this.extensions = Objects.requireNonNull(extensions, "extensions");
+            return this;
+        }
+
+        /** Uses no directives and roles written in Java (the default), undoing {@link #extensions}. */
+        public Builder noExtensions() {
+            extensions = null;
             return this;
         }
 

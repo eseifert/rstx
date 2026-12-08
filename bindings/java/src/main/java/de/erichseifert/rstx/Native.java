@@ -106,7 +106,7 @@ final class Native {
     private static final MethodHandle DIAGNOSTIC_COUNT =
             function("rstx_document_diagnostic_count", JAVA_INT, ADDRESS, ADDRESS);
     private static final MethodHandle DIAGNOSTIC = function("rstx_document_diagnostic", JAVA_INT,
-            ADDRESS, JAVA_LONG, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS);
+                    ADDRESS, JAVA_LONG, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS);
     private static final MethodHandle DIAGNOSTIC_SOURCE =
             function("rstx_document_diagnostic_source", JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS);
     private static final MethodHandle NODE_KIND_NAME =
@@ -157,11 +157,55 @@ final class Native {
     private static final MethodHandle DOCSTRING_OPTIONS_SET_STR =
             function("rstx_docstring_options_set_str", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_LONG);
     private static final MethodHandle DOCSTRING_OPTIONS_ADD_TYPE_ALIAS =
-            function("rstx_docstring_options_add_type_alias", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS, JAVA_LONG);
+            function("rstx_docstring_options_add_type_alias", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS,
+                    JAVA_LONG);
     private static final MethodHandle DOCSTRING_OPTIONS_ADD_SECTION =
             function("rstx_docstring_options_add_section", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS, JAVA_LONG);
     private static final MethodHandle PARSE_DOCSTRING =
             function("rstx_parse_docstring", JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS, ADDRESS);
+    private static final MethodHandle EXTENSIONS_NEW =
+            function("rstx_extensions_new", JAVA_INT, ADDRESS);
+    private static final MethodHandle EXTENSIONS_FREE =
+            function("rstx_extensions_free", null, ADDRESS);
+    private static final MethodHandle EXTENSIONS_ADD_DIRECTIVE =
+            function("rstx_extensions_add_directive", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, JAVA_INT, JAVA_INT,
+                    JAVA_INT, ADDRESS, ADDRESS);
+    private static final MethodHandle EXTENSIONS_ADD_ROLE =
+            function("rstx_extensions_add_role", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS);
+    private static final MethodHandle OPTIONS_SET_EXTENSIONS =
+            function("rstx_options_set_extensions", JAVA_INT, ADDRESS, ADDRESS);
+    private static final MethodHandle CONTEXT_NAME =
+            function("rstx_context_name", JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
+    private static final MethodHandle CONTEXT_ARGUMENT_COUNT =
+            function("rstx_context_argument_count", JAVA_INT, ADDRESS, ADDRESS);
+    private static final MethodHandle CONTEXT_ARGUMENT =
+            function("rstx_context_argument", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, ADDRESS);
+    private static final MethodHandle CONTEXT_OPTION =
+            function("rstx_context_option", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS);
+    private static final MethodHandle CONTEXT_CONTENT =
+            function("rstx_context_content", JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
+    private static final MethodHandle CONTEXT_TEXT =
+            function("rstx_context_text", JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
+    private static final MethodHandle CONTEXT_NEW_ELEMENT =
+            function("rstx_context_new_element", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS);
+    private static final MethodHandle CONTEXT_APPEND_TEXT =
+            function("rstx_context_append_text", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_LONG);
+    private static final MethodHandle CONTEXT_APPEND_CHILD =
+            function("rstx_context_append_child", JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT);
+    private static final MethodHandle CONTEXT_SET_ATTRIBUTE =
+            function("rstx_context_set_attribute", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, JAVA_LONG);
+    private static final MethodHandle CONTEXT_ADD_CLASS =
+            function("rstx_context_add_class", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_LONG);
+    private static final MethodHandle CONTEXT_PARSE_INLINE =
+            function("rstx_context_parse_inline", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_LONG);
+    private static final MethodHandle CONTEXT_PARSE_CONTENT =
+            function("rstx_context_parse_content", JAVA_INT, ADDRESS, JAVA_INT);
+    private static final MethodHandle CONTEXT_ADD_NAME =
+            function("rstx_context_add_name", JAVA_INT, ADDRESS, JAVA_INT);
+    private static final MethodHandle CONTEXT_EMIT =
+            function("rstx_context_emit", JAVA_INT, ADDRESS, JAVA_INT);
+    private static final MethodHandle CONTEXT_SET_ERROR =
+            function("rstx_context_set_error", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_LONG);
     private static final MethodHandle FILE_SINK_SET_ERROR =
             function("rstx_file_sink_set_error", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG);
 
@@ -523,7 +567,8 @@ final class Native {
         }
     }
 
-    static int docstringOptionsAddTypeAlias(MemorySegment options, MemorySegment name, long nameLen, MemorySegment target, long targetLen) {
+    static int docstringOptionsAddTypeAlias(MemorySegment options, MemorySegment name, long nameLen,
+            MemorySegment target, long targetLen) {
         try {
             return (int) DOCSTRING_OPTIONS_ADD_TYPE_ALIAS.invokeExact(options, name, nameLen, target, targetLen);
         } catch (Throwable t) {
@@ -531,7 +576,8 @@ final class Native {
         }
     }
 
-    static int docstringOptionsAddSection(MemorySegment options, MemorySegment name, long nameLen, MemorySegment like, long likeLen) {
+    static int docstringOptionsAddSection(MemorySegment options, MemorySegment name, long nameLen,
+            MemorySegment like, long likeLen) {
         try {
             return (int) DOCSTRING_OPTIONS_ADD_SECTION.invokeExact(options, name, nameLen, like, likeLen);
         } catch (Throwable t) {
@@ -539,9 +585,182 @@ final class Native {
         }
     }
 
-    static int parseDocstring(MemorySegment src, long len, MemorySegment docstringOptions, MemorySegment options, MemorySegment out) {
+    static int parseDocstring(MemorySegment src, long len, MemorySegment docstringOptions, MemorySegment options,
+            MemorySegment out) {
         try {
             return (int) PARSE_DOCSTRING.invokeExact(src, len, docstringOptions, options, out);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int extensionsNew(MemorySegment out) {
+        try {
+            return (int) EXTENSIONS_NEW.invokeExact(out);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static void extensionsFree(MemorySegment ext) {
+        try {
+            EXTENSIONS_FREE.invokeExact(ext);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int extensionsAddDirective(
+            MemorySegment ext, MemorySegment name, long len, int required, int optional, int flags,
+            MemorySegment run, MemorySegment userData) {
+        try {
+            return (int) EXTENSIONS_ADD_DIRECTIVE.invokeExact(ext, name, len, required, optional, flags, run, userData);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int extensionsAddRole(
+            MemorySegment ext, MemorySegment name, long len, MemorySegment run, MemorySegment userData) {
+        try {
+            return (int) EXTENSIONS_ADD_ROLE.invokeExact(ext, name, len, run, userData);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int optionsSetExtensions(MemorySegment options, MemorySegment ext) {
+        try {
+            return (int) OPTIONS_SET_EXTENSIONS.invokeExact(options, ext);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int contextName(MemorySegment cx, MemorySegment ptr, MemorySegment len) {
+        try {
+            return (int) CONTEXT_NAME.invokeExact(cx, ptr, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int contextArgumentCount(MemorySegment cx, MemorySegment count) {
+        try {
+            return (int) CONTEXT_ARGUMENT_COUNT.invokeExact(cx, count);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int contextArgument(MemorySegment cx, int index, MemorySegment ptr, MemorySegment len) {
+        try {
+            return (int) CONTEXT_ARGUMENT.invokeExact(cx, index, ptr, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int contextOption(MemorySegment cx, MemorySegment name, long nameLen, MemorySegment ptr, MemorySegment len) {
+        try {
+            return (int) CONTEXT_OPTION.invokeExact(cx, name, nameLen, ptr, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int contextContent(MemorySegment cx, MemorySegment ptr, MemorySegment len) {
+        try {
+            return (int) CONTEXT_CONTENT.invokeExact(cx, ptr, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int contextText(MemorySegment cx, MemorySegment ptr, MemorySegment len) {
+        try {
+            return (int) CONTEXT_TEXT.invokeExact(cx, ptr, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int contextNewElement(MemorySegment cx, int kind, MemorySegment id) {
+        try {
+            return (int) CONTEXT_NEW_ELEMENT.invokeExact(cx, kind, id);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int contextAppendText(MemorySegment cx, int parent, MemorySegment text, long len) {
+        try {
+            return (int) CONTEXT_APPEND_TEXT.invokeExact(cx, parent, text, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int contextAppendChild(MemorySegment cx, int parent, int child) {
+        try {
+            return (int) CONTEXT_APPEND_CHILD.invokeExact(cx, parent, child);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int contextSetAttribute(
+            MemorySegment cx, int node, MemorySegment name, long nameLen, MemorySegment value, long valueLen) {
+        try {
+            return (int) CONTEXT_SET_ATTRIBUTE.invokeExact(cx, node, name, nameLen, value, valueLen);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int contextAddClass(MemorySegment cx, int node, MemorySegment cls, long len) {
+        try {
+            return (int) CONTEXT_ADD_CLASS.invokeExact(cx, node, cls, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int contextParseInline(MemorySegment cx, int parent, MemorySegment text, long len) {
+        try {
+            return (int) CONTEXT_PARSE_INLINE.invokeExact(cx, parent, text, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int contextParseContent(MemorySegment cx, int node) {
+        try {
+            return (int) CONTEXT_PARSE_CONTENT.invokeExact(cx, node);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int contextAddName(MemorySegment cx, int node) {
+        try {
+            return (int) CONTEXT_ADD_NAME.invokeExact(cx, node);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int contextEmit(MemorySegment cx, int node) {
+        try {
+            return (int) CONTEXT_EMIT.invokeExact(cx, node);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int contextSetError(MemorySegment cx, int level, MemorySegment message, long len) {
+        try {
+            return (int) CONTEXT_SET_ERROR.invokeExact(cx, level, message, len);
         } catch (Throwable t) {
             throw rethrow(t);
         }

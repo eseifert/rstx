@@ -48,6 +48,21 @@ DocstringOptions napoleon = DocstringOptions.newBuilder().style(DocstringStyle.G
 try (Document doc = Document.parseDocstring(docstring, napoleon, ParseOptions.defaults())) { ... }
 ```
 
+Directives and roles can be written in Java. An `Extension` builds elements with its `ExtensionContext` and returns those that take the place of the directive or role; an `ExtensionException` becomes a system message of its level, and other exceptions are thrown again once the parse returns:
+
+```java
+Extensions extensions = Extensions.newBuilder()
+        .role("shout", context -> List.of(context.newElement(NodeKind.LITERAL)
+                .appendText(context.text().toUpperCase(Locale.ROOT))))
+        .directive("aside", new Directive(1, 0, true, true, context -> {
+            var box = context.newElement(NodeKind.CONTAINER).addClass("aside");
+            box.appendChild(context.newElement(NodeKind.PARAGRAPH).parseInline(context.arguments().getFirst()));
+            return List.of(box.parseContent());
+        }))
+        .build();
+Document doc = Document.parse("Say :shout:`hello`.\n", ParseOptions.newBuilder().extensions(extensions).build());
+```
+
 ## Requirements
 
 Java 22 or later, for the Foreign Function and Memory API, and the C library `librstx` of the same version, for example installed with [cargo-c](https://github.com/lu-zero/cargo-c) from rstx's sources:
