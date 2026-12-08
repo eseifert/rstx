@@ -142,6 +142,12 @@ final class Native {
             function("rstx_render_options_set_file_root", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG);
     private static final MethodHandle FILE_SINK_WRITE =
             function("rstx_file_sink_write", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG);
+    private static final MethodHandle OPTIONS_SET_XREF_RESOLVER =
+            function("rstx_options_set_xref_resolver", JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
+    private static final MethodHandle XREF_SINK_SET_URI =
+            function("rstx_xref_sink_set_uri", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG);
+    private static final MethodHandle XREF_SINK_SET_TITLE =
+            function("rstx_xref_sink_set_title", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG);
     private static final MethodHandle FILE_SINK_SET_ERROR =
             function("rstx_file_sink_set_error", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG);
 
@@ -442,6 +448,30 @@ final class Native {
     static int fileSinkSetError(MemorySegment sink, MemorySegment message, long len) {
         try {
             return (int) FILE_SINK_SET_ERROR.invokeExact(sink, message, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int optionsSetXrefResolver(MemorySegment options, MemorySegment resolver, MemorySegment userData) {
+        try {
+            return (int) OPTIONS_SET_XREF_RESOLVER.invokeExact(options, resolver, userData);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int xrefSinkSetUri(MemorySegment sink, MemorySegment uri, long len) {
+        try {
+            return (int) XREF_SINK_SET_URI.invokeExact(sink, uri, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int xrefSinkSetTitle(MemorySegment sink, MemorySegment title, long len) {
+        try {
+            return (int) XREF_SINK_SET_TITLE.invokeExact(sink, title, len);
         } catch (Throwable t) {
             throw rethrow(t);
         }

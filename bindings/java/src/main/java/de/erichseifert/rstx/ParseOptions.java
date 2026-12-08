@@ -70,10 +70,12 @@ public final class ParseOptions {
 
     private final Settings settings;
     private final FileReading files;
+    private final XrefResolver xrefs;
 
     private ParseOptions(Builder builder) {
         settings = new Settings(builder.settings);
         files = builder.files;
+        xrefs = builder.xrefs;
     }
 
     /** Returns the default options, which are safe for untrusted input. */
@@ -90,6 +92,7 @@ public final class ParseOptions {
     public Builder toBuilder() {
         Builder builder = new Builder(new Settings(settings));
         builder.files = files;
+        builder.xrefs = xrefs;
         return builder;
     }
 
@@ -106,6 +109,9 @@ public final class ParseOptions {
             if (files != null) {
                 files.apply(handle, false, arena, callbacks);
             }
+            if (xrefs != null) {
+                XrefCallback.apply(handle, xrefs, callbacks);
+            }
         } catch (RuntimeException e) {
             Native.optionsFree(handle);
             throw e;
@@ -115,12 +121,13 @@ public final class ParseOptions {
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof ParseOptions p && settings.equals(p.settings) && Objects.equals(files, p.files);
+        return o instanceof ParseOptions p && settings.equals(p.settings) && Objects.equals(files, p.files)
+                && Objects.equals(xrefs, p.xrefs);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(settings, files);
+        return Objects.hash(settings, files, xrefs);
     }
 
     /**
@@ -130,6 +137,7 @@ public final class ParseOptions {
     public static final class Builder {
         private final Settings settings;
         private FileReading files;
+        private XrefResolver xrefs;
 
         private Builder(Settings settings) {
             this.settings = settings;
@@ -183,6 +191,21 @@ public final class ParseOptions {
          */
         public Builder noFiles() {
             files = null;
+            return this;
+        }
+
+        /**
+         * Lets {@code resolver} resolve the cross-references that the document cannot resolve itself (in the Sphinx
+         * dialect).
+         */
+        public Builder xrefs(XrefResolver resolver) {
+            xrefs = Objects.requireNonNull(resolver, "resolver");
+            return this;
+        }
+
+        /** Resolves no cross-references outside the document (the default), undoing {@link #xrefs}. */
+        public Builder noXrefs() {
+            xrefs = null;
             return this;
         }
 

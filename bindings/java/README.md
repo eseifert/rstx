@@ -32,6 +32,15 @@ try (Document doc = Document.parse(text, ParseOptions.newBuilder().files(files).
 
 The resolver's `NoSuchFileException`, `AccessDeniedException`, `SecurityException` (the host does not allow the file) and other `IOException`s become messages in the document; other exceptions are thrown again once the library returns. `fileRoot(dir)` instead lets the library read the files below a directory itself, with paths relative to the working directory, as docutils opens them.
 
+In the Sphinx dialect, rstx knows Sphinx's directives and roles (`code-block`, `versionadded`, `glossary`, `only`, Python object descriptions, `:ref:`, ...). It never reads `conf.py`: tags are an option, and references to other documents go to an `XrefResolver` of yours:
+
+```java
+XrefResolver resolver = ref -> ref.kind().equals("doc")
+        ? Optional.of(XrefTarget.of(ref.target() + ".html"))
+        : Optional.empty(); // shown as text
+ParseOptions options = ParseOptions.newBuilder().dialect(Dialect.SPHINX).tags("html").xrefs(resolver).build();
+```
+
 ## Requirements
 
 Java 22 or later, for the Foreign Function and Memory API, and the C library `librstx` of the same version, for example installed with [cargo-c](https://github.com/lu-zero/cargo-c) from rstx's sources:
