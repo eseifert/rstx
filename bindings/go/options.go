@@ -9,6 +9,7 @@ package rstx
 import "C"
 
 import (
+	"runtime/cgo"
 	"strings"
 	"time"
 )
@@ -21,6 +22,7 @@ type ParseOption interface {
 
 type parseConfig struct {
 	settings []setting
+	files    *FileOption
 }
 
 // A setting is an integer or string option of the C library.
@@ -58,11 +60,26 @@ func flag(value bool) int64 {
 	return 0
 }
 
-// newOptions makes the library's options from opts; nil if there are none.
-// The caller frees them with C.rstx_options_free.
-func newOptions(opts []ParseOption) (*C.rstx_options, error) {
+// The library's options, and the handles of the Go values its callbacks
+// use, which live until the options are freed.
+type options struct {
+	ptr     *C.rstx_options
+	handles []cgo.Handle
+}
+
+func (o *options) free() {
+	C.rstx_options_free(o.ptr)
+	for _, h := range o.handles {
+		h.Delete()
+	}
+}
+
+// newOptions makes the library's options from opts (a nil pointer if
+// there are none); the caller frees them.
+func newOptions(opts []ParseOption) (*options, error) {
+	o := &options{}
 	if len(opts) == 0 {
-		return nil, nil
+		return o, nil
 	}
 	var cfg parseConfig
 	for _, opt := range opts {
@@ -70,32 +87,44 @@ func newOptions(opts []ParseOption) (*C.rstx_options, error) {
 			opt.applyParse(&cfg)
 		}
 	}
-	var handle *C.rstx_options
-	if err := call(func() C.rstx_status { return C.rstx_options_new(&handle) }); err != nil {
+	if err := call(func() C.rstx_status { return C.rstx_options_new(&o.ptr) }); err != nil {
 		return nil, err
 	}
+	err := o.apply(&cfg)
+	if err != nil {
+		o.free()
+		return nil, err
+	}
+	return o, nil
+}
+
+func (o *options) apply(cfg *parseConfig) error {
 	for _, s := range cfg.settings {
 		err := call(func() C.rstx_status {
 			if s.str {
 				ptr, n := cString(s.text)
-				return C.rstx_options_set_str(handle, s.id, ptr, n)
+				return C.rstx_options_set_str(o.ptr, s.id, ptr, n)
 			}
-			return C.rstx_options_set_int(handle, s.id, C.int64_t(s.number))
+			return C.rstx_options_set_int(o.ptr, s.id, C.int64_t(s.number))
 		})
 		if err != nil {
-			C.rstx_options_free(handle)
-			return nil, err
+			return err
 		}
 	}
-	return handle, nil
+	if cfg.files != nil {
+		if err := cfg.files.setParse(o); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // RawEnabled allows the raw directive and role (default false).
 func RawEnabled(enabled bool) ParseOption { return boolOption(C.RSTX_OPT_RAW_ENABLED, enabled) }
 
 // FileInsertionEnabled allows the directives that read files, such as
-// include (default false). Files are read only through [FileReader] or
-// below the directory of [FileRoot], which turn this on.
+// include (default false). Files are read only from the file system of
+// [Files] or below the directory of [FileRoot], which turn this on.
 func FileInsertionEnabled(enabled bool) ParseOption {
 	return boolOption(C.RSTX_OPT_FILE_INSERTION_ENABLED, enabled)
 }
@@ -292,6 +321,7 @@ type RenderOption interface {
 
 type renderConfig struct {
 	settings []setting
+	files    *FileOption
 }
 
 type renderOptionFunc func(*renderConfig)
@@ -312,11 +342,26 @@ func renderStr(id C.int32_t, value string) RenderOption {
 	})
 }
 
-// newRenderOptions makes the library's render options from opts; nil if
-// there are none. The caller frees them with C.rstx_render_options_free.
-func newRenderOptions(opts []RenderOption) (*C.rstx_render_options, error) {
+// The library's render options, and the handles of the Go values its
+// callbacks use, which live until the options are freed.
+type renderOptions struct {
+	ptr     *C.rstx_render_options
+	handles []cgo.Handle
+}
+
+func (o *renderOptions) free() {
+	C.rstx_render_options_free(o.ptr)
+	for _, h := range o.handles {
+		h.Delete()
+	}
+}
+
+// newRenderOptions makes the library's render options from opts (a nil
+// pointer if there are none); the caller frees them.
+func newRenderOptions(opts []RenderOption) (*renderOptions, error) {
+	o := &renderOptions{}
 	if len(opts) == 0 {
-		return nil, nil
+		return o, nil
 	}
 	var cfg renderConfig
 	for _, opt := range opts {
@@ -324,24 +369,36 @@ func newRenderOptions(opts []RenderOption) (*C.rstx_render_options, error) {
 			opt.applyRender(&cfg)
 		}
 	}
-	var handle *C.rstx_render_options
-	if err := call(func() C.rstx_status { return C.rstx_render_options_new(&handle) }); err != nil {
+	if err := call(func() C.rstx_status { return C.rstx_render_options_new(&o.ptr) }); err != nil {
 		return nil, err
 	}
+	err := o.apply(&cfg)
+	if err != nil {
+		o.free()
+		return nil, err
+	}
+	return o, nil
+}
+
+func (o *renderOptions) apply(cfg *renderConfig) error {
 	for _, s := range cfg.settings {
 		err := call(func() C.rstx_status {
 			if s.str {
 				ptr, n := cString(s.text)
-				return C.rstx_render_options_set_str(handle, s.id, ptr, n)
+				return C.rstx_render_options_set_str(o.ptr, s.id, ptr, n)
 			}
-			return C.rstx_render_options_set_int(handle, s.id, C.int64_t(s.number))
+			return C.rstx_render_options_set_int(o.ptr, s.id, C.int64_t(s.number))
 		})
 		if err != nil {
-			C.rstx_render_options_free(handle)
-			return nil, err
+			return err
 		}
 	}
-	return handle, nil
+	if cfg.files != nil {
+		if err := cfg.files.setRender(o); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Safe makes HTML link only to harmless URLs and leaves out
@@ -388,6 +445,14 @@ func SectionSelfLink(enabled bool) RenderOption {
 func CloakEmailAddresses(enabled bool) RenderOption {
 	return renderBool(C.RSTX_RENDER_CLOAK_EMAIL_ADDRESSES, enabled)
 }
+
+// EmbedImages embeds images in HTML (docutils' image_loading "embed";
+// default false), as images with the loading option "embed" always are:
+// raster images as data: URLs, SVG images as <svg> elements (with [Safe]
+// output, as data: URLs too). The files are read from the file system of
+// [Files] or below the directory of [FileRoot]; without either, nothing
+// is embedded.
+func EmbedImages(enabled bool) RenderOption { return renderBool(C.RSTX_RENDER_EMBED_IMAGES, enabled) }
 
 // LazyImages lets browsers load images lazily (default false).
 func LazyImages(enabled bool) RenderOption { return renderBool(C.RSTX_RENDER_LAZY_IMAGES, enabled) }

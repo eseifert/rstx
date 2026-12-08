@@ -56,9 +56,9 @@ func parse(ptr *C.char, n C.size_t, opts []ParseOption) (*Document, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer C.rstx_options_free(options)
+	defer options.free()
 	var handle *C.rstx_document
-	if err := call(func() C.rstx_status { return C.rstx_parse(ptr, n, options, &handle) }); err != nil {
+	if err := call(func() C.rstx_status { return C.rstx_parse(ptr, n, options.ptr, &handle) }); err != nil {
 		return nil, err
 	}
 	return newDocument(handle)
@@ -232,11 +232,11 @@ func (d *Document) render(format C.rstx_format, opts []RenderOption) (string, er
 	if err != nil {
 		return "", err
 	}
-	defer C.rstx_render_options_free(options)
+	defer options.free()
 	var out string
 	err = d.use(func(handle *C.rstx_document) error {
 		var buffer *C.rstx_buffer
-		if err := call(func() C.rstx_status { return C.rstx_render(handle, format, options, &buffer) }); err != nil {
+		if err := call(func() C.rstx_status { return C.rstx_render(handle, format, options.ptr, &buffer) }); err != nil {
 			return err
 		}
 		out, err = takeBuffer(buffer)

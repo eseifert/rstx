@@ -31,7 +31,15 @@ Options are values passed to `Parse`, `ParseString` and `Document.Render`, such 
 
 `Document.Root` copies the tree from the library into Go values once (`*rstx.Node`, linked as in `golang.org/x/net/html`, with the iterators `ChildNodes`, `Descendants` and `Ancestors`); they stay valid after `Document.Close`, which frees the library's document. Without `Close`, the garbage collector frees it later. A `Document` may be used from several goroutines at once.
 
-The defaults are safe for untrusted input: no files are read, `raw` is disabled, resources are limited, and HTML only links to harmless URLs.
+The defaults are safe for untrusted input: no files are read, `raw` is disabled, resources are limited, and HTML only links to harmless URLs. To let directives such as `include` read files, and the HTML writer embed images (`rstx.EmbedImages(true)`), pass a file system; paths that lead out of it are refused:
+
+```go
+root, err := os.OpenRoot("docs") // refuses symbolic links that lead out, too
+doc, err := rstx.Parse(src, rstx.Files(root.FS()))
+html, err := doc.Render(rstx.FormatHTML, rstx.Files(root.FS()), rstx.EmbedImages(true))
+```
+
+`rstx.FileRoot(dir)` instead lets the library read the files below a directory itself, with paths relative to the working directory, as docutils opens them.
 
 ## Requirements
 
