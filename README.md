@@ -27,7 +27,7 @@ How rstx compares with docutils 0.23 and Sphinx, which builds on docutils. ✓ m
 
 | | docutils | Sphinx | rstx |
 |---|---|---|---|
-| reStructuredText syntax: all body elements and inline markup | ✓ | ✓ | ✓, the same document tree as docutils on its parser and directive test cases |
+| reStructuredText syntax: all body elements and inline markup | ✓ | ✓ | ✓, the same document tree as docutils on its parser and directive test cases and its functional test of the whole syntax |
 | Standard directives and roles, custom roles from the `role` directive | ✓ | ✓ | ✓ |
 | Standard transforms (document title, bibliographic fields, substitutions, footnotes, references, contents, section numbers, ...) | ✓ | ✓ | ✓, but not the `expose_internals`, `generator`, `datestamp` and `source_link` settings |
 | Localised directive names, labels and smart quotes of 29 languages | ✓ | ✓ | ✓ |
@@ -99,6 +99,7 @@ html = rstx.to_html("Hello, *world*!\n")
 | `tests/corpus/docutils-parser` | docutils' parser test cases, checked against docutils' parser output, its full publisher's output and its HTML |
 | `tests/corpus/docutils-directives` | docutils' directive test cases, checked the same way |
 | `tests/corpus/docutils-transforms` | docutils' transform test cases, checked against docutils' output after the same transforms |
+| `tests/corpus/docutils-functional` | docutils' functional tests with an HTML5 or pseudo-XML writer (whole documents with the files they read), checked against docutils' expected output |
 | `tests/corpus/sphinx` | Fixtures of the Sphinx subset, checked against the document tree and HTML Sphinx makes of them |
 | `tests/corpus/mathml` | docutils' `MathML` of LaTeX formulas, and documents with math with docutils' HTML |
 | `tests/corpus/napoleon` | The docstrings of napoleon's tests and napoleon's reStructuredText for them |

@@ -1,0 +1,14 @@
+source functional/input/footnotes.rst
+expected functional/expected/footnotes_html5.html
+writer html5
+setting _disable_config True
+setting halt_level 5
+setting warning_stream ''
+setting input_encoding 'utf-8'
+setting embed_stylesheet False
+setting syntax_highlight 'none'
+setting sectsubtitle_xform True
+setting footnote_references 'superscript'
+setting section_self_link True
+setting stylesheet_dirs ('functional/input/data',)
+setting stylesheet_path 'minimal.css,responsive.css'

@@ -1,0 +1,15 @@
+source functional/input/rst_html5_tuftig.rst
+expected functional/expected/rst_html5_tuftig.html
+writer html5
+setting _disable_config True
+setting halt_level 5
+setting warning_stream ''
+setting input_encoding 'utf-8'
+setting embed_stylesheet False
+setting syntax_highlight 'none'
+setting sectsubtitle_xform True
+setting smart_quotes 'yes'
+setting footnote_references 'superscript'
+setting table_style 'booktabs numbered captionbelow'
+setting stylesheet_dirs ('functional/input/data',)
+setting stylesheet_path 'minimal.css, tuftig.css'

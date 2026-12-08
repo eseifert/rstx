@@ -1,0 +1,11 @@
+source functional/input/data/math.rst
+expected functional/expected/math_output_mathml.html
+writer html5
+setting _disable_config True
+setting halt_level 5
+setting warning_stream ''
+setting input_encoding 'utf-8'
+setting embed_stylesheet False
+setting syntax_highlight 'none'
+setting math_output 'MathML'
+setting stylesheet_dirs ('functional/input/data',)

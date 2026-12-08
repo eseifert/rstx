@@ -18,6 +18,10 @@
 //!   transforms, and its HTML with the body of Sphinx's HTML page
 //!   (`scripts/gen_sphinx_expected.py`).
 //!
+//! * `docutils-functional`: docutils' functional tests with a writer rstx
+//!   has, whole documents converted with the settings that `NAME.meta`
+//!   lists, compared with docutils' expected output.
+//!
 //! The parser and directive corpora also have `NAME.publish.pxml`, the
 //! output of docutils' full publisher, which the default pipeline (with the
 //! standard transforms) must match, and `NAME.html`, the body of docutils'
@@ -316,10 +320,7 @@ fn check_corpus_with(corpus: &str, expect: Expect, run: impl Fn(&Path, &[u8]) ->
     let mut paths = Vec::new();
     fixtures(&dir, &mut paths);
     assert!(!paths.is_empty(), "no fixtures found in {}", dir.display());
-    let xfail = expected_failures(&dir, xfail_file);
-    let bless = std::env::var_os("RSTX_BLESS").is_some_and(|v| v == "1");
-
-    let (mut failing, mut problems) = (BTreeSet::new(), String::new());
+    let mut outcomes = Vec::new();
     for path in &paths {
         let name = path.strip_prefix(&dir).unwrap().with_extension("");
         let name = name.to_string_lossy().replace('\\', "/");
@@ -330,19 +331,46 @@ fn check_corpus_with(corpus: &str, expect: Expect, run: impl Fn(&Path, &[u8]) ->
         let mut expected = expected;
         if expect == Expect::Html {
             // The generator differs, of course.
-            let generator = |html: &str| -> String {
-                let mut out = String::new();
-                for line in html.lines() {
-                    if !line.starts_with("<meta name=\"generator\"") {
-                        out.push_str(line);
-                        out.push('\n');
-                    }
-                }
-                out
-            };
-            expected = generator(&expected);
-            actual = generator(&actual);
+            expected = without_generator(&expected);
+            actual = without_generator(&actual);
         }
+        outcomes.push((name, expected, actual));
+    }
+    let label = match expect {
+        Expect::Pxml => "",
+        Expect::Published => " published",
+        Expect::Html => " HTML",
+    };
+    check_outcomes(corpus, label, xfail_file, outcomes);
+}
+
+/// `html` without the generator's `<meta>` element.
+fn without_generator(html: &str) -> String {
+    let mut out = String::new();
+    for line in html.lines() {
+        if !line.starts_with("<meta name=\"generator\"") {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    out
+}
+
+/// Checks the outcomes of the fixtures of `corpus` (name, expected and
+/// actual output) against its expected failures in `xfail_file`.
+fn check_outcomes(
+    corpus: &str,
+    label: &str,
+    xfail_file: &str,
+    outcomes: Vec<(String, String, String)>,
+) {
+    let dir = corpus_dir(corpus);
+    let xfail = expected_failures(&dir, xfail_file);
+    let bless = std::env::var_os("RSTX_BLESS").is_some_and(|v| v == "1");
+    let (mut failing, mut problems) = (BTreeSet::new(), String::new());
+    let total = outcomes.len();
+    let mut names = BTreeSet::new();
+    for (name, expected, actual) in outcomes {
         let ok = actual == expected;
         match (ok, xfail.contains(&name)) {
             (true, false) | (false, true) => {}
@@ -357,27 +385,19 @@ fn check_corpus_with(corpus: &str, expect: Expect, run: impl Fn(&Path, &[u8]) ->
             }
         }
         if !ok {
-            failing.insert(name);
+            failing.insert(name.clone());
         }
+        names.insert(name);
     }
-    for stale in xfail
-        .iter()
-        .filter(|n| !dir.join(format!("{n}.rst")).exists())
-    {
+    for stale in xfail.iter().filter(|n| !names.contains(*n)) {
         let _ = writeln!(
             problems,
             "{stale}: listed in {xfail_file} but no such fixture"
         );
     }
-    let label = match expect {
-        Expect::Pxml => "",
-        Expect::Published => " published",
-        Expect::Html => " HTML",
-    };
     eprintln!(
-        "conformance ({corpus}{label}): {}/{} fixtures pass ({} expected failures)",
-        paths.len() - failing.len(),
-        paths.len(),
+        "conformance ({corpus}{label}): {}/{total} fixtures pass ({} expected failures)",
+        total - failing.len(),
         xfail.len()
     );
     if bless {
@@ -390,4 +410,148 @@ fn check_corpus_with(corpus: &str, expect: Expect, run: impl Fn(&Path, &[u8]) ->
         return;
     }
     assert_eq!(problems, "", "\n{problems}");
+}
+
+/// The files of the functional corpus, which has the paths of docutils'
+/// sources: `path` relative to `base` (a directory of the corpus, which
+/// need not exist), and only within the corpus.
+struct FunctionalFiles {
+    base: PathBuf,
+}
+
+impl rstx::FileResolver for FunctionalFiles {
+    fn read(&self, request: &rstx::FileRequest<'_>) -> Result<Vec<u8>, rstx::FileError> {
+        let root = corpus_dir("docutils-functional");
+        let mut path = self.base.clone();
+        for part in request.path.split('/') {
+            match part {
+                "" | "." => {}
+                ".." => {
+                    if !path.pop() || !path.starts_with(&root) {
+                        return Err(rstx::FileError::NotAllowed);
+                    }
+                }
+                part => path.push(part),
+            }
+        }
+        if request.path.starts_with('/') || !path.starts_with(&root) {
+            return Err(rstx::FileError::NotAllowed);
+        }
+        fs::read(path).map_err(|_| rstx::FileError::NotFound)
+    }
+}
+
+/// docutils' functional tests (`test/functional` of its sources) with a
+/// writer rstx has: each `NAME.meta` names the source, the expected output
+/// and the writer, and lists the settings, which the test maps to rstx's
+/// options (a setting rstx lacks makes the test fail).
+#[test]
+fn docutils_functional() {
+    let dir = corpus_dir("docutils-functional");
+    let mut metas: Vec<PathBuf> = fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "meta"))
+        .collect();
+    metas.sort();
+    assert!(!metas.is_empty(), "no tests found in {}", dir.display());
+    let mut outcomes = Vec::new();
+    for meta in metas {
+        let name = meta.file_stem().unwrap().to_string_lossy().into_owned();
+        let meta = fs::read_to_string(&meta).unwrap();
+        let (mut source, mut expected, mut writer) = ("", "", "");
+        let mut settings = Vec::new();
+        for line in meta.lines() {
+            let (key, value) = line.split_once(' ').unwrap();
+            match key {
+                "source" => source = value,
+                "expected" => expected = value,
+                "writer" => writer = value,
+                _ => settings.push(value.split_once(' ').unwrap()),
+            }
+        }
+        let test = dir.join("test");
+        let expected = String::from_utf8(fs::read(test.join(expected)).unwrap()).unwrap();
+        let actual = functional_options(writer, &settings).map_or_else(
+            |setting| format!("<not supported: setting {setting}>\n"),
+            |(mut opts, html)| {
+                source.clone_into(&mut opts.source_name);
+                let mut host = rstx::Host::default();
+                let files = FunctionalFiles { base: test.clone() };
+                host.files = Some(&files);
+                let input = fs::read(test.join(source)).unwrap();
+                let doc = rstx::parse_bytes_with(&input, &opts, &host).unwrap();
+                if writer == "pseudoxml" {
+                    return rstx::pseudoxml::to_string(&doc);
+                }
+                // Relative URIs of images refer to the output's directory.
+                let images = FunctionalFiles {
+                    base: test.join("functional/output"),
+                };
+                rstx::html::to_string_with(&doc, &html, Some(&images))
+            },
+        );
+        outcomes.push((
+            name,
+            without_generator(&expected),
+            without_generator(&actual),
+        ));
+    }
+    check_outcomes("docutils-functional", "", XFAIL_FILE, outcomes);
+}
+
+/// rstx's options for docutils' `settings` (name and Python literal) of a
+/// functional test with `writer`, or the setting rstx does not support.
+fn functional_options(
+    writer: &str,
+    settings: &[(&str, &str)],
+) -> Result<(rstx::ParseOptions, rstx::html::HtmlOptions), String> {
+    // docutils' defaults.
+    let mut opts = rstx::ParseOptions::default();
+    opts.file_insertion_enabled = true;
+    opts.raw_enabled = true;
+    let mut html = rstx::html::HtmlOptions::default();
+    html.safe = false;
+    html.math_output = rstx::html::MathOutput::MathMl;
+    let (mut stylesheets, mut dirs) = ("minimal.css,plain.css".to_owned(), false);
+    let text = |value: &str| value.trim_matches('\'').to_owned();
+    for &(name, value) in settings {
+        let flag = value == "True";
+        match (name, value) {
+            ("_disable_config" | "halt_level" | "warning_stream" | "input_encoding", _)
+            | ("embed_stylesheet", "False")
+            | ("syntax_highlight", "'none'") => {}
+            ("sectsubtitle_xform", _) => opts.sectsubtitle_xform = flag,
+            ("legacy_ids", _) => opts.legacy_ids = flag,
+            ("report_level", _) => opts.report_level = value.parse().unwrap(),
+            ("smart_quotes", "'yes'") => opts.smart_quotes = rstx::SmartQuotes::On,
+            ("section_self_link", _) => html.section_self_link = flag,
+            ("image_loading", "'embed'") => html.embed_images = true,
+            ("math_output", "'MathML'") => html.math_output = rstx::html::MathOutput::MathMl,
+            ("footnote_references", "'superscript'") => {
+                html.footnote_references = rstx::html::FootnoteReferences::Superscript;
+                // docutils' default with superscript references.
+                opts.trim_footnote_reference_space = true;
+            }
+            ("table_style", _) => {
+                html.table_style = text(value)
+                    .split(',')
+                    .map(|c| c.trim().to_owned())
+                    .collect();
+            }
+            ("stylesheet_path", _) => stylesheets = text(value),
+            ("stylesheet_dirs", "('functional/input/data',)") => dirs = true,
+            _ => return Err(format!("{name} {value}")),
+        }
+    }
+    if writer == "html5" {
+        // Linked relative to the output, in the directory of
+        // `stylesheet_dirs`.
+        let dir = if dirs { "../input/data/" } else { "" };
+        html.stylesheets = stylesheets
+            .split(',')
+            .map(|s| rstx::html::Stylesheet::Link(format!("{dir}{}", s.trim())))
+            .collect();
+    }
+    Ok((opts, html))
 }

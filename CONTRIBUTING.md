@@ -42,6 +42,7 @@ In the docutils corpora below `tests/corpus`, `NAME.rst` is an input and `NAME.p
 - `tests/corpus/docutils-parser`: the test cases of docutils' parser test suite, run through the parser alone (rstx with `apply_transforms` off). Most are public domain (`LICENSES/LicenseRef-Docutils-Public-Domain.txt`); the few from test modules under the 2-Clause BSD license are annotated as such in `REUSE.toml`. The import script warns about every module that is not public domain, so a new one gets its annotation.
 - `tests/corpus/docutils-directives`: the test cases of docutils' directive test suite, run through the parser alone like the previous corpus, but with file insertion and the `raw` directive disabled on both sides, which are rstx's secure defaults.
 - `tests/corpus/docutils-transforms`: the test cases of docutils' transform test suite, run through the parser and the transforms and settings that `GROUP.meta` lists.
+- `tests/corpus/docutils-functional`: docutils' functional tests whose writer rstx has (HTML5 and pseudo-XML): whole documents, converted with the settings that `NAME.meta` lists, and compared with docutils' own expected output below `test/functional/expected`. The sources and the files they read keep their paths in the docutils sources.
 
 The parser and directive corpora also have `NAME.publish.pxml` (docutils' full publisher, which rstx's default pipeline must match) and `NAME.html` (the body of docutils' HTML5 output, which rstx's HTML writer must match); `tests/corpus/docutils` has `NAME.html` with docutils' whole HTML page.
 
@@ -60,7 +61,7 @@ python3 -m pip install sphinx==9.2.0    # for the Sphinx subset
 python3 -I scripts/gen_sphinx_expected.py
 ```
 
-To re-import docutils' parser test cases (for example after a docutils update), unpack a docutils source distribution and run `python3 -I scripts/import_docutils_tests.py DOCUTILS_SRC`, then regenerate the expected output.
+To re-import docutils' test cases (for example after a docutils update), unpack a docutils source distribution and run `python3 -I scripts/import_docutils_tests.py DOCUTILS_SRC` (with docutils installed, which it runs to find the files the functional tests read), then regenerate the expected output.
 
 A fixture rstx does not pass yet goes into the corpus' `EXPECTED_FAILURES`. The test fails as soon as a listed fixture passes, so remove it then. Corpora with HTML or publisher output have separate lists for them (`EXPECTED_FAILURES.html`, `EXPECTED_FAILURES.publish`). `RSTX_BLESS=1 cargo test -p rstx --test conformance` rewrites all lists from the current results; review the diff.
 

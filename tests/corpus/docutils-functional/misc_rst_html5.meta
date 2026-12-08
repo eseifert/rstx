@@ -1,0 +1,16 @@
+source functional/input/misc_rst_html5.rst
+expected functional/expected/misc_rst_html5.html
+writer html5
+setting _disable_config True
+setting halt_level 5
+setting warning_stream ''
+setting input_encoding 'utf-8'
+setting embed_stylesheet False
+setting syntax_highlight 'none'
+setting stylesheet_dirs ('functional/input/data',)
+setting stylesheet_path 'minimal.css,responsive.css'
+setting legacy_ids False
+setting smart_quotes 'yes'
+setting image_loading 'embed'
+setting toc_backlinks 'top'
+setting section_self_link True

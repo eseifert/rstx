@@ -12,7 +12,8 @@ list in ``test_MODULE.py`` of a test directory becomes
 
 * test/test_parsers/test_rst: tests/corpus/docutils-parser;
 * test/test_parsers/test_rst/test_directives: tests/corpus/docutils-directives;
-* test/test_transforms: tests/corpus/docutils-transforms.
+* test/test_transforms: tests/corpus/docutils-transforms;
+* test/functional: tests/corpus/docutils-functional (see below).
 
 The transform tests apply some transforms after parsing, with some settings,
 which differ from module to module (see TRANSFORM_TESTS). For them, each
@@ -28,6 +29,18 @@ output in docutils differs, ours is always the default behaviour).
 
 Most test modules are public domain; the script warns about each one whose
 header does not say so, which then needs its own annotation in REUSE.toml.
+
+docutils' functional tests convert whole documents with a writer and some
+settings and compare the result with a file of expected output. Those whose
+writer rstx has (HTML5 and pseudo-XML) are imported: ``tests/NAME.py``
+becomes ``DEST/NAME.meta``, with a ``source``, ``expected`` and ``writer``
+line and one ``setting NAME VALUE`` line (a Python literal) for each of the
+functional tests' default settings and the test's own, and the source, the
+expected output and every file docutils reads while converting the source
+(the included files and images, as its ``record_dependencies`` lists them)
+are copied with their paths in the docutils sources. This runs docutils,
+which must be installed (the version CI pins); the expected output is
+docutils' own, as the sources have it.
 
 The test modules are read with ``ast`` and never executed. Cases that are
 not plain string literals are skipped (settings that some modules attach to
@@ -77,6 +90,20 @@ def cases(module: pathlib.Path):
 CORPORA = {
     "test/test_parsers/test_rst": "tests/corpus/docutils-parser",
     "test/test_parsers/test_rst/test_directives": "tests/corpus/docutils-directives",
+}
+
+FUNCTIONAL_TESTS_DIR = "test/functional"
+FUNCTIONAL_CORPUS = "tests/corpus/docutils-functional"
+# The writers of functional tests rstx has.
+FUNCTIONAL_WRITERS = {"html5", "pseudoxml"}
+# The settings docutils' test_functional.py gives every functional test.
+FUNCTIONAL_DEFAULTS = {
+    "_disable_config": True,
+    "halt_level": 5,
+    "warning_stream": "",
+    "input_encoding": "utf-8",
+    "embed_stylesheet": False,
+    "syntax_highlight": "none",
 }
 
 TRANSFORMS_TESTS_DIR = "test/test_transforms"
@@ -137,6 +164,7 @@ def main(argv: list[str]) -> int:
     for tests, dest in CORPORA.items():
         import_dir(pathlib.Path(argv[0]) / tests, pathlib.Path(dest))
     import_transform_tests(pathlib.Path(argv[0]) / TRANSFORMS_TESTS_DIR, pathlib.Path(TRANSFORMS_CORPUS))
+    import_functional_tests(pathlib.Path(argv[0]), pathlib.Path(FUNCTIONAL_CORPUS))
     return 0
 
 
@@ -247,6 +275,64 @@ def import_dir(tests: pathlib.Path, dest: pathlib.Path) -> None:
             (out / f"{group}-{i:02}.rst").write_bytes(text.encode("utf-8"))
             count += 1
     print(f"imported {count} case(s) into {dest}", file=sys.stderr)
+
+
+def assignments(module: pathlib.Path) -> dict:
+    """The literal values a module assigns to names at its top level."""
+    values = {}
+    for node in ast.parse(module.read_text(encoding="utf-8"), str(module)).body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            try:
+                values[node.targets[0].id] = ast.literal_eval(node.value)
+            except ValueError:
+                pass
+    return values
+
+
+def import_functional_tests(src: pathlib.Path, dest: pathlib.Path) -> None:
+    """Imports docutils' functional tests whose writer rstx has, with the
+    files they read (see the module's documentation)."""
+    import os
+
+    from docutils.core import publish_string
+    from docutils.utils import DependencyList
+
+    test = src / "test"
+    shutil.rmtree(dest, ignore_errors=True)
+    dest.mkdir(parents=True)
+    count = 0
+    for config in sorted((src / FUNCTIONAL_TESTS_DIR / "tests").glob("*.py")):
+        values = assignments(config)
+        if values.get("writer") not in FUNCTIONAL_WRITERS:
+            continue
+        source = f"functional/input/{values['test_source']}"
+        expected = f"functional/expected/{values['test_destination']}"
+        settings = {**FUNCTIONAL_DEFAULTS, **values.get("settings_overrides", {})}
+        dependencies = DependencyList()
+        cwd = os.getcwd()
+        # docutils resolves the paths of the test relative to its test directory.
+        os.chdir(test)
+        try:
+            publish_string(
+                pathlib.Path(source).read_text(encoding="utf-8"),
+                source_path=source,
+                destination_path=f"functional/output/{values['test_destination']}",
+                writer=values["writer"],
+                settings_overrides={**settings, "record_dependencies": dependencies},
+            )
+        finally:
+            os.chdir(cwd)
+        for path in [source, expected, *dependencies.list]:
+            # Paths outside the test directory (docs/...) keep their place
+            # in the docutils sources.
+            relative = os.path.normpath(os.path.join("test", path))
+            (dest / relative).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src / relative, dest / relative)
+        lines = [f"source {source}", f"expected {expected}", f"writer {values['writer']}"]
+        lines += [f"setting {name} {value!r}" for name, value in settings.items()]
+        (dest / f"{config.stem}.meta").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        count += 1
+    print(f"imported {count} functional test(s) into {dest}", file=sys.stderr)
 
 
 if __name__ == "__main__":

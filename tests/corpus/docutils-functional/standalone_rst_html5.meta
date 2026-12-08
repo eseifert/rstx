@@ -1,0 +1,12 @@
+source functional/input/standalone_rst_html5.rst
+expected functional/expected/standalone_rst_html5.html
+writer html5
+setting _disable_config True
+setting halt_level 5
+setting warning_stream ''
+setting input_encoding 'utf-8'
+setting embed_stylesheet False
+setting syntax_highlight 'none'
+setting sectsubtitle_xform True
+setting legacy_ids False
+setting stylesheet_dirs ('functional/input/data',)

@@ -1,0 +1,10 @@
+source functional/input/length_units.rst
+expected functional/expected/length_units_html5.html
+writer html5
+setting _disable_config True
+setting halt_level 5
+setting warning_stream ''
+setting input_encoding 'utf-8'
+setting embed_stylesheet False
+setting syntax_highlight 'none'
+setting stylesheet_dirs ('functional/input/data',)
