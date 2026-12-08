@@ -112,16 +112,33 @@ public final class Document implements AutoCloseable {
 
     private static Document parse(Function<Arena, MemorySegment> source, ParseOptions options) {
         Objects.requireNonNull(options, "options");
+        Document doc = null;
+        Callbacks callbacks = new Callbacks();
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment src = source.apply(arena);
-            MemorySegment nativeOptions = options.toNative(arena);
+            MemorySegment nativeOptions = options.toNative(arena, callbacks);
             try {
                 MemorySegment out = arena.allocate(ADDRESS);
                 Native.check(Native.parse(src, src.byteSize(), nativeOptions, out));
-                return new Document(out.get(ADDRESS, 0));
+                doc = new Document(out.get(ADDRESS, 0));
             } finally {
                 Native.optionsFree(nativeOptions);
             }
+        } finally {
+            closeCallbacks(callbacks, doc);
+        }
+        return doc;
+    }
+
+    /** Throws what a callback threw, if anything, after closing {@code doc} (if not null). */
+    private static void closeCallbacks(Callbacks callbacks, Document doc) {
+        try {
+            callbacks.close();
+        } catch (RuntimeException | Error e) {
+            if (doc != null) {
+                doc.close();
+            }
+            throw e;
         }
     }
 
@@ -264,8 +281,8 @@ public final class Document implements AutoCloseable {
     private byte[] render(int format, RenderOptions options) {
         Objects.requireNonNull(options, "options");
         return use(h -> {
-            try (Arena arena = Arena.ofConfined()) {
-                MemorySegment nativeOptions = options.toNative(arena);
+            try (Callbacks callbacks = new Callbacks(); Arena arena = Arena.ofConfined()) {
+                MemorySegment nativeOptions = options.toNative(arena, callbacks);
                 try {
                     MemorySegment out = arena.allocate(ADDRESS);
                     Native.check(Native.render(h, format, nativeOptions, out));

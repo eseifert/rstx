@@ -7,6 +7,7 @@ import static java.lang.foreign.ValueLayout.ADDRESS;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -68,9 +69,11 @@ public final class ParseOptions {
     private static final ParseOptions DEFAULTS = newBuilder().build();
 
     private final Settings settings;
+    private final FileReading files;
 
     private ParseOptions(Builder builder) {
         settings = new Settings(builder.settings);
+        files = builder.files;
     }
 
     /** Returns the default options, which are safe for untrusted input. */
@@ -85,16 +88,24 @@ public final class ParseOptions {
 
     /** Returns a builder with these options, to make options that differ from them. */
     public Builder toBuilder() {
-        return new Builder(new Settings(settings));
+        Builder builder = new Builder(new Settings(settings));
+        builder.files = files;
+        return builder;
     }
 
-    /** Makes the library's options, which the caller frees with {@link Native#optionsFree}. */
-    MemorySegment toNative(Arena arena) {
+    /**
+     * Makes the library's options, which the caller frees with {@link Native#optionsFree}; {@code callbacks} keeps what
+     * their callbacks use.
+     */
+    MemorySegment toNative(Arena arena, Callbacks callbacks) {
         MemorySegment out = arena.allocate(ADDRESS);
         Native.check(Native.optionsNew(out));
         MemorySegment handle = out.get(ADDRESS, 0);
         try {
             settings.apply(handle, arena, Native::optionsSetInt, Native::optionsSetStr);
+            if (files != null) {
+                files.apply(handle, false, arena, callbacks);
+            }
         } catch (RuntimeException e) {
             Native.optionsFree(handle);
             throw e;
@@ -104,12 +115,12 @@ public final class ParseOptions {
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof ParseOptions p && settings.equals(p.settings);
+        return o instanceof ParseOptions p && settings.equals(p.settings) && Objects.equals(files, p.files);
     }
 
     @Override
     public int hashCode() {
-        return settings.hashCode();
+        return Objects.hash(settings, files);
     }
 
     /**
@@ -118,6 +129,7 @@ public final class ParseOptions {
      */
     public static final class Builder {
         private final Settings settings;
+        private FileReading files;
 
         private Builder(Settings settings) {
             this.settings = settings;
@@ -140,6 +152,37 @@ public final class ParseOptions {
          */
         public Builder fileInsertionEnabled(boolean enabled) {
             settings.put(FILE_INSERTION_ENABLED, enabled);
+            return this;
+        }
+
+        /**
+         * Lets directives such as {@code include}, {@code csv-table} and {@code literalinclude} read files with {@code
+         * resolver}, and turns {@link #fileInsertionEnabled} on.
+         */
+        public Builder files(FileResolver resolver) {
+            files = new FileReading.Resolver(resolver);
+            settings.put(FILE_INSERTION_ENABLED, true);
+            return this;
+        }
+
+        /**
+         * Lets directives read the files below the directory {@code directory} (after resolving symbolic links), which
+         * the library reads itself, and turns {@link #fileInsertionEnabled} on. The directory must exist when a
+         * document is parsed. As docutils opens files, paths are relative to the working directory, as is a relative
+         * {@code directory}. It replaces a resolver.
+         */
+        public Builder fileRoot(Path directory) {
+            files = new FileReading.Root(directory);
+            settings.put(FILE_INSERTION_ENABLED, true);
+            return this;
+        }
+
+        /**
+         * Lets directives read no files (the default), undoing {@link #files} and {@link #fileRoot}; file insertion
+         * stays as it is.
+         */
+        public Builder noFiles() {
+            files = null;
             return this;
         }
 

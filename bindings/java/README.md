@@ -21,7 +21,16 @@ try (Document doc = Document.parse(text, options)) {
 
 `Document.root()` copies the tree from the library into immutable `Node`s once, with `children()`, `descendants()` and `ancestors()` as lists and streams, and attribute values as the records of the sealed interface `AttributeValue` (`Str`, `Strings`, `Int`, `Bool`, `None`), for `switch` patterns. Nodes stay valid after the document is closed. Offsets in spans and diagnostics count UTF-16 code units of `Document.source()`, so that `source().substring(span.start(), span.end())` is a node's source. A `Document` is `AutoCloseable`; without `close()`, the garbage collector frees the library's document later (a `Cleaner`). Documents and nodes may be used from several threads at once.
 
-The defaults are safe for untrusted input: no files are read, `raw` is disabled, resources are limited, and HTML only links to harmless URLs.
+The defaults are safe for untrusted input: no files are read, `raw` is disabled, resources are limited, and HTML only links to harmless URLs. To let directives such as `include` read files, and the HTML writer embed images (`embedImages(true)`), give them a `FileResolver`, a function that opens a file as an `InputStream`; `FileResolver.below(root)` reads the files below a directory on any file system (a ZIP file's too) and refuses paths that lead out of it, also through symbolic links:
+
+```java
+FileResolver files = FileResolver.below(Path.of("docs"));
+try (Document doc = Document.parse(text, ParseOptions.newBuilder().files(files).build())) {
+    String html = doc.render(Format.HTML, RenderOptions.newBuilder().files(files).embedImages(true).build());
+}
+```
+
+The resolver's `NoSuchFileException`, `AccessDeniedException`, `SecurityException` (the host does not allow the file) and other `IOException`s become messages in the document; other exceptions are thrown again once the library returns. `fileRoot(dir)` instead lets the library read the files below a directory itself, with paths relative to the working directory, as docutils opens them.
 
 ## Requirements
 

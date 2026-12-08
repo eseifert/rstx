@@ -7,6 +7,7 @@ import static java.lang.foreign.ValueLayout.ADDRESS;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
@@ -38,13 +39,16 @@ public final class RenderOptions {
     private static final int FLAVOR = 13;
     private static final int PROFILE = 14;
     private static final int MATH_OUTPUT = 15;
+    private static final int EMBED_IMAGES = 16;
 
     private static final RenderOptions DEFAULTS = newBuilder().build();
 
     private final Settings settings;
+    private final FileReading files;
 
     private RenderOptions(Builder builder) {
         settings = new Settings(builder.settings);
+        files = builder.files;
     }
 
     /** Returns the default options, which are safe for untrusted input. */
@@ -59,16 +63,24 @@ public final class RenderOptions {
 
     /** Returns a builder with these options, to make options that differ from them. */
     public Builder toBuilder() {
-        return new Builder(new Settings(settings));
+        Builder builder = new Builder(new Settings(settings));
+        builder.files = files;
+        return builder;
     }
 
-    /** Makes the library's options, which the caller frees with {@link Native#renderOptionsFree}. */
-    MemorySegment toNative(Arena arena) {
+    /**
+     * Makes the library's options, which the caller frees with {@link Native#renderOptionsFree}; {@code callbacks} keeps what
+     * their callbacks use.
+     */
+    MemorySegment toNative(Arena arena, Callbacks callbacks) {
         MemorySegment out = arena.allocate(ADDRESS);
         Native.check(Native.renderOptionsNew(out));
         MemorySegment handle = out.get(ADDRESS, 0);
         try {
             settings.apply(handle, arena, Native::renderOptionsSetInt, Native::renderOptionsSetStr);
+            if (files != null) {
+                files.apply(handle, true, arena, callbacks);
+            }
         } catch (RuntimeException e) {
             Native.renderOptionsFree(handle);
             throw e;
@@ -78,12 +90,12 @@ public final class RenderOptions {
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof RenderOptions r && settings.equals(r.settings);
+        return o instanceof RenderOptions r && settings.equals(r.settings) && Objects.equals(files, r.files);
     }
 
     @Override
     public int hashCode() {
-        return settings.hashCode();
+        return Objects.hash(settings, files);
     }
 
     /**
@@ -92,6 +104,7 @@ public final class RenderOptions {
      */
     public static final class Builder {
         private final Settings settings;
+        private FileReading files;
 
         private Builder(Settings settings) {
             this.settings = settings;
@@ -182,6 +195,42 @@ public final class RenderOptions {
         /** Links these stylesheets, as {@link #stylesheetLinks(String...)}. */
         public Builder stylesheetLinks(Collection<String> urls) {
             settings.put(STYLESHEET_LINKS, String.join(",", urls));
+            return this;
+        }
+
+        /**
+         * Lets the HTML writer read the images it embeds ({@link #embedImages}), and the sizes of scaled images without
+         * a width or height, with {@code resolver}. Paths are those of the images' URIs, relative to where the page goes.
+         */
+        public Builder files(FileResolver resolver) {
+            files = new FileReading.Resolver(resolver);
+            return this;
+        }
+
+        /**
+         * Lets the HTML writer read the images it embeds, and the sizes of scaled images, below the directory {@code
+         * directory} itself (after resolving symbolic links), which must exist when the document is rendered; relative
+         * paths are relative to the working directory. It replaces a resolver.
+         */
+        public Builder fileRoot(Path directory) {
+            files = new FileReading.Root(directory);
+            return this;
+        }
+
+        /** Lets the HTML writer read no files (the default), undoing {@link #files} and {@link #fileRoot}. */
+        public Builder noFiles() {
+            files = null;
+            return this;
+        }
+
+        /**
+         * Embeds images in the page (default false; docutils' {@code image_loading} {@code embed}), as images with the
+         * {@code loading} option {@code embed} always are: raster images as {@code data:} URLs, SVG images as {@code
+         * <svg>} elements (in safe output as {@code data:} URLs too). The files are read with {@link #files} or
+         * {@link #fileRoot}; without either, nothing is embedded.
+         */
+        public Builder embedImages(boolean enabled) {
+            settings.put(EMBED_IMAGES, enabled);
             return this;
         }
 

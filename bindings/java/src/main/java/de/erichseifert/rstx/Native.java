@@ -15,6 +15,7 @@ import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Optional;
@@ -131,6 +132,33 @@ final class Native {
             function("rstx_render_options_set_str", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_LONG);
     private static final MethodHandle DOCUMENT_SERIALIZE =
             function("rstx_document_serialize", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS);
+    private static final MethodHandle OPTIONS_SET_FILE_READER =
+            function("rstx_options_set_file_reader", JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
+    private static final MethodHandle OPTIONS_SET_FILE_ROOT =
+            function("rstx_options_set_file_root", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG);
+    private static final MethodHandle RENDER_OPTIONS_SET_FILE_READER =
+            function("rstx_render_options_set_file_reader", JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
+    private static final MethodHandle RENDER_OPTIONS_SET_FILE_ROOT =
+            function("rstx_render_options_set_file_root", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG);
+    private static final MethodHandle FILE_SINK_WRITE =
+            function("rstx_file_sink_write", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG);
+    private static final MethodHandle FILE_SINK_SET_ERROR =
+            function("rstx_file_sink_set_error", JAVA_INT, ADDRESS, ADDRESS, JAVA_LONG);
+
+    /**
+     * Returns a function pointer that calls the static method {@code name} of {@code owner}, which has the Java types
+     * of {@code descriptor} and which {@code lookup} can access. The method must not throw: an exception that leaves an
+     * upcall ends the JVM.
+     */
+    static MemorySegment upcall(MethodHandles.Lookup lookup, Class<?> owner, String name,
+            FunctionDescriptor descriptor) {
+        try {
+            MethodHandle target = lookup.findStatic(owner, name, descriptor.toMethodType());
+            return LINKER.upcallStub(target, descriptor, Arena.global());
+        } catch (ReflectiveOperationException e) {
+            throw new LinkageError("no upcall target " + name, e);
+        }
+    }
 
     /** Rethrows what a method handle threw: the functions of the library throw nothing themselves. */
     private static RuntimeException rethrow(Throwable t) {
@@ -194,6 +222,14 @@ final class Native {
             return new byte[0];
         }
         return ptr.get(ADDRESS, 0).reinterpret(n).toArray(JAVA_BYTE);
+    }
+
+    /** Copies the UTF-8 string of {@code n} bytes at {@code address}, a pointer from the library. */
+    static String string(MemorySegment address, long n) {
+        if (n == 0) {
+            return "";
+        }
+        return new String(address.reinterpret(n).toArray(JAVA_BYTE), StandardCharsets.UTF_8);
     }
 
     /** The UTF-8 bytes of {@code s} in {@code arena}; their length is the segment's size. */
@@ -358,6 +394,54 @@ final class Native {
     static int documentSerialize(MemorySegment doc, int format, MemorySegment out) {
         try {
             return (int) DOCUMENT_SERIALIZE.invokeExact(doc, format, out);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int optionsSetFileReader(MemorySegment options, MemorySegment reader, MemorySegment userData) {
+        try {
+            return (int) OPTIONS_SET_FILE_READER.invokeExact(options, reader, userData);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int optionsSetFileRoot(MemorySegment options, MemorySegment path, long len) {
+        try {
+            return (int) OPTIONS_SET_FILE_ROOT.invokeExact(options, path, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int renderOptionsSetFileReader(MemorySegment options, MemorySegment reader, MemorySegment userData) {
+        try {
+            return (int) RENDER_OPTIONS_SET_FILE_READER.invokeExact(options, reader, userData);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int renderOptionsSetFileRoot(MemorySegment options, MemorySegment path, long len) {
+        try {
+            return (int) RENDER_OPTIONS_SET_FILE_ROOT.invokeExact(options, path, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int fileSinkWrite(MemorySegment sink, MemorySegment data, long len) {
+        try {
+            return (int) FILE_SINK_WRITE.invokeExact(sink, data, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int fileSinkSetError(MemorySegment sink, MemorySegment message, long len) {
+        try {
+            return (int) FILE_SINK_SET_ERROR.invokeExact(sink, message, len);
         } catch (Throwable t) {
             throw rethrow(t);
         }
