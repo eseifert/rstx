@@ -4,6 +4,10 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- A Java package, `de.erichseifert.rstx` (`bindings/java`, built with Maven), over the C library with Java's Foreign Function and Memory API (Java 22 or later): `Document.parse` (strings or UTF-8 bytes) with immutable `ParseOptions` made by a builder, `render` in every format with `RenderOptions`, `htmlParts`, `Rstx.convert` in one call, diagnostics, and the tree copied into immutable `Node`s with lists and streams of children, descendants and ancestors, attribute values as records of a sealed interface, and spans in UTF-16 code units of the source. `Document` is `AutoCloseable` and freed by a `Cleaner` otherwise. The library is found through `rstx.library`, `RSTX_LIBRARY` or `java.library.path`.
+
 ## [0.3.1] - 2026-12-08
 
 The third release (0.3.0 was tagged but not published). It adds packages for Go (over the C library, with cgo) and JavaScript (WebAssembly, for browsers, Node.js, Deno and bundlers; `@rstx/rstx` on npm), both with directives and roles of their own, file reading, cross-reference resolution and Python docstrings; images embedded in HTML and the sizes of scaled images read from their files, as docutils does; Sphinx's JavaScript and C++ domains, and C object descriptions as Sphinx makes them; docutils' `toc_backlinks` setting; and a conformance corpus of docutils' functional tests, which rstx passes. In WebAssembly, the parser's hash maps now get random seeds, as they do natively.

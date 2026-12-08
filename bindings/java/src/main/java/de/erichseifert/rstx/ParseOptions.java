@@ -1,0 +1,355 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+package de.erichseifert.rstx;
+
+import static java.lang.foreign.ValueLayout.ADDRESS;
+
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * How documents are parsed: immutable options, made with a {@link Builder}.
+ *
+ * {@snippet :
+ * ParseOptions options = ParseOptions.newBuilder()
+ *         .dialect(Dialect.SPHINX)
+ *         .languageCode("de")
+ *         .smartQuotes(SmartQuotes.ON)
+ *         .build();
+ * }
+ *
+ * <p>The defaults are safe for untrusted input: no files are read, the {@code raw} directive is disabled, and
+ * resources are limited. Values that the library refuses, such as a negative limit, make {@link Document#parse}
+ * throw an {@link IllegalArgumentException}.
+ */
+public final class ParseOptions {
+    // The option ids of rstx.h (RSTX_OPT_*).
+    private static final int RAW_ENABLED = 1;
+    private static final int FILE_INSERTION_ENABLED = 2;
+    private static final int LOSSY_UTF8 = 3;
+    private static final int STRIP_BOM = 4;
+    private static final int REPORT_LEVEL = 5;
+    private static final int TAB_WIDTH = 6;
+    private static final int DATE = 7;
+    private static final int LINE_LENGTH_LIMIT = 8;
+    private static final int DOCTITLE_XFORM = 9;
+    private static final int DOCINFO_XFORM = 10;
+    private static final int SECTSUBTITLE_XFORM = 11;
+    private static final int APPLY_TRANSFORMS = 12;
+    private static final int SMART_QUOTES = 13;
+    private static final int SYNTAX_HIGHLIGHT = 14;
+    private static final int LEGACY_IDS = 15;
+    private static final int STRIP_COMMENTS = 16;
+    private static final int MAX_INPUT_BYTES = 17;
+    private static final int MAX_NESTING_DEPTH = 18;
+    private static final int MAX_NODES = 19;
+    private static final int MAX_SUBSTITUTION_DEPTH = 20;
+    private static final int MAX_SUBSTITUTION_BYTES = 21;
+    private static final int MAX_INCLUDE_DEPTH = 22;
+    private static final int MAX_TABLE_CELLS = 23;
+    private static final int LANGUAGE_CODE = 24;
+    private static final int SOURCE_NAME = 25;
+    private static final int MAX_NODES_PER_INPUT_BYTE = 26;
+    private static final int AUTO_ID_PREFIX = 27;
+    private static final int DIALECT = 28;
+    private static final int TAGS = 29;
+    private static final int DEFAULT_ROLE = 30;
+    private static final int TRIM_FOOTNOTE_REFERENCE_SPACE = 31;
+    private static final int TOC_BACKLINKS = 32;
+
+    /** The report level that keeps no system messages in the tree. */
+    private static final int REPORT_NONE = 5;
+
+    private static final ParseOptions DEFAULTS = newBuilder().build();
+
+    private final Settings settings;
+
+    private ParseOptions(Builder builder) {
+        settings = new Settings(builder.settings);
+    }
+
+    /** Returns the default options, which are safe for untrusted input. */
+    public static ParseOptions defaults() {
+        return DEFAULTS;
+    }
+
+    /** Returns a builder with the default options. */
+    public static Builder newBuilder() {
+        return new Builder(new Settings());
+    }
+
+    /** Returns a builder with these options, to make options that differ from them. */
+    public Builder toBuilder() {
+        return new Builder(new Settings(settings));
+    }
+
+    /** Makes the library's options, which the caller frees with {@link Native#optionsFree}. */
+    MemorySegment toNative(Arena arena) {
+        MemorySegment out = arena.allocate(ADDRESS);
+        Native.check(Native.optionsNew(out));
+        MemorySegment handle = out.get(ADDRESS, 0);
+        try {
+            settings.apply(handle, arena, Native::optionsSetInt, Native::optionsSetStr);
+        } catch (RuntimeException e) {
+            Native.optionsFree(handle);
+            throw e;
+        }
+        return handle;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof ParseOptions p && settings.equals(p.settings);
+    }
+
+    @Override
+    public int hashCode() {
+        return settings.hashCode();
+    }
+
+    /**
+     * Builds {@link ParseOptions}. Each method sets an option and returns the builder; an option set again takes the
+     * later value. Options not set keep the library's defaults.
+     */
+    public static final class Builder {
+        private final Settings settings;
+
+        private Builder(Settings settings) {
+            this.settings = settings;
+        }
+
+        /** Returns the options. */
+        public ParseOptions build() {
+            return new ParseOptions(this);
+        }
+
+        /** Allows the {@code raw} directive and role (default false). */
+        public Builder rawEnabled(boolean enabled) {
+            settings.put(RAW_ENABLED, enabled);
+            return this;
+        }
+
+        /**
+         * Allows directives that read files (default false). Without a way to read files that the host gives, they
+         * report that the files cannot be read.
+         */
+        public Builder fileInsertionEnabled(boolean enabled) {
+            settings.put(FILE_INSERTION_ENABLED, enabled);
+            return this;
+        }
+
+        /** Replaces invalid UTF-8 with U+FFFD instead of refusing the input (default false). */
+        public Builder lossyUtf8(boolean enabled) {
+            settings.put(LOSSY_UTF8, enabled);
+            return this;
+        }
+
+        /** Ignores a byte order mark at the start of the input (default false, as docutils keeps it). */
+        public Builder stripBom(boolean enabled) {
+            settings.put(STRIP_BOM, enabled);
+            return this;
+        }
+
+        /** Keeps the system messages of {@code level} and above in the tree (default {@link Level#WARNING}). */
+        public Builder reportLevel(Level level) {
+            settings.put(REPORT_LEVEL, level.ordinal());
+            return this;
+        }
+
+        /** Keeps no system messages in the tree; the document's {@link Diagnostic}s still have them. */
+        public Builder reportNone() {
+            settings.put(REPORT_LEVEL, REPORT_NONE);
+            return this;
+        }
+
+        /** Sets the column width of a tab stop (default 8). */
+        public Builder tabWidth(int width) {
+            settings.put(TAB_WIDTH, width);
+            return this;
+        }
+
+        /** Sets the time the {@code date} directive formats (in UTC). Without it, the directive reports an error. */
+        public Builder date(Instant date) {
+            settings.put(DATE, date.getEpochSecond());
+            return this;
+        }
+
+        /** Sets the longest line, in characters, of a document that is parsed (default 10,000). */
+        public Builder lineLengthLimit(int limit) {
+            settings.put(LINE_LENGTH_LIMIT, limit);
+            return this;
+        }
+
+        /** Makes the title of a lone top-level section the document title (default true). */
+        public Builder doctitleXform(boolean enabled) {
+            settings.put(DOCTITLE_XFORM, enabled);
+            return this;
+        }
+
+        /** Makes a field list at the start the bibliographic information (default true). */
+        public Builder docinfoXform(boolean enabled) {
+            settings.put(DOCINFO_XFORM, enabled);
+            return this;
+        }
+
+        /** Makes the title of a section's lone subsection its subtitle (default false). */
+        public Builder sectsubtitleXform(boolean enabled) {
+            settings.put(SECTSUBTITLE_XFORM, enabled);
+            return this;
+        }
+
+        /** Runs the standard transforms after parsing (default true). */
+        public Builder applyTransforms(boolean enabled) {
+            settings.put(APPLY_TRANSFORMS, enabled);
+            return this;
+        }
+
+        /** Sets typographic quotes and dashes (default {@link SmartQuotes#OFF}). */
+        public Builder smartQuotes(SmartQuotes quotes) {
+            settings.put(SMART_QUOTES, quotes.code);
+            return this;
+        }
+
+        /** Sets code highlighting (default {@link SyntaxHighlight#NONE}). */
+        public Builder syntaxHighlight(SyntaxHighlight highlight) {
+            settings.put(SYNTAX_HIGHLIGHT, highlight.code);
+            return this;
+        }
+
+        /** Gives implicit targets such as sections ids while parsing, docutils' {@code legacy_ids} (default true). */
+        public Builder legacyIds(boolean enabled) {
+            settings.put(LEGACY_IDS, enabled);
+            return this;
+        }
+
+        /** Removes comments (default false). */
+        public Builder stripComments(boolean enabled) {
+            settings.put(STRIP_COMMENTS, enabled);
+            return this;
+        }
+
+        /** Removes the whitespace before footnote references, docutils' {@code trim_footnote_reference_space}. */
+        public Builder trimFootnoteReferenceSpace(boolean enabled) {
+            settings.put(TRIM_FOOTNOTE_REFERENCE_SPACE, enabled);
+            return this;
+        }
+
+        /** Sets the largest input, in bytes of UTF-8, the parser accepts (the document and the files it reads). */
+        public Builder maxInputBytes(long bytes) {
+            settings.put(MAX_INPUT_BYTES, bytes);
+            return this;
+        }
+
+        /** Sets the deepest nesting of body elements. */
+        public Builder maxNestingDepth(int depth) {
+            settings.put(MAX_NESTING_DEPTH, depth);
+            return this;
+        }
+
+        /**
+         * Sets the most nodes of one document (default 2,000,000; every 256 bytes of their text and attribute values
+         * count as a node too).
+         */
+        public Builder maxNodes(long nodes) {
+            settings.put(MAX_NODES, nodes);
+            return this;
+        }
+
+        /**
+         * Sets the most nodes per byte of input (the document and the files directives read), but at least 100,000;
+         * 0 turns this limit off (default 2).
+         */
+        public Builder maxNodesPerInputByte(int nodes) {
+            settings.put(MAX_NODES_PER_INPUT_BYTE, nodes);
+            return this;
+        }
+
+        /** Sets the deepest nesting of substitution references. */
+        public Builder maxSubstitutionDepth(int depth) {
+            settings.put(MAX_SUBSTITUTION_DEPTH, depth);
+            return this;
+        }
+
+        /** Sets the most bytes substitution expansion may produce. */
+        public Builder maxSubstitutionBytes(long bytes) {
+            settings.put(MAX_SUBSTITUTION_BYTES, bytes);
+            return this;
+        }
+
+        /** Sets the deepest nesting of {@code include} directives. */
+        public Builder maxIncludeDepth(int depth) {
+            settings.put(MAX_INCLUDE_DEPTH, depth);
+            return this;
+        }
+
+        /** Sets the most cells of one table. */
+        public Builder maxTableCells(long cells) {
+            settings.put(MAX_TABLE_CELLS, cells);
+            return this;
+        }
+
+        /** Sets the document's language, a BCP 47 tag such as {@code de} (default {@code en}). */
+        public Builder languageCode(String code) {
+            settings.put(LANGUAGE_CODE, Objects.requireNonNull(code, "code"));
+            return this;
+        }
+
+        /** Sets the name of the source in messages (default {@code <string>}). */
+        public Builder sourceName(String name) {
+            settings.put(SOURCE_NAME, Objects.requireNonNull(name, "name"));
+            return this;
+        }
+
+        /**
+         * Sets the prefix of automatic ids, {@code %} standing for the tag name at its end (default {@code %}; Sphinx
+         * uses {@code id}).
+         */
+        public Builder autoIdPrefix(String prefix) {
+            settings.put(AUTO_ID_PREFIX, Objects.requireNonNull(prefix, "prefix"));
+            return this;
+        }
+
+        /** Sets the directives and roles the document can use (default {@link Dialect#DOCUTILS}). */
+        public Builder dialect(Dialect dialect) {
+            settings.put(DIALECT, dialect.code);
+            return this;
+        }
+
+        /**
+         * Sets Sphinx's tags for the Sphinx subset's {@code only} directive. By default none are set, and {@code only}
+         * keeps its content.
+         */
+        public Builder tags(String... tags) {
+            return tags(List.of(tags));
+        }
+
+        /** Sets Sphinx's tags, as {@link #tags(String...)}. */
+        public Builder tags(Collection<String> tags) {
+            settings.put(TAGS, String.join(" ", tags));
+            return this;
+        }
+
+        /**
+         * Sets the role of interpreted text without one (Sphinx's {@code default_role}), such as {@code literal}; an
+         * empty string restores docutils' default.
+         */
+        public Builder defaultRole(String role) {
+            settings.put(DEFAULT_ROLE, Objects.requireNonNull(role, "role"));
+            return this;
+        }
+
+        /**
+         * Sets where section titles link back to from a table of contents, unless the {@code contents} directive says
+         * (default {@link TocBacklinks#ENTRY}).
+         */
+        public Builder tocBacklinks(TocBacklinks backlinks) {
+            settings.put(TOC_BACKLINKS, backlinks.code);
+            return this;
+        }
+    }
+}

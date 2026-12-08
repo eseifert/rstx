@@ -1,0 +1,377 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+package de.erichseifert.rstx;
+
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
+
+import java.lang.foreign.Arena;
+import java.lang.foreign.FunctionDescriptor;
+import java.lang.foreign.Linker;
+import java.lang.foreign.MemoryLayout;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.SymbolLookup;
+import java.lang.invoke.MethodHandle;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.Optional;
+
+/**
+ * The functions of the C library {@code librstx}, as {@code rstx.h} declares them, called through the Foreign Function
+ * and Memory API.
+ *
+ * <p>The library is the file that the system property {@code rstx.library} or the environment variable
+ * {@code RSTX_LIBRARY} names, or else the library {@code rstx} found as {@link System#loadLibrary} finds it (in
+ * {@code java.library.path}) or as the operating system finds it. It is refused if its ABI revision is not the one
+ * this package was written for.
+ *
+ * <p>The library keeps the message of its last error per thread. A virtual thread stays on its carrier thread from a
+ * call to the {@code rstx_last_error} after it, as nothing between them blocks.
+ */
+final class Native {
+    private Native() {}
+
+    /** The ABI revision this package was written for ({@code RSTX_ABI_VERSION}). */
+    static final int ABI_VERSION = 1;
+
+    // Statuses (RSTX_OK, RSTX_ERROR_*).
+    static final int OK = 0;
+    static final int ERROR_INVALID_ARGUMENT = 2;
+    static final int ERROR_INVALID_UTF8 = 3;
+    static final int ERROR_TOO_LARGE = 4;
+    static final int ERROR_NOT_FOUND = 5;
+
+    // Formats that are not a Format (RSTX_FORMAT_HTML_PARTS) and serializations (RSTX_SERIAL_*).
+    static final int FORMAT_HTML_PARTS = 8;
+    static final int SERIAL_BINARY = 0;
+    static final int SERIAL_BINARY_VERSION = 1;
+
+    private static final Linker LINKER = Linker.nativeLinker();
+    private static final SymbolLookup LIBRARY = load();
+
+    private static SymbolLookup load() {
+        MemoryLayout sizeT = LINKER.canonicalLayouts().get("size_t");
+        if (sizeT == null || sizeT.byteSize() != 8) {
+            throw new UnsupportedOperationException("rstx needs a platform with 64-bit size_t");
+        }
+        String path = Optional.ofNullable(System.getProperty("rstx.library")).orElse(System.getenv("RSTX_LIBRARY"));
+        if (path != null && !path.isEmpty()) {
+            return SymbolLookup.libraryLookup(Path.of(path), Arena.global());
+        }
+        try {
+            System.loadLibrary("rstx");
+            return SymbolLookup.loaderLookup();
+        } catch (UnsatisfiedLinkError notInLibraryPath) {
+            try {
+                return SymbolLookup.libraryLookup(System.mapLibraryName("rstx"), Arena.global());
+            } catch (IllegalArgumentException notFound) {
+                UnsatisfiedLinkError error = new UnsatisfiedLinkError(
+                        "librstx not found: set the system property rstx.library or the environment variable "
+                                + "RSTX_LIBRARY to its path, add its directory to java.library.path, or install it");
+                error.addSuppressed(notInLibraryPath);
+                throw error;
+            }
+        }
+    }
+
+    private static MethodHandle function(String name, MemoryLayout result, MemoryLayout... arguments) {
+        MemorySegment symbol = LIBRARY.find(name)
+                .orElseThrow(() -> new UnsatisfiedLinkError("librstx has no function " + name));
+        FunctionDescriptor descriptor = result == null
+                ? FunctionDescriptor.ofVoid(arguments)
+                : FunctionDescriptor.of(result, arguments);
+        return LINKER.downcallHandle(symbol, descriptor);
+    }
+
+    private static final MethodHandle VERSION = function("rstx_version", JAVA_INT);
+    private static final MethodHandle ABI = function("rstx_abi_version", JAVA_INT);
+    private static final MethodHandle LAST_ERROR = function("rstx_last_error", JAVA_INT, ADDRESS, ADDRESS);
+
+    static {
+        int abi = abiVersion();
+        if (abi != ABI_VERSION) {
+            throw new UnsatisfiedLinkError("librstx has ABI " + abi + ", this package needs " + ABI_VERSION);
+        }
+    }
+
+    private static final MethodHandle PARSE =
+            function("rstx_parse", JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS);
+    private static final MethodHandle DOCUMENT_FREE = function("rstx_document_free", null, ADDRESS);
+    private static final MethodHandle DOCUMENT_SOURCE =
+            function("rstx_document_source", JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
+    private static final MethodHandle DIAGNOSTIC_COUNT =
+            function("rstx_document_diagnostic_count", JAVA_INT, ADDRESS, ADDRESS);
+    private static final MethodHandle DIAGNOSTIC = function("rstx_document_diagnostic", JAVA_INT,
+            ADDRESS, JAVA_LONG, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS);
+    private static final MethodHandle DIAGNOSTIC_SOURCE =
+            function("rstx_document_diagnostic_source", JAVA_INT, ADDRESS, JAVA_LONG, ADDRESS, ADDRESS);
+    private static final MethodHandle NODE_KIND_NAME =
+            function("rstx_node_kind_name", JAVA_INT, JAVA_INT, ADDRESS, ADDRESS);
+    private static final MethodHandle OPTIONS_NEW = function("rstx_options_new", JAVA_INT, ADDRESS);
+    private static final MethodHandle OPTIONS_FREE = function("rstx_options_free", null, ADDRESS);
+    private static final MethodHandle OPTIONS_SET_INT =
+            function("rstx_options_set_int", JAVA_INT, ADDRESS, JAVA_INT, JAVA_LONG);
+    private static final MethodHandle OPTIONS_SET_STR =
+            function("rstx_options_set_str", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_LONG);
+    private static final MethodHandle RENDER =
+            function("rstx_render", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, ADDRESS);
+    private static final MethodHandle CONVERT =
+            function("rstx_convert", JAVA_INT, ADDRESS, JAVA_LONG, JAVA_INT, ADDRESS);
+    private static final MethodHandle BUFFER_DATA =
+            function("rstx_buffer_data", JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
+    private static final MethodHandle BUFFER_FREE = function("rstx_buffer_free", null, ADDRESS);
+    private static final MethodHandle RENDER_OPTIONS_NEW = function("rstx_render_options_new", JAVA_INT, ADDRESS);
+    private static final MethodHandle RENDER_OPTIONS_FREE = function("rstx_render_options_free", null, ADDRESS);
+    private static final MethodHandle RENDER_OPTIONS_SET_INT =
+            function("rstx_render_options_set_int", JAVA_INT, ADDRESS, JAVA_INT, JAVA_LONG);
+    private static final MethodHandle RENDER_OPTIONS_SET_STR =
+            function("rstx_render_options_set_str", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_LONG);
+    private static final MethodHandle DOCUMENT_SERIALIZE =
+            function("rstx_document_serialize", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS);
+
+    /** Rethrows what a method handle threw: the functions of the library throw nothing themselves. */
+    private static RuntimeException rethrow(Throwable t) {
+        if (t instanceof RuntimeException e) {
+            throw e;
+        }
+        if (t instanceof Error e) {
+            throw e;
+        }
+        throw new IllegalStateException(t);
+    }
+
+    static int version() {
+        try {
+            return (int) VERSION.invokeExact();
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int abiVersion() {
+        try {
+            return (int) ABI.invokeExact();
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    /**
+     * Throws the exception for a status other than {@code RSTX_OK}, with the library's message: an
+     * {@link IllegalArgumentException} for an invalid argument, an {@link RstxException} otherwise.
+     */
+    static void check(int status) {
+        if (status == OK) {
+            return;
+        }
+        String message;
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment ptr = arena.allocate(ADDRESS);
+            MemorySegment len = arena.allocate(JAVA_LONG);
+            int ignored = (int) LAST_ERROR.invokeExact(ptr, len);
+            message = string(ptr, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+        if (status == ERROR_INVALID_ARGUMENT) {
+            throw new IllegalArgumentException(message);
+        }
+        throw new RstxException(RstxException.Code.of(status), message);
+    }
+
+    /** Copies the UTF-8 string that the library stored in {@code ptr} (a {@code const char *}) and {@code len}. */
+    static String string(MemorySegment ptr, MemorySegment len) {
+        return new String(bytes(ptr, len), StandardCharsets.UTF_8);
+    }
+
+    /** Copies the bytes that the library stored in {@code ptr} (a {@code const char *}) and {@code len}. */
+    static byte[] bytes(MemorySegment ptr, MemorySegment len) {
+        long n = len.get(JAVA_LONG, 0);
+        if (n == 0) {
+            return new byte[0];
+        }
+        return ptr.get(ADDRESS, 0).reinterpret(n).toArray(JAVA_BYTE);
+    }
+
+    /** The UTF-8 bytes of {@code s} in {@code arena}; their length is the segment's size. */
+    static MemorySegment utf8(Arena arena, String s) {
+        byte[] bytes = s.getBytes(StandardCharsets.UTF_8);
+        return bytes.length == 0 ? MemorySegment.NULL : arena.allocateFrom(JAVA_BYTE, bytes);
+    }
+
+    static int parse(MemorySegment src, long len, MemorySegment options, MemorySegment out) {
+        try {
+            return (int) PARSE.invokeExact(src, len, options, out);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static void documentFree(MemorySegment doc) {
+        try {
+            DOCUMENT_FREE.invokeExact(doc);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int documentSource(MemorySegment doc, MemorySegment ptr, MemorySegment len) {
+        try {
+            return (int) DOCUMENT_SOURCE.invokeExact(doc, ptr, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int diagnosticCount(MemorySegment doc, MemorySegment count) {
+        try {
+            return (int) DIAGNOSTIC_COUNT.invokeExact(doc, count);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int diagnostic(MemorySegment doc, long index, MemorySegment level, MemorySegment message,
+            MemorySegment messageLen, MemorySegment start, MemorySegment end, MemorySegment line) {
+        try {
+            return (int) DIAGNOSTIC.invokeExact(doc, index, level, message, messageLen, start, end, line);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int diagnosticSource(MemorySegment doc, long index, MemorySegment ptr, MemorySegment len) {
+        try {
+            return (int) DIAGNOSTIC_SOURCE.invokeExact(doc, index, ptr, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int nodeKindName(int kind, MemorySegment ptr, MemorySegment len) {
+        try {
+            return (int) NODE_KIND_NAME.invokeExact(kind, ptr, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int optionsNew(MemorySegment out) {
+        try {
+            return (int) OPTIONS_NEW.invokeExact(out);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static void optionsFree(MemorySegment options) {
+        try {
+            OPTIONS_FREE.invokeExact(options);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int optionsSetInt(MemorySegment options, int option, long value) {
+        try {
+            return (int) OPTIONS_SET_INT.invokeExact(options, option, value);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int optionsSetStr(MemorySegment options, int option, MemorySegment value, long len) {
+        try {
+            return (int) OPTIONS_SET_STR.invokeExact(options, option, value, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int render(MemorySegment doc, int format, MemorySegment options, MemorySegment out) {
+        try {
+            return (int) RENDER.invokeExact(doc, format, options, out);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int convert(MemorySegment src, long len, int format, MemorySegment out) {
+        try {
+            return (int) CONVERT.invokeExact(src, len, format, out);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int bufferData(MemorySegment buffer, MemorySegment ptr, MemorySegment len) {
+        try {
+            return (int) BUFFER_DATA.invokeExact(buffer, ptr, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static void bufferFree(MemorySegment buffer) {
+        try {
+            BUFFER_FREE.invokeExact(buffer);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int renderOptionsNew(MemorySegment out) {
+        try {
+            return (int) RENDER_OPTIONS_NEW.invokeExact(out);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static void renderOptionsFree(MemorySegment options) {
+        try {
+            RENDER_OPTIONS_FREE.invokeExact(options);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int renderOptionsSetInt(MemorySegment options, int option, long value) {
+        try {
+            return (int) RENDER_OPTIONS_SET_INT.invokeExact(options, option, value);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int renderOptionsSetStr(MemorySegment options, int option, MemorySegment value, long len) {
+        try {
+            return (int) RENDER_OPTIONS_SET_STR.invokeExact(options, option, value, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int documentSerialize(MemorySegment doc, int format, MemorySegment out) {
+        try {
+            return (int) DOCUMENT_SERIALIZE.invokeExact(doc, format, out);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    /** Copies the data of {@code buffer}, a {@code rstx_buffer *}, and frees it. */
+    static byte[] takeBuffer(MemorySegment buffer) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment ptr = arena.allocate(ADDRESS);
+            MemorySegment len = arena.allocate(JAVA_LONG);
+            check(bufferData(buffer, ptr, len));
+            return bytes(ptr, len);
+        } finally {
+            bufferFree(buffer);
+        }
+    }
+}

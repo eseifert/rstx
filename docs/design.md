@@ -30,6 +30,7 @@ Key decisions:
 | C++ | `rstx.hpp`, namespace `rstx::` |
 | Python | distribution and import package `rstx`, env var `RSTX_LIBRARY` |
 | Go | module `github.com/eseifert/rstx/bindings/go`, package `rstx` |
+| Java | Maven artifact `de.erichseifert.rstx:rstx`, module and package `de.erichseifert.rstx` |
 | JavaScript | npm package `@rstx/rstx` (npm refuses the unscoped `rstx` as too similar to other names) |
 
 The names are registered: `rstx`, `rstx-core`, `rstx-render`, `rstx-sphinx`, `rstx-docstring`, `rstx-capi`, `rstx-cli` and `rstx-lsp` on crates.io, `rstx` on PyPI and `@rstx/rstx` on npm (in the npm organization `rstx`), each with a placeholder 0.0.0 release. Versions cannot be reused, so the first real release is 0.1.0.
@@ -53,6 +54,9 @@ rstx/
     rstx-lsp/       # `rstx-lsp` language server (uses the Rust crates directly, not the C ABI)
   bindings/
     python/         # pure-Python ctypes package `rstx` over librstx; hatchling build hook bundles the lib; docutils-compat shim
+    go/             # Go package over librstx with cgo
+    java/           # Java package over librstx with the Foreign Function and Memory API (Maven)
+    js/             # npm package around the WebAssembly module of crates/rstx-wasm
   fuzz/             # cargo-fuzz targets
   tests/corpus/     # docutils functional tests, Sphinx-subset cases, real-world corpora
 ```
@@ -244,6 +248,13 @@ RAII wrappers (`rstx::Document`, `rstx::Options`), `std::string_view` text, rang
 - **Memory**: the library's document is freed by `Document.Close`, or by a cleanup (`runtime.AddCleanup`) when the `Document` is collected; nodes copied before stay valid. A read-write lock keeps `Close` from freeing a document another goroutine renders.
 - `rstx_last_error` is per thread, so each call into the library and the read of its message run with the goroutine locked to its thread.
 
+### Java: package `de.erichseifert.rstx` over the C ABI with the Foreign Function and Memory API (`bindings/java`)
+- Java 22 or later, whose `java.lang.foreign` calls C without JNI or generated glue: `Native` declares a downcall handle for each function of `rstx.h` it uses and wraps it in a typed static method; `scripts/check_java_ffi.py` checks their layouts against `rstx.h` in CI, as a wrong one can crash the process. There is no other dependency. The library is the file that the system property `rstx.library` or `RSTX_LIBRARY` names, or `rstx` from `java.library.path` (`System.loadLibrary`), or from the operating system's search; its ABI revision is checked when it is loaded, as the Python package checks it. As the module calls restricted methods, applications run it with `--enable-native-access`.
+- **API in the style of Java's standard library**: `Document.parse(String|byte[], ParseOptions)`, `Document.render(Format, RenderOptions)`, `Document.htmlParts`, and `Rstx.convert` for one call. Options are immutable objects made with builders (`ParseOptions.newBuilder()...build()`, `toBuilder()`), as `java.net.http` makes its requests; enumerations are Java enums. Values the library refuses throw `IllegalArgumentException`, input it refuses an unchecked `RstxException` with a `Code`, and a closed document `IllegalStateException`.
+- **The tree as Java objects**: `Document.root()` copies the tree once from the bulk serialization (`RSTX_SERIAL_BINARY`) into immutable `Node`s with `children()` (a `List`), `descendants()` and `ancestors()` (`Stream`s) and `Optional` links; attribute values are records of the sealed interface `AttributeValue`, for `switch` patterns. Spans and diagnostics are converted to offsets in UTF-16 code units, which index Java's string of the source, as the JavaScript package does. `NodeKind` is an enum generated from `rstx.h` (`scripts/gen_java_kinds.py`, checked in CI), with `UNKNOWN` for kinds of newer libraries.
+- **Memory**: `Document` is `AutoCloseable`; a `Cleaner` frees the library's document when it is collected without `close()`, and a reachability fence keeps that from happening during a call. A read-write lock keeps `close()` from freeing a document another thread renders. Temporary memory is a confined `Arena` per call.
+- `rstx_last_error` is per thread. Each failing call reads it right after the call; a virtual thread cannot move to another carrier thread in between, as nothing there blocks.
+
 ### JavaScript: WebAssembly with wasm-bindgen (`crates/rstx-wasm`, `bindings/js`)
 - The crate `rstx-wasm` (not published to crates.io) compiles the facade crate for `wasm32-unknown-unknown` and exports its API with wasm-bindgen; `bindings/js` is the npm package `@rstx/rstx` around the generated bindings (`--target web`). It runs in browsers, Node.js, Deno and bundlers without native code, which also suits web previews and playgrounds. It does not go through the C ABI: in WebAssembly the Rust API is cheaper to reach directly.
 - **API in JavaScript's manner**: `parse(source, options)` (a string or UTF-8 bytes), `parseDocstring(source, options)` (with napoleon's settings among the options, in the Sphinx dialect unless they say otherwise), `convert(source, format)`, and `Document` with `render(format, options)`, `htmlParts(options)`, `source`, `root` and `diagnostics`. Options are objects with camelCase keys, typed as the TypeScript interfaces `ParseOptions` and `RenderOptions`; unknown keys and values of the wrong type throw `TypeError`s and values out of range `RangeError`s, so typos do not go unnoticed. Input the parser refuses throws an `Error` named `InputError` with a `code`, as Node.js's errors carry one.
@@ -256,7 +267,7 @@ RAII wrappers (`rstx::Document`, `rstx::Options`), `std::string_view` text, rang
 - `js-sys` is used without its default features, which would add `futures-util` and code that needs `eval`, which strict content security policies refuse.
 
 ### Other languages
-Through the C ABI, whose rules above suit their FFIs: Ruby (FFI), Java (FFM/Panama), .NET (P/Invoke), Lua, Zig. The repository has examples for C and C++ only.
+Through the C ABI, whose rules above suit their FFIs: Ruby (FFI), .NET (P/Invoke), Lua, Zig. The repository has examples for C and C++ only.
 
 ---
 
@@ -298,10 +309,10 @@ Through the C ABI, whose rules above suit their FFIs: Ruby (FFI), Java (FFM/Pana
 
 Releases are made from tags: pushing a signed tag starts a workflow that checks, builds and publishes everything. Nothing is published by hand, except the placeholder 0.0.0 releases that reserve the names (on crates.io, PyPI and npm; npm's trusted publishing can only be set up for a package that exists).
 
-- **One version** for everything: the crates, the C library, the C++ header, the Python package, the JavaScript package and the Go module share the workspace version (`workspace.package.version`), following semver (before 1.0, a minor version may break compatibility). Tags are `vX.Y.Z`, or `vX.Y.Z-rc.N` for release candidates.
-- **Preparing a release**: a pull request bumps the version (`Cargo.toml`, `bindings/python/pyproject.toml` and `bindings/js/package.json`) and moves the "Unreleased" entries of `CHANGELOG.md` (Keep a Changelog format) under the new version. Once it is merged and CI passed on `main`, a maintainer tags that commit with a signed, annotated tag and pushes it. A repository ruleset lets only maintainers create `v*` tags.
+- **One version** for everything: the crates, the C library, the C++ header, the Python package, the Java package, the JavaScript package and the Go module share the workspace version (`workspace.package.version`), following semver (before 1.0, a minor version may break compatibility). Tags are `vX.Y.Z`, or `vX.Y.Z-rc.N` for release candidates.
+- **Preparing a release**: a pull request bumps the version (`Cargo.toml`, `bindings/python/pyproject.toml`, `bindings/java/pom.xml` and `bindings/js/package.json`) and moves the "Unreleased" entries of `CHANGELOG.md` (Keep a Changelog format) under the new version. Once it is merged and CI passed on `main`, a maintainer tags that commit with a signed, annotated tag and pushes it. A repository ruleset lets only maintainers create `v*` tags.
 - **The release workflow** (`.github/workflows/release.yml`, run on `push` of `v*` tags):
-  1. *Verify*: the tag is signed by a maintainer (GitHub must have verified the signature with a key of the account whose verified email is the tagger's; the maintainers are listed in the workflow), it is on `main`, its version is the workspace version, the Python package's and the JavaScript package's, `CHANGELOG.md` has its section, and CI passed on the tagged commit. `scripts/release_check.py VERSION` runs the version and changelog checks locally.
+  1. *Verify*: the tag is signed by a maintainer (GitHub must have verified the signature with a key of the account whose verified email is the tagger's; the maintainers are listed in the workflow), it is on `main`, its version is the workspace version, the Python package's, the Java package's and the JavaScript package's, `CHANGELOG.md` has its section, and CI passed on the tagged commit. `scripts/release_check.py VERSION` runs the version and changelog checks locally.
   2. *Compare with the previous release tag*: `cargo-semver-checks` for the Rust API and `abidiff` for the C ABI. A break needs the matching version bump, or the workflow stops.
   3. *Build*: the C library with headers, pkg-config file and CMake configuration (cargo-c) for Linux (x86_64 and aarch64, glibc and musl), macOS (arm64 and x86_64) and Windows (x86_64); the `rstx` and `rstx-lsp` binaries; the Python wheels (cibuildwheel) and sdist; the npm package (built, tested and packed); the crate packages (`cargo package`).
   4. *Benchmark* the tagged commit against docutils on the benchmark corpus and keep the numbers for the release notes.

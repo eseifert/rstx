@@ -10,13 +10,13 @@
 
 **A fast, embeddable reStructuredText engine with docutils' semantics.**
 
-rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into the same document tree as docutils and writes HTML, Markdown, plain text and JSON. It is a library first, for editors, documentation tools and applications: a Rust core with a stable C ABI, used from Rust, C, C++, Python, Go and JavaScript, plus a command-line tool and a language server.
+rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into the same document tree as docutils and writes HTML, Markdown, plain text and JSON. It is a library first, for editors, documentation tools and applications: a Rust core with a stable C ABI, used from Rust, C, C++, Python, Go, Java and JavaScript, plus a command-line tool and a language server.
 
 - **docutils-compatible.** The same document tree and HTML as docutils 0.23 on docutils' own parser, directive and functional test cases, checked byte for byte in CI ([Compatibility](#compatibility)).
 - **Fast.** Parsing the Linux kernel's documentation runs about 57 times as fast as docutils, converting it to HTML about 48 times ([Performance](#performance)).
 - **Safe defaults for untrusted input.** No file or network access unless the host allows it, `raw` disabled, limits on input size, nesting, nodes and substitutions, no panics on any input, and fuzzing in CI.
 - **Sphinx markup, per document.** Sphinx's common directives and roles and its Python, JavaScript, C, C++ and reStructuredText domains, without `conf.py` or a project model ([docs/sphinx.md](docs/sphinx.md)).
-- **Embeddable everywhere.** A stable C ABI (`librstx`, `rstx.h`), a header-only C++17 API, and packages for Python (`ctypes`, no compiled extension), Go (cgo) and JavaScript (WebAssembly).
+- **Embeddable everywhere.** A stable C ABI (`librstx`, `rstx.h`), a header-only C++17 API, and packages for Python (`ctypes`, no compiled extension), Go (cgo), Java (the Foreign Function and Memory API) and JavaScript (WebAssembly).
 
 > **Status:** version 0.3. rstx parses, transforms and converts reStructuredText as docutils does, checked against docutils' own tests; the interfaces may still change before 1.0. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
@@ -29,6 +29,7 @@ rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into th
 | Python 3.11+ | `pip install rstx` (wheels include the C library) |
 | C and C++ | the archive for your platform from the [releases](https://github.com/eseifert/rstx/releases) (library, `rstx.h`, `rstx.hpp`, pkg-config file), or [build it](CONTRIBUTING.md#building-everything) with cargo-c |
 | Go | `go get github.com/eseifert/rstx/bindings/go`, with the C library installed ([bindings/go](bindings/go/README.md)) |
+| Java 22+ | build it with Maven, with the C library installed ([bindings/java](bindings/java/README.md)) |
 | JavaScript | `npm install @rstx/rstx` ([bindings/js](bindings/js/README.md)); browsers, Node.js 22+, Deno and bundlers |
 | Editors | `cargo install rstx-lsp`, then configure the editor ([docs/editors.md](docs/editors.md)) |
 
@@ -64,6 +65,11 @@ std::string html = rstx::to_html("Hello, *world*!\n");   // #include <rstx.hpp>
 ```go
 html, err := rstx.Convert("Hello, *world*!\n", rstx.FormatHTML)
 doc, err := rstx.ParseString(text, rstx.DialectSphinx)
+```
+
+```java
+String html = Rstx.convert("Hello, *world*!\n", Format.HTML);
+try (Document doc = Document.parse(text, ParseOptions.newBuilder().dialect(Dialect.SPHINX).build())) { Node root = doc.root(); }
 ```
 
 ```js
@@ -165,13 +171,13 @@ How rstx compares with docutils 0.23 and Sphinx in detail (✓ supported, — no
 | `raw` | enabled by default | enabled | disabled by default |
 | Network access (`url` options) | ✓ | ✓ | never |
 | Resource limits | line length | line length | also input size, nesting depth, nodes, substitutions, includes and table cells |
-| Interfaces | Python | Python | Rust, C, C++, Python (`ctypes`), Go (cgo) and JavaScript (WebAssembly, for browsers, Node.js and Deno), other languages through C |
+| Interfaces | Python | Python | Rust, C, C++, Python (`ctypes`), Go (cgo), Java (the Foreign Function and Memory API) and JavaScript (WebAssembly, for browsers, Node.js and Deno), other languages through C |
 | Editors | — | third-party language servers | the language server `rstx-lsp` ([docs/editors.md](docs/editors.md)): diagnostics, outline, folding, go to definition, references, hover, links, completion, semantic tokens, renaming of labels and formatting |
 
 ## Documentation
 
 - [API documentation of the Rust crate](https://docs.rs/rstx) (docs.rs); the C API is documented in [`rstx.h`](crates/rstx-capi/include/rstx.h), the C++ API in [`rstx.hpp`](crates/rstx-capi/include/rstx.hpp)
-- The packages: [Python](bindings/python/README.md), [Go](bindings/go/README.md), [JavaScript](bindings/js/README.md)
+- The packages: [Python](bindings/python/README.md), [Go](bindings/go/README.md), [Java](bindings/java/README.md), [JavaScript](bindings/js/README.md)
 - [Editor setup](docs/editors.md) for the language server
 - [Design](docs/design.md): architecture, security model, ABI rules, releases and roadmap
 - [The Sphinx subset](docs/sphinx.md), [Markdown output](docs/markdown.md), [the JSON format](docs/json.md), [the binary tree format](docs/serialization.md)

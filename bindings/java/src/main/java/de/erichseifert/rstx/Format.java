@@ -1,0 +1,30 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+package de.erichseifert.rstx;
+
+/** An output format of {@link Document#render} and {@link Rstx#convert}. */
+public enum Format {
+    /** The body of an HTML page: a {@code <main>} element with the document, as docutils' HTML5 writer writes it. */
+    HTML(0),
+    /** A whole HTML page, by default with docutils' stylesheets. */
+    HTML_PAGE(1),
+    /** The document tree as JSON ({@code docs/json.md} in rstx's sources). */
+    JSON(2),
+    /** GitHub Flavored Markdown. */
+    MARKDOWN(3),
+    /** CommonMark. */
+    COMMONMARK(4),
+    /** MyST Markdown. */
+    MYST(5),
+    /** Plain text. */
+    TEXT(6),
+    /** docutils' pseudo-XML. */
+    PSEUDOXML(7);
+
+    final int code;
+
+    Format(int code) {
+        this.code = code;
+    }
+}
