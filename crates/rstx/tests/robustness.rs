@@ -841,7 +841,7 @@ fn embedded_svg_images_are_linear() {
             let files = OneFile(image(n).into_bytes());
             let start = std::time::Instant::now();
             let html = rstx::html::parts_with(&doc, &opts, Some(&files)).html_body;
-            assert!(!html.is_empty());
+            assert_ne!(html, "");
             start.elapsed()
         };
         let small = time(5_000);
