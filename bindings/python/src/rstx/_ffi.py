@@ -277,6 +277,11 @@ FUNCTIONS: dict[str, tuple[str, list[str]]] = {
         "rstx_status",
         ["rstx_render_options *", "rstx_render_option", "const char *", "size_t"],
     ),
+    "rstx_render_options_set_file_reader": (
+        "rstx_status",
+        ["rstx_render_options *", "rstx_file_reader", "void *"],
+    ),
+    "rstx_render_options_set_file_root": ("rstx_status", ["rstx_render_options *", "const char *", "size_t"]),
     "rstx_document_serialize": (
         "rstx_status",
         ["const rstx_document *", "rstx_serial_format", "rstx_buffer **"],

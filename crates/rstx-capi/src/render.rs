@@ -51,6 +51,8 @@ pub const RSTX_FORMAT_HTML_PARTS: rstx_format = 8;
 /// `rstx_render_options_free`.
 pub struct rstx_render_options {
     html: HtmlOptions,
+    /// What the HTML writer reads the images it embeds with, if anything.
+    pub(crate) files: Option<crate::files::Files>,
 }
 
 /// A render option id, for `rstx_render_options_set_int` and
@@ -119,23 +121,38 @@ pub const RSTX_MATH_OUTPUT_LATEX: i64 = 0;
 /// converts it.
 pub const RSTX_MATH_OUTPUT_MATHML: i64 = 1;
 
-/// Renders `doc` in `format` with `opts`.
-fn render(doc: &rstx::Document, format: rstx_format, opts: &HtmlOptions) -> Result<String, Error> {
+/// HTML: embed images in the page (docutils' `image_loading` `embed`; 0 or
+/// 1, default 0), as images with the `loading` option `embed` always are:
+/// raster images as `data:` URLs, SVG images as `<svg>` elements (with
+/// `RSTX_RENDER_SAFE`, as `data:` URLs too). The files are read with the
+/// reader of `rstx_render_options_set_file_reader` or below the directory
+/// of `rstx_render_options_set_file_root`; without either, nothing is
+/// embedded.
+pub const RSTX_RENDER_EMBED_IMAGES: rstx_render_option = 16;
+
+/// Renders `doc` in `format` with `opts`, reading the images the HTML
+/// writer embeds through `files`.
+fn render(
+    doc: &rstx::Document,
+    format: rstx_format,
+    opts: &HtmlOptions,
+    files: Option<&dyn rstx::FileResolver>,
+) -> Result<String, Error> {
     let markdown = |flavor| {
         let mut o = MarkdownOptions::default();
         o.flavor = flavor;
         rstx::markdown::to_string(doc, &o)
     };
     Ok(match format {
-        RSTX_FORMAT_HTML => rstx::html::parts(doc, opts).html_body,
-        RSTX_FORMAT_HTML_PAGE => rstx::html::to_string(doc, opts),
+        RSTX_FORMAT_HTML => rstx::html::parts_with(doc, opts, files).html_body,
+        RSTX_FORMAT_HTML_PAGE => rstx::html::to_string_with(doc, opts, files),
         RSTX_FORMAT_JSON => rstx::json::to_string(doc),
         RSTX_FORMAT_MARKDOWN => markdown(Flavor::Gfm),
         RSTX_FORMAT_COMMONMARK => markdown(Flavor::CommonMark),
         RSTX_FORMAT_MYST => markdown(Flavor::Myst),
         RSTX_FORMAT_TEXT => rstx::text::to_string(doc),
         RSTX_FORMAT_PSEUDOXML => rstx::pseudoxml::to_string(doc),
-        RSTX_FORMAT_HTML_PARTS => rstx::html::parts(doc, opts).to_json(),
+        RSTX_FORMAT_HTML_PARTS => rstx::html::parts_with(doc, opts, files).to_json(),
         _ => return Err(Error::InvalidArgument(format!("unknown format {format}"))),
     })
 }
@@ -174,8 +191,12 @@ pub unsafe extern "C" fn rstx_render(
         let doc = &unsafe { doc.as_ref() }.ok_or(Error::NullPointer)?.doc;
         let defaults = HtmlOptions::default();
         // SAFETY: guaranteed by the caller.
-        let opts = unsafe { options.as_ref() }.map_or(&defaults, |o| &o.html);
-        let data = render(doc, format, opts)?.into_bytes();
+        let options = unsafe { options.as_ref() };
+        let opts = options.map_or(&defaults, |o| &o.html);
+        let files = options
+            .and_then(|o| o.files.as_ref())
+            .map(|f| f as &dyn rstx::FileResolver);
+        let data = render(doc, format, opts, files)?.into_bytes();
         // SAFETY: guaranteed by the caller.
         unsafe { new_buffer(data, out) }
     })
@@ -207,7 +228,7 @@ pub unsafe extern "C" fn rstx_convert(
             unsafe { std::slice::from_raw_parts(src.cast::<u8>(), len) }
         };
         let doc = rstx::parse_bytes(input, &rstx::ParseOptions::default()).map_err(Error::Input)?;
-        let data = render(&doc, format, &HtmlOptions::default())?.into_bytes();
+        let data = render(&doc, format, &HtmlOptions::default(), None)?.into_bytes();
         // SAFETY: guaranteed by the caller.
         unsafe { new_buffer(data, out) }
     })
@@ -264,6 +285,7 @@ pub unsafe extern "C" fn rstx_render_options_new(
         }
         let handle = Box::into_raw(Box::new(rstx_render_options {
             html: HtmlOptions::default(),
+            files: None,
         }));
         // SAFETY: non-NULL, and the caller guarantees it is writable.
         unsafe { write(out, handle) }
@@ -321,6 +343,7 @@ pub unsafe extern "C" fn rstx_render_options_set_int(
             RSTX_RENDER_SECTION_SELF_LINK => html.section_self_link = flag()?,
             RSTX_RENDER_CLOAK_EMAIL_ADDRESSES => html.cloak_email_addresses = flag()?,
             RSTX_RENDER_LAZY_IMAGES => html.lazy_images = flag()?,
+            RSTX_RENDER_EMBED_IMAGES => html.embed_images = flag()?,
             RSTX_RENDER_XML_DECLARATION => html.xml_declaration = flag()?,
             RSTX_RENDER_FLAVOR => {
                 html.flavor = match value {

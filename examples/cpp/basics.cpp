@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: MIT OR Apache-2.0
  *
  * The C++ API: parsing with options, walking the tree, attributes,
- * diagnostics, rendering and one-call conversion. Build:
+ * diagnostics, rendering (with an embedded image) and one-call conversion. Build:
  *   c++ -std=c++17 basics.cpp $(pkg-config --cflags --libs rstx) -o basics */
 #undef NDEBUG
 #include <cassert>
@@ -49,6 +49,17 @@ int main() {
                                   rstx::RenderOptions().set(RSTX_RENDER_INITIAL_HEADER_LEVEL, 1));
     assert(html.find("Bemerkung") != std::string::npos);
     std::cout << html << rstx::to_markdown("Some *text*.\n");
+
+    // An image embedded in the page, read through the host; safe output
+    // embeds SVG images as data: URLs.
+    rstx::Document picture = rstx::parse(".. image:: dot.svg\n   :loading: embed\n", options);
+    std::string embedded = picture.render(
+        RSTX_FORMAT_HTML,
+        rstx::RenderOptions().file_reader([](std::string_view path, std::string_view directive) {
+            assert(path == "dot.svg" && directive == "image");
+            return rstx::FileResult::ok("<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
+        }));
+    assert(embedded.find("src=\"data:image/svg+xml;base64,") != std::string::npos);
 
     try {
         rstx::Options().set(RSTX_OPT_REPORT_LEVEL, 9);

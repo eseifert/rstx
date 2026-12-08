@@ -62,6 +62,6 @@ tree = to_docutils(rstx.parse(text))      # a docutils.nodes.document
 
 Unlike docutils, they keep rstx's secure defaults unless the settings say otherwise (`raw` and file insertion off).
 
-The defaults are safe for untrusted input: no files are read (pass `files=` or `file_root=` to `parse` for `include`), `raw` is disabled, resources are limited, and HTML only links to harmless URLs.
+The defaults are safe for untrusted input: no files are read (pass `files=` or `file_root=` to `parse` for `include`, and to `render` for the images it embeds with `embed_images=True`), `raw` is disabled, resources are limited, and HTML only links to harmless URLs.
 
 The package is pure Python and calls the C library `librstx` through `ctypes`. It loads the library `RSTX_LIBRARY` names, else the copy bundled in the wheel, else the system's `librstx`.

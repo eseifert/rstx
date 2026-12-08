@@ -1,15 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Files for directives such as `include`: a host callback, or a directory
-//! the library may read below.
+//! Files for directives such as `include`, and images the HTML writer
+//! embeds: a host callback, or a directory the library may read below.
 
 use std::ffi::{c_char, c_void};
 
 use rstx::{FileError, FileRequest, FileResolver};
 
 use crate::guard::{Error, guard};
-use crate::{rstx_options, rstx_status};
+use crate::{rstx_options, rstx_render_options, rstx_status};
 
 /// Where the bytes of a file go: the callback of `rstx_options_set_file_reader`
 /// writes them with `rstx_file_sink_write`.
@@ -42,8 +42,11 @@ pub const RSTX_FILE_ERROR: rstx_file_result = 4;
 /// relative to the directory of the document as docutils resolves it, `/`
 /// separated), which directive `directive` asks for, writes its bytes into
 /// `sink` and returns `RSTX_FILE_OK`, or returns another `RSTX_FILE_*`
-/// value. It is called on the thread that called `rstx_parse`, during the
-/// call, and must not unwind (throw C++ exceptions) into the library.
+/// value. For an image the HTML writer embeds, `directive` is `image` and
+/// `path` the path of the image's URI, relative to where the page goes. It
+/// is called on the thread that called `rstx_parse` or `rstx_render`,
+/// during the call, and must not unwind (throw C++ exceptions) into the
+/// library.
 pub type rstx_file_reader = Option<
     unsafe extern "C" fn(
         user_data: *mut c_void,
@@ -161,6 +164,57 @@ pub unsafe extern "C" fn rstx_options_set_file_root(
             .map_err(|e| Error::NotFound(format!("cannot use {path} as file root: {e}")))?;
         options.files = Some(Files::Directory(dir));
         options.opts.file_insertion_enabled = true;
+        Ok(())
+    })
+}
+
+/// Lets the HTML writer read the images it embeds (see
+/// `RSTX_RENDER_EMBED_IMAGES`) with `reader`, which receives `user_data`
+/// first. `NULL` removes the reader.
+///
+/// # Safety
+///
+/// `options` must be live render options; `reader` must be `NULL` or
+/// callable with `user_data` for as long as documents are rendered with
+/// these options.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rstx_render_options_set_file_reader(
+    options: *mut rstx_render_options,
+    reader: rstx_file_reader,
+    user_data: *mut c_void,
+) -> rstx_status {
+    guard(|| {
+        // SAFETY: guaranteed by the caller.
+        let options = unsafe { options.as_mut() }.ok_or(Error::NullPointer)?;
+        options.files = reader.map(|r| Files::Reader(r, user_data));
+        Ok(())
+    })
+}
+
+/// Lets the HTML writer read the images it embeds (see
+/// `RSTX_RENDER_EMBED_IMAGES`) below the directory `path` (`len` bytes of
+/// UTF-8), which must exist: the library reads them itself, refusing paths
+/// outside the directory, and takes relative paths relative to the working
+/// directory. It replaces a file reader.
+///
+/// # Safety
+///
+/// `options` must be live render options and `path` must point to `len`
+/// readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rstx_render_options_set_file_root(
+    options: *mut rstx_render_options,
+    path: *const c_char,
+    len: usize,
+) -> rstx_status {
+    guard(|| {
+        // SAFETY: guaranteed by the caller.
+        let options = unsafe { options.as_mut() }.ok_or(Error::NullPointer)?;
+        // SAFETY: guaranteed by the caller.
+        let path = unsafe { crate::str_arg(path, len) }?;
+        let dir = rstx::fs::DirResolver::new(path)
+            .map_err(|e| Error::NotFound(format!("cannot use {path} as file root: {e}")))?;
+        options.files = Some(Files::Directory(dir));
         Ok(())
     })
 }
@@ -318,5 +372,51 @@ mod tests {
             rstx_options_free(options);
         }
         assert_eq!(calls, 2);
+    }
+
+    #[test]
+    fn embeds_images_read_through_the_host() {
+        let src = ".. image:: part.rst\n";
+        let mut calls = 0u32;
+        let (mut doc, mut options, mut buffer) =
+            (ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+        let (mut data, mut len) = (ptr::null(), 0);
+        // SAFETY: valid arguments; the counter outlives the rendering;
+        // every handle is freed once.
+        unsafe {
+            assert_eq!(
+                rstx_parse(src.as_ptr().cast(), src.len(), ptr::null(), &raw mut doc),
+                RSTX_OK
+            );
+            assert_eq!(crate::rstx_render_options_new(&raw mut options), RSTX_OK);
+            assert_eq!(
+                crate::rstx_render_options_set_int(options, crate::RSTX_RENDER_EMBED_IMAGES, 1),
+                RSTX_OK
+            );
+            let user_data = (&raw mut calls).cast::<c_void>();
+            assert_eq!(
+                rstx_render_options_set_file_reader(options, Some(reader), user_data),
+                RSTX_OK
+            );
+            assert_eq!(
+                crate::rstx_render(doc, crate::RSTX_FORMAT_HTML, options, &raw mut buffer),
+                RSTX_OK
+            );
+            assert_eq!(
+                crate::rstx_buffer_data(buffer, &raw mut data, &raw mut len),
+                RSTX_OK
+            );
+            let html = std::str::from_utf8(std::slice::from_raw_parts(data.cast::<u8>(), len));
+            // The bytes of `part.rst`, with the MIME type Python gives it.
+            assert!(
+                html.unwrap()
+                    .contains("src=\"data:None;base64,SW5jbHVkZWQgKnRleHQqLgo=\""),
+                "{html:?}"
+            );
+            crate::rstx_buffer_free(buffer);
+            crate::rstx_render_options_free(options);
+            rstx_document_free(doc);
+        }
+        assert_eq!(calls, 1);
     }
 }

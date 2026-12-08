@@ -101,7 +101,7 @@ struct FileResult {
 };
 
 /// Reads the file `path` (relative to the document's directory) for
-/// `directive`, such as include.
+/// `directive`, such as include, or for the HTML writer's "image".
 using FileReader = std::function<FileResult(std::string_view path, std::string_view directive)>;
 
 /// A cross-reference the document cannot resolve itself (in the Sphinx
@@ -442,11 +442,32 @@ public:
         return *this;
     }
 
+    /// Lets the HTML writer read the images it embeds below `directory`
+    /// (see RSTX_RENDER_EMBED_IMAGES).
+    RenderOptions &file_root(std::string_view directory) {
+        detail::check(
+            rstx_render_options_set_file_root(handle_.get(), directory.data(), directory.size()));
+        return *this;
+    }
+
+    /// Lets the HTML writer read the images it embeds with `reader` (see
+    /// RSTX_RENDER_EMBED_IMAGES); the directive it is called with is
+    /// "image", the path relative to where the page goes.
+    RenderOptions &file_reader(FileReader reader) {
+        auto stored = std::make_shared<FileReader>(std::move(reader));
+        detail::check(
+            rstx_render_options_set_file_reader(handle_.get(), detail::read_file, stored.get()));
+        reader_ = std::move(stored);
+        return *this;
+    }
+
     /// The C handle.
     const rstx_render_options *get() const noexcept { return handle_.get(); }
 
 private:
     std::unique_ptr<rstx_render_options, detail::RenderOptionsDeleter> handle_;
+    // The callback the options call.
+    std::shared_ptr<FileReader> reader_;
 };
 
 class Node;

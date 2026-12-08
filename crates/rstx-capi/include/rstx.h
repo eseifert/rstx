@@ -585,8 +585,11 @@ typedef int32_t rstx_file_result;
 // relative to the directory of the document as docutils resolves it, `/`
 // separated), which directive `directive` asks for, writes its bytes into
 // `sink` and returns `RSTX_FILE_OK`, or returns another `RSTX_FILE_*`
-// value. It is called on the thread that called `rstx_parse`, during the
-// call, and must not unwind (throw C++ exceptions) into the library.
+// value. For an image the HTML writer embeds, `directive` is `image` and
+// `path` the path of the image's URI, relative to where the page goes. It
+// is called on the thread that called `rstx_parse` or `rstx_render`,
+// during the call, and must not unwind (throw C++ exceptions) into the
+// library.
 typedef rstx_file_result (*rstx_file_reader)(void *user_data,
                                              const char *path,
                                              size_t path_len,
@@ -927,6 +930,15 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // `RSTX_MATH_OUTPUT_MATHML`; `RSTX_RENDER_MATHJAX_URL` selects `MathJax`.
 // The option set last decides.
 #define RSTX_RENDER_MATH_OUTPUT 15
+
+// HTML: embed images in the page (docutils' `image_loading` `embed`; 0 or
+// 1, default 0), as images with the `loading` option `embed` always are:
+// raster images as `data:` URLs, SVG images as `<svg>` elements (with
+// `RSTX_RENDER_SAFE`, as `data:` URLs too). The files are read with the
+// reader of `rstx_render_options_set_file_reader` or below the directory
+// of `rstx_render_options_set_file_root`; without either, nothing is
+// embedded.
+#define RSTX_RENDER_EMBED_IMAGES 16
 
 // The binary format of `docs/serialization.md`: flat little-endian arrays
 // of nodes, attributes and strings, for bindings that read the whole tree
@@ -1417,6 +1429,33 @@ rstx_status rstx_options_set_file_reader(rstx_options *options,
 // `options` must be live options and `path` must point to `len` readable
 // bytes.
 rstx_status rstx_options_set_file_root(rstx_options *options, const char *path, size_t len);
+
+// Lets the HTML writer read the images it embeds (see
+// `RSTX_RENDER_EMBED_IMAGES`) with `reader`, which receives `user_data`
+// first. `NULL` removes the reader.
+//
+// # Safety
+//
+// `options` must be live render options; `reader` must be `NULL` or
+// callable with `user_data` for as long as documents are rendered with
+// these options.
+rstx_status rstx_render_options_set_file_reader(rstx_render_options *options,
+                                                rstx_file_reader reader,
+                                                void *user_data);
+
+// Lets the HTML writer read the images it embeds (see
+// `RSTX_RENDER_EMBED_IMAGES`) below the directory `path` (`len` bytes of
+// UTF-8), which must exist: the library reads them itself, refusing paths
+// outside the directory, and takes relative paths relative to the working
+// directory. It replaces a file reader.
+//
+// # Safety
+//
+// `options` must be live render options and `path` must point to `len`
+// readable bytes.
+rstx_status rstx_render_options_set_file_root(rstx_render_options *options,
+                                              const char *path,
+                                              size_t len);
 
 // Appends the `len` bytes at `data` to the file being read. Call it from
 // a file reader, once or more. Fails with `RSTX_ERROR_TOO_LARGE` if the

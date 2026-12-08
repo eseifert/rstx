@@ -36,6 +36,9 @@ Options:
                    or qt (Qt's rich text, as in QTextBrowser)
   --math FORMAT    Math in the HTML of convert: latex (the default) or
                    mathml
+  --embed-images   Embed the images in the HTML of convert, read below the
+                   DIR of --root (their paths relative to the working
+                   directory)
   --root DIR       Let directives such as include read files below DIR
   --to FORMAT      Output format of convert: html (a whole page, with
                    docutils' stylesheets), html-body (the content of the
@@ -117,6 +120,7 @@ fn command<'a>(cmd: &str, args: &'a [String]) -> Result<Command<'a>, ExitCode> {
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--root" => root = rest.next().map(String::as_str),
+            "--embed-images" if cmd == "convert" => html.embed_images = true,
             "--flavor" | "--profile" | "--math" if cmd == "convert" => {
                 html_option(arg, rest.next(), &mut html)?;
             }
@@ -308,8 +312,10 @@ fn run(command: &Command<'_>) -> Result<ExitCode, Box<dyn std::error::Error>> {
     };
     if let Some(format) = format {
         let out = match format {
-            Format::Html => rstx::html::to_string(&doc, html),
-            Format::HtmlBody => rstx::html::parts(&doc, html).html_body,
+            Format::Html => rstx::html::to_string_with(&doc, html, files.as_ref().map(|f| f as _)),
+            Format::HtmlBody => {
+                rstx::html::parts_with(&doc, html, files.as_ref().map(|f| f as _)).html_body
+            }
             Format::Json => {
                 let mut json = rstx::json::to_string(&doc);
                 json.push('\n');

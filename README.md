@@ -44,7 +44,7 @@ How rstx compares with docutils 0.23 and Sphinx, which builds on docutils. ✓ m
 |---|---|---|---|
 | HTML5 | ✓ | ✓ (themes) | ✓, the same body as docutils' `html5` writer on its test cases; a Sphinx flavour with the markup of Sphinx's writer, for its themes; a profile for Qt's rich text (`QTextBrowser`) |
 | Math in HTML | HTML and CSS, MathML, MathJax, LaTeX | MathJax, images | LaTeX, MathML (docutils' converter, ported), MathJax |
-| Images embedded in HTML | ✓ | — | ✓ (`HtmlOptions::embed_images`, an image's `loading` option): raster images as `data:` URLs, SVG images as `<svg>` elements as docutils writes them, read only through a resolver the host supplies; safe output embeds SVG images as `data:` URLs, which keeps their scripts from running |
+| Images embedded in HTML | ✓ | — | ✓ (`HtmlOptions::embed_images` or an image's `loading` option; C `RSTX_RENDER_EMBED_IMAGES`, Python `embed_images=True`, CLI `--embed-images`): raster images as `data:` URLs, SVG images as `<svg>` elements as docutils writes them, read only through a resolver the host supplies; safe output embeds SVG images as `data:` URLs, which keeps their scripts from running |
 | Image sizes read from the files (for `scale`) | ✓ (Pillow) | ✓ | — |
 | Markdown: GitHub Flavored Markdown, CommonMark, MyST ([docs/markdown.md](docs/markdown.md)) | — | — | ✓ |
 | Plain text | — | ✓ | ✓ |
@@ -123,6 +123,8 @@ cargo run -p rstx-cli -- tree README.rst
 cargo run -p rstx-cli -- tree --dialect docutils README.rst
 # ... letting include and other directives read files below the current directory
 cargo run -p rstx-cli -- tree --root . README.rst
+# ... and embedding the images in the page, read from there too
+cargo run -p rstx-cli -- convert --root . --embed-images README.rst > README.html
 
 # C library, the headers rstx.h and rstx.hpp (C++17) and the pkg-config file (needs cargo-c)
 cargo cinstall -p rstx-capi --profile release-capi --prefix /usr/local

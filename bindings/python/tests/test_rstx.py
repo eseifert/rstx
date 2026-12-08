@@ -12,6 +12,8 @@ import datetime
 import doctest
 import gc
 import json
+import pathlib
+import tempfile
 import unittest
 
 import rstx
@@ -308,6 +310,34 @@ class FilesTest(unittest.TestCase):
 
         tree = rstx.parse(".. include:: x.rst\n", files=files).render("pseudoxml")
         self.assertIn("disk on fire", tree)
+
+
+    def test_embedded_images(self) -> None:
+        requests: list[tuple[str, str]] = []
+
+        def files(path: str, directive: str) -> bytes:
+            requests.append((path, directive))
+            if path == "dot.png":
+                return b"\x89PNG"
+            raise FileNotFoundError(path)
+
+        doc = rstx.parse(".. image:: dot.png\n\n.. image:: gone.png\n")
+        html = doc.render(embed_images=True, files=files)
+        self.assertIn('<img alt="dot.png" src="data:image/png;base64,iVBORw==" />', html)
+        message = "Cannot embed image &quot;gone.png&quot;:\n  [Errno 2] No such file or directory: 'gone.png'"
+        self.assertIn(message, html)
+        self.assertEqual(requests, [("dot.png", "image"), ("gone.png", "image")])
+        self.assertIn("data:image/png", doc.html_parts(embed_images=True, files=files)["body"])
+        # Without files, nothing is read.
+        self.assertIn('src="dot.png"', doc.render(embed_images=True))
+
+    def test_embedded_images_below_a_root(self) -> None:
+        with tempfile.TemporaryDirectory() as root:
+            image = pathlib.Path(root, "dot.svg").resolve()
+            image.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+            doc = rstx.parse(f".. image:: {image.as_uri()}\n   :loading: embed\n")
+            html = doc.render(file_root=root, safe=False)
+        self.assertEqual(html, '<main>\n<svg xmlns="http://www.w3.org/2000/svg" />\n</main>\n')
 
 
 class DoctestTest(unittest.TestCase):

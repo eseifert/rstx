@@ -150,6 +150,12 @@ class RenderOptions(TypedDict, total=False):
     section_self_link: bool
     cloak_email_addresses: bool
     lazy_images: bool
+    embed_images: bool
+    """Embed images in the page, as images with the ``loading`` option
+    ``embed`` always are (default ``False``): raster images as ``data:``
+    URLs, SVG images as ``<svg>`` elements (as ``data:`` URLs with
+    ``safe``). The files are read with ``files`` or below ``file_root`` of
+    :meth:`Document.render`."""
     xml_declaration: bool
     mathjax_url: str
     """Write math for the MathJax script at this URL."""
@@ -264,6 +270,7 @@ _RENDER_OPTIONS: dict[str, tuple[int, _Converter]] = {
     "flavor": (13, _choice({"docutils": 0, "sphinx": 1})),
     "profile": (14, _choice({"browser": 0, "qt": 1})),
     "math_output": (15, _choice({"latex": 0, "mathml": 1})),
+    "embed_images": (16, _flag),
 }
 
 
@@ -431,32 +438,39 @@ class _Options:
         _check(lib.rstx_options_set_xref_resolver(self.handle, self._resolver, None))
 
     def _set_reader(self, files: FileReader) -> None:
-        def trampoline(
-            _user_data: int | None, path: int, path_len: int, directive: int, directive_len: int, sink: int
-        ) -> int:
-            # No exception may cross into the library.
-            try:
-                data = files(
-                    ctypes.string_at(path, path_len).decode("utf-8"),
-                    ctypes.string_at(directive, directive_len).decode("utf-8"),
-                )
-            except FileNotFoundError:
-                return _ffi.FILE_NOT_FOUND
-            except PermissionError:
-                return _ffi.FILE_PERMISSION_DENIED
-            except FileNotAllowed:
-                return _ffi.FILE_NOT_ALLOWED
-            except BaseException as error:
-                message = _encode(str(error) or type(error).__name__)
-                lib.rstx_file_sink_set_error(sink, message, len(message))
-                return _ffi.FILE_ERROR
-            data = _encode(data)
-            if lib.rstx_file_sink_write(sink, data, len(data)) != _ffi.OK:
-                return _ffi.FILE_ERROR
-            return _ffi.FILE_OK
-
-        self._reader = _ffi.FILE_READER(trampoline)
+        self._reader = _file_reader(files)
         _check(lib.rstx_options_set_file_reader(self.handle, self._reader, None))
+
+
+def _file_reader(files: FileReader) -> object:
+    """An ``rstx_file_reader`` callback that calls ``files``; it must live
+    as long as the library may call it."""
+
+    def trampoline(
+        _user_data: int | None, path: int, path_len: int, directive: int, directive_len: int, sink: int
+    ) -> int:
+        # No exception may cross into the library.
+        try:
+            data = files(
+                ctypes.string_at(path, path_len).decode("utf-8"),
+                ctypes.string_at(directive, directive_len).decode("utf-8"),
+            )
+        except FileNotFoundError:
+            return _ffi.FILE_NOT_FOUND
+        except PermissionError:
+            return _ffi.FILE_PERMISSION_DENIED
+        except FileNotAllowed:
+            return _ffi.FILE_NOT_ALLOWED
+        except BaseException as error:
+            message = _encode(str(error) or type(error).__name__)
+            lib.rstx_file_sink_set_error(sink, message, len(message))
+            return _ffi.FILE_ERROR
+        data = _encode(data)
+        if lib.rstx_file_sink_write(sink, data, len(data)) != _ffi.OK:
+            return _ffi.FILE_ERROR
+        return _ffi.FILE_OK
+
+    return _ffi.FILE_READER(trampoline)
 
 
 def parse(
@@ -796,13 +810,21 @@ def parse_docstring(
     return Document(handle)
 
 
-def _render_options(function: str, options: Mapping[str, object]) -> ctypes.c_void_p | None:
-    """An ``rstx_render_options`` handle with ``options``, or ``None`` for
-    the defaults; the caller frees it."""
-    if not options:
-        return None
+def _render_options(
+    function: str,
+    options: Mapping[str, object],
+    files: FileReader | None = None,
+    file_root: str | os.PathLike[str] | None = None,
+) -> tuple[ctypes.c_void_p | None, object | None]:
+    """An ``rstx_render_options`` handle with ``options`` and the reader of
+    the images to embed, or ``None`` for the defaults, and the callback the
+    handle uses; the caller frees the handle and keeps the callback alive
+    until then."""
+    if not options and files is None and file_root is None:
+        return None, None
     handle = ctypes.c_void_p()
     _check(lib.rstx_render_options_new(ctypes.byref(handle)))
+    reader = None
     try:
         _set_options(
             function,
@@ -811,10 +833,16 @@ def _render_options(function: str, options: Mapping[str, object]) -> ctypes.c_vo
             lambda option, value: lib.rstx_render_options_set_int(handle, option, value),
             lambda option, data, size: lib.rstx_render_options_set_str(handle, option, data, size),
         )
+        if file_root is not None:
+            path = os.fsencode(file_root)
+            _check(lib.rstx_render_options_set_file_root(handle, path, len(path)))
+        if files is not None:
+            reader = _file_reader(files)
+            _check(lib.rstx_render_options_set_file_reader(handle, reader, None))
     except BaseException:
         lib.rstx_render_options_free(handle)
         raise
-    return handle
+    return handle, reader
 
 
 def _take_bytes(buffer: ctypes.c_void_p) -> bytes:
@@ -1054,13 +1082,24 @@ class Document:
             result.append(Diagnostic(Level(level.value), message, start.value, end.value, line.value or None, source))
         return result
 
-    def render(self, format: Format = "html", **options: Unpack[RenderOptions]) -> str:
+    def render(
+        self,
+        format: Format = "html",
+        *,
+        files: FileReader | None = None,
+        file_root: str | os.PathLike[str] | None = None,
+        **options: Unpack[RenderOptions],
+    ) -> str:
         """Renders the document: ``format`` is ``"html"`` (the body of a
         page), ``"html-page"``, ``"json"``, ``"markdown"``,
         ``"commonmark"``, ``"myst"``, ``"text"``, ``"pseudoxml"`` or
         ``"html-parts"`` (see :meth:`html_parts`). Keyword arguments set the
-        options of the HTML writer (:class:`RenderOptions`)."""
-        handle = _render_options("render", options)
+        options of the HTML writer (:class:`RenderOptions`). ``files`` and
+        ``file_root`` let the HTML writer read the images it embeds, as
+        they let :func:`parse` read files: ``files(path, "image")`` with
+        the path of the image's URI, relative to where the page goes."""
+        # The reader's callback stays alive until the call returns.
+        handle, _reader = _render_options("render", options, files, file_root)
         try:
             buffer = ctypes.c_void_p()
             _check(lib.rstx_render(self.handle, _format(format), handle, ctypes.byref(buffer)))
@@ -1069,12 +1108,18 @@ class Document:
             if handle is not None:
                 lib.rstx_render_options_free(handle)
 
-    def html_parts(self, **options: Unpack[RenderOptions]) -> dict[str, str]:
+    def html_parts(
+        self,
+        *,
+        files: FileReader | None = None,
+        file_root: str | os.PathLike[str] | None = None,
+        **options: Unpack[RenderOptions],
+    ) -> dict[str, str]:
         """The parts of the document's HTML page, as docutils'
         ``publish_parts`` returns them: ``whole``, ``head``, ``body``,
-        ``html_body``, ``title`` and the others. Keyword arguments are
-        options of the HTML writer, as for ``render``."""
-        parts: dict[str, str] = json.loads(self.render("html-parts", **options))
+        ``html_body``, ``title`` and the others. The arguments are those of
+        ``render``."""
+        parts: dict[str, str] = json.loads(self.render("html-parts", files=files, file_root=file_root, **options))
         return parts
 
 
