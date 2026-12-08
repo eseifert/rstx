@@ -1,0 +1,456 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+package rstx
+
+/*
+#include <rstx.h>
+*/
+import "C"
+
+import (
+	"strings"
+	"time"
+)
+
+// A ParseOption changes how [Parse] parses. Options apply in the order
+// given; a later one overrides an earlier one of the same setting.
+type ParseOption interface {
+	applyParse(*parseConfig)
+}
+
+type parseConfig struct {
+	settings []setting
+}
+
+// A setting is an integer or string option of the C library.
+type setting struct {
+	id     C.int32_t
+	str    bool
+	number int64
+	text   string
+}
+
+type parseOptionFunc func(*parseConfig)
+
+func (f parseOptionFunc) applyParse(c *parseConfig) { f(c) }
+
+func intOption(id C.int32_t, value int64) ParseOption {
+	return parseOptionFunc(func(c *parseConfig) {
+		c.settings = append(c.settings, setting{id: id, number: value})
+	})
+}
+
+func boolOption(id C.int32_t, value bool) ParseOption {
+	return intOption(id, flag(value))
+}
+
+func strOption(id C.int32_t, value string) ParseOption {
+	return parseOptionFunc(func(c *parseConfig) {
+		c.settings = append(c.settings, setting{id: id, str: true, text: value})
+	})
+}
+
+func flag(value bool) int64 {
+	if value {
+		return 1
+	}
+	return 0
+}
+
+// newOptions makes the library's options from opts; nil if there are none.
+// The caller frees them with C.rstx_options_free.
+func newOptions(opts []ParseOption) (*C.rstx_options, error) {
+	if len(opts) == 0 {
+		return nil, nil
+	}
+	var cfg parseConfig
+	for _, opt := range opts {
+		if opt != nil {
+			opt.applyParse(&cfg)
+		}
+	}
+	var handle *C.rstx_options
+	if err := call(func() C.rstx_status { return C.rstx_options_new(&handle) }); err != nil {
+		return nil, err
+	}
+	for _, s := range cfg.settings {
+		err := call(func() C.rstx_status {
+			if s.str {
+				ptr, n := cString(s.text)
+				return C.rstx_options_set_str(handle, s.id, ptr, n)
+			}
+			return C.rstx_options_set_int(handle, s.id, C.int64_t(s.number))
+		})
+		if err != nil {
+			C.rstx_options_free(handle)
+			return nil, err
+		}
+	}
+	return handle, nil
+}
+
+// RawEnabled allows the raw directive and role (default false).
+func RawEnabled(enabled bool) ParseOption { return boolOption(C.RSTX_OPT_RAW_ENABLED, enabled) }
+
+// FileInsertionEnabled allows the directives that read files, such as
+// include (default false). Files are read only through [FileReader] or
+// below the directory of [FileRoot], which turn this on.
+func FileInsertionEnabled(enabled bool) ParseOption {
+	return boolOption(C.RSTX_OPT_FILE_INSERTION_ENABLED, enabled)
+}
+
+// LossyUTF8 replaces invalid UTF-8 with U+FFFD instead of refusing the
+// input with [ErrInvalidUTF8] (default false).
+func LossyUTF8(enabled bool) ParseOption { return boolOption(C.RSTX_OPT_LOSSY_UTF8, enabled) }
+
+// StripBOM ignores a byte order mark at the start of the input (default
+// false, as docutils keeps it).
+func StripBOM(enabled bool) ParseOption { return boolOption(C.RSTX_OPT_STRIP_BOM, enabled) }
+
+// ReportLevel sets the lowest level of the system messages the document
+// keeps (default [LevelWarning]); [Document.Diagnostics] has all of them.
+// LevelSevere + 1 keeps none.
+func ReportLevel(level Level) ParseOption { return intOption(C.RSTX_OPT_REPORT_LEVEL, int64(level)) }
+
+// TabWidth sets the column width of tab stops (default 8).
+func TabWidth(width int) ParseOption { return intOption(C.RSTX_OPT_TAB_WIDTH, int64(width)) }
+
+// Date sets the time the date directive formats; without it, the
+// directive reports an error.
+func Date(t time.Time) ParseOption { return intOption(C.RSTX_OPT_DATE, t.Unix()) }
+
+// LineLengthLimit sets the longest line, in characters, of a document
+// that is parsed (default 10,000).
+func LineLengthLimit(n int) ParseOption { return intOption(C.RSTX_OPT_LINE_LENGTH_LIMIT, int64(n)) }
+
+// DoctitleXform makes the title of a lone top-level section the document
+// title (default true).
+func DoctitleXform(enabled bool) ParseOption {
+	return boolOption(C.RSTX_OPT_DOCTITLE_XFORM, enabled)
+}
+
+// DocinfoXform makes a field list at the start the bibliographic
+// information (default true).
+func DocinfoXform(enabled bool) ParseOption { return boolOption(C.RSTX_OPT_DOCINFO_XFORM, enabled) }
+
+// SectsubtitleXform makes the title of a section's lone subsection its
+// subtitle (default false).
+func SectsubtitleXform(enabled bool) ParseOption {
+	return boolOption(C.RSTX_OPT_SECTSUBTITLE_XFORM, enabled)
+}
+
+// ApplyTransforms runs docutils' standard transforms after parsing
+// (default true).
+func ApplyTransforms(enabled bool) ParseOption {
+	return boolOption(C.RSTX_OPT_APPLY_TRANSFORMS, enabled)
+}
+
+// LegacyIDs gives implicit targets such as sections ids while parsing, as
+// docutils' legacy_ids setting does (default true).
+func LegacyIDs(enabled bool) ParseOption { return boolOption(C.RSTX_OPT_LEGACY_IDS, enabled) }
+
+// StripComments removes comments (default false).
+func StripComments(enabled bool) ParseOption { return boolOption(C.RSTX_OPT_STRIP_COMMENTS, enabled) }
+
+// TrimFootnoteReferenceSpace removes the whitespace before footnote
+// references (default false).
+func TrimFootnoteReferenceSpace(enabled bool) ParseOption {
+	return boolOption(C.RSTX_OPT_TRIM_FOOTNOTE_REFERENCE_SPACE, enabled)
+}
+
+// MaxInputBytes sets the largest input, in bytes, the parser accepts;
+// larger input fails with [ErrTooLarge].
+func MaxInputBytes(n int) ParseOption { return intOption(C.RSTX_OPT_MAX_INPUT_BYTES, int64(n)) }
+
+// MaxNestingDepth sets the deepest nesting of body elements.
+func MaxNestingDepth(n int) ParseOption { return intOption(C.RSTX_OPT_MAX_NESTING_DEPTH, int64(n)) }
+
+// MaxNodes sets the most nodes of one document (default 2,000,000; every
+// 256 bytes of their text and attribute values count as a node too).
+func MaxNodes(n int) ParseOption { return intOption(C.RSTX_OPT_MAX_NODES, int64(n)) }
+
+// MaxNodesPerInputByte sets the most nodes per byte of input (the
+// document and the files directives read), but at least 100,000; 0 turns
+// this limit off (default 2).
+func MaxNodesPerInputByte(n int) ParseOption {
+	return intOption(C.RSTX_OPT_MAX_NODES_PER_INPUT_BYTE, int64(n))
+}
+
+// MaxSubstitutionDepth sets the deepest nesting of substitution
+// references.
+func MaxSubstitutionDepth(n int) ParseOption {
+	return intOption(C.RSTX_OPT_MAX_SUBSTITUTION_DEPTH, int64(n))
+}
+
+// MaxSubstitutionBytes sets the most bytes substitution expansion may
+// produce.
+func MaxSubstitutionBytes(n int) ParseOption {
+	return intOption(C.RSTX_OPT_MAX_SUBSTITUTION_BYTES, int64(n))
+}
+
+// MaxIncludeDepth sets the deepest nesting of include directives.
+func MaxIncludeDepth(n int) ParseOption { return intOption(C.RSTX_OPT_MAX_INCLUDE_DEPTH, int64(n)) }
+
+// MaxTableCells sets the most cells of one table.
+func MaxTableCells(n int) ParseOption { return intOption(C.RSTX_OPT_MAX_TABLE_CELLS, int64(n)) }
+
+// LanguageCode sets the document's language, a BCP 47 tag such as "de"
+// (default "en"): the names of directives and roles, labels and smart
+// quotes.
+func LanguageCode(code string) ParseOption { return strOption(C.RSTX_OPT_LANGUAGE_CODE, code) }
+
+// SourceName sets the name of the source in messages (default
+// "<string>").
+func SourceName(name string) ParseOption { return strOption(C.RSTX_OPT_SOURCE_NAME, name) }
+
+// AutoIDPrefix sets the prefix of automatic ids, "%" standing for the
+// tag name at its end (default "%"; Sphinx uses "id").
+func AutoIDPrefix(prefix string) ParseOption { return strOption(C.RSTX_OPT_AUTO_ID_PREFIX, prefix) }
+
+// Tags sets Sphinx's tags for the only directive of [DialectSphinx]. By
+// default none are set, and only keeps its content.
+func Tags(tags ...string) ParseOption { return strOption(C.RSTX_OPT_TAGS, strings.Join(tags, " ")) }
+
+// DefaultRole sets the role of interpreted text without one (Sphinx's
+// default_role), such as "literal"; an empty string restores docutils'
+// default.
+func DefaultRole(role string) ParseOption { return strOption(C.RSTX_OPT_DEFAULT_ROLE, role) }
+
+// A Dialect selects the directives and roles; it is a [ParseOption].
+type Dialect int
+
+const (
+	// DialectDocutils knows docutils' directives and roles (the default).
+	DialectDocutils Dialect = C.RSTX_DIALECT_DOCUTILS
+	// DialectSphinx adds those of the single-document Sphinx subset.
+	DialectSphinx Dialect = C.RSTX_DIALECT_SPHINX
+)
+
+func (d Dialect) applyParse(c *parseConfig) { intOption(C.RSTX_OPT_DIALECT, int64(d)).applyParse(c) }
+
+// SmartQuotes selects typographic quotes and dashes; it is a
+// [ParseOption].
+type SmartQuotes int
+
+const (
+	// SmartQuotesOff keeps ASCII quotes and dashes (the default).
+	SmartQuotesOff SmartQuotes = C.RSTX_SMART_QUOTES_OFF
+	// SmartQuotesOn uses the quotes of the text's language.
+	SmartQuotesOn SmartQuotes = C.RSTX_SMART_QUOTES_ON
+	// SmartQuotesAlternative uses the language's alternative quotes.
+	SmartQuotesAlternative SmartQuotes = C.RSTX_SMART_QUOTES_ALTERNATIVE
+)
+
+func (q SmartQuotes) applyParse(c *parseConfig) {
+	intOption(C.RSTX_OPT_SMART_QUOTES, int64(q)).applyParse(c)
+}
+
+// SyntaxHighlight is docutils' syntax_highlight setting; it is a
+// [ParseOption]. rstx does not highlight code.
+type SyntaxHighlight int
+
+const (
+	// SyntaxHighlightNone neither highlights nor warns (the default).
+	SyntaxHighlightNone SyntaxHighlight = C.RSTX_SYNTAX_HIGHLIGHT_NONE
+	// SyntaxHighlightLong is docutils' default, which warns about every
+	// code block in a language, as docutils without Pygments does.
+	SyntaxHighlightLong SyntaxHighlight = C.RSTX_SYNTAX_HIGHLIGHT_LONG
+	// SyntaxHighlightShort warns likewise.
+	SyntaxHighlightShort SyntaxHighlight = C.RSTX_SYNTAX_HIGHLIGHT_SHORT
+)
+
+func (s SyntaxHighlight) applyParse(c *parseConfig) {
+	intOption(C.RSTX_OPT_SYNTAX_HIGHLIGHT, int64(s)).applyParse(c)
+}
+
+// TOCBacklinks says where section titles link back to from a table of
+// contents unless the contents directive says (docutils' toc_backlinks);
+// it is a [ParseOption].
+type TOCBacklinks int
+
+const (
+	// TOCBacklinksEntry links to the title's entry in the table of
+	// contents (the default).
+	TOCBacklinksEntry TOCBacklinks = C.RSTX_TOC_BACKLINKS_ENTRY
+	// TOCBacklinksTop links to the table of contents.
+	TOCBacklinksTop TOCBacklinks = C.RSTX_TOC_BACKLINKS_TOP
+	// TOCBacklinksNone links nowhere.
+	TOCBacklinksNone TOCBacklinks = C.RSTX_TOC_BACKLINKS_NONE
+)
+
+func (t TOCBacklinks) applyParse(c *parseConfig) {
+	intOption(C.RSTX_OPT_TOC_BACKLINKS, int64(t)).applyParse(c)
+}
+
+// A RenderOption changes how [Document.Render] writes. Options apply in
+// the order given; a later one overrides an earlier one of the same
+// setting.
+type RenderOption interface {
+	applyRender(*renderConfig)
+}
+
+type renderConfig struct {
+	settings []setting
+}
+
+type renderOptionFunc func(*renderConfig)
+
+func (f renderOptionFunc) applyRender(c *renderConfig) { f(c) }
+
+func renderInt(id C.int32_t, value int64) RenderOption {
+	return renderOptionFunc(func(c *renderConfig) {
+		c.settings = append(c.settings, setting{id: id, number: value})
+	})
+}
+
+func renderBool(id C.int32_t, value bool) RenderOption { return renderInt(id, flag(value)) }
+
+func renderStr(id C.int32_t, value string) RenderOption {
+	return renderOptionFunc(func(c *renderConfig) {
+		c.settings = append(c.settings, setting{id: id, str: true, text: value})
+	})
+}
+
+// newRenderOptions makes the library's render options from opts; nil if
+// there are none. The caller frees them with C.rstx_render_options_free.
+func newRenderOptions(opts []RenderOption) (*C.rstx_render_options, error) {
+	if len(opts) == 0 {
+		return nil, nil
+	}
+	var cfg renderConfig
+	for _, opt := range opts {
+		if opt != nil {
+			opt.applyRender(&cfg)
+		}
+	}
+	var handle *C.rstx_render_options
+	if err := call(func() C.rstx_status { return C.rstx_render_options_new(&handle) }); err != nil {
+		return nil, err
+	}
+	for _, s := range cfg.settings {
+		err := call(func() C.rstx_status {
+			if s.str {
+				ptr, n := cString(s.text)
+				return C.rstx_render_options_set_str(handle, s.id, ptr, n)
+			}
+			return C.rstx_render_options_set_int(handle, s.id, C.int64_t(s.number))
+		})
+		if err != nil {
+			C.rstx_render_options_free(handle)
+			return nil, err
+		}
+	}
+	return handle, nil
+}
+
+// Safe makes HTML link only to harmless URLs and leaves out
+// <meta http-equiv> (default true). Turn it off only for trusted input.
+func Safe(enabled bool) RenderOption { return renderBool(C.RSTX_RENDER_SAFE, enabled) }
+
+// InitialHeaderLevel sets the HTML heading level of top-level sections,
+// 1 to 6 (default 2).
+func InitialHeaderLevel(level int) RenderOption {
+	return renderInt(C.RSTX_RENDER_INITIAL_HEADER_LEVEL, int64(level))
+}
+
+// CompactLists marks simple bullet and enumerated lists as compact in
+// HTML (default true).
+func CompactLists(enabled bool) RenderOption {
+	return renderBool(C.RSTX_RENDER_COMPACT_LISTS, enabled)
+}
+
+// CompactFieldLists marks simple field and definition lists as compact in
+// HTML (default true).
+func CompactFieldLists(enabled bool) RenderOption {
+	return renderBool(C.RSTX_RENDER_COMPACT_FIELD_LISTS, enabled)
+}
+
+// FootnoteBacklinks links footnote labels back to the references in HTML
+// (default true).
+func FootnoteBacklinks(enabled bool) RenderOption {
+	return renderBool(C.RSTX_RENDER_FOOTNOTE_BACKLINKS, enabled)
+}
+
+// ContentsTitleBacklink links the title of a table of contents to the top
+// in HTML (default true).
+func ContentsTitleBacklink(enabled bool) RenderOption {
+	return renderBool(C.RSTX_RENDER_TOC_BACKLINKS, enabled)
+}
+
+// SectionSelfLink appends a link to itself to each section heading in
+// HTML (default false).
+func SectionSelfLink(enabled bool) RenderOption {
+	return renderBool(C.RSTX_RENDER_SECTION_SELF_LINK, enabled)
+}
+
+// CloakEmailAddresses obfuscates email addresses in HTML (default false).
+func CloakEmailAddresses(enabled bool) RenderOption {
+	return renderBool(C.RSTX_RENDER_CLOAK_EMAIL_ADDRESSES, enabled)
+}
+
+// LazyImages lets browsers load images lazily (default false).
+func LazyImages(enabled bool) RenderOption { return renderBool(C.RSTX_RENDER_LAZY_IMAGES, enabled) }
+
+// XMLDeclaration starts HTML pages with an XML declaration (default
+// false).
+func XMLDeclaration(enabled bool) RenderOption {
+	return renderBool(C.RSTX_RENDER_XML_DECLARATION, enabled)
+}
+
+// MathJaxURL writes math in HTML for the MathJax script at url; an empty
+// string writes math as LaTeX again (the default).
+func MathJaxURL(url string) RenderOption { return renderStr(C.RSTX_RENDER_MATHJAX_URL, url) }
+
+// StylesheetLinks makes HTML pages link the stylesheets at urls instead of
+// embedding docutils' stylesheets; without urls, pages have no
+// stylesheets.
+func StylesheetLinks(urls ...string) RenderOption {
+	return renderStr(C.RSTX_RENDER_STYLESHEET_LINKS, strings.Join(urls, ","))
+}
+
+// A Flavor selects whose HTML to write; it is a [RenderOption].
+type Flavor int
+
+const (
+	// FlavorDocutils writes docutils' HTML (the default).
+	FlavorDocutils Flavor = C.RSTX_HTML_FLAVOR_DOCUTILS
+	// FlavorSphinx writes Sphinx's HTML, for its themes.
+	FlavorSphinx Flavor = C.RSTX_HTML_FLAVOR_SPHINX
+)
+
+func (f Flavor) applyRender(c *renderConfig) {
+	renderInt(C.RSTX_RENDER_FLAVOR, int64(f)).applyRender(c)
+}
+
+// A Profile selects what renders the HTML; it is a [RenderOption].
+type Profile int
+
+const (
+	// ProfileBrowser writes HTML for web browsers (the default).
+	ProfileBrowser Profile = C.RSTX_HTML_PROFILE_BROWSER
+	// ProfileQt writes Qt's rich text, as QTextBrowser shows it: HTML 4,
+	// with admonitions, field lists and footnotes as tables; whole pages
+	// embed a stylesheet for Qt instead of docutils'.
+	ProfileQt Profile = C.RSTX_HTML_PROFILE_QT
+)
+
+func (p Profile) applyRender(c *renderConfig) {
+	renderInt(C.RSTX_RENDER_PROFILE, int64(p)).applyRender(c)
+}
+
+// MathOutput selects how HTML writes math; it is a [RenderOption]. Of it
+// and [MathJaxURL], the option given last decides.
+type MathOutput int
+
+const (
+	// MathLaTeX writes the LaTeX source (the default).
+	MathLaTeX MathOutput = C.RSTX_MATH_OUTPUT_LATEX
+	// MathMathML writes MathML, converted from LaTeX as docutils
+	// converts it.
+	MathMathML MathOutput = C.RSTX_MATH_OUTPUT_MATHML
+)
+
+func (m MathOutput) applyRender(c *renderConfig) {
+	renderInt(C.RSTX_RENDER_MATH_OUTPUT, int64(m)).applyRender(c)
+}

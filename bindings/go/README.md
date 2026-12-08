@@ -1,0 +1,51 @@
+# rstx for Go
+
+Fast, safe reStructuredText parsing and conversion: the Go binding of [rstx](https://github.com/eseifert/rstx), whose Rust core parses reStructuredText into the same document tree as docutils and writes HTML (like docutils' HTML5 writer), Markdown (GitHub Flavored Markdown, CommonMark or MyST), plain text, JSON and pseudo-XML. It also reads a single-document subset of Sphinx.
+
+```go
+import rstx "github.com/eseifert/rstx/bindings/go"
+
+html, err := rstx.Convert("Hello, *world*!\n", rstx.FormatHTML)
+
+doc, err := rstx.ParseString(text, rstx.LanguageCode("de"), rstx.SmartQuotesOn)
+if err != nil {
+	return err
+}
+defer doc.Close()
+for _, d := range doc.Diagnostics() {
+	fmt.Println(d.Line, d.Message)
+}
+root, err := doc.Root()
+if err != nil {
+	return err
+}
+for n := range root.Descendants() {
+	if uri, ok := n.Attr("refuri"); ok {
+		fmt.Println(n.AsText(), uri)
+	}
+}
+page, err := doc.Render(rstx.FormatHTMLPage, rstx.InitialHeaderLevel(2))
+```
+
+Options are values passed to `Parse`, `ParseString` and `Document.Render`, such as `rstx.RawEnabled(true)`, `rstx.MaxNodes(10_000)`, `rstx.DialectSphinx` (the single-document Sphinx subset), `rstx.Tags("html")` or `rstx.MathMathML`; a later option overrides an earlier one. Failures are `*rstx.Error`s, which wrap `rstx.ErrInvalidUTF8`, `rstx.ErrTooLarge` and the other `Err*` values for `errors.Is`. Problems in the document itself are no errors: they are system messages in the tree and `Diagnostic`s.
+
+`Document.Root` copies the tree from the library into Go values once (`*rstx.Node`, linked as in `golang.org/x/net/html`, with the iterators `ChildNodes`, `Descendants` and `Ancestors`); they stay valid after `Document.Close`, which frees the library's document. Without `Close`, the garbage collector frees it later. A `Document` may be used from several goroutines at once.
+
+The defaults are safe for untrusted input: no files are read, `raw` is disabled, resources are limited, and HTML only links to harmless URLs.
+
+## Requirements
+
+The package calls the C library `librstx` through cgo and finds it with pkg-config, so the library must be installed, for example with [cargo-c](https://github.com/lu-zero/cargo-c) from rstx's sources:
+
+```sh
+cargo cinstall -p rstx-capi --profile release-capi --prefix /usr/local
+go get github.com/eseifert/rstx/bindings/go
+```
+
+With the library in another prefix, set `PKG_CONFIG_PATH` to its `lib/pkgconfig` when building, and `LD_LIBRARY_PATH` (or an rpath) when running. The package needs Go 1.25 or later and the library of the same version.
+
+## Tests
+
+```sh
+PKG_CONFIG_PATH=/usr/local/lib/pkgconfig go test ./...
+```

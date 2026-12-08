@@ -20,7 +20,7 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace --all-features
 ```
 
-CI also runs on macOS and Windows, checks the MSRV (1.94), builds the C library and runs the C and C++ examples with sanitizers, runs the C ABI's tests under Miri, tests the Python package, runs `cargo-deny` and `reuse lint`, and fuzzes briefly.
+CI also runs on macOS and Windows, checks the MSRV (1.94), builds the C library and runs the C and C++ examples with sanitizers, runs the C ABI's tests under Miri, tests the Python and Go packages, runs `cargo-deny` and `reuse lint`, and fuzzes briefly.
 
 User-visible changes get an entry in the "Unreleased" section of [CHANGELOG.md](CHANGELOG.md).
 
@@ -29,7 +29,7 @@ User-visible changes get an entry in the "Unreleased" section of [CHANGELOG.md](
 - **No `unsafe`** outside `crates/rstx-capi`. Every `unsafe` block there needs a `// SAFETY:` comment.
 - **No panics on any input.** Library code must not `unwrap`, `expect`, index out of bounds or recurse without a bound. Report problems as diagnostics.
 - **No I/O in `rstx-core`.** File access goes through host-supplied resolvers.
-- **The C ABI is append-only** once released: no removed or changed functions, no reordered enum values, no structs passed by value. After changing it, regenerate the committed header with `cbindgen --config crates/rstx-capi/cbindgen.toml --crate rstx-capi --output crates/rstx-capi/include/rstx.h`, update `include/rstx.hpp` if the C++ API should offer the change, and declare new functions in `bindings/python/src/rstx/_ffi.py` (`python3 -I scripts/check_python_ffi.py` checks it).
+- **The C ABI is append-only** once released: no removed or changed functions, no reordered enum values, no structs passed by value. After changing it, regenerate the committed header with `cbindgen --config crates/rstx-capi/cbindgen.toml --crate rstx-capi --output crates/rstx-capi/include/rstx.h`, update `include/rstx.hpp` if the C++ API should offer the change, and declare new functions in `bindings/python/src/rstx/_ffi.py` (`python3 -I scripts/check_python_ffi.py` checks it). New node kinds need `python3 -I scripts/gen_go_kinds.py`, which regenerates the Go package's constants (CI checks them).
 <!-- REUSE-IgnoreStart -->
 - **Every file carries SPDX headers** (`SPDX-FileCopyrightText` and `SPDX-License-Identifier: MIT OR Apache-2.0`), or is covered by `REUSE.toml`.
 <!-- REUSE-IgnoreEnd -->

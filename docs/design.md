@@ -230,8 +230,15 @@ RAII wrappers (`rstx::Document`, `rstx::Options`), `std::string_view` text, rang
   - `rstx.docutils_compat.publish_parts(...)`, a drop-in that speeds up existing tools;
   - `rstx.docutils_compat.to_docutils(doc)`, which builds a real `docutils.nodes` tree from the bulk serialization so that docutils pipelines can use the fast parser.
 
+### Go: package `rstx` over the C ABI with cgo (`bindings/go`)
+- The module `github.com/eseifert/rstx/bindings/go` finds `librstx` with pkg-config (`#cgo pkg-config: rstx`), so it builds against the installed library like a C program; it has no other dependencies.
+- **API in the style of Go's standard library**: `Parse([]byte, ...ParseOption)` and `ParseString`, `Convert`, `Document.Render(Format, ...RenderOption)` and `Document.HTMLParts`. Options are values in the manner of `encoding/json/v2`: functions such as `RawEnabled(true)` and `MaxNodes(n)`, and the enumerations (`DialectSphinx`, `SmartQuotesOn`, `FlavorSphinx`, `MathMathML`, ...) are options themselves. Failures are `*Error`s with the library's status and message, which wrap sentinel errors (`ErrTooLarge`, `ErrInvalidUTF8`, ...) for `errors.Is`.
+- **The tree as Go values**: `Document.Root` copies the tree once from the bulk serialization (`RSTX_SERIAL_BINARY`) into `*Node`s linked as `golang.org/x/net/html` links its nodes, with the iterators `ChildNodes`, `Descendants` and `Ancestors`; attribute values are `Value`s with a kind, like `log/slog`'s. The strings are slices of one copy of the string data. The node kinds are constants generated from `rstx.h` (`scripts/gen_go_kinds.py`, checked in CI).
+- **Memory**: the library's document is freed by `Document.Close`, or by a cleanup (`runtime.AddCleanup`) when the `Document` is collected; nodes copied before stay valid. A read-write lock keeps `Close` from freeing a document another goroutine renders.
+- `rstx_last_error` is per thread, so each call into the library and the read of its message run with the goroutine locked to its thread.
+
 ### Other languages
-Through the C ABI, whose rules above suit their FFIs: Go (cgo), Node (N-API), Ruby (FFI), Java (FFM/Panama), .NET (P/Invoke), Lua, Zig. The repository has examples for C and C++ only. **WASM** (`wasm32-unknown-unknown` + wasm-bindgen) would make a web preview and playground possible; it is not built yet.
+Through the C ABI, whose rules above suit their FFIs: Node (N-API), Ruby (FFI), Java (FFM/Panama), .NET (P/Invoke), Lua, Zig. The repository has examples for C and C++ only. **WASM** (`wasm32-unknown-unknown` + wasm-bindgen) would make a web preview and playground possible; it is not built yet.
 
 ---
 

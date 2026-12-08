@@ -1,6 +1,6 @@
 # The binary format of rstx documents
 
-`rstx_document_serialize(doc, RSTX_SERIAL_BINARY, &buffer)` exports the whole tree of a document in one call, as flat arrays that a binding reads without a call per node: the Python package decodes it with `struct` and builds its nodes from it. `RSTX_SERIAL_JSON` gives the same tree as JSON instead (see [json.md](json.md)).
+`rstx_document_serialize(doc, RSTX_SERIAL_BINARY, &buffer)` exports the whole tree of a document in one call, as flat arrays that a binding reads without a call per node: the Python package decodes it with `struct` and builds its nodes from it, and the Go package copies it into Go nodes. `RSTX_SERIAL_JSON` gives the same tree as JSON instead (see [json.md](json.md)).
 
 The tree is the one the C API's node functions walk: the nodes below the root, with the same kinds, attributes, text and spans. With it come the names of the document's targets, docutils' `nameids` and `nametypes`. Diagnostics and the source are not part of it (`rstx_document_diagnostic`, `rstx_document_source`), nor are the details of `pending` nodes (the JSON has them).
 

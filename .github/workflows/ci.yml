@@ -182,6 +182,41 @@ jobs:
         # behaviour (the parser it calls runs too, so this takes a while).
         run: cargo miri test -p rstx-capi
 
+  go:
+    name: Go package (${{ matrix.go }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest Go that go.mod allows, and the newest.
+        go: ["1.25", "stable"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
+        with:
+          tool: cargo-c
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: The node kinds are those of rstx.h
+        run: python3 -I scripts/gen_go_kinds.py --check
+      - name: Build the library
+        run: cargo cinstall -p rstx-capi --profile release-capi --prefix "$PWD/prefix" --libdir lib
+      - name: gofmt, go vet and the tests (with the race detector)
+        working-directory: bindings/go
+        run: |
+          export PKG_CONFIG_PATH="$GITHUB_WORKSPACE/prefix/lib/pkgconfig" LD_LIBRARY_PATH="$GITHUB_WORKSPACE/prefix/lib"
+          test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
+          go vet ./...
+          go test -race ./...
+
   python:
     name: Python package (${{ matrix.python }})
     # Older Pythons are not built for newer Ubuntu images.
