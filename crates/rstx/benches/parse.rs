@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Throughput of parsing (with the standard transforms) and of the
-//! writers, in bytes of reStructuredText per second.
+//! Throughput of parsing (with the standard transforms), of the writers,
+//! and of parsing and writing HTML together (`convert`), in bytes of
+//! reStructuredText per second.
 //!
 //! The input is every `.rst` file of the conformance corpora (about a
 //! thousand small documents from docutils' tests), each parsed on its own,
@@ -73,6 +74,16 @@ fn bench_corpus(c: &mut Criterion, name: &str, docs: &[String]) {
         b.iter(|| {
             for doc in &parsed {
                 black_box(rstx::html::parts(black_box(doc), &html));
+            }
+        });
+    });
+    // Parsing and writing HTML, as docutils' publish_parts does (which
+    // scripts/bench_docutils.py times as "html").
+    group.bench_function("convert", |b| {
+        b.iter(|| {
+            for doc in docs {
+                let parsed = rstx::parse(black_box(doc), &opts).unwrap();
+                black_box(rstx::html::parts(&parsed, &html));
             }
         });
     });

@@ -9,7 +9,8 @@ Without DIR, the inputs are the ``.rst`` files of tests/corpus; with DIR, its
 ``.rst`` and ``.txt`` files (like ``RSTX_BENCH_CORPUS``). Each file is a
 document of its own. The script prints docutils' throughput for parsing
 (``publish_doctree``, with the standard transforms) and for HTML
-(``publish_parts`` with the html5 writer, math as LaTeX), to compare with
+(``publish_parts`` with the html5 writer, math as LaTeX: parsing and
+writing), to compare with ``parse`` and ``convert`` of
 ``cargo bench -p rstx --bench parse``.
 """
 
