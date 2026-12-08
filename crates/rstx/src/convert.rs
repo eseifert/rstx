@@ -165,7 +165,7 @@ impl<'h> Parser<'h> {
     /// Lets directives such as `include` read files through `resolver`
     /// (and turns [`ParseOptions::file_insertion_enabled`] on); the HTML
     /// writer reads the images it embeds through it too (see
-    /// [`html::HtmlOptions::embed_images`]).
+    /// [`html::HtmlOptions::embed_images`]), and the sizes of scaled ones.
     #[must_use]
     pub fn files(mut self, resolver: &'h dyn FileResolver) -> Self {
         self.host.files = Some(resolver);

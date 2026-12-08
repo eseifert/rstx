@@ -51,7 +51,7 @@ pub const RSTX_FORMAT_HTML_PARTS: rstx_format = 8;
 /// `rstx_render_options_free`.
 pub struct rstx_render_options {
     html: HtmlOptions,
-    /// What the HTML writer reads the images it embeds with, if anything.
+    /// What the HTML writer reads images with, if anything.
     pub(crate) files: Option<crate::files::Files>,
 }
 

@@ -21,6 +21,7 @@
 //! assert!(to_string(&doc, &HtmlOptions::default()).starts_with("<!DOCTYPE html>"));
 //! ```
 
+mod imagesize;
 mod math_tables;
 mod mathml;
 mod qt;
@@ -332,7 +333,12 @@ pub fn parts(doc: &Document, opts: &HtmlOptions) -> Parts {
 }
 
 /// Renders `doc` as HTML5 and returns its parts, reading the images it
-/// embeds through `files` (see [`HtmlOptions::embed_images`]).
+/// embeds (see [`HtmlOptions::embed_images`]) and the sizes of the scaled
+/// images without a width or height through `files`, at the paths of
+/// their URIs. Raster images' sizes are read from the headers of PNG, GIF,
+/// JPEG, BMP, WebP, TIFF, portable anymap and ICO files, as Pillow reads
+/// them for docutils; for an image whose size cannot be read (or without
+/// `files`), a warning follows it in the page, as in docutils.
 pub fn parts_with(doc: &Document, opts: &HtmlOptions, files: Option<&dyn FileResolver>) -> Parts {
     let translator = |opts| translator::Translator::new(doc, opts).with_files(files);
     match opts.profile {
@@ -383,8 +389,8 @@ pub fn to_string(doc: &Document, opts: &HtmlOptions) -> String {
     parts(doc, opts).whole
 }
 
-/// Renders `doc` as a whole HTML5 page, reading the images it embeds
-/// through `files` (see [`HtmlOptions::embed_images`]).
+/// Renders `doc` as a whole HTML5 page, reading images through `files` as
+/// [`parts_with`] does.
 pub fn to_string_with(
     doc: &Document,
     opts: &HtmlOptions,

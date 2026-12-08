@@ -46,6 +46,7 @@ impl FileResolver for Images {
             "t.svg" => b"<svg xmlns=\"http://www.w3.org/2000/svg\"><title>Own</title></svg>",
             "bad.svg" => b"<svg><g></svg>",
             "v.mp4" => b"vid",
+            "sq.png" => b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\0\x03\0\0\0\x02\x08\x02\0\0\0",
             _ => return Err(FileError::NotFound),
         };
         Ok(data.to_vec())
@@ -147,6 +148,80 @@ fn embedded_images() {
     assert!(html.contains(
         "<img alt=\"B &amp; C\" class=\"align-left x\" src=\"data:image/svg+xml;base64,"
     ));
+}
+
+/// Scaled images without a width or height, whose size docutils reads
+/// from the file; the expected output is docutils' (with Pillow).
+#[test]
+fn scaled_images() {
+    let src = r".. image:: sq.png
+   :scale: 200
+
+.. image:: sq.png
+   :scale: 50
+   :height: 4em
+
+.. image:: b.svg
+   :scale: 50
+
+.. image:: gone.png
+   :scale: 50
+
+.. image:: v.mp4
+   :scale: 50
+
+.. image:: http://example.org/x.png
+   :scale: 50
+";
+    let doc = parse(src, &ParseOptions::default()).unwrap();
+    let mut opts = HtmlOptions::default();
+    opts.safe = false;
+    let expected = r#"<main>
+<img alt="sq.png" height="4" src="sq.png" width="6" />
+<img alt="sq.png" src="sq.png" style="height: 2em;" width="2" />
+<img alt="b.svg" src="b.svg" />
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 8)</p>
+<p>Cannot scale image!
+  Could not get size from &quot;b.svg&quot;:
+  cannot identify image file 'b.svg'</p>
+</aside>
+<img alt="gone.png" src="gone.png" />
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 11)</p>
+<p>Cannot scale image!
+  Could not get size from &quot;gone.png&quot;:
+  [Errno 2] No such file or directory: 'gone.png'</p>
+</aside>
+<video src="v.mp4" title="v.mp4">
+<a href="v.mp4">v.mp4</a>
+</video>
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 14)</p>
+<p>Cannot scale image!
+  Could not get size from &quot;v.mp4&quot;:
+  PIL cannot read video images.</p>
+</aside>
+<img alt="http://example.org/x.png" src="http://example.org/x.png" />
+<aside class="system-message">
+<p class="system-message-title">System Message: WARNING/2 (<span class="docutils literal">&lt;string&gt;</span>, line 17)</p>
+<p>Cannot scale image!
+  Could not get size from &quot;http://example.org/x.png&quot;:
+  Cannot get file path corresponding to http://example.org/x.png.</p>
+</aside>
+</main>
+"#;
+    assert_eq!(parts_with(&doc, &opts, Some(&Images)).html_body, expected);
+
+    // Without a resolver, nothing is read (as docutils without file
+    // insertion).
+    let doc = parse(
+        ".. image:: sq.png\n   :scale: 50\n",
+        &ParseOptions::default(),
+    )
+    .unwrap();
+    let html = parts(&doc, &opts).html_body;
+    assert!(html.contains("<p>Cannot scale image!\n  Could not get size from &quot;sq.png&quot;:\n  Reading external files disabled.</p>"), "{html}");
 }
 
 /// `embed_images` embeds every image but videos.

@@ -442,17 +442,19 @@ public:
         return *this;
     }
 
-    /// Lets the HTML writer read the images it embeds below `directory`
-    /// (see RSTX_RENDER_EMBED_IMAGES).
+    /// Lets the HTML writer read the images it embeds (see
+    /// RSTX_RENDER_EMBED_IMAGES), and the sizes of scaled images, below
+    /// `directory`.
     RenderOptions &file_root(std::string_view directory) {
         detail::check(
             rstx_render_options_set_file_root(handle_.get(), directory.data(), directory.size()));
         return *this;
     }
 
-    /// Lets the HTML writer read the images it embeds with `reader` (see
-    /// RSTX_RENDER_EMBED_IMAGES); the directive it is called with is
-    /// "image", the path relative to where the page goes.
+    /// Lets the HTML writer read the images it embeds (see
+    /// RSTX_RENDER_EMBED_IMAGES), and the sizes of scaled images, with
+    /// `reader`; the directive it is called with is "image", the path
+    /// relative to where the page goes.
     RenderOptions &file_reader(FileReader reader) {
         auto stored = std::make_shared<FileReader>(std::move(reader));
         detail::check(

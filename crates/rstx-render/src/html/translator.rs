@@ -2154,29 +2154,10 @@ impl<'a> Translator<'a> {
         let mut uri = self.url(node_uri.clone(), true);
         let mime = mime_type(&node_uri);
         let mut tag = Tag::default();
-        let mut declarations = Vec::new();
-        let scale = self.int(id, "scale").map_or(1.0, |s| {
-            f64::from(i32::try_from(s).unwrap_or(i32::MAX)) / 100.0
-        });
-        let mut size = (None, None);
-        for dimension in ["width", "height"] {
-            let Some(measure) = self.attr(id, dimension) else {
-                continue;
-            };
-            let Some((value, unit)) = parse_measure(&measure) else {
-                continue;
-            };
-            let value = value * scale;
-            if unit.is_empty() {
-                let value = format!("{}", py_round(value));
-                if dimension == "width" {
-                    size.0 = Some(value.clone());
-                } else {
-                    size.1 = Some(value.clone());
-                }
-                tag = tag.att(dimension, value);
-            } else {
-                declarations.push(format!("{dimension}: {}{unit};", format_g(value)));
+        let (size, declarations) = self.image_size(id, &node_uri, mime);
+        for (dimension, value) in ["width", "height"].into_iter().zip(&size) {
+            if let Some(value) = value {
+                tag = tag.att(dimension, value.clone());
             }
         }
         let style = (!declarations.is_empty()).then(|| declarations.join(" "));
@@ -2207,8 +2188,8 @@ impl<'a> Translator<'a> {
         } else if loading == "embed" {
             let size = Prepare {
                 style: style.as_deref(),
-                width: size.0.as_deref(),
-                height: size.1.as_deref(),
+                width: size[0].as_deref(),
+                height: size[1].as_deref(),
                 classes: align.map(|a| vec![a]),
                 alt: None,
             };
@@ -2305,9 +2286,84 @@ impl<'a> Translator<'a> {
         }
     }
 
-    /// The image at `uri` to embed, read through the host's resolver
-    /// (docutils' `uri2path` and reading), or the message why it cannot be.
-    fn read_image(&self, uri: &str, mime: Option<&str>) -> Result<Image, String> {
+    /// docutils' `image_size`: the width and height of image `id` at
+    /// `uri`, scaled, as `<img>` attributes (those without unit) and CSS
+    /// declarations, with the missing ones of a scaled image read from its
+    /// file.
+    fn image_size(
+        &mut self,
+        id: NodeId,
+        uri: &str,
+        mime: Option<&str>,
+    ) -> ([Option<String>; 2], Vec<String>) {
+        let scale = self.int(id, "scale").map_or(1.0, |s| {
+            f64::from(i32::try_from(s).unwrap_or(i32::MAX)) / 100.0
+        });
+        let mut measures = ["width", "height"].map(|dimension| {
+            let measure = self.attr(id, dimension)?;
+            parse_measure(&measure).map(|(value, unit)| (value, unit.to_owned()))
+        });
+        let scaled = self.node(id).is_some_and(|n| n.attr("scale").is_some());
+        if scaled
+            && measures.iter().any(Option::is_none)
+            && let Some((width, height)) = self.read_size(id, uri, mime)
+        {
+            for (measure, value) in measures.iter_mut().zip([width, height]) {
+                measure.get_or_insert((f64::from(value), String::new()));
+            }
+        }
+        let (mut size, mut declarations) = ([None, None], Vec::new());
+        for ((dimension, measure), unitless) in
+            ["width", "height"].into_iter().zip(measures).zip(&mut size)
+        {
+            let Some((value, unit)) = measure else {
+                continue;
+            };
+            let value = value * scale;
+            if unit.is_empty() {
+                *unitless = Some(format!("{}", py_round(value)));
+            } else {
+                declarations.push(format!("{dimension}: {}{unit};", format_g(value)));
+            }
+        }
+        (size, declarations)
+    }
+
+    /// The size of image `id` at `uri`, as docutils' `read_size_with_PIL`
+    /// reads it, or nothing, with a warning.
+    fn read_size(&mut self, id: NodeId, uri: &str, mime: Option<&str>) -> Option<(u32, u32)> {
+        let mut problems = Vec::new();
+        if is_video(mime) {
+            problems.push("PIL cannot read video images.".to_owned());
+        }
+        if self.files.is_none() {
+            problems.push("Reading external files disabled.".to_owned());
+        }
+        if problems.is_empty() {
+            let size = self.read_file(uri).and_then(|(path, data)| {
+                super::imagesize::size(&data).ok_or_else(|| {
+                    let path = rstx_core::__private::repr(&path);
+                    format!("cannot identify image file {path}")
+                })
+            });
+            match size {
+                Ok(size) => return Some(size),
+                Err(message) => problems.push(message),
+            }
+        }
+        let mut lines = vec![
+            "Cannot scale image!".to_owned(),
+            format!("Could not get size from \"{uri}\":"),
+        ];
+        lines.extend(problems);
+        self.messages.push((id, 2, lines.join("\n  ")));
+        None
+    }
+
+    /// The path and bytes of the file at `uri`, read through the host's
+    /// resolver (docutils' `uri2path` and reading), or the message why it
+    /// cannot be read.
+    fn read_file(&self, uri: &str) -> Result<(String, Vec<u8>), String> {
         let path = uri_to_path(uri)?;
         let mut request = FileRequest::new(&path, "image");
         request.max_bytes = rstx_core::Limits::default().max_input_bytes;
@@ -2316,6 +2372,12 @@ impl<'a> Translator<'a> {
             None => Err(rstx_core::FileError::NotAllowed),
         }
         .map_err(|e| rstx_core::__private::file_error_message(&e, &path))?;
+        Ok((path, data))
+    }
+
+    /// The image at `uri` to embed, or the message why it cannot be read.
+    fn read_image(&self, uri: &str, mime: Option<&str>) -> Result<Image, String> {
+        let (_, data) = self.read_file(uri)?;
         if mime == Some("image/svg+xml") {
             super::svg::decode(&data).map(Image::Svg)
         } else {

@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
-//! Embeds arbitrary bytes as an SVG image in HTML, as docutils embeds
-//! them: parsed as XML, given the image's attributes and written as an
-//! `<svg>` element. Any panic, hang or excessive allocation is a bug.
+//! Reads arbitrary bytes as image files in HTML, as docutils does: embeds
+//! them as an SVG image (parsed as XML, given the image's attributes and
+//! written as an `<svg>` element), and reads the size of a scaled raster
+//! image from them. Any panic, hang or excessive allocation is a bug.
 
 #![no_main]
 
@@ -26,6 +27,9 @@ const SRC: &str = "\
    :align: left
    :class: a
    :alt: An image
+
+.. image:: image.png
+   :scale: 50
 ";
 
 fuzz_target!(|data: &[u8]| {

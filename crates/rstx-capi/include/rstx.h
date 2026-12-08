@@ -594,8 +594,9 @@ typedef int32_t rstx_file_result;
 // relative to the directory of the document as docutils resolves it, `/`
 // separated), which directive `directive` asks for, writes its bytes into
 // `sink` and returns `RSTX_FILE_OK`, or returns another `RSTX_FILE_*`
-// value. For an image the HTML writer embeds, `directive` is `image` and
-// `path` the path of the image's URI, relative to where the page goes. It
+// value. For an image the HTML writer embeds or reads the size of,
+// `directive` is `image` and `path` the path of the image's URI, relative
+// to where the page goes. It
 // is called on the thread that called `rstx_parse` or `rstx_render`,
 // during the call, and must not unwind (throw C++ exceptions) into the
 // library.
@@ -1446,8 +1447,9 @@ rstx_status rstx_options_set_file_reader(rstx_options *options,
 rstx_status rstx_options_set_file_root(rstx_options *options, const char *path, size_t len);
 
 // Lets the HTML writer read the images it embeds (see
-// `RSTX_RENDER_EMBED_IMAGES`) with `reader`, which receives `user_data`
-// first. `NULL` removes the reader.
+// `RSTX_RENDER_EMBED_IMAGES`), and the sizes of scaled images without a
+// width or height, with `reader`, which receives `user_data` first.
+// `NULL` removes the reader.
 //
 // # Safety
 //
@@ -1459,7 +1461,8 @@ rstx_status rstx_render_options_set_file_reader(rstx_render_options *options,
                                                 void *user_data);
 
 // Lets the HTML writer read the images it embeds (see
-// `RSTX_RENDER_EMBED_IMAGES`) below the directory `path` (`len` bytes of
+// `RSTX_RENDER_EMBED_IMAGES`), and the sizes of scaled images without a
+// width or height, below the directory `path` (`len` bytes of
 // UTF-8), which must exist: the library reads them itself, refusing paths
 // outside the directory, and takes relative paths relative to the working
 // directory. It replaces a file reader.

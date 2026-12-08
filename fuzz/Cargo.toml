@@ -44,8 +44,8 @@ doc = false
 bench = false
 
 [[bin]]
-name = "svg"
-path = "fuzz_targets/svg.rs"
+name = "images"
+path = "fuzz_targets/images.rs"
 test = false
 doc = false
 bench = false

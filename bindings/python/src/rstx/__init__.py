@@ -1099,9 +1099,10 @@ class Document:
         ``"commonmark"``, ``"myst"``, ``"text"``, ``"pseudoxml"`` or
         ``"html-parts"`` (see :meth:`html_parts`). Keyword arguments set the
         options of the HTML writer (:class:`RenderOptions`). ``files`` and
-        ``file_root`` let the HTML writer read the images it embeds, as
-        they let :func:`parse` read files: ``files(path, "image")`` with
-        the path of the image's URI, relative to where the page goes."""
+        ``file_root`` let the HTML writer read the images it embeds, and
+        the sizes of scaled images, as they let :func:`parse` read files:
+        ``files(path, "image")`` with the path of the image's URI, relative
+        to where the page goes."""
         # The reader's callback stays alive until the call returns.
         handle, _reader = _render_options("render", options, files, file_root)
         try:
