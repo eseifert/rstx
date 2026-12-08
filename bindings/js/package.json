@@ -1,0 +1,27 @@
+{
+  "name": "rstx",
+  "version": "0.2.0",
+  "description": "Fast, safe reStructuredText parsing and conversion (docutils-compatible) in WebAssembly",
+  "keywords": ["restructuredtext", "rst", "docutils", "sphinx", "parser", "markup", "wasm"],
+  "homepage": "https://github.com/eseifert/rstx",
+  "repository": { "type": "git", "url": "git+https://github.com/eseifert/rstx.git", "directory": "bindings/js" },
+  "license": "(MIT OR Apache-2.0) AND BSD-2-Clause AND PSF-2.0 AND Unicode-3.0",
+  "author": "Erich Seifert <dev@erichseifert.de>",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "node": "./node.js",
+      "default": "./index.js"
+    }
+  },
+  "types": "./index.d.ts",
+  "files": ["index.js", "node.js", "index.d.ts", "dist/", "COPYRIGHT.md", "LICENSE-APACHE", "LICENSE-MIT", "LICENSES/"],
+  "sideEffects": false,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node build.js",
+    "prepack": "node build.js",
+    "test": "node --test"
+  }
+}

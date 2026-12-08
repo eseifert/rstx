@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+# Made by build.js.
+/dist/
+/COPYRIGHT.md
+/LICENSE-APACHE
+/LICENSE-MIT
+/LICENSES/
+*.tgz

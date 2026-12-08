@@ -2,7 +2,7 @@
 
 rstx is Copyright 2026 Erich Seifert and licensed under either the Apache License, Version 2.0 (`LICENSE-APACHE`) or the MIT license (`LICENSE-MIT`), at your option.
 
-Some of its code and data are ported or generated from docutils, Sphinx, Python and the Unicode Character Database, and keep their licenses besides. Each source file names its licenses in its SPDX header (or in `REUSE.toml`), and the license texts are in `LICENSES/`. The C library, the binaries and the Python package's wheels contain all of the code below.
+Some of its code and data are ported or generated from docutils, Sphinx, Python and the Unicode Character Database, and keep their licenses besides. Each source file names its licenses in its SPDX header (or in `REUSE.toml`), and the license texts are in `LICENSES/`. The C library, the binaries, the Python package's wheels and the JavaScript package's WebAssembly module contain all of the code below.
 
 | Files | Derived from | Copyright | License |
 |---|---|---|---|

@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+[package]
+name = "rstx-wasm"
+description = "WebAssembly build of rstx for JavaScript (the npm package in bindings/js)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+authors.workspace = true
+keywords.workspace = true
+categories.workspace = true
+# Published to npm as part of bindings/js, not to crates.io.
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rstx.workspace = true
+wasm-bindgen = "0.2"
+# Without the default features, which add futures-util and code that
+# needs eval (refused by strict content security policies).
+js-sys = { version = "0.3", default-features = false }
+
+[lints]
+workspace = true

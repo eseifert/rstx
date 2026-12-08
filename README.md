@@ -2,7 +2,7 @@
 
 **Fast, safe reStructuredText parsing and conversion: a Rust core with a stable C ABI.**
 
-rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into a docutils-compatible document tree. It converts that tree to HTML, Markdown and other formats. It is built to be embedded: editors, viewers and tools in any language can use it through the C ABI, the C++ header, the Python package or the Go package.
+rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into a docutils-compatible document tree. It converts that tree to HTML, Markdown and other formats. It is built to be embedded: editors, viewers and tools in any language can use it through the C ABI, the C++ header, the Python package, the Go package or WebAssembly.
 
 > **Status: early.** Version 0.2 parses, transforms and converts reStructuredText as docutils does, checked against docutils' own tests, and supports a single-document subset of Sphinx and Python docstrings. The interfaces may change before 1.0. See [Compatibility](#compatibility) for what is supported.
 
@@ -13,7 +13,7 @@ rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into a 
 - **Safe on hostile input**: no `unsafe` in the parser, no panics, bounded resources, and no file or network access unless the host allows it. Fuzzed continuously.
 - **Fast**: a single pass over the lines, an arena-allocated tree, zero-copy text where possible.
 - **Many outputs**: HTML5 (docutils-compatible classes), Markdown (CommonMark/GFM/MyST), JSON, plain text and pseudo-XML; the language server formats reStructuredText by editing the source.
-- **Stable interfaces**: the Rust crate `rstx`, the C library `librstx` with `rstx.h`, the header-only `rstx.hpp`, a pure-Python `rstx` package using `ctypes`, a Go package using cgo, and any language that can call C.
+- **Stable interfaces**: the Rust crate `rstx`, the C library `librstx` with `rstx.h`, the header-only `rstx.hpp`, a pure-Python `rstx` package using `ctypes`, a Go package using cgo, a JavaScript package in WebAssembly, and any language that can call C.
 - **Editor integration**: a language server (`rstx-lsp`) for Kate, VS Code, Neovim and other editors.
 - **Python docstrings**: an opt-in docstring mode that also understands the Google and NumPy styles.
 
@@ -60,7 +60,7 @@ How rstx compares with docutils 0.23 and Sphinx, which builds on docutils. ✓ m
 | Network access (`url` options) | ✓ | ✓ | never |
 | Resource limits | line length | line length | also input size, nesting depth, nodes, substitutions, includes and table cells |
 | Throughput (parsing the Linux kernel's documentation) | 0.33 MB/s | — | 19 MiB/s, about 60 times docutils |
-| Interfaces | Python | Python | Rust, C, C++, Python (`ctypes`) and Go (cgo), other languages through C |
+| Interfaces | Python | Python | Rust, C, C++, Python (`ctypes`), Go (cgo) and JavaScript (WebAssembly, for browsers, Node.js and Deno), other languages through C |
 | Editors | — | third-party language servers | the language server `rstx-lsp` ([docs/editors.md](docs/editors.md)): diagnostics, outline, folding, go to definition, references, hover, links, completion, semantic tokens, renaming of labels and formatting |
 
 ## Installation
@@ -72,6 +72,7 @@ How rstx compares with docutils 0.23 and Sphinx, which builds on docutils. ✓ m
 | Language server `rstx-lsp` | `cargo install rstx-lsp`, or the binary from a release; see [docs/editors.md](docs/editors.md) |
 | Python package | `pip install rstx` (wheels include the C library) |
 | Go package | `go get github.com/eseifert/rstx/bindings/go`, with the C library installed (see [bindings/go](bindings/go/README.md)) |
+| JavaScript package | built from the sources with `npm run build` in `bindings/js` (see [bindings/js](bindings/js/README.md)) |
 | C library and C++ header | the archive for your platform from a release (library, `rstx.h`, `rstx.hpp`, pkg-config file), or build it with cargo-c as below |
 
 ```rust
@@ -87,6 +88,11 @@ html = rstx.to_html("Hello, *world*!\n")
 html, err := rstx.Convert("Hello, *world*!\n", rstx.FormatHTML)
 ```
 
+```js
+import { convert } from "rstx";
+const html = convert("Hello, *world*!\n");
+```
+
 ## Repository layout
 
 | Path | Contents |
@@ -100,6 +106,7 @@ html, err := rstx.Convert("Hello, *world*!\n", rstx.FormatHTML)
 | `crates/rstx-cli` | `rstx` command-line tool |
 | `bindings/python` | The Python package `rstx`: pure Python over `librstx` with `ctypes` |
 | `bindings/go` | The Go package `rstx`: Go over `librstx` with cgo |
+| `crates/rstx-wasm`, `bindings/js` | The JavaScript package `rstx`: rstx compiled to WebAssembly, with bindings made by wasm-bindgen |
 | `crates/rstx-lsp` | `rstx-lsp` language server (see [docs/editors.md](docs/editors.md)) |
 | `tests/corpus/docutils` | Conformance fixtures; expected output comes from docutils |
 | `tests/corpus/docutils-parser` | docutils' parser test cases, checked against docutils' parser output, its full publisher's output and its HTML |
@@ -144,6 +151,9 @@ RSTX_LIBRARY=/usr/local/lib/librstx.so python3 -m build --wheel bindings/python
 
 # Go package: tests against the library
 (cd bindings/go && PKG_CONFIG_PATH=/usr/local/lib/pkgconfig go test ./...)
+
+# JavaScript package (needs the target wasm32-unknown-unknown and wasm-bindgen-cli of the version in Cargo.lock)
+(cd bindings/js && npm run build && npm test)
 ```
 
 The minimum supported Rust version is 1.94.

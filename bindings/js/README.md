@@ -1,0 +1,50 @@
+# rstx for JavaScript
+
+Fast, safe reStructuredText parsing and conversion in WebAssembly: the JavaScript package of [rstx](https://github.com/eseifert/rstx), whose Rust core parses reStructuredText into the same document tree as docutils and writes HTML (like docutils' HTML5 writer), Markdown (GitHub Flavored Markdown, CommonMark or MyST), plain text, JSON and pseudo-XML. It also reads a single-document subset of Sphinx. It runs in browsers, Node.js (22 or later), Deno and bundlers, without native code.
+
+```js
+import { convert, parse } from "rstx";
+
+const html = convert("Hello, *world*!\n");            // the body of a page
+const markdown = convert("Hello, *world*!\n", "markdown");
+
+using doc = parse(text, { languageCode: "de", smartQuotes: true });
+for (const d of doc.diagnostics) {
+  console.log(d.line, d.message);
+}
+const page = doc.render("html-page", { initialHeaderLevel: 2 });
+```
+
+`parse` takes a string or UTF-8 bytes (a `Uint8Array`) and options with camelCase keys (`rawEnabled`, `reportLevel`, `dialect: "sphinx"` for the single-document Sphinx subset, `tags`, the `max*` limits, ...); `render` takes a format (`"html"`, `"html-page"`, `"json"`, `"markdown"`, `"commonmark"`, `"myst"`, `"text"` or `"pseudoxml"`) and writer options (`safe`, `initialHeaderLevel`, `mathOutput: "mathml"`, `flavor: "sphinx"`, ...). The package has TypeScript types for all of them. Unknown options and values of the wrong type throw a `TypeError`, values out of range a `RangeError`, and input the parser refuses (too large, or bytes that are not UTF-8) an `Error` named `InputError` with the `code` `TOO_LARGE` or `INVALID_UTF8`. Problems in the document itself are no errors: they are system messages in the tree and `diagnostics`.
+
+## The tree
+
+`doc.root` is the document tree as plain objects in the shape of [unist](https://github.com/syntax-tree/unist), so tools such as `unist-util-visit` work with it: each node has a `type` (docutils' element name, such as `"paragraph"`, or `"#text"`), `children` (elements), `value` (text), `attributes` (docutils' attributes: strings, arrays of strings, numbers, booleans or `null`) and a `position` whose `start` and `end` have a 1-based `line` and `column` and an `offset` into `doc.source`, counted in UTF-16 code units as JavaScript strings are:
+
+```js
+const { start, end } = node.position;
+const markup = doc.source.slice(start.offset, end.offset);
+```
+
+The tree is made on first use and stays valid after the document is freed.
+
+## Memory
+
+A document lives in the WebAssembly module's memory. Free it with `doc.free()`, or declare it with `using` (where JavaScript has explicit resource management) to free it at the end of the block; otherwise the garbage collector frees it some time after it is no longer used.
+
+The defaults are safe for untrusted input: no files are read, `raw` is disabled, resources are limited, and HTML only links to harmless URLs.
+
+## Loading
+
+In Node.js, the package reads its WebAssembly module from its directory when it is imported. Elsewhere it fetches the module from next to its JavaScript file (`new URL("rstx_wasm_bg.wasm", import.meta.url)`), which bundlers such as Vite and webpack copy into the build, and waits for it at the top level of the module, so the exports can be used as soon as the import is done.
+
+## Building
+
+The package is built from rstx's sources, with the Rust target `wasm32-unknown-unknown` and `wasm-bindgen-cli` of the version in `Cargo.lock`:
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130
+npm run build    # into dist/
+npm test
+```

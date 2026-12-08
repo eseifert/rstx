@@ -241,8 +241,16 @@ RAII wrappers (`rstx::Document`, `rstx::Options`), `std::string_view` text, rang
 - **Memory**: the library's document is freed by `Document.Close`, or by a cleanup (`runtime.AddCleanup`) when the `Document` is collected; nodes copied before stay valid. A read-write lock keeps `Close` from freeing a document another goroutine renders.
 - `rstx_last_error` is per thread, so each call into the library and the read of its message run with the goroutine locked to its thread.
 
+### JavaScript: WebAssembly with wasm-bindgen (`crates/rstx-wasm`, `bindings/js`)
+- The crate `rstx-wasm` (not published to crates.io) compiles the facade crate for `wasm32-unknown-unknown` and exports its API with wasm-bindgen; `bindings/js` is the npm package `rstx` around the generated bindings (`--target web`). It runs in browsers, Node.js, Deno and bundlers without native code, which also suits web previews and playgrounds. It does not go through the C ABI: in WebAssembly the Rust API is cheaper to reach directly.
+- **API in JavaScript's manner**: `parse(source, options)` (a string or UTF-8 bytes), `convert(source, format)`, and `Document` with `render(format, options)`, `htmlParts(options)`, `source`, `root` and `diagnostics`. Options are objects with camelCase keys, typed as the TypeScript interfaces `ParseOptions` and `RenderOptions`; unknown keys and values of the wrong type throw `TypeError`s and values out of range `RangeError`s, so typos do not go unnoticed. Input the parser refuses throws an `Error` named `InputError` with a `code`, as Node.js's errors carry one.
+- **The tree as plain objects** in the shape of unist (the syntax trees of the unified ecosystem): `type`, `children`, `value`, `attributes`, and `position` with 1-based lines and columns and offsets in UTF-16 code units, so that they index the JavaScript string of the source; the tree is built once, without recursion, and outlives the document.
+- **Memory**: documents live in the module's memory; `free()` and `Symbol.dispose` (for `using`) free them, and a `FinalizationRegistry` frees the others when they are collected.
+- **Loading**: the package's `node` export condition reads the module with `fs` and instantiates it synchronously; the default entry (browsers, bundlers, Deno) fetches it from next to the JavaScript file with top-level `await`. Both export the same functions.
+- `js-sys` is used without its default features, which would add `futures-util` and code that needs `eval`, which strict content security policies refuse.
+
 ### Other languages
-Through the C ABI, whose rules above suit their FFIs: Node (N-API), Ruby (FFI), Java (FFM/Panama), .NET (P/Invoke), Lua, Zig. The repository has examples for C and C++ only. **WASM** (`wasm32-unknown-unknown` + wasm-bindgen) would make a web preview and playground possible; it is not built yet.
+Through the C ABI, whose rules above suit their FFIs: Ruby (FFI), Java (FFM/Panama), .NET (P/Invoke), Lua, Zig. The repository has examples for C and C++ only.
 
 ---
 

@@ -1,0 +1,283 @@
+// SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+//! JavaScript option objects: `ParseOptions` and `RenderOptions`, with
+//! camelCase keys. Unknown keys and values of the wrong type are
+//! `TypeError`s, values out of range `RangeError`s, so that typos do not
+//! go unnoticed.
+
+use js_sys::{Array, Object, RangeError, TypeError};
+use rstx::html::{HtmlFlavor, HtmlOptions, HtmlProfile, MathOutput, Stylesheet};
+use rstx::{Dialect, ParseOptions, SmartQuotes, SyntaxHighlight, TocBacklinks};
+use wasm_bindgen::{JsCast, JsValue};
+
+/// The entries of an options object; none for `undefined` or `null`.
+fn entries(options: &JsValue, what: &str) -> Result<Vec<(String, JsValue)>, JsValue> {
+    if options.is_undefined() || options.is_null() {
+        return Ok(Vec::new());
+    }
+    let Some(object) = options.dyn_ref::<Object>() else {
+        return Err(TypeError::new(&format!("{what} must be an object")).into());
+    };
+    Object::entries(object)
+        .iter()
+        .map(|entry| {
+            let pair: Array = entry.unchecked_into();
+            let key = pair.get(0).as_string().unwrap_or_default();
+            Ok((key, pair.get(1)))
+        })
+        .collect()
+}
+
+fn type_error(key: &str, expected: &str) -> JsValue {
+    TypeError::new(&format!("option {key} must be {expected}")).into()
+}
+
+fn range_error(key: &str, expected: &str) -> JsValue {
+    RangeError::new(&format!("option {key} must be {expected}")).into()
+}
+
+fn boolean(key: &str, value: &JsValue) -> Result<bool, JsValue> {
+    value.as_bool().ok_or_else(|| type_error(key, "a boolean"))
+}
+
+fn string(key: &str, value: &JsValue) -> Result<String, JsValue> {
+    value.as_string().ok_or_else(|| type_error(key, "a string"))
+}
+
+/// A whole number from `min` to `max`.
+fn number(key: &str, value: &JsValue, min: u32, max: u32) -> Result<u32, JsValue> {
+    let n = value.as_f64().ok_or_else(|| type_error(key, "a number"))?;
+    if n.fract() != 0.0 || !(f64::from(min)..=f64::from(max)).contains(&n) {
+        return Err(range_error(
+            key,
+            &format!("a whole number from {min} to {max}"),
+        ));
+    }
+    // A whole number in the range of u32.
+    #[allow(clippy::cast_sign_loss)]
+    Ok(n as u32)
+}
+
+fn count32(key: &str, value: &JsValue) -> Result<u32, JsValue> {
+    number(key, value, 0, u32::MAX)
+}
+
+fn size(key: &str, value: &JsValue) -> Result<usize, JsValue> {
+    // Wasm's usize has 32 bits, so larger sizes cannot be needed.
+    let n = count32(key, value)?;
+    usize::try_from(n).map_err(|_| range_error(key, "smaller"))
+}
+
+/// One of `choices`, given by name.
+fn choice<T: Copy>(key: &str, value: &JsValue, choices: &[(&str, T)]) -> Result<T, JsValue> {
+    let names = choices
+        .iter()
+        .map(|(name, _)| format!("\"{name}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let name = value
+        .as_string()
+        .ok_or_else(|| type_error(key, &format!("one of {names}")))?;
+    choices
+        .iter()
+        .find(|(n, _)| *n == name)
+        .map(|&(_, v)| v)
+        .ok_or_else(|| range_error(key, &format!("one of {names}")))
+}
+
+/// Strings given as an array of strings, or as one string.
+fn strings(key: &str, value: &JsValue) -> Result<Vec<String>, JsValue> {
+    if let Some(s) = value.as_string() {
+        return Ok(vec![s]);
+    }
+    if !Array::is_array(value) {
+        return Err(type_error(key, "an array of strings"));
+    }
+    Array::from(value)
+        .iter()
+        .map(|item| {
+            item.as_string()
+                .ok_or_else(|| type_error(key, "an array of strings"))
+        })
+        .collect()
+}
+
+/// The parser options of a `ParseOptions` object.
+pub(crate) fn parse_options(options: &JsValue) -> Result<ParseOptions, JsValue> {
+    let mut opts = ParseOptions::default();
+    for (key, value) in entries(options, "options")? {
+        if value.is_undefined() {
+            continue;
+        }
+        let k = key.as_str();
+        match k {
+            "rawEnabled" => opts.raw_enabled = boolean(k, &value)?,
+            "lossyUtf8" => opts.lossy_utf8 = boolean(k, &value)?,
+            "stripBom" => opts.strip_bom = boolean(k, &value)?,
+            "reportLevel" => opts.report_level = number(k, &value, 0, 5)? as u8,
+            "tabWidth" => opts.tab_width = number(k, &value, 0, 64)?,
+            "date" => opts.date = Some(timestamp(k, &value)?),
+            "lineLengthLimit" => opts.line_length_limit = size(k, &value)?,
+            "doctitleXform" => opts.doctitle_xform = boolean(k, &value)?,
+            "docinfoXform" => opts.docinfo_xform = boolean(k, &value)?,
+            "sectsubtitleXform" => opts.sectsubtitle_xform = boolean(k, &value)?,
+            "applyTransforms" => opts.apply_transforms = boolean(k, &value)?,
+            "smartQuotes" => {
+                opts.smart_quotes = match value.as_bool() {
+                    Some(true) => SmartQuotes::On,
+                    Some(false) => SmartQuotes::Off,
+                    None if value.as_string().as_deref() == Some("alternative") => {
+                        SmartQuotes::Alternative
+                    }
+                    None => return Err(type_error(k, "a boolean or \"alternative\"")),
+                };
+            }
+            "syntaxHighlight" => {
+                opts.syntax_highlight = choice(
+                    k,
+                    &value,
+                    &[
+                        ("none", SyntaxHighlight::None),
+                        ("long", SyntaxHighlight::Long),
+                        ("short", SyntaxHighlight::Short),
+                    ],
+                )?;
+            }
+            "legacyIds" => opts.legacy_ids = boolean(k, &value)?,
+            "stripComments" => opts.strip_comments = boolean(k, &value)?,
+            "trimFootnoteReferenceSpace" => {
+                opts.trim_footnote_reference_space = boolean(k, &value)?;
+            }
+            "tocBacklinks" => {
+                opts.toc_backlinks = choice(
+                    k,
+                    &value,
+                    &[
+                        ("entry", TocBacklinks::Entry),
+                        ("top", TocBacklinks::Top),
+                        ("none", TocBacklinks::None),
+                    ],
+                )?;
+            }
+            "maxInputBytes" => opts.limits.max_input_bytes = size(k, &value)?,
+            "maxNestingDepth" => opts.limits.max_nesting_depth = count32(k, &value)?,
+            "maxNodes" => opts.limits.max_nodes = count32(k, &value)?,
+            "maxNodesPerInputByte" => opts.limits.max_nodes_per_input_byte = count32(k, &value)?,
+            "maxSubstitutionDepth" => opts.limits.max_substitution_depth = count32(k, &value)?,
+            "maxSubstitutionBytes" => opts.limits.max_substitution_bytes = size(k, &value)?,
+            "maxIncludeDepth" => opts.limits.max_include_depth = count32(k, &value)?,
+            "maxTableCells" => opts.limits.max_table_cells = count32(k, &value)?,
+            "languageCode" => opts.language_code = string(k, &value)?,
+            "sourceName" => opts.source_name = string(k, &value)?,
+            "autoIdPrefix" => opts.auto_id_prefix = string(k, &value)?,
+            "dialect" => {
+                opts.dialect = choice(
+                    k,
+                    &value,
+                    &[
+                        ("docutils", Dialect::Docutils),
+                        ("sphinx", Dialect::SphinxSubset),
+                    ],
+                )?;
+            }
+            "tags" => opts.tags = Some(strings(k, &value)?),
+            "defaultRole" => {
+                let role = string(k, &value)?;
+                opts.default_role = (!role.is_empty()).then_some(role);
+            }
+            _ => return Err(TypeError::new(&format!("unknown parse option {key}")).into()),
+        }
+    }
+    Ok(opts)
+}
+
+/// Seconds since the Unix epoch of a `Date` or a number of milliseconds,
+/// as `Date.now()` gives them.
+fn timestamp(key: &str, value: &JsValue) -> Result<i64, JsValue> {
+    let millis = match value.dyn_ref::<js_sys::Date>() {
+        Some(date) => date.get_time(),
+        None => value
+            .as_f64()
+            .ok_or_else(|| type_error(key, "a Date or a number of milliseconds"))?,
+    };
+    if !millis.is_finite() {
+        return Err(range_error(key, "a valid time"));
+    }
+    #[allow(clippy::cast_possible_truncation)]
+    Ok((millis / 1000.0).floor() as i64)
+}
+
+/// The writer options of a `RenderOptions` object.
+pub(crate) fn render_options(options: &JsValue) -> Result<HtmlOptions, JsValue> {
+    let mut html = HtmlOptions::default();
+    for (key, value) in entries(options, "options")? {
+        if value.is_undefined() {
+            continue;
+        }
+        let k = key.as_str();
+        match k {
+            "safe" => html.safe = boolean(k, &value)?,
+            "initialHeaderLevel" => html.initial_header_level = number(k, &value, 1, 6)? as u8,
+            "compactLists" => html.compact_lists = boolean(k, &value)?,
+            "compactFieldLists" => html.compact_field_lists = boolean(k, &value)?,
+            "footnoteBacklinks" => html.footnote_backlinks = boolean(k, &value)?,
+            "tocBacklinks" => html.toc_backlinks = boolean(k, &value)?,
+            "sectionSelfLink" => html.section_self_link = boolean(k, &value)?,
+            "cloakEmailAddresses" => html.cloak_email_addresses = boolean(k, &value)?,
+            "lazyImages" => html.lazy_images = boolean(k, &value)?,
+            "xmlDeclaration" => html.xml_declaration = boolean(k, &value)?,
+            "mathjaxUrl" => {
+                let url = string(k, &value)?;
+                html.math_output = if url.is_empty() {
+                    MathOutput::Latex
+                } else {
+                    MathOutput::MathJax { url }
+                };
+            }
+            "mathOutput" => {
+                let mathml = choice(k, &value, &[("latex", false), ("mathml", true)])?;
+                html.math_output = if mathml {
+                    MathOutput::MathMl
+                } else {
+                    MathOutput::Latex
+                };
+            }
+            "stylesheetLinks" => {
+                html.stylesheets = strings(k, &value)?
+                    .into_iter()
+                    .flat_map(|links| {
+                        links
+                            .split(',')
+                            .map(str::trim)
+                            .filter(|u| !u.is_empty())
+                            .map(|u| Stylesheet::Link(u.to_owned()))
+                            .collect::<Vec<_>>()
+                    })
+                    .collect();
+            }
+            "flavor" => {
+                html.flavor = choice(
+                    k,
+                    &value,
+                    &[
+                        ("docutils", HtmlFlavor::Docutils),
+                        ("sphinx", HtmlFlavor::Sphinx),
+                    ],
+                )?;
+            }
+            "profile" => {
+                html.profile = choice(
+                    k,
+                    &value,
+                    &[
+                        ("browser", HtmlProfile::Browser),
+                        ("qt", HtmlProfile::QtRichText),
+                    ],
+                )?;
+            }
+            _ => return Err(TypeError::new(&format!("unknown render option {key}")).into()),
+        }
+    }
+    Ok(html)
+}
