@@ -44,7 +44,7 @@ How rstx compares with docutils 0.23 and Sphinx, which builds on docutils. ✓ m
 |---|---|---|---|
 | HTML5 | ✓ | ✓ (themes) | ✓, the same body as docutils' `html5` writer on its test cases, and the same pages on its functional tests; a Sphinx flavour with the markup of Sphinx's writer, for its themes; a profile for Qt's rich text (`QTextBrowser`) |
 | Math in HTML | HTML and CSS, MathML, MathJax, LaTeX | MathJax, images | LaTeX, MathML (docutils' converter, ported), MathJax |
-| Images embedded in HTML | ✓ | — | ✓ (`HtmlOptions::embed_images` or an image's `loading` option; C `RSTX_RENDER_EMBED_IMAGES`, Python `embed_images=True`, Go `rstx.EmbedImages(true)`, CLI `--embed-images`): raster images as `data:` URLs, SVG images as `<svg>` elements as docutils writes them, read only through a resolver the host supplies; safe output embeds SVG images as `data:` URLs, which keeps their scripts from running |
+| Images embedded in HTML | ✓ | — | ✓ (`HtmlOptions::embed_images` or an image's `loading` option; C `RSTX_RENDER_EMBED_IMAGES`, Python `embed_images=True`, Go `rstx.EmbedImages(true)`, JavaScript `embedImages: true`, CLI `--embed-images`): raster images as `data:` URLs, SVG images as `<svg>` elements as docutils writes them, read only through a resolver the host supplies; safe output embeds SVG images as `data:` URLs, which keeps their scripts from running |
 | Image sizes read from the files (for `scale`) | ✓ (Pillow) | ✓ | ✓, from the headers of PNG, GIF, JPEG, BMP, WebP, TIFF, portable anymap and ICO files, read through the same resolver |
 | Markdown: GitHub Flavored Markdown, CommonMark, MyST ([docs/markdown.md](docs/markdown.md)) | — | — | ✓ |
 | Plain text | — | ✓ | ✓ |

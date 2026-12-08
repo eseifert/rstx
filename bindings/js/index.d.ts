@@ -6,10 +6,13 @@
 export { Document, convert, parse, version } from "./dist/rstx_wasm.js";
 export type {
   Diagnostic,
+  FileReader,
   Format,
   Node,
   ParseOptions,
   Point,
   Position,
   RenderOptions,
+  Xref,
+  XrefResolver,
 } from "./dist/rstx_wasm.js";

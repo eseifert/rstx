@@ -6,7 +6,7 @@
 //! `TypeError`s, values out of range `RangeError`s, so that typos do not
 //! go unnoticed.
 
-use js_sys::{Array, Object, RangeError, TypeError};
+use js_sys::{Array, Function, Object, RangeError, TypeError};
 use rstx::html::{HtmlFlavor, HtmlOptions, HtmlProfile, MathOutput, Stylesheet};
 use rstx::{Dialect, ParseOptions, SmartQuotes, SyntaxHighlight, TocBacklinks};
 use wasm_bindgen::{JsCast, JsValue};
@@ -103,9 +103,25 @@ fn strings(key: &str, value: &JsValue) -> Result<Vec<String>, JsValue> {
         .collect()
 }
 
+fn function(key: &str, value: &JsValue) -> Result<Function, JsValue> {
+    value
+        .dyn_ref::<Function>()
+        .cloned()
+        .ok_or_else(|| type_error(key, "a function"))
+}
+
+/// What a `ParseOptions` object gives: the parser options and the
+/// functions the parser calls.
+pub(crate) struct Parse {
+    pub(crate) opts: ParseOptions,
+    pub(crate) files: Option<Function>,
+    pub(crate) xrefs: Option<Function>,
+}
+
 /// The parser options of a `ParseOptions` object.
-pub(crate) fn parse_options(options: &JsValue) -> Result<ParseOptions, JsValue> {
+pub(crate) fn parse_options(options: &JsValue) -> Result<Parse, JsValue> {
     let mut opts = ParseOptions::default();
+    let (mut files, mut xrefs, mut insertion) = (None, None, None);
     for (key, value) in entries(options, "options")? {
         if value.is_undefined() {
             continue;
@@ -113,6 +129,9 @@ pub(crate) fn parse_options(options: &JsValue) -> Result<ParseOptions, JsValue> 
         let k = key.as_str();
         match k {
             "rawEnabled" => opts.raw_enabled = boolean(k, &value)?,
+            "fileInsertionEnabled" => insertion = Some(boolean(k, &value)?),
+            "files" => files = Some(function(k, &value)?),
+            "xrefs" => xrefs = Some(function(k, &value)?),
             "lossyUtf8" => opts.lossy_utf8 = boolean(k, &value)?,
             "stripBom" => opts.strip_bom = boolean(k, &value)?,
             "reportLevel" => opts.report_level = number(k, &value, 0, 5)? as u8,
@@ -189,7 +208,9 @@ pub(crate) fn parse_options(options: &JsValue) -> Result<ParseOptions, JsValue> 
             _ => return Err(TypeError::new(&format!("unknown parse option {key}")).into()),
         }
     }
-    Ok(opts)
+    // A files function turns file insertion on, unless the options say.
+    opts.file_insertion_enabled = insertion.unwrap_or(files.is_some());
+    Ok(Parse { opts, files, xrefs })
 }
 
 /// Seconds since the Unix epoch of a `Date` or a number of milliseconds,
@@ -208,9 +229,13 @@ fn timestamp(key: &str, value: &JsValue) -> Result<i64, JsValue> {
     Ok((millis / 1000.0).floor() as i64)
 }
 
-/// The writer options of a `RenderOptions` object.
-pub(crate) fn render_options(options: &JsValue) -> Result<HtmlOptions, JsValue> {
+/// The writer options of a `RenderOptions` object, and its files
+/// function.
+pub(crate) fn render_options(
+    options: &JsValue,
+) -> Result<(HtmlOptions, Option<Function>), JsValue> {
     let mut html = HtmlOptions::default();
+    let mut files = None;
     for (key, value) in entries(options, "options")? {
         if value.is_undefined() {
             continue;
@@ -218,6 +243,8 @@ pub(crate) fn render_options(options: &JsValue) -> Result<HtmlOptions, JsValue> 
         let k = key.as_str();
         match k {
             "safe" => html.safe = boolean(k, &value)?,
+            "embedImages" => html.embed_images = boolean(k, &value)?,
+            "files" => files = Some(function(k, &value)?),
             "initialHeaderLevel" => html.initial_header_level = number(k, &value, 1, 6)? as u8,
             "compactLists" => html.compact_lists = boolean(k, &value)?,
             "compactFieldLists" => html.compact_field_lists = boolean(k, &value)?,
@@ -279,5 +306,5 @@ pub(crate) fn render_options(options: &JsValue) -> Result<HtmlOptions, JsValue> 
             _ => return Err(TypeError::new(&format!("unknown render option {key}")).into()),
         }
     }
-    Ok(html)
+    Ok((html, files))
 }

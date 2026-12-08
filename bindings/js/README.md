@@ -17,6 +17,28 @@ const page = doc.render("html-page", { initialHeaderLevel: 2 });
 
 `parse` takes a string or UTF-8 bytes (a `Uint8Array`) and options with camelCase keys (`rawEnabled`, `reportLevel`, `dialect: "sphinx"` for the single-document Sphinx subset, `tags`, the `max*` limits, ...); `render` takes a format (`"html"`, `"html-page"`, `"json"`, `"markdown"`, `"commonmark"`, `"myst"`, `"text"` or `"pseudoxml"`) and writer options (`safe`, `initialHeaderLevel`, `mathOutput: "mathml"`, `flavor: "sphinx"`, ...). The package has TypeScript types for all of them. Unknown options and values of the wrong type throw a `TypeError`, values out of range a `RangeError`, and input the parser refuses (too large, or bytes that are not UTF-8) an `Error` named `InputError` with the `code` `TOO_LARGE` or `INVALID_UTF8`. Problems in the document itself are no errors: they are system messages in the tree and `diagnostics`.
 
+## Files and cross-references
+
+The defaults are safe for untrusted input: no files are read, `raw` is disabled, resources are limited, and HTML only links to harmless URLs. To let directives such as `include` read files, pass a function that returns a file's text or bytes, or `null` if there is none; it decides which files may be read. Errors that Node.js's `fs` throws work as they are (`ENOENT`, `EACCES`; `ERR_ACCESS_DENIED` for files the function refuses):
+
+```js
+const files = (path, directive) => readFileSync(join(docs, path));
+const doc = parse(text, { files });
+const html = doc.render("html", { files, embedImages: true });   // images as data: URLs
+```
+
+In the Sphinx dialect, rstx knows Sphinx's directives and roles (`code-block`, `versionadded`, `glossary`, `only`, Python object descriptions, `:ref:`, ...). It never reads `conf.py`: tags are an option, and references to other documents go to a function of yours:
+
+```js
+const doc = parse(text, {
+  dialect: "sphinx",
+  tags: ["html"],
+  xrefs: ({ domain, kind, target, title }) => (kind === "doc" ? `${target}.html` : null), // or { uri, title }
+});
+```
+
+The functions are called during `parse` and `render`. An exception of `xrefs` is thrown again by `parse`.
+
 ## The tree
 
 `doc.root` is the document tree as plain objects in the shape of [unist](https://github.com/syntax-tree/unist), so tools such as `unist-util-visit` work with it: each node has a `type` (docutils' element name, such as `"paragraph"`, or `"#text"`), `children` (elements), `value` (text), `attributes` (docutils' attributes: strings, arrays of strings, numbers, booleans or `null`) and a `position` whose `start` and `end` have a 1-based `line` and `column` and an `offset` into `doc.source`, counted in UTF-16 code units as JavaScript strings are:
@@ -31,8 +53,6 @@ The tree is made on first use and stays valid after the document is freed.
 ## Memory
 
 A document lives in the WebAssembly module's memory. Free it with `doc.free()`, or declare it with `using` (where JavaScript has explicit resource management) to free it at the end of the block; otherwise the garbage collector frees it some time after it is no longer used.
-
-The defaults are safe for untrusted input: no files are read, `raw` is disabled, resources are limited, and HTML only links to harmless URLs.
 
 ## Loading
 

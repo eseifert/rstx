@@ -15,6 +15,7 @@
 // wasm-bindgen passes JavaScript values to exported functions by value.
 #![allow(clippy::needless_pass_by_value)]
 
+mod callbacks;
 mod options;
 mod tree;
 
@@ -60,10 +61,39 @@ export interface Diagnostic {
   source?: string;
 }
 
+/** Reads the file at `path` (relative to the document's directory, as
+ * docutils resolves it, `/` separated; for images the HTML writer embeds,
+ * the path of the image's URI) that `directive` (`include`, `csv-table`,
+ * `image`, ...) asks for. It returns its text or bytes, or `null` if there
+ * is no such file; errors with the `code` `ENOENT`, `EACCES` or
+ * `ERR_ACCESS_DENIED` (as Node.js's `fs` throws them) are reported as
+ * missing, unreadable or forbidden files, and the messages of others in
+ * the document. The host decides which files may be read. */
+export type FileReader = (path: string, directive: string) => string | Uint8Array | null | undefined;
+
+/** A cross-reference the document cannot resolve itself: `domain` is
+ * Sphinx's (`"std"` for `:ref:` and `:doc:`, `"py"`, ...; empty for
+ * `:any:`), `kind` the role's name without the domain, `title` the title
+ * written with the reference, if any. */
+export interface Xref { domain: string; kind: string; target: string; title?: string }
+
+/** Says where a cross-reference leads: a URI, or a URI and a title to show
+ * if the reference has none; `null` for references it does not know,
+ * which are shown as text. An exception is thrown again by `parse`. */
+export type XrefResolver = (ref: Xref) => string | { uri: string; title?: string } | null | undefined;
+
 /** The parser options; the defaults are safe for untrusted input. */
 export interface ParseOptions {
   /** Allow the `raw` directive and role (default false). */
   rawEnabled?: boolean;
+  /** Lets directives such as `include` read files with this function;
+   * turns `fileInsertionEnabled` on. */
+  files?: FileReader;
+  /** Allow directives that read files (default: whether `files` is given). */
+  fileInsertionEnabled?: boolean;
+  /** Resolves the cross-references the document cannot resolve itself
+   * (in the `"sphinx"` dialect). */
+  xrefs?: XrefResolver;
   /** Replace invalid UTF-8 in a `Uint8Array` instead of refusing it. */
   lossyUtf8?: boolean;
   /** Ignore a byte order mark at the start (default false). */
@@ -109,6 +139,12 @@ export interface ParseOptions {
 export interface RenderOptions {
   /** Only harmless URLs, no `<meta http-equiv>` (default true). */
   safe?: boolean;
+  /** Embed images in HTML: raster images as `data:` URLs, SVG images as
+   * `<svg>` elements (with `safe`, as `data:` URLs too), read with `files`. */
+  embedImages?: boolean;
+  /** Reads the images the HTML writer embeds, and the sizes of scaled
+   * images. */
+  files?: FileReader;
   initialHeaderLevel?: 1 | 2 | 3 | 4 | 5 | 6;
   compactLists?: boolean;
   compactFieldLists?: boolean;
@@ -191,17 +227,28 @@ pub struct Document {
 /// `TypeError` or `RangeError` for invalid options.
 #[wasm_bindgen]
 pub fn parse(source: &Source, options: Option<ParseOptions>) -> Result<Document, JsValue> {
-    let opts =
+    let parse =
         options::parse_options(options.as_ref().map_or(&JsValue::UNDEFINED, |o| o.as_ref()))?;
+    let files = parse.files.map(callbacks::Files);
+    let xrefs = parse.xrefs.map(|function| callbacks::Xrefs {
+        function,
+        thrown: callbacks::Thrown::default(),
+    });
+    let mut host = rstx::Host::default();
+    host.files = files.as_ref().map(|f| f as &dyn rstx::FileResolver);
+    host.xrefs = xrefs.as_ref().map(|x| x as &dyn rstx::XrefResolver);
     let value: &JsValue = source.as_ref();
     let doc = if let Some(text) = value.as_string() {
-        rstx::parse(&text, &opts)
+        rstx::parse_with(&text, &parse.opts, &host)
     } else if let Some(bytes) = value.dyn_ref::<js_sys::Uint8Array>() {
-        rstx::parse_bytes(&bytes.to_vec(), &opts)
+        rstx::parse_bytes_with(&bytes.to_vec(), &parse.opts, &host)
     } else {
         return Err(TypeError::new("the source must be a string or a Uint8Array").into());
+    };
+    if let Some(xrefs) = &xrefs {
+        xrefs.thrown.take()?;
     }
-    .map_err(|e| input_error(&e))?;
+    let doc = doc.map_err(|e| input_error(&e))?;
     Ok(Document {
         doc,
         root: None,
@@ -221,15 +268,20 @@ fn format_name(name: Option<FormatName>) -> Result<String, JsValue> {
     }
 }
 
-fn render(doc: &Doc, format: &str, html: &rstx::html::HtmlOptions) -> Result<String, JsValue> {
+fn render(
+    doc: &Doc,
+    format: &str,
+    html: &rstx::html::HtmlOptions,
+    files: Option<&dyn rstx::FileResolver>,
+) -> Result<String, JsValue> {
     let markdown = |flavor| {
         let mut o = MarkdownOptions::default();
         o.flavor = flavor;
         rstx::markdown::to_string(doc, &o)
     };
     Ok(match format {
-        "html" => rstx::html::parts_with(doc, html, None).html_body,
-        "html-page" => rstx::html::to_string_with(doc, html, None),
+        "html" => rstx::html::parts_with(doc, html, files).html_body,
+        "html-page" => rstx::html::to_string_with(doc, html, files),
         "json" => rstx::json::to_string(doc),
         "markdown" => markdown(Flavor::Gfm),
         "commonmark" => markdown(Flavor::CommonMark),
@@ -296,9 +348,15 @@ impl Document {
         format: Option<FormatName>,
         options: Option<RenderOptions>,
     ) -> Result<String, JsValue> {
-        let html =
+        let (html, files) =
             options::render_options(options.as_ref().map_or(&JsValue::UNDEFINED, |o| o.as_ref()))?;
-        render(&self.doc, &format_name(format)?, &html)
+        let files = files.map(callbacks::Files);
+        render(
+            &self.doc,
+            &format_name(format)?,
+            &html,
+            files.as_ref().map(|f| f as &dyn rstx::FileResolver),
+        )
     }
 
     /// The parts of the document's HTML page, as docutils' `publish_parts`
@@ -310,9 +368,15 @@ impl Document {
     /// A `TypeError` or `RangeError` for invalid options.
     #[wasm_bindgen(js_name = htmlParts)]
     pub fn html_parts(&self, options: Option<RenderOptions>) -> Result<Parts, JsValue> {
-        let html =
+        let (html, files) =
             options::render_options(options.as_ref().map_or(&JsValue::UNDEFINED, |o| o.as_ref()))?;
-        let json = rstx::html::parts_with(&self.doc, &html, None).to_json();
+        let files = files.map(callbacks::Files);
+        let parts = rstx::html::parts_with(
+            &self.doc,
+            &html,
+            files.as_ref().map(|f| f as &dyn rstx::FileResolver),
+        );
+        let json = parts.to_json();
         Ok(js_sys::JSON::parse(&json)?.unchecked_into())
     }
 }
@@ -329,5 +393,5 @@ impl Document {
 pub fn convert(source: &str, format: Option<FormatName>) -> Result<String, JsValue> {
     let format = format_name(format)?;
     let doc = rstx::parse(source, &rstx::ParseOptions::default()).map_err(|e| input_error(&e))?;
-    render(&doc, &format, &rstx::html::HtmlOptions::default())
+    render(&doc, &format, &rstx::html::HtmlOptions::default(), None)
 }
