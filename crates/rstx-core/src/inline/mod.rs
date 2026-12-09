@@ -145,13 +145,27 @@ pub(crate) fn parse(
 /// blocks with markup have it in only a few lines, but many have none, and
 /// they are parsed without building a [`Scanner`].
 fn is_plain(text: &str) -> bool {
-    !text.bytes().any(|b| {
-        matches!(
-            b,
-            b'*' | b'`' | b'_' | b'|' | b'[' | b':' | b'@' | b'\\' | 0
-        )
+    // Chunks are checked without a branch per byte.
+    text.as_bytes().chunks(16).all(|chunk| {
+        !chunk.iter().fold(false, |found, &b| {
+            found | (NOT_PLAIN.get(usize::from(b)) == Some(&true))
+        })
     })
 }
+
+/// The bytes [`is_plain`] looks for.
+// The indexes are constants below 256, evaluated at compile time.
+#[allow(clippy::indexing_slicing)]
+static NOT_PLAIN: [bool; 256] = {
+    let mut table = [false; 256];
+    let bytes = b"*`_|[:@\\\0";
+    let mut i = 0;
+    while i < bytes.len() {
+        table[bytes[i] as usize] = true;
+        i += 1;
+    }
+    table
+};
 
 /// What handling one match produced (docutils' `before, inlines,
 /// remaining, sysmessages`): the text before the construct ends at

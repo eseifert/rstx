@@ -160,10 +160,16 @@ pub(super) fn is_email(s: &str) -> bool {
 /// costs much less than [`UriScanner::search`], which tries a match at the
 /// start of every word.
 pub(super) fn may_match(s: &[char]) -> bool {
-    s.windows(3).any(|w| match *w {
-        [a, ':', c] => (a.is_ascii_alphanumeric() || matches!(a, '.' | '+' | '-')) && is_uric(c),
-        [_, '@', c] => is_emailc(c),
-        _ => false,
+    // Only the colons and at signs are looked at closely.
+    s.iter().enumerate().any(|(i, &b)| {
+        let neighbours = || Some((*s.get(i.checked_sub(1)?)?, *s.get(i + 1)?));
+        match b {
+            ':' => neighbours().is_some_and(|(a, c)| {
+                (a.is_ascii_alphanumeric() || matches!(a, '.' | '+' | '-')) && is_uric(c)
+            }),
+            '@' => neighbours().is_some_and(|(_, c)| is_emailc(c)),
+            _ => false,
+        }
     })
 }
 

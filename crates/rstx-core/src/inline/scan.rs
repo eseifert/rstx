@@ -112,10 +112,14 @@ impl Scanner {
     pub(super) fn new(text: impl Into<String>) -> Self {
         let text = text.into();
         let s = crate::lines::chars(&text);
-        let markup_end = s
-            .iter()
-            .rposition(|&c| matches!(c, '*' | '`' | '_' | '|' | '[' | ':'))
-            .map_or(0, |i| i + 1);
+        let markup = |c| matches!(c, '*' | '`' | '_' | '|' | '[' | ':');
+        // In ASCII text, bytes are characters and are searched faster.
+        let last = if text.is_ascii() {
+            text.bytes().rposition(|b| markup(char::from(b)))
+        } else {
+            s.iter().rposition(|&c| markup(c))
+        };
+        let markup_end = last.map_or(0, |i| i + 1);
         Scanner {
             s,
             markup_end,
