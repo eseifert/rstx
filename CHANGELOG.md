@@ -4,9 +4,15 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-09
+
+Adds a Java package, `de.erichseifert.rstx:rstx` on Maven Central, over the C library with Java's Foreign Function and Memory API, with the C library bundled for Linux, macOS and Windows. It offers what the Go package does: parsing and rendering with all options, the document tree, diagnostics, files and cross-references through Java functions, Python docstrings, and directives and roles written in Java.
+
+Nothing else changed: the Rust API, the C API (`RSTX_ABI_VERSION` is still 1, the SONAME still `librstx.so.0.3`), the C++ header and the Python, Go and JavaScript packages are those of 0.3.1, so programs need neither changes nor linking again.
+
 ### Added
 
-- A Java package, `de.erichseifert.rstx` (`bindings/java`, built with Maven), over the C library with Java's Foreign Function and Memory API (Java 22 or later): `Document.parse` (strings or UTF-8 bytes) with immutable `ParseOptions` made by a builder, `render` in every format with `RenderOptions`, `htmlParts`, `Rstx.convert` in one call, diagnostics, and the tree copied into immutable `Node`s with lists and streams of children, descendants and ancestors, attribute values as records of a sealed interface, and spans in UTF-16 code units of the source. Files for directives and embedded images come from a `FileResolver`, a function that opens them as `InputStream`s (`FileResolver.below(root)` reads below a directory of any file system), or from a directory the library reads itself (`fileRoot`), and cross-references from an `XrefResolver`, a function from an `Xref` to an `Optional<XrefTarget>`. `Document.parseDocstring` parses Python docstrings with napoleon's settings in `DocstringOptions`, and directives and roles can be written in Java (`Extensions`, with functions that build elements through an `ExtensionContext` and throw `ExtensionException`s for system messages). `Document` is `AutoCloseable` and freed by a `Cleaner` otherwise. The library is found through `rstx.library`, `RSTX_LIBRARY` or `java.library.path`. Releases publish it to Maven Central as `de.erichseifert.rstx:rstx`, with the C library bundled for Linux (x86_64 and aarch64, glibc and musl), macOS (x86_64 and arm64) and Windows (x86_64); elsewhere it loads an installed library.
+- A Java package, `de.erichseifert.rstx` (`bindings/java`, built with Maven), over the C library with Java's Foreign Function and Memory API (Java 22 or later): `Document.parse` (strings or UTF-8 bytes) with immutable `ParseOptions` made by a builder, `render` in every format with `RenderOptions`, `htmlParts`, `Rstx.convert` in one call, diagnostics, and the tree copied into immutable `Node`s with lists and streams of children, descendants and ancestors, attribute values as records of a sealed interface, and spans in UTF-16 code units of the source. Files for directives and embedded images come from a `FileResolver`, a function that opens them as `InputStream`s (`FileResolver.below(root)` reads below a directory of any file system), or from a directory the library reads itself (`fileRoot`), and cross-references from an `XrefResolver`, a function from an `Xref` to an `Optional<XrefTarget>`. `Document.parseDocstring` parses Python docstrings with napoleon's settings in `DocstringOptions`, and directives and roles can be written in Java (`Extensions`, with functions that build elements through an `ExtensionContext` and throw `ExtensionException`s for system messages). `Document` is `AutoCloseable` and freed by a `Cleaner` otherwise. It is published to Maven Central as `de.erichseifert.rstx:rstx`, signed with a key of its own (see `SECURITY.md`), with the C library bundled for Linux (x86_64 and aarch64, glibc and musl), macOS (x86_64 and arm64) and Windows (x86_64); `rstx.library` or `RSTX_LIBRARY` names another library, and on other platforms it loads an installed one (from `java.library.path` or the system).
 
 ## [0.3.1] - 2026-12-08
 
@@ -172,7 +178,8 @@ The first release. rstx is licensed under MIT OR Apache-2.0; code ported from do
 - The Python package `rstx` for Python 3.11 and later, pure Python over `librstx` with `ctypes`.
 - The language server `rstx-lsp`: diagnostics, the outline, folding, go to definition, find references, hover and document links (see `docs/editors.md`).
 
-[Unreleased]: https://github.com/eseifert/rstx/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/eseifert/rstx/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/eseifert/rstx/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/eseifert/rstx/compare/v0.2.0...v0.3.1
 [0.3.0]: https://github.com/eseifert/rstx/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/eseifert/rstx/compare/v0.1.0...v0.2.0
