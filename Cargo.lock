@@ -431,6 +431,8 @@ dependencies = [
 [[package]]
 name = "rubricator"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "35336e2de37ab9f41093a9d80e6ed9cc1cc60cb58d5ed71c167eee945ce54207"
 
 [[package]]
 name = "rustversion"

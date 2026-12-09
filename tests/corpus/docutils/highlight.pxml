@@ -1,0 +1,2495 @@
+<document source="<string>">
+    <paragraph>
+        Code in each language that rubricator has a lexer for, highlighted as
+        docutils highlights it with Pygments.
+    <literal_block classes="code c" xml:space="preserve">
+        <inline classes="comment preproc">
+            #include
+        <inline classes="whitespace">
+             
+        <inline classes="comment preprocfile">
+            <stdio.h>
+        <inline classes="comment preproc">
+            
+        <inline classes="comment multiline">
+            /* A comment. */
+        <inline classes="whitespace">
+            
+        <inline classes="keyword type">
+            int
+        <inline classes="whitespace">
+             
+        <inline classes="name function">
+            main
+        <inline classes="punctuation">
+            (
+        <inline classes="keyword type">
+            void
+        <inline classes="punctuation">
+            )
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            {
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            printf
+        <inline classes="punctuation">
+            (
+        <inline classes="literal string">
+            "%d
+        <inline classes="literal string escape">
+            \n
+        <inline classes="literal string">
+            "
+        <inline classes="punctuation">
+            ,
+        <inline classes="whitespace">
+             
+        <inline classes="literal number hex">
+            0x2A
+        <inline classes="punctuation">
+            );
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            return
+        <inline classes="whitespace">
+             
+        <inline classes="literal number integer">
+            0
+        <inline classes="punctuation">
+            ;
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            }
+    <literal_block classes="code cpp" xml:space="preserve">
+        <inline classes="keyword">
+            template
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            <
+        <inline classes="keyword">
+            typename
+        <inline classes="whitespace">
+             
+        <inline classes="name class">
+            T
+        <inline classes="operator">
+            >
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            constexpr
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            T
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            twice
+        <inline classes="punctuation">
+            (
+        <inline classes="name">
+            T
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            x
+        <inline classes="punctuation">
+            )
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            noexcept
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            {
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            return
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            x
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            *
+        <inline classes="whitespace">
+             
+        <inline classes="literal number integer">
+            2
+        <inline classes="punctuation">
+            ;
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            }
+        <inline classes="whitespace">
+            
+        <inline classes="name">
+            std
+        <inline classes="operator">
+            ::
+        <inline classes="name">
+            vector
+        <inline classes="operator">
+            <
+        <inline classes="keyword type">
+            int
+        <inline classes="operator">
+            >
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            v
+        <inline classes="punctuation">
+            {
+        <inline classes="literal number integer">
+            1
+        <inline classes="punctuation">
+            ,
+        <inline classes="whitespace">
+             
+        <inline classes="literal number integer">
+            2
+        <inline classes="punctuation">
+            ,
+        <inline classes="whitespace">
+             
+        <inline classes="literal number integer">
+            3
+        <inline classes="punctuation">
+            };
+        <inline classes="whitespace">
+             
+        <inline classes="comment single">
+            // a comment
+    <literal_block classes="code csharp" xml:space="preserve">
+        <inline classes="keyword">
+            public
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            sealed
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            class
+        <inline classes="whitespace">
+             
+        <inline classes="name class">
+            Point
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            {
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            public
+        <inline classes="whitespace">
+             
+        <inline classes="keyword type">
+            int
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            X
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            {
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            get
+        <inline classes="punctuation">
+            ;
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            init
+        <inline classes="punctuation">
+            ;
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            }
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="literal number integer">
+            1
+        <inline classes="punctuation">
+            ;
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            }
+        <inline classes="whitespace">
+            
+        <inline classes="keyword type">
+            var
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            s
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="literal string">
+            $"{p.X}"
+        <inline classes="punctuation">
+            ;
+    <literal_block classes="code css" xml:space="preserve">
+        <inline classes="name tag">
+            a
+        <inline classes="punctuation">
+            :
+        <inline classes="name decorator">
+            hover
+        <inline classes="operator">
+            ,
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            .
+        <inline classes="name class">
+            note
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            >
+        <inline classes="whitespace">
+             
+        <inline classes="name tag">
+            p
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            {
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            color
+        <inline classes="punctuation">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="literal number hex">
+            #f00
+        <inline classes="whitespace">
+             
+        <inline classes="comment preproc">
+            !important
+        <inline classes="punctuation">
+            ;
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            margin
+        <inline classes="punctuation">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="literal number integer">
+            0
+        <inline classes="whitespace">
+             
+        <inline classes="literal number float">
+            1.5
+        <inline classes="keyword type">
+            em
+        <inline classes="punctuation">
+            ;
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            }
+    <literal_block classes="code docker" xml:space="preserve">
+        <inline classes="keyword">
+            FROM
+        <inline classes="whitespace">
+             
+        <inline classes="literal string">
+            debian:stable
+        <inline classes="whitespace">
+            
+        <inline classes="keyword">
+            RUN
+        <inline classes="whitespace">
+             
+        apt-get
+        <inline classes="whitespace">
+             
+        update
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            &&
+        <inline classes="whitespace">
+             
+        apt-get
+        <inline classes="whitespace">
+             
+        install
+        <inline classes="whitespace">
+             
+        -y
+        <inline classes="whitespace">
+             
+        curl
+        <inline classes="whitespace">
+            
+        <inline classes="keyword">
+            ENV
+        <inline classes="whitespace">
+             
+        <inline classes="name variable">
+            LANG
+        <inline classes="operator">
+            =
+        C.UTF-8
+    <literal_block classes="code go" xml:space="preserve">
+        <inline classes="keyword declaration">
+            func
+        <inline classes="whitespace">
+             
+        <inline classes="name other">
+            main
+        <inline classes="punctuation">
+            ()
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            {
+        <inline classes="whitespace">
+            
+                
+        <inline classes="name other">
+            ch
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            :=
+        <inline classes="whitespace">
+             
+        <inline classes="name builtin">
+            make
+        <inline classes="punctuation">
+            (
+        <inline classes="keyword type">
+            chan
+        <inline classes="whitespace">
+             
+        <inline classes="keyword type">
+            int
+        <inline classes="punctuation">
+            ,
+        <inline classes="whitespace">
+             
+        <inline classes="literal number integer">
+            1
+        <inline classes="punctuation">
+            )
+        <inline classes="whitespace">
+            
+                
+        <inline classes="name other">
+            fmt
+        <inline classes="punctuation">
+            .
+        <inline classes="name other">
+            Println
+        <inline classes="punctuation">
+            (
+        <inline classes="literal string">
+            `raw`
+        <inline classes="punctuation">
+            ,
+        <inline classes="whitespace">
+             
+        <inline classes="literal string char">
+            'x'
+        <inline classes="punctuation">
+            ,
+        <inline classes="whitespace">
+             
+        <inline classes="literal number float">
+            1e3
+        <inline classes="punctuation">
+            )
+        <inline classes="whitespace">
+            
+        <inline classes="punctuation">
+            }
+    <literal_block classes="code groovy" xml:space="preserve">
+        <inline classes="keyword type">
+            def
+        <inline classes="whitespace">
+             
+        <inline classes="name function">
+            greet
+        <inline classes="operator">
+            (
+        <inline classes="name">
+            String
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            name
+        <inline classes="operator">
+            )
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            {
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            println
+        <inline classes="whitespace">
+             
+        <inline classes="literal string double">
+            "Hello, ${name}!"
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            }
+    <literal_block classes="code html" xml:space="preserve">
+        <inline classes="comment preproc">
+            <!DOCTYPE html>
+        
+        <inline classes="punctuation">
+            <
+        <inline classes="name tag">
+            p
+         
+        <inline classes="name attribute">
+            class
+        <inline classes="operator">
+            =
+        <inline classes="literal string">
+            "x"
+        <inline classes="punctuation">
+            >
+        Text 
+        <inline classes="name entity">
+            &amp;
+         
+        <inline classes="punctuation">
+            <
+        <inline classes="name tag">
+            b
+        <inline classes="punctuation">
+            >
+        bold
+        <inline classes="punctuation">
+            </
+        <inline classes="name tag">
+            b
+        <inline classes="punctuation">
+            >
+        <inline classes="comment multiline">
+            <!-- a comment -->
+        <inline classes="punctuation">
+            </
+        <inline classes="name tag">
+            p
+        <inline classes="punctuation">
+            >
+        
+        <inline classes="punctuation">
+            <
+        <inline classes="name tag">
+            script
+        <inline classes="punctuation">
+            >
+        <inline classes="keyword declaration">
+            let
+        <inline classes="whitespace">
+             
+        <inline classes="name other">
+            x
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="literal number float">
+            1
+        <inline classes="punctuation">
+            ;</
+        <inline classes="name tag">
+            script
+        <inline classes="punctuation">
+            >
+        
+        <inline classes="punctuation">
+            <
+        <inline classes="name tag">
+            style
+        <inline classes="punctuation">
+            >
+        <inline classes="name tag">
+            p
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            {
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            color
+        <inline classes="punctuation">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="keyword constant">
+            red
+        <inline classes="punctuation">
+            ;
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            }</
+        <inline classes="name tag">
+            style
+        <inline classes="punctuation">
+            >
+    <literal_block classes="code java" xml:space="preserve">
+        <inline classes="name decorator">
+            @Override
+        <inline classes="whitespace">
+            
+        <inline classes="keyword declaration">
+            public
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            String
+        <inline classes="whitespace">
+             
+        <inline classes="name function">
+            toString
+        <inline classes="punctuation">
+            ()
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            {
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            return
+        <inline classes="whitespace">
+             
+        <inline classes="literal string">
+            "x"
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            +
+        <inline classes="whitespace">
+             
+        <inline classes="literal number integer">
+            1L
+        <inline classes="punctuation">
+            ;
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            }
+    <literal_block classes="code javascript" xml:space="preserve">
+        <inline classes="keyword declaration">
+            const
+        <inline classes="whitespace">
+             
+        <inline classes="name other">
+            re
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="literal string regex">
+            /a+b/g
+        <inline classes="punctuation">
+            ;
+        <inline classes="whitespace">
+             
+        <inline classes="keyword declaration">
+            let
+        <inline classes="whitespace">
+             
+        <inline classes="name other">
+            s
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="literal string backtick">
+            `t 
+        <inline classes="literal string interpol">
+            ${
+        <inline classes="literal number float">
+            1
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            +
+        <inline classes="whitespace">
+             
+        <inline classes="literal number float">
+            2
+        <inline classes="literal string interpol">
+            }
+        <inline classes="literal string backtick">
+            `
+        <inline classes="punctuation">
+            ;
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            async
+        <inline classes="whitespace">
+             
+        <inline classes="keyword declaration">
+            function
+        <inline classes="whitespace">
+             
+        <inline classes="name other">
+            f
+        <inline classes="punctuation">
+            ()
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            {
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            await
+        <inline classes="whitespace">
+             
+        <inline classes="name other">
+            g
+        <inline classes="punctuation">
+            ();
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            }
+    <literal_block classes="code jsx" xml:space="preserve">
+        <inline classes="keyword declaration">
+            const
+        <inline classes="whitespace">
+             
+        <inline classes="name other">
+            App
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            ()
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            =>
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            <
+        <inline classes="name tag">
+            div
+        <inline classes="whitespace">
+             
+        <inline classes="name attribute">
+            className
+        <inline classes="operator">
+            =
+        <inline classes="literal string">
+            "x"
+        <inline classes="punctuation">
+            >{
+        <inline classes="name other">
+            items
+        <inline classes="punctuation">
+            .
+        <inline classes="name other">
+            map
+        <inline classes="punctuation">
+            (
+        <inline classes="name other">
+            i
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            =>
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            <
+        <inline classes="name tag">
+            Item
+        <inline classes="whitespace">
+             
+        <inline classes="name attribute">
+            key
+        <inline classes="operator">
+            =
+        <inline classes="punctuation">
+            {
+        <inline classes="name other">
+            i
+        <inline classes="punctuation">
+            }
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            />)}</
+        <inline classes="name tag">
+            div
+        <inline classes="punctuation">
+            >;
+    <literal_block classes="code json" xml:space="preserve">
+        <inline classes="punctuation">
+            {
+        <inline classes="name tag">
+            "a"
+        <inline classes="punctuation">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            [
+        <inline classes="literal number integer">
+            1
+        <inline classes="punctuation">
+            ,
+        <inline classes="whitespace">
+             
+        <inline classes="literal number float">
+            2.5
+        <inline classes="punctuation">
+            ,
+        <inline classes="whitespace">
+             
+        <inline classes="keyword constant">
+            true
+        <inline classes="punctuation">
+            ,
+        <inline classes="whitespace">
+             
+        <inline classes="keyword constant">
+            null
+        <inline classes="punctuation">
+            ],
+        <inline classes="whitespace">
+             
+        <inline classes="name tag">
+            "b"
+        <inline classes="punctuation">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            {
+        <inline classes="name tag">
+            "c"
+        <inline classes="punctuation">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="literal string double">
+            "d"
+        <inline classes="punctuation">
+            }}
+    <literal_block classes="code kotlin" xml:space="preserve">
+        <inline classes="keyword declaration">
+            data
+        <inline classes="whitespace">
+             
+        <inline classes="keyword declaration">
+            class
+        <inline classes="whitespace">
+             
+        <inline classes="name class">
+            User
+        <inline classes="punctuation">
+            (
+        <inline classes="keyword declaration">
+            val
+        <inline classes="whitespace">
+             
+        <inline classes="name variable">
+            name
+        <inline classes="punctuation">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="keyword type">
+            String
+        <inline classes="punctuation">
+            ,
+        <inline classes="whitespace">
+             
+        <inline classes="keyword declaration">
+            var
+        <inline classes="whitespace">
+             
+        <inline classes="name variable">
+            age
+        <inline classes="punctuation">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="keyword type">
+            Int
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="literal number">
+            0
+        <inline classes="punctuation">
+            )
+        <inline classes="whitespace">
+            
+        <inline classes="keyword declaration">
+            fun
+        <inline classes="whitespace">
+             
+        <inline classes="name function">
+            main
+        <inline classes="punctuation">
+            ()
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            println
+        <inline classes="punctuation">
+            (
+        <inline classes="literal string">
+            "
+        <inline classes="literal string interpol">
+            ${
+        <inline classes="name">
+            User
+        <inline classes="punctuation">
+            (
+        <inline classes="literal string">
+            "
+        <inline classes="name">
+            a
+        <inline classes="literal string">
+            "
+        <inline classes="punctuation">
+            ).
+        <inline classes="name attribute">
+            name
+        <inline classes="literal string interpol">
+            }
+        <inline classes="literal string">
+            "
+        <inline classes="punctuation">
+            )
+    <literal_block classes="code lua" xml:space="preserve">
+        <inline classes="keyword declaration">
+            local
+        <inline classes="whitespace">
+             
+        <inline classes="name variable">
+            t
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            {
+        <inline classes="whitespace">
+             
+        <inline classes="name variable">
+            x
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="literal number integer">
+            1
+        <inline classes="punctuation">
+            ,
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            [
+        <inline classes="literal number integer">
+            2
+        <inline classes="punctuation">
+            ]
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="literal string double">
+            "two"
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            }
+        <inline classes="whitespace">
+             
+        <inline classes="comment single">
+            -- a comment
+        <inline classes="whitespace">
+            
+        <inline classes="keyword reserved">
+            for
+        <inline classes="whitespace">
+             
+        <inline classes="name variable">
+            k
+        <inline classes="punctuation">
+            ,
+        <inline classes="whitespace">
+             
+        <inline classes="name variable">
+            v
+        <inline classes="whitespace">
+             
+        <inline classes="keyword reserved">
+            in
+        <inline classes="whitespace">
+             
+        <inline classes="name builtin">
+            pairs
+        <inline classes="punctuation">
+            (
+        <inline classes="name variable">
+            t
+        <inline classes="punctuation">
+            )
+        <inline classes="whitespace">
+             
+        <inline classes="keyword reserved">
+            do
+        <inline classes="whitespace">
+             
+        <inline classes="name builtin">
+            print
+        <inline classes="punctuation">
+            (
+        <inline classes="name variable">
+            k
+        <inline classes="punctuation">
+            ,
+        <inline classes="whitespace">
+             
+        <inline classes="name variable">
+            v
+        <inline classes="punctuation">
+            )
+        <inline classes="whitespace">
+             
+        <inline classes="keyword reserved">
+            end
+    <literal_block classes="code make" xml:space="preserve">
+        <inline classes="name variable">
+            CFLAGS
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            ?=
+        <inline classes="whitespace">
+             
+        -O2
+        <inline classes="whitespace">
+            
+        <inline classes="name function">
+            all
+        <inline classes="operator">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            main
+        .
+        <inline classes="name">
+            o
+        <inline classes="whitespace">
+            
+                 
+        <inline classes="keyword">
+            $(
+        CC
+        <inline classes="keyword">
+            )
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            $(
+        CFLAGS
+        <inline classes="keyword">
+            )
+        <inline classes="whitespace">
+             
+        -o
+        <inline classes="whitespace">
+             
+        <inline classes="name variable">
+            $@
+        <inline classes="whitespace">
+             
+        $^
+    <literal_block classes="code markdown" xml:space="preserve">
+        <inline classes="generic heading">
+            # Title
+        
+        <inline classes="whitespace">
+            
+        Some 
+        <inline classes="generic emph">
+            *emphasis*
+        , 
+        <inline classes="literal string backtick">
+            `code`
+         and a [
+        <inline classes="name tag">
+            link
+        ](
+        <inline classes="name attribute">
+            https://example.org
+        ).
+        <inline classes="whitespace">
+            
+            
+        <inline classes="keyword">
+            -
+        <inline classes="whitespace">
+             
+        item
+    <literal_block classes="code php" xml:space="preserve">
+        <inline classes="comment preproc">
+            <?php
+        
+        <inline classes="name variable">
+            $x
+         
+        <inline classes="operator">
+            =
+         
+        <inline classes="punctuation">
+            [
+        <inline classes="literal string single">
+            'a'
+         
+        <inline classes="operator">
+            =>
+         
+        <inline classes="literal number integer">
+            1
+        <inline classes="punctuation">
+            ];
+        
+        <inline classes="keyword">
+            echo
+         
+        <inline classes="literal string double">
+            "Value: 
+        <inline classes="literal string interpol">
+            {
+        <inline classes="name variable">
+            $x
+        <inline classes="punctuation">
+            [
+        <inline classes="literal string single">
+            'a'
+        <inline classes="punctuation">
+            ]
+        <inline classes="literal string interpol">
+            }
+        <inline classes="literal string escape">
+            \n
+        <inline classes="literal string double">
+            "
+        <inline classes="punctuation">
+            ;
+        
+        <inline classes="comment preproc">
+            ?>
+    <literal_block classes="code python" xml:space="preserve">
+        <inline classes="name decorator">
+            @decorator
+        <inline classes="whitespace">
+            
+        <inline classes="keyword">
+            async
+         
+        <inline classes="keyword">
+            def
+        <inline classes="whitespace">
+             
+        <inline classes="name function">
+            f
+        <inline classes="punctuation">
+            (
+        <inline classes="name">
+            x
+        <inline classes="punctuation">
+            :
+         
+        <inline classes="name builtin">
+            int
+         
+        <inline classes="operator">
+            =
+         
+        <inline classes="literal number integer">
+            1
+        <inline classes="punctuation">
+            ,
+         
+        <inline classes="operator">
+            *
+        <inline classes="name">
+            args
+        <inline classes="punctuation">
+            ,
+         
+        <inline classes="operator">
+            **
+        <inline classes="name">
+            kwargs
+        <inline classes="punctuation">
+            )
+         
+        <inline classes="operator">
+            ->
+         
+        <inline classes="name builtin">
+            str
+        <inline classes="punctuation">
+            :
+        <inline classes="whitespace">
+            
+            
+        <inline classes="keyword">
+            return
+         
+        <inline classes="literal string affix">
+            f
+        <inline classes="literal string double">
+            "
+        <inline classes="literal string interpol">
+            {
+        <inline classes="name">
+            x
+        <inline classes="literal string interpol">
+            !r:
+        <inline classes="literal string double">
+            >10
+        <inline classes="literal string interpol">
+            }
+        <inline classes="literal string double">
+            "
+          
+        <inline classes="comment single">
+            # a comment
+    <literal_block classes="code pycon" xml:space="preserve">
+        <inline classes="generic prompt">
+            >>> 
+        <inline classes="literal number integer">
+            1
+         
+        <inline classes="operator">
+            +
+         
+        <inline classes="literal number integer">
+            1
+        <inline classes="whitespace">
+            
+        <inline classes="generic output">
+            2
+        <inline classes="generic prompt">
+            >>> 
+        <inline classes="name builtin">
+            print
+        <inline classes="punctuation">
+            (
+        <inline classes="literal string double">
+            "a"
+        <inline classes="punctuation">
+            )
+        <inline classes="whitespace">
+            
+        <inline classes="generic output">
+            a
+    <literal_block classes="code pytb" xml:space="preserve">
+        <inline classes="generic traceback">
+            Traceback (most recent call last):
+          File 
+        <inline classes="name builtin">
+            "<stdin>"
+        , line 
+        <inline classes="literal number">
+            1
+        , in 
+        <inline classes="name">
+            <module>
+        <inline classes="whitespace">
+            
+        <inline classes="generic error">
+            ZeroDivisionError
+        : 
+        <inline classes="name">
+            division by zero
+    <literal_block classes="code rst" xml:space="preserve">
+        <inline classes="generic heading">
+            Title
+        
+        <inline classes="generic heading">
+            =====
+        
+        <inline classes="whitespace">
+            
+        Some 
+        <inline classes="generic emph">
+            *emphasis*
+         and a 
+        <inline classes="literal string">
+            `link 
+        <inline classes="literal string interpol">
+            <https://example.org>
+        <inline classes="literal string">
+            `_
+        .
+        <inline classes="whitespace">
+            
+            
+        <inline classes="punctuation">
+            ..
+         
+        <inline classes="operator word">
+            note
+        <inline classes="punctuation">
+            ::
+         A note.
+    <literal_block classes="code ruby" xml:space="preserve">
+        <inline classes="keyword">
+            class
+        <inline classes="whitespace">
+             
+        <inline classes="name class">
+            Foo
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            <
+        <inline classes="whitespace">
+             
+        <inline classes="name constant">
+            Bar
+        <inline classes="whitespace">
+            
+              
+        <inline classes="keyword">
+            def
+        <inline classes="whitespace">
+             
+        <inline classes="name function">
+            initialize
+        <inline classes="punctuation">
+            (
+        <inline classes="name">
+            x
+        <inline classes="punctuation">
+            )
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="name variable instance">
+            @x
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            x
+        <inline classes="whitespace">
+            
+        <inline classes="keyword">
+            end
+        <inline classes="whitespace">
+            
+        <inline classes="name builtin">
+            puts
+        <inline classes="whitespace">
+             
+        <inline classes="literal string symbol">
+            :symbol
+        <inline classes="punctuation">
+            ,
+        <inline classes="whitespace">
+             
+        <inline classes="literal string double">
+            "
+        <inline classes="literal string interpol">
+            #{
+        <inline classes="literal number integer">
+            1
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            +
+        <inline classes="whitespace">
+             
+        <inline classes="literal number integer">
+            1
+        <inline classes="literal string interpol">
+            }
+        <inline classes="literal string double">
+            "
+    <literal_block classes="code rust" xml:space="preserve">
+        <inline classes="comment preproc">
+            #[derive(Debug)]
+        <inline classes="whitespace">
+            
+        <inline classes="keyword">
+            pub
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            struct
+        <inline classes="whitespace">
+             
+        <inline classes="name class">
+            S
+        <inline classes="operator">
+            <'
+        <inline classes="name attribute">
+            a
+        <inline classes="operator">
+            >
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            {
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            name
+        <inline classes="punctuation">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="keyword pseudo">
+            &
+        <inline classes="operator">
+            '
+        <inline classes="name attribute">
+            a
+        <inline classes="whitespace">
+             
+        <inline classes="keyword type">
+            str
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            }
+        <inline classes="whitespace">
+            
+        <inline classes="keyword">
+            fn
+        <inline classes="whitespace">
+             
+        <inline classes="name function">
+            main
+        <inline classes="punctuation">
+            ()
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            {
+        <inline classes="whitespace">
+             
+        <inline classes="name function magic">
+            println!
+        <inline classes="punctuation">
+            (
+        <inline classes="literal string">
+            "{}"
+        <inline classes="punctuation">
+            ,
+        <inline classes="whitespace">
+             
+        <inline classes="literal number integer">
+            1_000
+        <inline classes="keyword">
+            u32
+        <inline classes="punctuation">
+            );
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            }
+    <literal_block classes="code bash" xml:space="preserve">
+        <inline classes="keyword">
+            for
+        <inline classes="whitespace">
+             
+        f
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            in
+        <inline classes="whitespace">
+             
+        *.rst
+        <inline classes="punctuation">
+            ;
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            do
+        <inline classes="whitespace">
+             
+        <inline classes="name builtin">
+            echo
+        <inline classes="whitespace">
+             
+        <inline classes="literal string double">
+            "
+        <inline classes="literal string interpol">
+            ${
+        <inline classes="name variable">
+            f
+        <inline classes="punctuation">
+            %.rst
+        <inline classes="literal string interpol">
+            }
+        <inline classes="literal string double">
+            "
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            |
+        <inline classes="whitespace">
+             
+        wc
+        <inline classes="whitespace">
+             
+        -c
+        <inline classes="punctuation">
+            ;
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            done
+        <inline classes="whitespace">
+            
+        <inline classes="name builtin">
+            export
+        <inline classes="whitespace">
+             
+        <inline classes="name variable">
+            X
+        <inline classes="operator">
+            =
+        <inline classes="keyword">
+            $(
+        <inline classes="name builtin">
+            pwd
+        <inline classes="keyword">
+            )
+    <literal_block classes="code console" xml:space="preserve">
+        <inline classes="generic prompt">
+            $ 
+        <inline classes="name builtin">
+            echo
+        <inline classes="whitespace">
+             
+        hello
+        <inline classes="whitespace">
+            
+        <inline classes="generic output">
+            hello
+        <inline classes="generic prompt">
+            # 
+        whoami
+        <inline classes="whitespace">
+            
+        <inline classes="generic output">
+            root
+    <literal_block classes="code sql" xml:space="preserve">
+        <inline classes="keyword">
+            SELECT
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            name
+        <inline classes="punctuation">
+            ,
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            COUNT
+        <inline classes="punctuation">
+            (
+        <inline classes="operator">
+            *
+        <inline classes="punctuation">
+            )
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            FROM
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            users
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            WHERE
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            id
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            >
+        <inline classes="whitespace">
+             
+        <inline classes="literal number integer">
+            10
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            GROUP
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            BY
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            name
+        <inline classes="punctuation">
+            ;
+        <inline classes="whitespace">
+             
+        <inline classes="comment single">
+            -- a comment
+    <literal_block classes="code swift" xml:space="preserve">
+        <inline classes="keyword declaration">
+            struct
+        <inline classes="whitespace">
+             
+        <inline classes="name class">
+            Point
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            {
+        <inline classes="whitespace">
+             
+        <inline classes="keyword declaration">
+            var
+        <inline classes="whitespace">
+             
+        <inline classes="name variable">
+            x
+        <inline classes="punctuation">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="name builtin">
+            Double
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            }
+        
+        <inline classes="keyword declaration">
+            let
+        <inline classes="whitespace">
+             
+        <inline classes="name variable">
+            p
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            Point
+        <inline classes="punctuation">
+            (
+        <inline classes="name">
+            x
+        <inline classes="punctuation">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="literal number float">
+            1.5
+        <inline classes="punctuation">
+            );
+        <inline classes="whitespace">
+             
+        <inline classes="name builtin pseudo">
+            print
+        <inline classes="punctuation">
+            (
+        <inline classes="literal string">
+            "
+        <inline classes="literal string interpol">
+            \(
+        <inline classes="name">
+            p
+        <inline classes="punctuation">
+            .
+        <inline classes="name">
+            x
+        <inline classes="literal string interpol">
+            )
+        <inline classes="literal string">
+            "
+        <inline classes="punctuation">
+            )
+    <literal_block classes="code latex" xml:space="preserve">
+        <inline classes="keyword">
+            \documentclass
+        <inline classes="name builtin">
+            {
+        article
+        <inline classes="name builtin">
+            }
+        
+        <inline classes="keyword">
+            \begin
+        <inline classes="name builtin">
+            {
+        document
+        <inline classes="name builtin">
+            }
+        
+        Some 
+        <inline classes="literal string">
+            $
+        <inline classes="name builtin">
+            x^
+        <inline classes="literal number">
+            2
+        <inline classes="literal string">
+            $
+         math. 
+        <inline classes="comment">
+            % a comment
+        <inline classes="keyword">
+            \end
+        <inline classes="name builtin">
+            {
+        document
+        <inline classes="name builtin">
+            }
+    <literal_block classes="code typescript" xml:space="preserve">
+        <inline classes="keyword declaration">
+            interface
+        <inline classes="whitespace">
+             
+        <inline classes="name other">
+            Shape
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            {
+        <inline classes="whitespace">
+             
+        <inline classes="name other">
+            area
+        <inline classes="punctuation">
+            ()
+        <inline classes="operator">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="keyword type">
+            number
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            }
+        <inline classes="whitespace">
+            
+        <inline classes="keyword declaration">
+            const
+        <inline classes="whitespace">
+             
+        <inline classes="name other">
+            f
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            <
+        <inline classes="name other">
+            T
+        <inline classes="punctuation">
+            ,
+        <inline classes="operator">
+            >
+        <inline classes="punctuation">
+            (
+        <inline classes="name other">
+            x
+        <inline classes="operator">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="keyword type">
+            T
+        <inline classes="punctuation">
+            )
+        <inline classes="operator">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="name other">
+            T
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            =>
+        <inline classes="whitespace">
+             
+        <inline classes="name other">
+            x
+        <inline classes="punctuation">
+            ;
+    <literal_block classes="code xml" xml:space="preserve">
+        <inline classes="comment preproc">
+            <?xml version="1.0"?>
+        <inline classes="whitespace">
+            
+        <inline classes="name tag">
+            <root
+        <inline classes="whitespace">
+             
+        <inline classes="name attribute">
+            attr=
+        <inline classes="literal string">
+            "1"
+        <inline classes="name tag">
+            >
+        <inline classes="comment preproc">
+            <![CDATA[data]]>
+        <inline classes="name tag">
+            <child/></root>
+    <literal_block classes="code yaml" xml:space="preserve">
+        <inline classes="name tag">
+            key
+        <inline classes="punctuation">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="literal scalar plain">
+            value
+        <inline classes="whitespace">
+            
+        <inline classes="name tag">
+            list
+        <inline classes="punctuation">
+            :
+        <inline classes="whitespace">
+            
+              
+        <inline classes="punctuation indicator">
+            -
+        <inline classes="whitespace">
+             
+        <inline classes="literal scalar plain">
+            1
+        <inline classes="whitespace">
+            
+              
+        <inline classes="punctuation indicator">
+            -
+        <inline classes="whitespace">
+             
+        <inline classes="literal string">
+            "two"
+        <inline classes="whitespace">
+            
+        <inline classes="name tag">
+            anchor
+        <inline classes="punctuation">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="name label">
+            &a
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation indicator">
+            {
+        <inline classes="name tag">
+            x
+        <inline classes="punctuation">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="name variable">
+            1
+        <inline classes="punctuation indicator">
+            }
+    <literal_block classes="code zig" xml:space="preserve">
+        <inline classes="keyword reserved">
+            const
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            std
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="name builtin">
+            @import
+        <inline classes="punctuation">
+            (
+        <inline classes="literal string">
+            "std"
+        <inline classes="punctuation">
+            );
+        <inline classes="whitespace">
+            
+        <inline classes="keyword reserved">
+            pub
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            fn
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            main
+        <inline classes="punctuation">
+            ()
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            !
+        <inline classes="keyword type">
+            void
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            {
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            std
+        <inline classes="punctuation">
+            .
+        <inline classes="name">
+            debug
+        <inline classes="punctuation">
+            .
+        <inline classes="name">
+            print
+        <inline classes="punctuation">
+            (
+        <inline classes="literal string">
+            "{d}
+        <inline classes="literal string escape">
+            \n
+        <inline classes="literal string">
+            "
+        <inline classes="punctuation">
+            ,
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            .{
+        <inline classes="literal number integer">
+            42
+        <inline classes="punctuation">
+            });
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            }
+    <literal_block classes="code ini" xml:space="preserve">
+        <inline classes="keyword">
+            [section]
+        <inline classes="whitespace">
+            
+        <inline classes="name attribute">
+            key
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="literal string">
+            value
+        <inline classes="whitespace">
+             
+        <inline classes="comment single">
+            ; a comment
+    <literal_block classes="code toml" xml:space="preserve">
+        <inline classes="keyword">
+            [package]
+        <inline classes="whitespace">
+            
+        <inline classes="name">
+            name
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="literal string double">
+            "x"
+        <inline classes="whitespace">
+            
+        <inline classes="name">
+            version
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="literal string double">
+            "0.1.0"
+        <inline classes="whitespace">
+            
+        <inline classes="name">
+            date
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="literal date">
+            2026-12-09
+    <literal_block classes="code cmake" xml:space="preserve">
+        <inline classes="name builtin">
+            cmake_minimum_required
+        <inline classes="punctuation">
+            (
+        <inline classes="literal string">
+            VERSION
+        <inline classes="whitespace">
+             
+        <inline classes="literal string">
+            3.20
+        <inline classes="punctuation">
+            )
+        <inline classes="whitespace">
+            
+        <inline classes="name builtin">
+            add_executable
+        <inline classes="punctuation">
+            (
+        <inline classes="literal string">
+            app
+        <inline classes="whitespace">
+             
+        <inline classes="literal string">
+            main.c
+        <inline classes="punctuation">
+            )
+        <inline classes="whitespace">
+             
+        <inline classes="comment">
+            # a comment
+    <literal_block classes="code diff" xml:space="preserve">
+        <inline classes="generic deleted">
+            --- a/file
+        <inline classes="whitespace">
+            
+        <inline classes="generic inserted">
+            +++ b/file
+        <inline classes="whitespace">
+            
+        <inline classes="generic subheading">
+            @@ -1 +1 @@
+        <inline classes="whitespace">
+            
+        <inline classes="generic deleted">
+            -old
+        <inline classes="whitespace">
+            
+        <inline classes="generic inserted">
+            +new
+    <literal_block classes="code pot" xml:space="preserve">
+        <inline classes="keyword declaration">
+            #: src/main.c:10
+        <inline classes="whitespace">
+            
+        <inline classes="name variable">
+            msgid
+         
+        <inline classes="literal string">
+            "Hello"
+        <inline classes="whitespace">
+            
+        <inline classes="name variable">
+            msgstr
+         
+        <inline classes="literal string">
+            ""
+    <literal_block classes="code django" xml:space="preserve">
+        <inline classes="comment preproc">
+            {%
+         
+        <inline classes="keyword">
+            for
+         
+        <inline classes="name variable">
+            item
+         
+        <inline classes="keyword">
+            in
+         
+        <inline classes="name variable">
+            items
+         
+        <inline classes="comment preproc">
+            %}{{
+         
+        <inline classes="name variable">
+            item.name
+        <inline classes="operator">
+            |
+        <inline classes="name function">
+            upper
+         
+        <inline classes="comment preproc">
+            }}{%
+         
+        <inline classes="keyword">
+            endfor
+         
+        <inline classes="comment preproc">
+            %}
+    <literal_block classes="code html+django" xml:space="preserve">
+        <inline classes="punctuation">
+            <
+        <inline classes="name tag">
+            ul
+        <inline classes="punctuation">
+            >
+        <inline classes="comment preproc">
+            {%
+         
+        <inline classes="keyword">
+            for
+         
+        <inline classes="name variable">
+            i
+         
+        <inline classes="keyword">
+            in
+         
+        <inline classes="name variable">
+            items
+         
+        <inline classes="comment preproc">
+            %}
+        <inline classes="punctuation">
+            <
+        <inline classes="name tag">
+            li
+        <inline classes="punctuation">
+            >
+        <inline classes="comment preproc">
+            {{
+         
+        <inline classes="name variable">
+            i
+         
+        <inline classes="comment preproc">
+            }}
+        <inline classes="punctuation">
+            </
+        <inline classes="name tag">
+            li
+        <inline classes="punctuation">
+            >
+        <inline classes="comment preproc">
+            {%
+         
+        <inline classes="keyword">
+            endfor
+         
+        <inline classes="comment preproc">
+            %}
+        <inline classes="punctuation">
+            </
+        <inline classes="name tag">
+            ul
+        <inline classes="punctuation">
+            >
+    <literal_block classes="code css+django" xml:space="preserve">
+        <inline classes="name tag">
+            p
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            {
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            color
+        <inline classes="punctuation">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="comment preproc">
+            {{
+         
+        <inline classes="name variable">
+            color
+         
+        <inline classes="comment preproc">
+            }}
+        <inline classes="punctuation">
+            ;
+        <inline classes="whitespace">
+             
+        <inline classes="punctuation">
+            }
+    <literal_block classes="code javascript+django" xml:space="preserve">
+        <inline classes="keyword declaration">
+            var
+        <inline classes="whitespace">
+             
+        <inline classes="name other">
+            items
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="comment preproc">
+            {{
+         
+        <inline classes="name variable">
+            items
+        <inline classes="operator">
+            |
+        <inline classes="name function">
+            safe
+         
+        <inline classes="comment preproc">
+            }}
+        <inline classes="punctuation">
+            ;
+    <literal_block classes="code xml+django" xml:space="preserve">
+        <inline classes="name tag">
+            <items>
+        <inline classes="comment preproc">
+            {%
+         
+        <inline classes="keyword">
+            for
+         
+        <inline classes="name variable">
+            i
+         
+        <inline classes="keyword">
+            in
+         
+        <inline classes="name variable">
+            items
+         
+        <inline classes="comment preproc">
+            %}
+        <inline classes="name tag">
+            <item>
+        <inline classes="comment preproc">
+            {{
+         
+        <inline classes="name variable">
+            i
+         
+        <inline classes="comment preproc">
+            }}
+        <inline classes="name tag">
+            </item>
+        <inline classes="comment preproc">
+            {%
+         
+        <inline classes="keyword">
+            endfor
+         
+        <inline classes="comment preproc">
+            %}
+        <inline classes="name tag">
+            </items>
+    <literal_block classes="code yaml+jinja" xml:space="preserve">
+        <inline classes="name tag">
+            name
+        <inline classes="punctuation">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="comment preproc">
+            {{
+         
+        <inline classes="name variable">
+            name
+         
+        <inline classes="comment preproc">
+            }}
+        <inline classes="whitespace">
+            
+        <inline classes="comment preproc">
+            {%
+         
+        <inline classes="keyword">
+            if
+         
+        <inline classes="name variable">
+            x
+         
+        <inline classes="comment preproc">
+            %}
+        <inline classes="name tag">
+            enabled
+        <inline classes="punctuation">
+            :
+        <inline classes="whitespace">
+             
+        <inline classes="literal scalar plain">
+            true
+        <inline classes="comment preproc">
+            {%
+         
+        <inline classes="keyword">
+            endif
+         
+        <inline classes="comment preproc">
+            %}
+    <literal_block classes="code sql+jinja" xml:space="preserve">
+        <inline classes="keyword">
+            SELECT
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            *
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            FROM
+        <inline classes="whitespace">
+             
+        <inline classes="comment preproc">
+            {{
+         
+        <inline classes="name variable">
+            table
+         
+        <inline classes="comment preproc">
+            }}
+        <inline classes="whitespace">
+             
+        <inline classes="keyword">
+            WHERE
+        <inline classes="whitespace">
+             
+        <inline classes="name">
+            id
+        <inline classes="whitespace">
+             
+        <inline classes="operator">
+            =
+        <inline classes="whitespace">
+             
+        <inline classes="comment preproc">
+            {{
+         
+        <inline classes="name variable">
+            id
+         
+        <inline classes="comment preproc">
+            }}
+    <literal_block classes="code handlebars" xml:space="preserve">
+        <inline classes="comment preproc">
+            {{
+        <inline classes="literal number attribute">
+            #each
+         
+        <inline classes="name variable">
+            items
+        <inline classes="comment preproc">
+            }}
+        <inline classes="other">
+            <li>
+        <inline classes="comment preproc">
+            {{
+        <inline classes="name variable">
+            this
+        <inline classes="comment preproc">
+            }}
+        <inline classes="other">
+            </li>
+        <inline classes="comment preproc">
+            {{
+        <inline classes="literal number attribute">
+            /each
+        <inline classes="comment preproc">
+            }}
+    <literal_block classes="code html+handlebars" xml:space="preserve">
+        <inline classes="punctuation">
+            <
+        <inline classes="name tag">
+            ul
+        <inline classes="punctuation">
+            >
+        <inline classes="comment preproc">
+            {{
+        <inline classes="literal number attribute">
+            #each
+         
+        <inline classes="name variable">
+            items
+        <inline classes="comment preproc">
+            }}
+        <inline classes="punctuation">
+            <
+        <inline classes="name tag">
+            li
+        <inline classes="punctuation">
+            >
+        <inline classes="comment preproc">
+            {{
+        <inline classes="name variable">
+            name
+        <inline classes="comment preproc">
+            }}
+        <inline classes="punctuation">
+            </
+        <inline classes="name tag">
+            li
+        <inline classes="punctuation">
+            >
+        <inline classes="comment preproc">
+            {{
+        <inline classes="literal number attribute">
+            /each
+        <inline classes="comment preproc">
+            }}
+        <inline classes="punctuation">
+            </
+        <inline classes="name tag">
+            ul
+        <inline classes="punctuation">
+            >
+    <literal_block classes="code starlark" xml:space="preserve">
+        <inline classes="name">
+            cc_library
+        <inline classes="punctuation">
+            (
+        <inline classes="name">
+            name
+         
+        <inline classes="operator">
+            =
+         
+        <inline classes="literal string double">
+            "lib"
+        <inline classes="punctuation">
+            ,
+         
+        <inline classes="name">
+            srcs
+         
+        <inline classes="operator">
+            =
+         
+        <inline classes="name">
+            glob
+        <inline classes="punctuation">
+            ([
+        <inline classes="literal string double">
+            "*.c"
+        <inline classes="punctuation">
+            ]))
+    <paragraph>
+        Inline code in a language: 
+        <literal classes="code">
+            plain
+        , and with a role:
+    <paragraph>
+        <literal classes="code py python">
+            <inline classes="name builtin">
+                print
+            <inline classes="punctuation">
+                (
+            <inline classes="name builtin">
+                len
+            <inline classes="punctuation">
+                ([
+            <inline classes="literal number integer">
+                1
+            <inline classes="punctuation">
+                ,
+             
+            <inline classes="literal number integer">
+                2
+            <inline classes="punctuation">
+                ]))

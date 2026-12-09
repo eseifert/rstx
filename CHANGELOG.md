@@ -6,7 +6,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Added
 
-- Syntax highlighting with `syntax_highlight` `long` or `short`: `code` directives and roles get Pygments' token classes, from rubricator's lexers (Python and TeX/LaTeX so far).
+- Syntax highlighting with `syntax_highlight` `long` or `short`: `code` directives and roles get Pygments' token classes, from the lexers of rubricator 0.1 for Pygments' most used languages.
 
 ### Changed
 
