@@ -79,6 +79,8 @@ The package is `de.erichseifert.rstx:rstx` on Maven Central; its versions are th
 implementation("de.erichseifert.rstx:rstx:VERSION")   // Gradle
 ```
 
+Its files are signed with the rstx release signing key, `2348585F27A677866E3F2B8345D70D6056793B02` (see [SECURITY.md](../../SECURITY.md)).
+
 ## Requirements
 
 Java 22 or later, for the Foreign Function and Memory API. The jar on Maven Central bundles the C library `librstx` for Linux (x86_64 and aarch64, with glibc or musl, as on Alpine Linux), macOS (x86_64 and Apple silicon) and Windows (x86_64). When the package is first used, it copies the library for the platform into a new temporary directory, readable only by the user, and loads it from there; on Linux and macOS it deletes the copy right away, while Windows does not allow that for a loaded library, so the copy stays there.
