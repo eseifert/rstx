@@ -166,6 +166,11 @@ pub(super) fn field_marker(line: &str) -> Option<FieldMatch<'_>> {
 /// reachable option backwards, which takes linear time without recursion.
 pub(super) fn option_marker(line: &str) -> Option<usize> {
     let bytes = line.as_bytes();
+    // Most lines are tried and do not start like an option; they are
+    // rejected without allocating.
+    if !matches!(bytes.first(), Some(b'-' | b'+' | b'/')) {
+        return None;
+    }
     // Forward: the option start positions reachable from 0 via ", ".
     let mut options: Vec<(usize, Vec<usize>)> = Vec::new();
     let mut next = Some(0);
