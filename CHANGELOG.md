@@ -4,6 +4,10 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+
+- Parsing is about 11% faster and writing HTML about 75% faster (on the Linux kernel's documentation: 21.8 MB/s and 75.4 MB/s, see the README), with the same output. The HTML writer keeps its body in one string instead of a string per piece and copies less; the parser splits lines and looks for inline markup with fewer steps, allocates less, and keeps tree nodes in 96 bytes instead of 128.
+
 ## [0.3.3] - 2026-12-09
 
 Adds a Java package, `de.erichseifert.rstx:rstx` on Maven Central, over the C library with Java's Foreign Function and Memory API, with the C library bundled for Linux, macOS and Windows. It offers what the Go package does: parsing and rendering with all options, the document tree, diagnostics, files and cross-references through Java functions, Python docstrings, and directives and roles written in Java. (0.3.2 was tagged but not published.)
