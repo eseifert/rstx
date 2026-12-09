@@ -4,6 +4,8 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-10
+
 Highlights code as docutils does with Pygments: with `syntax_highlight` `long` or `short`, the `code` directive and role split code into tokens with Pygments' classes, from the lexers of rubricator, which compiles Pygments' lexers to Rust. Parsing and writing HTML are faster.
 
 The Rust API, the C API (`RSTX_ABI_VERSION` is still 1, the SONAME still `librstx.so.0.3`), the C++ header and the Python, Go, Java and JavaScript packages are those of 0.3.3, so programs need neither changes nor linking again. The C library and the WebAssembly module are larger, as they contain the lexers; the Java package's jar now contains `COPYRIGHT.md` and the license texts.
@@ -196,7 +198,8 @@ The first release. rstx is licensed under MIT OR Apache-2.0; code ported from do
 - The Python package `rstx` for Python 3.11 and later, pure Python over `librstx` with `ctypes`.
 - The language server `rstx-lsp`: diagnostics, the outline, folding, go to definition, find references, hover and document links (see `docs/editors.md`).
 
-[Unreleased]: https://github.com/eseifert/rstx/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/eseifert/rstx/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/eseifert/rstx/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/eseifert/rstx/compare/v0.3.1...v0.3.3
 [0.3.2]: https://github.com/eseifert/rstx/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/eseifert/rstx/compare/v0.2.0...v0.3.1

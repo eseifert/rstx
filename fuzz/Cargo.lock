@@ -77,7 +77,7 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
 name = "rstx"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "rstx-core",
  "rstx-docstring",
@@ -87,14 +87,14 @@ dependencies = [
 
 [[package]]
 name = "rstx-core"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "rubricator",
 ]
 
 [[package]]
 name = "rstx-docstring"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "rstx-core",
 ]
@@ -109,14 +109,14 @@ dependencies = [
 
 [[package]]
 name = "rstx-render"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "rstx-core",
 ]
 
 [[package]]
 name = "rstx-sphinx"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "rstx-core",
 ]

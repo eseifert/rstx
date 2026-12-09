@@ -8,7 +8,7 @@ members = ["crates/*"]
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "0.3.3"
+version = "0.3.4"
 edition = "2024"
 rust-version = "1.94"
 license = "MIT OR Apache-2.0"
@@ -19,11 +19,11 @@ keywords = ["restructuredtext", "rst", "docutils", "parser", "markup"]
 categories = ["parser-implementations", "text-processing"]
 
 [workspace.dependencies]
-rstx-core = { path = "crates/rstx-core", version = "0.3.3" }
-rstx-render = { path = "crates/rstx-render", version = "0.3.3" }
-rstx-sphinx = { path = "crates/rstx-sphinx", version = "0.3.3" }
-rstx-docstring = { path = "crates/rstx-docstring", version = "0.3.3" }
-rstx = { path = "crates/rstx", version = "0.3.3" }
+rstx-core = { path = "crates/rstx-core", version = "0.3.4" }
+rstx-render = { path = "crates/rstx-render", version = "0.3.4" }
+rstx-sphinx = { path = "crates/rstx-sphinx", version = "0.3.4" }
+rstx-docstring = { path = "crates/rstx-docstring", version = "0.3.4" }
+rstx = { path = "crates/rstx", version = "0.3.4" }
 rubricator = "0.1.0"
 serde = "1.0"
 serde_json = "1.0"
