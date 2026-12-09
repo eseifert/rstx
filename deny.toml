@@ -7,8 +7,9 @@
 all-features = true
 
 [advisories]
-# Fail on any unmaintained or vulnerable crate; add reviewed exceptions here.
+# Fail on any unmaintained, vulnerable or yanked crate; add reviewed exceptions here.
 ignore = []
+yanked = "deny"
 
 [licenses]
 # Permissive licenses compatible with "MIT OR Apache-2.0" and with KDE's policy.
