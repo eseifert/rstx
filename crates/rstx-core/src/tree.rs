@@ -420,6 +420,10 @@ pub struct Node {
     span: Span,
     /// docutils' internal `line` attribute (1-based), where it matters.
     line: LineNo,
+    /// Whether the parser has attached the node but docutils would not
+    /// have yet, as its content is parsed: nodes below it are not attached
+    /// to the document for `setup_child`.
+    building: bool,
     text: Option<String>,
     attrs: Vec<Attr>,
 }
@@ -518,10 +522,6 @@ pub struct Document {
     /// (the `line` here is that line), and attaching the node to the
     /// document gives it the current source (see `setup_child`).
     unsourced_lines: crate::hash::HashMap<NodeId, usize>,
-    /// Nodes the parser has attached but docutils would not have yet,
-    /// while their content is parsed: nodes below them are not attached to
-    /// the document for `setup_child`.
-    building: crate::hash::HashSet<NodeId>,
     /// Every system message, in the order they were made (docutils'
     /// `parse_messages` and `transform_messages`).
     messages: Vec<NodeId>,
@@ -600,6 +600,7 @@ impl Document {
             prev_sibling: Link::NONE,
             span: Span::new(0, source.len()),
             line: LineNo::NONE,
+            building: false,
             text: None,
             attrs: vec![Attr {
                 name: "source".into(),
@@ -623,7 +624,6 @@ impl Document {
             line_sources: Vec::new(),
             next_line_offset: 0,
             unsourced_lines: crate::hash::HashMap::default(),
-            building: crate::hash::HashSet::default(),
             messages: Vec::new(),
             parse_message_count: None,
             raw_sources: crate::hash::HashMap::default(),
@@ -877,12 +877,10 @@ impl Document {
         self.current_line = line;
     }
 
-    /// Marks `id` as being built (see `building`), or no longer.
+    /// Marks `id` as being built (see [`Node`]'s `building`), or no longer.
     pub(crate) fn set_building(&mut self, id: NodeId, building: bool) {
-        if building {
-            self.building.insert(id);
-        } else {
-            self.building.remove(&id);
+        if let Some(n) = self.nodes.get_mut(id.index()) {
+            n.building = building;
         }
     }
 
@@ -896,7 +894,7 @@ impl Document {
         }
         let mut cur = Some(parent);
         while let Some(id) = cur {
-            if self.building.contains(&id) {
+            if self.get(id).is_some_and(|n| n.building) {
                 return;
             }
             if id == NodeId::ROOT {
@@ -1227,6 +1225,7 @@ impl Document {
             prev_sibling: Link::NONE,
             span,
             line: LineNo::NONE,
+            building: false,
             text: None,
             attrs: Vec::new(),
         });
