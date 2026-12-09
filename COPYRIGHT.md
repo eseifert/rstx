@@ -2,7 +2,7 @@
 
 rstx is Copyright 2026 Erich Seifert and licensed under either the Apache License, Version 2.0 (`LICENSE-APACHE`) or the MIT license (`LICENSE-MIT`), at your option.
 
-Some of its code and data are ported or generated from docutils, Sphinx, Python and the Unicode Character Database, and keep their licenses besides. Each source file names its licenses in its SPDX header (or in `REUSE.toml`), and the license texts are in `LICENSES/`. The C library, the binaries, the Python package's wheels and the JavaScript package's WebAssembly module contain all of the code below.
+Some of its code and data are ported or generated from docutils, Sphinx, Python and the Unicode Character Database, and keep their licenses besides. Each source file names its licenses in its SPDX header (or in `REUSE.toml`), and the license texts are in `LICENSES/`. The C library, the binaries, the Python package's wheels, the Java package's jar and the JavaScript package's WebAssembly module contain all of the code below.
 
 | Files | Derived from | Copyright | License |
 |---|---|---|---|
@@ -20,4 +20,11 @@ Some of its code and data are ported or generated from docutils, Sphinx, Python 
 | `crates/rstx-core/src/unicode_tables.rs` | the Unicode Character Database | 1991-2026 Unicode, Inc. | Unicode-3.0 |
 | `crates/rstx-core/src/language_tables.rs`, the other files of `crates/rstx-core/data/include`, `crates/rstx-render/src/html/uni2tex.rs` | docutils' language modules, standard include files and `utils/math/unichar2tex.py` | David Goodger and the Docutils contributors | public domain (`LicenseRef-Docutils-Public-Domain`) |
 
-The binaries and the C library also contain Rust crates that rstx depends on, under their own licenses; each release's SBOM (`rstx-VERSION-sbom.tar.gz`) lists them.
+The C library, the binaries, the Python package's wheels, the Java package's jar and the JavaScript package's WebAssembly module also contain rubricator, which highlights code. It is Copyright 2026 Erich Seifert and licensed under MIT or Apache-2.0, but its lexers are generated or ported from Pygments, and its character tables from Pygments and the Unicode Character Database, under their licenses:
+
+| Part of rubricator | Derived from | Copyright | License |
+|---|---|---|---|
+| Its lexers and their engine | Pygments' lexers and `RegexLexer` | 2006-2025 the Pygments team | BSD-2-Clause |
+| Its tables of lexer names and characters | Pygments' lexer names; the Unicode Character Database | 2006-2025 the Pygments team; 1991-2026 Unicode, Inc. | BSD-2-Clause, Unicode-3.0 |
+
+The binaries and the C library also contain other Rust crates that rstx depends on, under their own licenses; each release's SBOM (`rstx-VERSION-sbom.tar.gz`) lists them.

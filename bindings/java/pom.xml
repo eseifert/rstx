@@ -16,6 +16,11 @@ SPDX-License-Identifier: MIT OR Apache-2.0
   <description>Fast, safe reStructuredText parsing and conversion: the Java binding of rstx's C library</description>
   <url>https://github.com/eseifert/rstx</url>
 
+  <!--
+  The Java code is MIT OR Apache-2.0. The C library the jar bundles also
+  contains code under BSD-2-Clause, PSF-2.0 and Unicode-3.0 (see
+  COPYRIGHT.md, which the jar contains with the license texts).
+  -->
   <licenses>
     <license>
       <name>MIT</name>
@@ -24,6 +29,18 @@ SPDX-License-Identifier: MIT OR Apache-2.0
     <license>
       <name>Apache-2.0</name>
       <url>https://www.apache.org/licenses/LICENSE-2.0</url>
+    </license>
+    <license>
+      <name>BSD-2-Clause</name>
+      <url>https://opensource.org/license/bsd-2-clause</url>
+    </license>
+    <license>
+      <name>PSF-2.0</name>
+      <url>https://opensource.org/license/python-2-0</url>
+    </license>
+    <license>
+      <name>Unicode-3.0</name>
+      <url>https://www.unicode.org/license.txt</url>
     </license>
   </licenses>
 
@@ -67,6 +84,17 @@ SPDX-License-Identifier: MIT OR Apache-2.0
       <resource>
         <directory>natives</directory>
         <targetPath>de/erichseifert/rstx/native</targetPath>
+      </resource>
+      <!-- The licenses of the code in the jar and in its libraries. -->
+      <resource>
+        <directory>${project.basedir}/../..</directory>
+        <targetPath>META-INF</targetPath>
+        <includes>
+          <include>COPYRIGHT.md</include>
+          <include>LICENSE-MIT</include>
+          <include>LICENSE-APACHE</include>
+          <include>LICENSES/*.txt</include>
+        </includes>
       </resource>
     </resources>
     <plugins>
