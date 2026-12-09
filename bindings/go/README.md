@@ -85,7 +85,7 @@ cargo cinstall -p rstx-capi --profile release-capi --prefix /usr/local
 go get github.com/eseifert/rstx/bindings/go
 ```
 
-With the library in another prefix, set `PKG_CONFIG_PATH` to its `lib/pkgconfig` when building, and `LD_LIBRARY_PATH` (or an rpath) when running. The package needs Go 1.25 or later and the library of the same version: the module's versions are those of rstx's releases (`go get github.com/eseifert/rstx/bindings/go@v0.3.2` for rstx 0.3.2).
+With the library in another prefix, set `PKG_CONFIG_PATH` to its `lib/pkgconfig` when building, and `LD_LIBRARY_PATH` (or an rpath) when running. The package needs Go 1.25 or later and the library of the same version: the module's versions are those of rstx's releases (`go get github.com/eseifert/rstx/bindings/go@v0.3.3` for rstx 0.3.3).
 
 ## Tests
 

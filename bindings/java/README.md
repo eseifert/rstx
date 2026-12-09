@@ -65,18 +65,18 @@ Document doc = Document.parse("Say :shout:`hello`.\n", ParseOptions.newBuilder()
 
 ## Installation
 
-The package is `de.erichseifert.rstx:rstx` on Maven Central, from rstx 0.3.2 on; its versions are those of rstx's releases:
+The package is `de.erichseifert.rstx:rstx` on Maven Central, from rstx 0.3.3 on; its versions are those of rstx's releases:
 
 ```xml
 <dependency>
   <groupId>de.erichseifert.rstx</groupId>
   <artifactId>rstx</artifactId>
-  <version>0.3.2</version>
+  <version>0.3.3</version>
 </dependency>
 ```
 
 ```kotlin
-implementation("de.erichseifert.rstx:rstx:0.3.2")   // Gradle
+implementation("de.erichseifert.rstx:rstx:0.3.3")   // Gradle
 ```
 
 Its files are signed with the rstx release signing key, `2348585F27A677866E3F2B8345D70D6056793B02` (see [SECURITY.md](../../SECURITY.md)).
