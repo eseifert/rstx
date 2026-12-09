@@ -381,6 +381,7 @@ dependencies = [
 name = "rstx-core"
 version = "0.3.3"
 dependencies = [
+ "rubricator",
  "serde",
 ]
 
@@ -426,6 +427,10 @@ dependencies = [
  "rstx",
  "wasm-bindgen",
 ]
+
+[[package]]
+name = "rubricator"
+version = "0.1.0"
 
 [[package]]
 name = "rustversion"

@@ -88,6 +88,9 @@ dependencies = [
 [[package]]
 name = "rstx-core"
 version = "0.3.3"
+dependencies = [
+ "rubricator",
+]
 
 [[package]]
 name = "rstx-docstring"
@@ -117,6 +120,10 @@ version = "0.3.3"
 dependencies = [
  "rstx-core",
 ]
+
+[[package]]
+name = "rubricator"
+version = "0.1.0"
 
 [[package]]
 name = "shlex"

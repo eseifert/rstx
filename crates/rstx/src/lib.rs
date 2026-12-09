@@ -59,7 +59,6 @@ pub use rstx_core::{
 pub use rstx_core::extension;
 pub use rstx_core::extension::Extensions;
 pub use rstx_core::hash;
-pub use rstx_core::highlight;
 
 pub use rstx_render::{html, json, markdown, pseudoxml, text};
 

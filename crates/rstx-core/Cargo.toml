@@ -21,6 +21,7 @@ categories.workspace = true
 serde = ["dep:serde"]
 
 [dependencies]
+rubricator.workspace = true
 serde = { workspace = true, optional = true }
 
 [lints]

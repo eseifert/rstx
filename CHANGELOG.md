@@ -6,7 +6,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Added
 
-- Syntax highlighting, as docutils highlights with Pygments: with `syntax_highlight` `long` or `short` (C: `RSTX_OPT_SYNTAX_HIGHLIGHT`), the `code` directive and role split code into tokens, each an `inline` element with the classes of its Pygments token type (`keyword constant`, or `kc` with `short`), so that Pygments' style sheets apply. The lexers are ported from Pygments 2.21 and give the same tokens (checked on its output for sample files, snippets of corner cases and, outside CI, CPython's standard library): Python and TeX/LaTeX for now. Code in a language Pygments does not know is reported as docutils reports it; code in a language Pygments knows but rstx has no lexer for yet stays plain. The lexers are hand-written scanners, linear in the length of the code, and available to hosts as `rstx::highlight` (`Lexer::by_name`, `Lexer::highlight`).
+- Syntax highlighting, as docutils highlights with Pygments: with `syntax_highlight` `long` or `short` (C: `RSTX_OPT_SYNTAX_HIGHLIGHT`), the `code` directive and role split code into tokens, each an `inline` element with the classes of its Pygments token type (`keyword constant`, or `kc` with `short`), so that Pygments' style sheets apply. The lexers come from [rubricator](https://github.com/eseifert/rubricator), Pygments' lexers compiled to Rust, which give Pygments' tokens in time linear in the length of the code: Python and TeX/LaTeX so far. Code in a language Pygments does not know is reported as docutils reports it; code in a language Pygments knows but rubricator has no lexer for yet stays plain. `rstx-core` now depends on `rubricator`.
 
 ### Changed
 

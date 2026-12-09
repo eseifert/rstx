@@ -25,12 +25,13 @@ pub enum Dialect {
 /// docutils' `syntax_highlight` setting: how code is highlighted.
 ///
 /// With `Long` or `Short`, the `code` directive and role split code into
-/// tokens with rstx's lexers (see [`crate::highlight`]), as docutils does
-/// with Pygments: each token becomes an `inline` element with the classes
-/// of its Pygments token type. Code in a language that Pygments does not
-/// know is reported, as docutils reports it; code in a language that
-/// Pygments knows but rstx has no lexer for stays plain text. rstx's
-/// default is `None`, which leaves code plain (docutils' is `Long`).
+/// tokens with the lexers of rubricator (Pygments' lexers compiled to Rust),
+/// as docutils does with Pygments: each token becomes an `inline` element
+/// with the classes of its Pygments token type. Code in a language that
+/// Pygments does not know is reported, as docutils reports it; code in a
+/// language that Pygments knows but rubricator has no lexer for stays plain
+/// text. rstx's default is `None`, which leaves code plain (docutils' is
+/// `Long`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum SyntaxHighlight {
