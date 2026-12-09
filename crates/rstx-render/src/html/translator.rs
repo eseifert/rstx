@@ -850,58 +850,61 @@ impl<'a> Translator<'a> {
             })
             .map(Piece::from)
             .collect();
-        // The parts of the page; `None` is the body.
-        let template = [
-            Some(&head_prefix),
-            Some(&head),
-            Some(&stylesheet),
-            Some(&self.body_prefix),
-            Some(&self.body_pre_docinfo),
-            Some(&self.docinfo),
-            None,
-            Some(&self.body_suffix),
-        ];
-        // The body is usually most of the page: it is joined once, and
-        // copied into the whole page and `html_body`.
+        // Each part is joined once, and copied into the whole page and
+        // `html_body` (the body is usually most of the page, and an
+        // embedded stylesheet a large part of the rest).
+        let head_prefix = head_prefix.concat();
+        let head = head.concat();
+        let stylesheet = stylesheet.concat();
+        let body_prefix = self.body_prefix.concat();
+        let body_pre_docinfo = self.body_pre_docinfo.concat();
+        let docinfo = self.docinfo.concat();
         let body = std::mem::take(&mut self.body.text);
-        let mut whole = String::with_capacity(body.len() + 1024);
+        let body_suffix = self.body_suffix.concat();
+        let template = [
+            &head_prefix,
+            &head,
+            &stylesheet,
+            &body_prefix,
+            &body_pre_docinfo,
+            &docinfo,
+            &body,
+            &body_suffix,
+        ];
+        let mut whole = String::with_capacity(template.iter().map(|p| p.len() + 1).sum());
         for part in template {
-            match part {
-                Some(part) => whole.push_str(part.concat().trim_end_matches('\n')),
-                None => whole.push_str(body.trim_end_matches('\n')),
-            }
+            whole.push_str(part.trim_end_matches('\n'));
             whole.push('\n');
         }
-        let before: Vec<&Piece> = self
-            .body_prefix
-            .iter()
-            .skip(1)
-            .chain(&self.body_pre_docinfo)
-            .chain(&self.docinfo)
-            .collect();
-        let after = self
-            .body_suffix
-            .get(..self.body_suffix.len().saturating_sub(1))
-            .unwrap_or_default();
-        let mut html_body = String::with_capacity(body.len() + 256);
-        html_body.extend(before.into_iter().map(|p| &**p));
-        html_body.push_str(&body);
-        html_body.extend(after.iter().map(|p| &**p));
+        // `html_body` lacks the first piece of `body_prefix` (`</head>` and
+        // `<body>`) and the last of `body_suffix` (`</body>` and `</html>`).
+        let first = self.body_prefix.first().map_or(0, |p| p.len());
+        let last = self.body_suffix.last().map_or(0, |p| p.len());
+        let html_body = [
+            body_prefix.get(first..).unwrap_or_default(),
+            &body_pre_docinfo,
+            &docinfo,
+            &body,
+            body_suffix
+                .get(..body_suffix.len().saturating_sub(last))
+                .unwrap_or_default(),
+        ]
+        .concat();
         Parts {
             whole,
-            head_prefix: head_prefix.concat(),
-            head: head.concat(),
-            stylesheet: stylesheet.concat(),
-            body_prefix: self.body_prefix.concat(),
-            body_pre_docinfo: self.body_pre_docinfo.concat(),
-            body_suffix: self.body_suffix.concat(),
+            head_prefix,
+            head,
+            stylesheet,
+            body_prefix,
+            body_pre_docinfo,
+            body_suffix,
             html_body,
             body,
             html_title: self.html_title.concat(),
             html_subtitle: self.html_subtitle.concat(),
             title: self.title.concat(),
             subtitle: self.subtitle.concat(),
-            docinfo: self.docinfo.concat(),
+            docinfo,
             header: self.header.concat(),
             footer: self.footer.concat(),
             meta: self.meta.concat(),
