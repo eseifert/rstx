@@ -20,6 +20,7 @@ pub mod catalog;
 pub mod diagnostics;
 pub mod extension;
 pub mod hash;
+pub mod highlight;
 pub mod host;
 pub mod options;
 pub mod pending;

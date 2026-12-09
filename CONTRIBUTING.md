@@ -48,6 +48,7 @@ User-visible changes get an entry in the "Unreleased" section of [CHANGELOG.md](
 | `tests/corpus/sphinx` | Fixtures of the Sphinx subset, checked against the document tree and HTML Sphinx makes of them |
 | `tests/corpus/mathml` | docutils' `MathML` of LaTeX formulas, and documents with math with docutils' HTML |
 | `tests/corpus/napoleon` | The docstrings of napoleon's tests and napoleon's reStructuredText for them |
+| `tests/corpus/highlight` | Code in each language rstx has a lexer for, with the tokens Pygments makes of it |
 | `fuzz` | cargo-fuzz targets |
 | `examples/c`, `examples/cpp` | C and C++ examples, built against the installed library and run with sanitizers in CI |
 
@@ -116,17 +117,19 @@ In the docutils corpora below `tests/corpus`, `NAME.rst` is an input and `NAME.p
 
 The parser and directive corpora also have `NAME.publish.pxml` (docutils' full publisher, which rstx's default pipeline must match) and `NAME.html` (the body of docutils' HTML5 output, which rstx's HTML writer must match); `tests/corpus/docutils` has `NAME.html` with docutils' whole HTML page.
 
-Three more corpora come from other programs:
+Four more corpora come from other programs:
 
 - `tests/corpus/sphinx`: fixtures of the Sphinx subset, parsed in the Sphinx dialect. `NAME.pxml` is the document Sphinx 9.2.0 makes of `NAME.rst` as the only document of a project, and `NAME.html` the body of its HTML page; `scripts/gen_sphinx_expected.py` generates them (CI does not run Sphinx).
 - `tests/corpus/mathml`: docutils' `MathML` of LaTeX formulas (`cases.json`) and the HTML of documents with math, from `scripts/gen_mathml_cases.py DOCUTILS_SRC`.
 - `tests/corpus/napoleon`: the docstrings of the tests of Sphinx's napoleon and its output for them (`cases.json`), from `scripts/gen_napoleon_cases.py SPHINX_SRC`.
+- `tests/corpus/highlight`: a directory per language, named as Pygments names it, with source files and the tokens docutils makes of them with Pygments (`NAME.tokens`), and snippets made of the language's corner cases with their tokens (`random.json`), from `scripts/gen_highlight_cases.py`. `scripts/gen_highlight_tables.py` generates the character and name tables of the lexers from Pygments.
 
 Never edit `.pxml`, `.html` or `cases.json` fixtures by hand:
 
 ```sh
-python3 -m pip install docutils==0.23   # the version CI uses
+python3 -m pip install docutils==0.23 pygments==2.21.0   # the versions CI uses
 python3 -I scripts/gen_expected.py
+python3 -I scripts/gen_highlight_cases.py
 python3 -m pip install sphinx==9.2.0    # for the Sphinx subset
 python3 -I scripts/gen_sphinx_expected.py
 ```

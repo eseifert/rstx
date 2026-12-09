@@ -16,6 +16,7 @@ Some of its code and data are ported or generated from docutils, Sphinx, Python 
 | `crates/rstx-docstring/src/napoleon/see_also.rs` | numpydoc's parser of "See Also" sections, as napoleon's `docstring.py` takes it | 2008 Stefan van der Walt, Pauli Virtanen | BSD-2-Clause |
 | `tests/corpus/napoleon/cases.json` | the docstrings of Sphinx's `tests/test_ext_napoleon/test_ext_napoleon_docstring.py` and napoleon's output for them | 2007-2026 the Sphinx team | BSD-2-Clause |
 | `crates/rstx-render/data/*.css` | docutils' stylesheets | 2015, 2021 Günter Milde | BSD-2-Clause |
+| `crates/rstx-core/src/highlight/*.rs` | Pygments' lexers (`pygments/lexers/python.py`, `pygments/lexers/markup.py`), its token types and its `unistring` character classes | 2006-2025 the Pygments team | BSD-2-Clause |
 | `crates/rstx-sphinx/src/difflib.rs` | Python's `difflib.py` (`SequenceMatcher` and `unified_diff`); changed to compare lines as numbers, to leave out what `unified_diff` does not use (junk, ratios) and to give up after a number of steps proportional to the input | 2001-2026 Python Software Foundation | PSF-2.0 |
 | `crates/rstx-core/src/unicode_tables.rs` | the Unicode Character Database | 1991-2026 Unicode, Inc. | Unicode-3.0 |
 | `crates/rstx-core/src/language_tables.rs`, the other files of `crates/rstx-core/data/include`, `crates/rstx-render/src/html/uni2tex.rs` | docutils' language modules, standard include files and `utils/math/unichar2tex.py` | David Goodger and the Docutils contributors | public domain (`LicenseRef-Docutils-Public-Domain`) |

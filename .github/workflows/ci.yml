@@ -23,6 +23,9 @@ env:
   RUSTDOCFLAGS: -D warnings
   # Keep in sync with scripts/gen_expected.py output in tests/corpus.
   DOCUTILS_VERSION: "0.23"
+  # The Pygments that docutils highlights code with in the fixtures, and
+  # that rstx's lexers are ported from (scripts/gen_highlight_*.py).
+  PYGMENTS_VERSION: "2.21.0"
 
 jobs:
   lint:
@@ -111,7 +114,7 @@ jobs:
           done
 
   conformance-fixtures:
-    name: fixtures match docutils
+    name: fixtures match docutils and Pygments
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -120,10 +123,12 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.x"
-      - run: python -m pip install "docutils==${DOCUTILS_VERSION}"
+      - run: python -m pip install "docutils==${DOCUTILS_VERSION}" "pygments==${PYGMENTS_VERSION}"
       - run: python -I scripts/gen_expected.py
+      - run: python -I scripts/gen_highlight_cases.py
+      - run: python -I scripts/gen_highlight_tables.py
       - name: Expected outputs are up to date
-        run: git diff --exit-code -- tests/corpus
+        run: git diff --exit-code -- tests/corpus crates/rstx-core/src/highlight/tables.rs
 
   deny:
     name: cargo-deny (licenses, advisories)
