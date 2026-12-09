@@ -10,6 +10,7 @@
 //! does, as the title and bibliographic information move to their own
 //! parts once they are complete.
 
+use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::hash::{BuildHasherDefault, Hasher};
 
@@ -30,8 +31,12 @@ enum Flow {
 }
 
 /// An entry of docutils' heterogeneous `context` stack.
+/// A piece of output in docutils' lists of strings (`body`, `head`, ...):
+/// most are literal tags, which need no allocation.
+type Piece = Cow<'static, str>;
+
 enum Ctx {
-    Text(String),
+    Text(Piece),
     Index(usize),
     Compact(bool),
 }
@@ -536,19 +541,19 @@ fn has_wrap_point(token: &[char]) -> bool {
 pub(super) struct Translator<'a> {
     doc: &'a Document,
     opts: &'a HtmlOptions,
-    body: Vec<String>,
-    body_prefix: Vec<String>,
-    body_pre_docinfo: Vec<String>,
-    body_suffix: Vec<String>,
-    docinfo: Vec<String>,
-    footer: Vec<String>,
-    header: Vec<String>,
-    html_title: Vec<String>,
-    html_subtitle: Vec<String>,
-    title: Vec<String>,
-    subtitle: Vec<String>,
-    meta: Vec<String>,
-    head: Vec<String>,
+    body: Vec<Piece>,
+    body_prefix: Vec<Piece>,
+    body_pre_docinfo: Vec<Piece>,
+    body_suffix: Vec<Piece>,
+    docinfo: Vec<Piece>,
+    footer: Vec<Piece>,
+    header: Vec<Piece>,
+    html_title: Vec<Piece>,
+    html_subtitle: Vec<Piece>,
+    title: Vec<Piece>,
+    subtitle: Vec<Piece>,
+    meta: Vec<Piece>,
+    head: Vec<Piece>,
     /// The script element of `MathJax`, once math needs it.
     math_header: Option<String>,
     /// The writer's messages not written yet (docutils' `messages`): the
@@ -627,9 +632,9 @@ impl<'a> Translator<'a> {
             doc,
             opts,
             body: Vec::new(),
-            body_prefix: vec!["</head>\n<body>\n".to_owned()],
+            body_prefix: vec!["</head>\n<body>\n".into()],
             body_pre_docinfo: Vec::new(),
-            body_suffix: vec!["</body>\n</html>\n".to_owned()],
+            body_suffix: vec!["</body>\n</html>\n".into()],
             docinfo: Vec::new(),
             footer: Vec::new(),
             header: Vec::new(),
@@ -638,14 +643,15 @@ impl<'a> Translator<'a> {
             title: Vec::new(),
             subtitle: Vec::new(),
             meta: vec![
-                "<meta charset=\"utf-8\" />\n".to_owned(),
+                "<meta charset=\"utf-8\" />\n".into(),
                 format!(
                     "<meta name=\"generator\" content=\"rstx {}: {}\" />\n",
                     env!("CARGO_PKG_VERSION"),
                     env!("CARGO_PKG_REPOSITORY")
-                ),
+                )
+                .into(),
                 "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n"
-                    .to_owned(),
+                    .into(),
             ],
             head: Vec::new(),
             math_header: None,
@@ -711,27 +717,28 @@ impl<'a> Translator<'a> {
     /// `depart_document` and the template: the parts of the document.
     fn assemble(mut self, root: NodeId) -> Parts {
         let main = self.starttag(Some(root), "main", "\n", false, &Tag::default());
-        self.body_prefix.push(main);
-        self.body_suffix.insert(0, "</main>\n".to_owned());
+        self.body_prefix.push(main.into());
+        self.body_suffix.insert(0, "</main>\n".into());
         // `depart_document` and the template.
-        let mut head_prefix = Vec::new();
+        let mut head_prefix: Vec<Piece> = Vec::new();
         if self.opts.xml_declaration {
-            head_prefix.push("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n".to_owned());
+            head_prefix.push("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n".into());
         }
         let lang = self.doc.language_code();
-        head_prefix.push("<!DOCTYPE html>\n".to_owned());
-        head_prefix.push(format!(
-            "<html xmlns=\"http://www.w3.org/1999/xhtml\" xml:lang=\"{lang}\" lang=\"{lang}\">\n<head>\n"
-        ));
+        head_prefix.push("<!DOCTYPE html>\n".into());
+        head_prefix.push(
+            format!(
+                "<html xmlns=\"http://www.w3.org/1999/xhtml\" xml:lang=\"{lang}\" lang=\"{lang}\">\n<head>\n"
+            )
+            .into(),
+        );
         let mut head = self.meta.clone();
         head.append(&mut self.head);
         if self.meta.iter().any(|m| m.contains("name=\"dcterms.")) {
-            head.push(
-                "<link rel=\"schema.dcterms\" href=\"http://purl.org/dc/terms/\"/>".to_owned(),
-            );
+            head.push("<link rel=\"schema.dcterms\" href=\"http://purl.org/dc/terms/\"/>".into());
         }
-        head.extend(self.math_header.take());
-        let stylesheet: Vec<String> = self
+        head.extend(self.math_header.take().map(Piece::from));
+        let stylesheet: Vec<Piece> = self
             .opts
             .stylesheets
             .iter()
@@ -744,6 +751,7 @@ impl<'a> Translator<'a> {
                 }
                 Stylesheet::Embed(css) => format!("<style type=\"text/css\">\n\n{css}\n</style>\n"),
             })
+            .map(Piece::from)
             .collect();
         // The parts of the page; `None` is the body.
         let template = [
@@ -767,7 +775,7 @@ impl<'a> Translator<'a> {
             }
             whole.push('\n');
         }
-        let before: Vec<&String> = self
+        let before: Vec<&Piece> = self
             .body_prefix
             .iter()
             .skip(1)
@@ -779,9 +787,9 @@ impl<'a> Translator<'a> {
             .get(..self.body_suffix.len().saturating_sub(1))
             .unwrap_or_default();
         let mut html_body = String::with_capacity(body.len() + 256);
-        html_body.extend(before.into_iter().map(String::as_str));
+        html_body.extend(before.into_iter().map(|p| &**p));
         html_body.push_str(&body);
-        html_body.extend(after.iter().map(String::as_str));
+        html_body.extend(after.iter().map(|p| &**p));
         Parts {
             whole,
             head_prefix: head_prefix.concat(),
@@ -886,7 +894,7 @@ impl<'a> Translator<'a> {
 
     // ---- output helpers ----
 
-    fn push(&mut self, s: impl Into<String>) {
+    fn push(&mut self, s: impl Into<Piece>) {
         self.body.push(s.into());
     }
 
@@ -1134,7 +1142,7 @@ impl<'a> Translator<'a> {
         if meta {
             let content = self.attval(&self.astext(id));
             self.meta
-                .push(format!("<meta name=\"{name}\" content=\"{content}\" />\n"));
+                .push(format!("<meta name=\"{name}\" content=\"{content}\" />\n").into());
         }
         let label = self.label(name);
         self.push(format!(
@@ -1161,7 +1169,7 @@ impl<'a> Translator<'a> {
                 .or(Some(basename).filter(|b| !b.is_empty()))
                 .unwrap_or_else(|| "untitled Docutils document".to_owned());
             self.head
-                .push(format!("<title>{}</title>\n", encode(&title)));
+                .push(format!("<title>{}</title>\n", encode(&title)).into());
             return Flow::Continue;
         }
         let parent = self.parent(id);
@@ -1218,7 +1226,7 @@ impl<'a> Translator<'a> {
                     Attribution::Parentheses => ("(", ")"),
                     Attribution::None => ("", ""),
                 };
-                self.context.push(Ctx::Text(suffix.to_owned()));
+                self.context.push(Ctx::Text(suffix.into()));
                 let tag = self.start(id, "p", prefix, Tag::class("attribution"));
                 self.push(tag);
             }
@@ -1233,7 +1241,7 @@ impl<'a> Translator<'a> {
                 for author in self.children(id) {
                     let content = self.attval(&self.astext(author));
                     self.meta
-                        .push(format!("<meta name=\"author\" content=\"{content}\" />\n"));
+                        .push(format!("<meta name=\"author\" content=\"{content}\" />\n").into());
                 }
             }
             K::BlockQuote => {
@@ -1373,7 +1381,7 @@ impl<'a> Translator<'a> {
                 self.docinfo_item(id, name, false);
                 let content = self.attval(&self.astext(id));
                 self.meta
-                    .push(format!("<meta name=\"{meta}\" content=\"{content}\" />\n"));
+                    .push(format!("<meta name=\"{meta}\" content=\"{content}\" />\n").into());
             }
             K::Definition => {
                 if !self.has_class(parent.and_then(|p| self.parent(p)), "details") {
@@ -1458,7 +1466,8 @@ impl<'a> Translator<'a> {
                 }
                 let tag = self.start(id, tagname, "", tag);
                 self.push(tag);
-                self.context.push(Ctx::Text(format!("</{tagname}>\n")));
+                self.context
+                    .push(Ctx::Text(format!("</{tagname}>\n").into()));
             }
             K::EnumeratedList => {
                 let mut tag = Tag::default();
@@ -1693,7 +1702,7 @@ impl<'a> Translator<'a> {
                     ..Tag::default()
                 };
                 let tag = self.starttag(Some(id), "meta", "\n", true, &tag);
-                self.meta.push(tag);
+                self.meta.push(tag.into());
             }
             K::Option => {
                 let tag = self.start(id, "span", "", Tag::class("option"));
@@ -1725,9 +1734,9 @@ impl<'a> Translator<'a> {
             K::Problematic => {
                 if let Some(refid) = self.attr(id, "refid") {
                     self.push(format!("<a href=\"#{refid}\">"));
-                    self.context.push(Ctx::Text("</a>".to_owned()));
+                    self.context.push(Ctx::Text("</a>".into()));
                 } else {
-                    self.context.push(Ctx::Text(String::new()));
+                    self.context.push(Ctx::Text(Piece::Borrowed("")));
                 }
                 let tag = self.start(id, "span", "", Tag::class("problematic"));
                 self.push(tag);
@@ -2006,9 +2015,9 @@ impl<'a> Translator<'a> {
                 {
                     let tag = self.start(id, "span", "", Tag::class("target"));
                     self.push(tag);
-                    self.context.push(Ctx::Text("</span>".to_owned()));
+                    self.context.push(Ctx::Text("</span>".into()));
                 } else {
-                    self.context.push(Ctx::Text(String::new()));
+                    self.context.push(Ctx::Text(Piece::Borrowed("")));
                 }
             }
             K::Tbody | K::Thead => {
@@ -2048,7 +2057,7 @@ impl<'a> Translator<'a> {
                     if parent_kind == Some(K::Document) {
                         tag = tag.att("role", "doc-toc");
                         if let Some(first) = self.body_prefix.first_mut() {
-                            "</head>\n<body class=\"with-toc\">\n".clone_into(first);
+                            *first = Piece::Borrowed("</head>\n<body class=\"with-toc\">\n");
                         }
                     }
                     "nav"
@@ -2705,7 +2714,7 @@ impl<'a> Translator<'a> {
                 close = end;
             }
         }
-        self.context.push(Ctx::Text(close));
+        self.context.push(Ctx::Text(close.into()));
     }
 
     /// docutils' `section_title_tags`: the start and end tags of a
@@ -2742,10 +2751,10 @@ impl<'a> Translator<'a> {
         (start, close)
     }
 
-    fn pop_text(&mut self) -> String {
+    fn pop_text(&mut self) -> Piece {
         match self.context.pop() {
             Some(Ctx::Text(s)) => s,
-            _ => String::new(),
+            _ => Piece::Borrowed(""),
         }
     }
 
@@ -2865,17 +2874,17 @@ impl<'a> Translator<'a> {
             }
             K::Footer => {
                 let start = self.pop_index();
-                let mut footer = vec![self.start(id, "footer", "\n", Tag::default())];
+                let mut footer = vec![Piece::from(self.start(id, "footer", "\n", Tag::default()))];
                 footer.extend(self.body.split_off(start.min(self.body.len())));
-                footer.push("</footer>\n".to_owned());
+                footer.push("</footer>\n".into());
                 self.footer.extend(footer.iter().cloned());
                 self.body_suffix.splice(0..0, footer);
             }
             K::Header => {
                 let start = self.pop_index();
-                let mut header = vec![self.start(id, "header", "\n", Tag::default())];
+                let mut header = vec![Piece::from(self.start(id, "header", "\n", Tag::default()))];
                 header.extend(self.body.split_off(start.min(self.body.len())));
-                header.push("</header>\n".to_owned());
+                header.push("</header>\n".into());
                 self.header.extend(header.iter().cloned());
                 self.body_prefix.extend(header);
             }
@@ -3122,12 +3131,12 @@ impl<'a> Translator<'a> {
 
     /// `body[in_document_title:-1]`, the content of the document title or
     /// subtitle; resets `in_document_title`.
-    fn document_title_content(&mut self) -> Vec<String> {
+    fn document_title_content(&mut self) -> Vec<Piece> {
         let start = std::mem::take(&mut self.in_document_title);
         let end = self.body.len().saturating_sub(1);
         self.body
             .get(start..end)
-            .map(<[String]>::to_vec)
+            .map(<[Piece]>::to_vec)
             .unwrap_or_default()
     }
 
