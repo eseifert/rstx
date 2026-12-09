@@ -694,8 +694,13 @@ impl<'a> Translator<'a> {
             match self.visit(id) {
                 Flow::Continue => {
                     stack.push((id, true));
-                    let children: Vec<NodeId> = self.doc.children(id).collect();
-                    stack.extend(children.into_iter().rev().map(|c| (c, false)));
+                    // The children, last first, so that the first is visited
+                    // first.
+                    let mut child = self.node(id).and_then(Node::last_child);
+                    while let Some(c) = child {
+                        stack.push((c, false));
+                        child = self.node(c).and_then(Node::prev_sibling);
+                    }
                 }
                 Flow::SkipChildren => stack.push((id, true)),
                 Flow::SkipNode => {}
@@ -740,34 +745,43 @@ impl<'a> Translator<'a> {
                 Stylesheet::Embed(css) => format!("<style type=\"text/css\">\n\n{css}\n</style>\n"),
             })
             .collect();
+        // The parts of the page; `None` is the body.
         let template = [
-            &head_prefix,
-            &head,
-            &stylesheet,
-            &self.body_prefix,
-            &self.body_pre_docinfo,
-            &self.docinfo,
-            &self.body,
-            &self.body_suffix,
+            Some(&head_prefix),
+            Some(&head),
+            Some(&stylesheet),
+            Some(&self.body_prefix),
+            Some(&self.body_pre_docinfo),
+            Some(&self.docinfo),
+            None,
+            Some(&self.body_suffix),
         ];
-        let mut whole = String::new();
+        // The body is usually most of the page: it is joined once, and
+        // copied into the whole page and `html_body`.
+        let body = self.body.concat();
+        let mut whole = String::with_capacity(body.len() + 1024);
         for part in template {
-            whole.push_str(part.concat().trim_end_matches('\n'));
+            match part {
+                Some(part) => whole.push_str(part.concat().trim_end_matches('\n')),
+                None => whole.push_str(body.trim_end_matches('\n')),
+            }
             whole.push('\n');
         }
-        let html_body: Vec<&String> = self
+        let before: Vec<&String> = self
             .body_prefix
             .iter()
             .skip(1)
             .chain(&self.body_pre_docinfo)
             .chain(&self.docinfo)
-            .chain(&self.body)
-            .chain(
-                self.body_suffix
-                    .iter()
-                    .take(self.body_suffix.len().saturating_sub(1)),
-            )
             .collect();
+        let after = self
+            .body_suffix
+            .get(..self.body_suffix.len().saturating_sub(1))
+            .unwrap_or_default();
+        let mut html_body = String::with_capacity(body.len() + 256);
+        html_body.extend(before.into_iter().map(String::as_str));
+        html_body.push_str(&body);
+        html_body.extend(after.iter().map(String::as_str));
         Parts {
             whole,
             head_prefix: head_prefix.concat(),
@@ -776,8 +790,8 @@ impl<'a> Translator<'a> {
             body_prefix: self.body_prefix.concat(),
             body_pre_docinfo: self.body_pre_docinfo.concat(),
             body_suffix: self.body_suffix.concat(),
-            html_body: html_body.into_iter().map(String::as_str).collect(),
-            body: self.body.concat(),
+            html_body,
+            body,
             html_title: self.html_title.concat(),
             html_subtitle: self.html_subtitle.concat(),
             title: self.title.concat(),
