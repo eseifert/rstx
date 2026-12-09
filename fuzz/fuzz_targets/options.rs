@@ -3,7 +3,7 @@
 
 //! Parses and renders with options taken from the input: `raw` and file
 //! insertion enabled or not, small resource limits, other languages, tab
-//! widths and writer settings. With file insertion, `include`, `raw` and
+//! widths, highlighted code and writer settings. With file insertion, `include`, `raw` and
 //! `csv-table` read files cut from the input, so included text is fuzzed
 //! too. Any panic, hang or excessive allocation is a bug.
 //!
@@ -74,6 +74,11 @@ fuzz_target!(|data: &[u8]| {
     if byte(14) & 16 != 0 {
         "id".clone_into(&mut opts.auto_id_prefix);
     }
+    opts.syntax_highlight = match byte(15) % 3 {
+        0 => rstx::SyntaxHighlight::None,
+        1 => rstx::SyntaxHighlight::Long,
+        _ => rstx::SyntaxHighlight::Short,
+    };
 
     let mut host = Host::default();
     host.files = Some(&files);

@@ -3,7 +3,7 @@
         Code not parsed but warning silenced in ParserTestCase.
     <system_message level="2" line="3" source="<string>" type="WARNING">
         <paragraph>
-            Cannot analyze code. Pygments package not found.
+            Cannot analyze code. No Pygments lexer found for "s-lang".
         <literal_block xml:space="preserve">
             .. code:: s-lang
             

@@ -7,8 +7,8 @@ Usage: python3 -I scripts/gen_expected.py [CORPUS ...]
        (default: every corpus below)
 
 Each FILE.rst gets a FILE.pxml next to it. Review the diff before committing.
-Pygments is hidden from docutils, so the output does not depend on whether
-it is installed.
+docutils highlights code with Pygments, which must be the version CI pins
+(rstx's lexers are checked against it).
 
 The corpora differ in what docutils runs:
 
@@ -36,13 +36,16 @@ import io
 import pathlib
 import sys
 
-# Hide Pygments, whether installed or not: with it, docutils' `code` role and
-# directive emit syntax-highlighted tokens, without it a warning. The output
-# must not depend on the machine (CI installs docutils only), and rstx does
-# not use Pygments either.
-sys.modules["pygments"] = None  # makes `import pygments` raise ImportError
-# Likewise the Python Imaging Library, which docutils' HTML writer uses to
-# read the size of scaled images.
+# docutils' `code` role and directive highlight code with Pygments; rstx's
+# lexers are ported from this version.
+PYGMENTS_VERSION = "2.21.0"
+import pygments  # noqa: E402
+
+if pygments.__version__ != PYGMENTS_VERSION:
+    sys.exit(f"needs Pygments {PYGMENTS_VERSION}, not {pygments.__version__}")
+# Hide the Python Imaging Library, which docutils' HTML writer uses to read
+# the size of scaled images, so that the output does not depend on whether
+# it is installed.
 sys.modules["PIL"] = None
 
 import docutils  # noqa: E402

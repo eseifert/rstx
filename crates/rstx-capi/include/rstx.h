@@ -494,15 +494,16 @@
 // `RSTX_OPT_SMART_QUOTES`: the language's alternative quotes.
 #define RSTX_SMART_QUOTES_ALTERNATIVE 2
 
-// `RSTX_OPT_SYNTAX_HIGHLIGHT`: no highlighting and no warning (rstx does
-// not highlight code).
+// `RSTX_OPT_SYNTAX_HIGHLIGHT`: code stays plain text (the default).
 #define RSTX_SYNTAX_HIGHLIGHT_NONE 0
 
-// `RSTX_OPT_SYNTAX_HIGHLIGHT`: docutils' default `long`, which warns about
-// every code block in a language, as docutils without Pygments does.
+// `RSTX_OPT_SYNTAX_HIGHLIGHT`: docutils' default `long`: code is split
+// into tokens with the long names of Pygments' token types as classes
+// (`keyword constant`).
 #define RSTX_SYNTAX_HIGHLIGHT_LONG 1
 
-// `RSTX_OPT_SYNTAX_HIGHLIGHT`: docutils' `short`, which warns likewise.
+// `RSTX_OPT_SYNTAX_HIGHLIGHT`: docutils' `short`: tokens with Pygments'
+// short class names (`kc`).
 #define RSTX_SYNTAX_HIGHLIGHT_SHORT 2
 
 // `RSTX_RENDER_FLAVOR`: docutils' HTML.

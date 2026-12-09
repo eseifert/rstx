@@ -6,7 +6,8 @@
 //! `sourcecode`) and `highlight`, and the transform that gives every
 //! literal block a language (`transforms/post_transforms/code.py`).
 //!
-//! rstx does not highlight code: the language is kept for the writers.
+//! The code is not split into tokens here: the language is kept for the
+//! writers, as Sphinx highlights code when it writes it.
 
 use rstx_core::__private::{int, repr, strip};
 use rstx_core::extension::{

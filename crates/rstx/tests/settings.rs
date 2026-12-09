@@ -615,9 +615,11 @@ Section
     assert_eq!(tree(src, &opts), expected);
 }
 
-/// `syntax_highlight` `none` turns off the warning that code cannot be
-/// analysed; with a report level above warnings, the `code` directive drops
-/// it too, but the role does not.
+/// `syntax_highlight` `none` leaves code plain; with `short` (or `long`),
+/// code in a language with a lexer is split into tokens, code in a language
+/// Pygments does not know is reported (by the role only if the language was
+/// given explicitly), and code in a language Pygments knows but rstx has no
+/// lexer for stays plain. The expected tree is docutils' with Pygments.
 #[test]
 fn syntax_highlight() {
     let src = "\
@@ -628,39 +630,58 @@ fn syntax_highlight() {
 .. role:: py(code)
    :language: python
 
-:code:`x` :py:`y`
+.. role:: xyz(code)
+   :language: nolang
+
+:code:`x` :py:`y` :xyz:`z`
+
+.. code:: bash
+
+   ls
+
+.. code:: nolang
+
+   z
 ";
     let mut opts = ParseOptions::default();
-    opts.apply_transforms = false;
     opts.syntax_highlight = rstx::SyntaxHighlight::None;
+    let plain = tree(src, &opts);
+    assert!(!plain.contains("<inline") && !plain.contains("system_message"));
+
+    opts.syntax_highlight = rstx::SyntaxHighlight::Short;
     let expected = "\
 <document source=\"<string>\">
     <literal_block classes=\"code python\" xml:space=\"preserve\">
-        print(\"hi\")
+        <inline classes=\"nb\">
+            print
+        <inline classes=\"p\">
+            (
+        <inline classes=\"s2\">
+            \"hi\"
+        <inline classes=\"p\">
+            )
     <paragraph>
         <literal classes=\"code\">
             x
          
         <literal classes=\"code py python\">
-            y
-";
-    assert_eq!(tree(src, &opts), expected);
-
-    opts.syntax_highlight = rstx::SyntaxHighlight::Long;
-    opts.report_level = 3;
-    let expected = "\
-<document source=\"<string>\">
-    <literal_block classes=\"code python\" xml:space=\"preserve\">
-        print(\"hi\")
-    <paragraph>
-        <literal classes=\"code\">
-            x
+            <inline classes=\"n\">
+                y
          
         <problematic ids=\"problematic-1\" refid=\"system-message-1\">
-            :py:`y`
-    <system_message backrefs=\"problematic-1\" ids=\"system-message-1\" level=\"2\" line=\"9\" source=\"<string>\" type=\"WARNING\">
+            :xyz:`z`
+    <system_message backrefs=\"problematic-1\" ids=\"system-message-1\" level=\"2\" line=\"12\" source=\"<string>\" type=\"WARNING\">
         <paragraph>
-            Cannot analyze code. Pygments package not found.
+            Cannot analyze code. No Pygments lexer found for \"nolang\".
+    <literal_block classes=\"code bash\" xml:space=\"preserve\">
+        ls
+    <system_message level=\"2\" line=\"17\" source=\"<string>\" type=\"WARNING\">
+        <paragraph>
+            Cannot analyze code. No Pygments lexer found for \"nolang\".
+        <literal_block xml:space=\"preserve\">
+            .. code:: nolang
+            
+               z
 ";
     assert_eq!(tree(src, &opts), expected);
 }

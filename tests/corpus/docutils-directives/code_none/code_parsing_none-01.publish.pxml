@@ -1,14 +1,54 @@
 <document source="<string>">
-    <system_message level="2" line="1" source="<string>" type="WARNING">
-        <paragraph>
-            Cannot analyze code. Pygments package not found.
-        <literal_block xml:space="preserve">
-            .. code:: python
-              :number-lines: 7
+    <literal_block classes="code python" xml:space="preserve">
+        <inline classes="ln">
+             7 
+        <inline classes="keyword">
+            def
+        <inline classes="whitespace">
+             
+        <inline classes="name function">
+            my_function
+        <inline classes="punctuation">
+            ():
+        <inline classes="whitespace">
             
-              def my_function():
-                  '''Test the lexer.
-                  '''
+        <inline classes="ln">
+             8 
+        <inline classes="whitespace">
+                
+        <inline classes="literal string doc">
+            '''Test the lexer.
+        <inline classes="ln">
+             9 
+        <inline classes="literal string doc">
+                '''
+        <inline classes="whitespace">
             
-                  # and now for something completely different
-                  print(8/2)
+        <inline classes="ln">
+            10 
+        <inline classes="whitespace">
+            
+        <inline classes="ln">
+            11 
+        <inline classes="whitespace">
+            
+        <inline classes="comment single">
+            # and now for something completely different
+        <inline classes="whitespace">
+            
+        <inline classes="ln">
+            12 
+        <inline classes="whitespace">
+            
+        <inline classes="name builtin">
+            print
+        <inline classes="punctuation">
+            (
+        <inline classes="literal number integer">
+            8
+        <inline classes="operator">
+            /
+        <inline classes="literal number integer">
+            2
+        <inline classes="punctuation">
+            )

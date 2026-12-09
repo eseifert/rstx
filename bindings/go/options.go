@@ -289,16 +289,17 @@ func (q SmartQuotes) applyParse(c *parseConfig) {
 }
 
 // SyntaxHighlight is docutils' syntax_highlight setting; it is a
-// [ParseOption]. rstx does not highlight code.
+// [ParseOption]. Highlighted code is split into tokens with the classes of
+// Pygments' token types.
 type SyntaxHighlight int
 
 const (
-	// SyntaxHighlightNone neither highlights nor warns (the default).
+	// SyntaxHighlightNone leaves code plain (the default).
 	SyntaxHighlightNone SyntaxHighlight = C.RSTX_SYNTAX_HIGHLIGHT_NONE
-	// SyntaxHighlightLong is docutils' default, which warns about every
-	// code block in a language, as docutils without Pygments does.
+	// SyntaxHighlightLong is docutils' default: tokens with the long names
+	// of Pygments' token types as classes ("keyword constant").
 	SyntaxHighlightLong SyntaxHighlight = C.RSTX_SYNTAX_HIGHLIGHT_LONG
-	// SyntaxHighlightShort warns likewise.
+	// SyntaxHighlightShort is docutils' short: Pygments' short class names ("kc").
 	SyntaxHighlightShort SyntaxHighlight = C.RSTX_SYNTAX_HIGHLIGHT_SHORT
 )
 

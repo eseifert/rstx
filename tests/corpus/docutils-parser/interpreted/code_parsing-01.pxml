@@ -4,5 +4,12 @@
     <paragraph>
         Python code 
         <literal classes="code testclass python">
-            print("The end")
+            <inline classes="name builtin">
+                print
+            <inline classes="punctuation">
+                (
+            <inline classes="literal string double">
+                "The end"
+            <inline classes="punctuation">
+                )
         .

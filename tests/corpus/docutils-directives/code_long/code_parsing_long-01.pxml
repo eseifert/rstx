@@ -1,8 +1,13 @@
 <document source="<string>">
-    <system_message level="2" line="1" source="<string>" type="WARNING">
-        <paragraph>
-            Cannot analyze code. Pygments package not found.
-        <literal_block xml:space="preserve">
-            .. code:: latex
-            
-              hello \emph{world} % emphasize
+    <literal_block classes="code latex" xml:space="preserve">
+        hello 
+        <inline classes="keyword">
+            \emph
+        <inline classes="name builtin">
+            {
+        world
+        <inline classes="name builtin">
+            }
+         
+        <inline classes="comment">
+            % emphasize

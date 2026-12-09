@@ -216,6 +216,95 @@ impl Lexer {
     }
 }
 
+/// The classes of a token of docutils' code analysis
+/// (`utils.code_analyzer`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CodeClass {
+    /// Text that was not analysed.
+    Plain,
+    /// A line number of `NumberLines` (the class `ln`).
+    LineNumber,
+    /// A token of a lexer.
+    Token(Token),
+}
+
+impl CodeClass {
+    /// The classes docutils gives the token's element; none for text.
+    pub(crate) fn classes(self, names: crate::options::SyntaxHighlight) -> Vec<String> {
+        match self {
+            CodeClass::Plain => Vec::new(),
+            CodeClass::LineNumber => vec!["ln".to_owned()],
+            CodeClass::Token(token) => match names {
+                crate::options::SyntaxHighlight::Short => Some(token.short_name())
+                    .filter(|name| !name.is_empty())
+                    .map(str::to_owned)
+                    .into_iter()
+                    .collect(),
+                _ => token.long_classes().map(str::to_owned).collect(),
+            },
+        }
+    }
+}
+
+/// docutils' `Lexer(code, language, tokennames)`: the tokens of `code`, or
+/// the message of its `LexerError` for a language Pygments has no lexer
+/// for. Code in a language that Pygments knows but rstx has no lexer for
+/// is not analysed, without a message.
+pub(crate) fn analyze(
+    code: &str,
+    language: &str,
+    names: crate::options::SyntaxHighlight,
+) -> Result<Vec<(CodeClass, String)>, String> {
+    let plain = || Ok(vec![(CodeClass::Plain, code.to_owned())]);
+    if language.is_empty() || language == "text" || names == crate::options::SyntaxHighlight::None {
+        return plain();
+    }
+    match Lexer::by_name(language) {
+        Some(lexer) => Ok(lexer
+            .highlight(code)
+            .iter()
+            .map(|(token, text)| (CodeClass::Token(token), text.to_owned()))
+            .collect()),
+        None if pygments_knows(language) => plain(),
+        None => Err(format!(
+            "Cannot analyze code. No Pygments lexer found for \"{language}\"."
+        )),
+    }
+}
+
+/// docutils' `NumberLines`: a line number token before each line of the
+/// tokens (splitting tokens of several lines), formatted to the width of
+/// `end`.
+pub(crate) fn number_lines(
+    tokens: Vec<(CodeClass, String)>,
+    start: i64,
+    end: i64,
+) -> Vec<(CodeClass, String)> {
+    let width = end.to_string().len();
+    let mut lineno = start;
+    let mut out = vec![(CodeClass::LineNumber, format!("{lineno:>width$} "))];
+    for (class, value) in tokens {
+        let mut lines = value.split('\n').peekable();
+        while let Some(line) = lines.next() {
+            if lines.peek().is_none() {
+                out.push((class, line.to_owned()));
+            } else {
+                out.push((class, format!("{line}\n")));
+                lineno += 1;
+                out.push((CodeClass::LineNumber, format!("{lineno:>width$} ")));
+            }
+        }
+    }
+    out
+}
+
+/// Whether Pygments has a lexer of this name (ignoring case): docutils,
+/// with Pygments, highlights code in such a language and warns about others.
+pub(crate) fn pygments_knows(name: &str) -> bool {
+    let name = name.to_lowercase();
+    tables::PYGMENTS_NAMES.binary_search(&name.as_str()).is_ok()
+}
+
 /// Pygments' `_preprocess_lexer_input` with its default options
 /// (`stripnl` and `ensurenl`).
 fn prepare(code: &str) -> Cow<'_, str> {

@@ -8,6 +8,7 @@ use crate::block::explicit::After;
 use crate::block::{Machine, Outcome, Parser};
 use crate::diagnostics::Level;
 use crate::escape::{escape2null, unescape};
+use crate::highlight::CodeClass;
 use crate::inline::{CustomRole, Role, RoleOptions};
 use std::borrow::Cow;
 
@@ -722,8 +723,9 @@ impl<'s> Parser<'s, '_> {
                 let text = text.strip_suffix('\n').unwrap_or(text);
                 let count = crate::py::splitlines(text).len();
                 let last = first + i64::try_from(count).unwrap_or(0);
-                let tokens = super::body::number_lines(text, first, last);
-                self.append_number_tokens(node, tokens, call.span);
+                let tokens = vec![(CodeClass::Plain, text.to_owned())];
+                let tokens = crate::highlight::number_lines(tokens, first, last);
+                self.append_code_tokens(node, tokens, call.span);
             }
             None if !text.is_empty() => {
                 let _ = self.doc.append_text(node, text.to_owned(), call.span);

@@ -3,16 +3,16 @@
 
 package de.erichseifert.rstx;
 
-/** Code highlighting, docutils' {@code syntax_highlight} setting (rstx does not highlight code). */
+/**
+ * Code highlighting, docutils' {@code syntax_highlight} setting: highlighted code is split into tokens with the classes
+ * of Pygments' token types.
+ */
 public enum SyntaxHighlight {
-    /** No highlighting and no warning. */
+    /** Code stays plain text (the default). */
     NONE(0),
-    /**
-     * docutils' default {@code long}, which warns about every code block in a language, as docutils without Pygments
-     * does.
-     */
+    /** docutils' default {@code long}: the long names of the token types as classes ({@code keyword constant}). */
     LONG(1),
-    /** docutils' {@code short}, which warns likewise. */
+    /** docutils' {@code short}: Pygments' short class names ({@code kc}). */
     SHORT(2);
 
     final int code;

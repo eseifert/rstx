@@ -24,18 +24,21 @@ pub enum Dialect {
 
 /// docutils' `syntax_highlight` setting: how code is highlighted.
 ///
-/// rstx does not highlight code. docutils without Pygments warns about
-/// every code block in a language other than `text` that it cannot analyse
-/// it; rstx does so only with `Long` or `Short` (docutils' default is
-/// `Long`). Its default is `None`, which turns highlighting off without a
-/// warning.
+/// With `Long` or `Short`, the `code` directive and role split code into
+/// tokens with rstx's lexers (see [`crate::highlight`]), as docutils does
+/// with Pygments: each token becomes an `inline` element with the classes
+/// of its Pygments token type. Code in a language that Pygments does not
+/// know is reported, as docutils reports it; code in a language that
+/// Pygments knows but rstx has no lexer for stays plain text. rstx's
+/// default is `None`, which leaves code plain (docutils' is `Long`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum SyntaxHighlight {
-    /// Long token class names (docutils' default): a warning per code
-    /// block.
+    /// Long token class names (docutils' default), such as `keyword
+    /// constant`.
     Long,
-    /// Short token class names: a warning per code block.
+    /// Short token class names, as Pygments' HTML formatter writes them,
+    /// such as `kc`.
     Short,
     /// No highlighting (rstx's default).
     #[default]

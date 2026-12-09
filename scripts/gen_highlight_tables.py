@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Generate crates/rstx-core/src/highlight/tables.rs from Pygments' unistring.
+"""Generate crates/rstx-core/src/highlight/tables.rs from Pygments.
 
 Usage: python3 -I scripts/gen_highlight_tables.py
 
 Pygments' lexers match identifiers with the character classes of
 ``pygments.unistring`` (``xid_start``, ``xid_continue``), which differ
 slightly from Python's own notion of identifiers. Generating rstx's tables
-from them makes its lexers agree with Pygments (the version CI pins).
+from them makes its lexers agree with Pygments (the version CI pins). The
+names of all of Pygments' lexers tell which languages docutils, with
+Pygments, would highlight rather than warn about.
 """
 
+import json
 import pathlib
 import re
 
 import pygments
 from pygments import unistring
+from pygments.lexers import LEXERS
 
 OUT = pathlib.Path("crates/rstx-core/src/highlight/tables.rs")
 
@@ -47,6 +51,12 @@ def main() -> None:
     )
     body = table("XID_START", "Pygments' `unistring.xid_start`.", unistring.xid_start)
     body += "\n" + table("XID_CONTINUE", "Pygments' `unistring.xid_continue`.", unistring.xid_continue)
+    aliases = sorted({alias.lower() for _, _, names, _, _ in LEXERS.values() for alias in names})
+    rows = "\n".join(f"    {json.dumps(alias, ensure_ascii=False)}," for alias in aliases)
+    body += (
+        "\n/// The names of Pygments' lexers (`get_lexer_by_name`), sorted.\n"
+        f"pub(super) const PYGMENTS_NAMES: &[&str] = &[\n{rows}\n];\n"
+    )
     OUT.write_text(header + body)
 
 

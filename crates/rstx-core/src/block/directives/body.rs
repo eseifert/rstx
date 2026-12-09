@@ -5,6 +5,7 @@
 
 use super::{CLASS_NAME, Call, Conv, DirectiveError, OptValue, Run, Spec};
 use crate::block::{Machine, Parser};
+use crate::highlight::{CodeClass, number_lines};
 use crate::tree::{AttrValue, NodeId, NodeKind};
 
 pub(super) const RUBRIC: Spec = Spec {
@@ -334,8 +335,8 @@ impl<'s> Parser<'s, '_> {
         Ok(Run::Done(nodes))
     }
 
-    /// The `code` directive. rstx does not highlight code, like docutils
-    /// without Pygments: a language other than `text` is a warning.
+    /// The `code` directive: a literal block of the content, highlighted
+    /// with `syntax_highlight` `long` or `short`.
     pub(super) fn code(&mut self, m: &Machine<'s>, call: &Call) -> Result<Run, DirectiveError> {
         call.assert_has_content()?;
         let language = call.arguments.first().map_or("", String::as_str);
@@ -357,14 +358,14 @@ impl<'s> Parser<'s, '_> {
         count: usize,
         source: Option<&str>,
     ) -> Result<Run, DirectiveError> {
-        // docutils' `Lexer` fails without Pygments; the directive reports
-        // that unless highlighting is off or warnings are not reported.
-        let highlight = self.opts.syntax_highlight != crate::options::SyntaxHighlight::None;
-        if highlight && self.opts.report_level <= 2 && !language.is_empty() && language != "text" {
-            return Err(DirectiveError::warning(
-                "Cannot analyze code. Pygments package not found.".into(),
-            ));
-        }
+        let names = self.opts.syntax_highlight;
+        // docutils reports a language without a lexer, unless warnings are
+        // not reported; then the code is not analysed.
+        let tokens = match crate::highlight::analyze(code, language, names) {
+            Ok(tokens) => tokens,
+            Err(msg) if self.opts.report_level <= 2 => return Err(DirectiveError::warning(msg)),
+            Err(_) => vec![(CodeClass::Plain, code.to_owned())],
+        };
         let mut classes = vec!["code".to_owned()];
         if !language.is_empty() {
             classes.push(language.to_owned());
@@ -381,37 +382,42 @@ impl<'s> Parser<'s, '_> {
             self.doc
                 .set_attr(node, "source", AttrValue::Str(source.to_owned()));
         }
-        let tokens: Vec<(bool, String)> = match call.option("number-lines") {
+        let tokens = match call.option("number-lines") {
             Some(start) => {
                 let start = match start {
                     OptValue::Int(n) => *n,
                     _ => 1,
                 };
-                number_lines(code, start, start + i64::try_from(count).unwrap_or(0))
+                number_lines(tokens, start, start + i64::try_from(count).unwrap_or(0))
             }
-            None => vec![(false, code.to_owned())],
+            None => tokens,
         };
-        self.append_number_tokens(node, tokens, call.span);
+        self.append_code_tokens(node, tokens, call.span);
         Ok(Run::Done(vec![node]))
     }
 
-    /// Appends the tokens of `number_lines` to `node`: line numbers as
-    /// inline elements with the class `ln`, the rest as text.
-    pub(super) fn append_number_tokens(
+    /// Appends code tokens to `node` as docutils' `code` directive does:
+    /// tokens with classes (line numbers, highlighted tokens) as inline
+    /// elements, the others as text.
+    pub(super) fn append_code_tokens(
         &mut self,
         node: NodeId,
-        tokens: Vec<(bool, String)>,
+        tokens: Vec<(CodeClass, String)>,
         span: crate::tree::Span,
     ) {
-        for (is_number, value) in tokens {
-            if is_number {
-                if let Some(inline) = self.doc.append(node, NodeKind::Inline, span) {
-                    self.doc
-                        .set_attr(inline, "classes", AttrValue::List(vec!["ln".into()]));
+        let names = self.opts.syntax_highlight;
+        for (class, value) in tokens {
+            let classes = class.classes(names);
+            if classes.is_empty() {
+                if !value.is_empty() {
+                    let _ = self.doc.append_text(node, value, span);
+                }
+            } else if let Some(inline) = self.doc.append(node, NodeKind::Inline, span) {
+                self.doc
+                    .set_attr(inline, "classes", AttrValue::List(classes));
+                if !value.is_empty() {
                     let _ = self.doc.append_text(inline, value, span);
                 }
-            } else if !value.is_empty() {
-                let _ = self.doc.append_text(node, value, span);
             }
         }
     }
@@ -501,22 +507,4 @@ impl<'s> Parser<'s, '_> {
             offset: call.content_offset,
         })
     }
-}
-
-/// docutils' `NumberLines` over a single token: line number tokens (`true`)
-/// before each line of `code`, formatted to the width of `end`.
-pub(super) fn number_lines(code: &str, start: i64, end: i64) -> Vec<(bool, String)> {
-    let width = end.to_string().len();
-    let mut tokens = Vec::new();
-    let mut lineno = start;
-    tokens.push((true, format!("{lineno:>width$} ")));
-    let lines: Vec<&str> = code.split('\n').collect();
-    let (last, init) = lines.split_last().unwrap_or((&"", &[]));
-    for line in init {
-        tokens.push((false, format!("{line}\n")));
-        lineno += 1;
-        tokens.push((true, format!("{lineno:>width$} ")));
-    }
-    tokens.push((false, (*last).to_owned()));
-    tokens
 }

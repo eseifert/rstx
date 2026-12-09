@@ -57,7 +57,7 @@ pub(crate) fn parse_fragment(
         .collect();
     let inline = inline::Context {
         raw_enabled: opts.raw_enabled,
-        highlight: opts.syntax_highlight != crate::options::SyntaxHighlight::None,
+        highlight: opts.syntax_highlight,
         trim_footnote_reference_space: opts.trim_footnote_reference_space,
         ..inline::Context::default()
     };
@@ -81,7 +81,7 @@ pub(crate) fn parse_document(
     let len = lines.len();
     let inline = inline::Context {
         raw_enabled: opts.raw_enabled,
-        highlight: opts.syntax_highlight != crate::options::SyntaxHighlight::None,
+        highlight: opts.syntax_highlight,
         trim_footnote_reference_space: opts.trim_footnote_reference_space,
         ..inline::Context::default()
     };

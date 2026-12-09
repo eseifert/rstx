@@ -44,9 +44,9 @@ pub(crate) struct Context {
     pub(crate) directives: crate::hash::HashMap<String, String>,
     /// docutils' `raw_enabled`.
     pub(crate) raw_enabled: bool,
-    /// docutils' `syntax_highlight` is not `none`: code in a language
-    /// cannot be analysed (there is no highlighter).
-    pub(crate) highlight: bool,
+    /// docutils' `syntax_highlight`: whether code is highlighted, and with
+    /// which names of token types.
+    pub(crate) highlight: crate::options::SyntaxHighlight,
     /// docutils' `trim_footnote_reference_space`.
     pub(crate) trim_footnote_reference_space: bool,
     /// Keep the escapes (NUL characters, see `escape2null`) in the text
@@ -533,39 +533,12 @@ impl Inliner<'_> {
         let node = match role {
             Role::Generic(kind) => self.element(*kind, text),
             Role::Math => self.element(NodeKind::Math, &restored),
-            Role::Code => {
-                // Without Pygments, docutils cannot highlight; the language
-                // only becomes a class.
-                let mut language =
-                    options
-                        .language
-                        .as_deref()
-                        .unwrap_or(if name == "code" { "" } else { name });
-                if language.to_lowercase() == "none" {
-                    language = "";
-                }
-                let mut classes = vec!["code".to_owned()];
-                classes.extend(options.classes.iter().flatten().cloned());
-                if !language.is_empty() && !classes.iter().any(|c| c == language) {
-                    classes.push(language.to_owned());
-                }
-                if self.ctx.highlight
-                    && options.language.is_some()
-                    && !language.is_empty()
-                    && language != "text"
-                {
-                    // The `LexerError` is reported when the language was
-                    // given explicitly.
-                    let msg = "Cannot analyze code. Pygments package not found.";
-                    let line = self.current_line;
-                    return error(self, Level::Warning, msg, line);
-                }
-                let node = self.element(NodeKind::Literal, &restored);
-                if let Some(node) = node {
-                    self.doc.set_attr(node, "classes", AttrValue::List(classes));
-                }
-                node
-            }
+            Role::Code => match self.code_role(name, options, &restored) {
+                Ok(node) => node,
+                // The `LexerError` is reported when the language was given
+                // explicitly.
+                Err(msg) => return error(self, Level::Warning, &msg, self.current_line),
+            },
             Role::Pep | Role::Rfc => match self.pep_or_rfc(role, text) {
                 Ok(node) => node,
                 Err(msg) => return error(self, Level::Error, &msg, self.line),
@@ -1024,6 +997,50 @@ impl Inliner<'_> {
         {
             self.doc.set_escaped_text(id, text.to_owned());
         }
+    }
+
+    /// docutils' `code_role`: a literal of `code`, highlighted in the
+    /// language of the role's options or name, or the message of a
+    /// language without a lexer given in the options.
+    fn code_role(
+        &mut self,
+        name: &str,
+        options: &RoleOptions,
+        code: &str,
+    ) -> Result<Option<NodeId>, String> {
+        let mut language =
+            options
+                .language
+                .as_deref()
+                .unwrap_or(if name == "code" { "" } else { name });
+        if language.to_lowercase() == "none" {
+            language = "";
+        }
+        let mut classes = vec!["code".to_owned()];
+        classes.extend(options.classes.iter().flatten().cloned());
+        if !language.is_empty() && !classes.iter().any(|c| c == language) {
+            classes.push(language.to_owned());
+        }
+        let tokens = match crate::highlight::analyze(code, language, self.ctx.highlight) {
+            Ok(tokens) => tokens,
+            Err(msg) if options.language.is_some() => return Err(msg),
+            Err(_) => vec![(crate::highlight::CodeClass::Plain, code.to_owned())],
+        };
+        let Some(node) = self.doc.new_node(NodeKind::Literal, self.span) else {
+            return Ok(None);
+        };
+        self.doc.set_attr(node, "classes", AttrValue::List(classes));
+        for (class, value) in tokens {
+            let classes = class.classes(self.ctx.highlight);
+            if classes.is_empty() {
+                self.append_text(node, &value);
+            } else if let Some(inline) = self.doc.append(node, NodeKind::Inline, self.span) {
+                self.doc
+                    .set_attr(inline, "classes", AttrValue::List(classes));
+                self.append_text(inline, &value);
+            }
+        }
+        Ok(Some(node))
     }
 
     /// A detached element of `kind` containing `text` (with escapes).
