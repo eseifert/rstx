@@ -80,7 +80,7 @@ final class Native {
         if (environment != null && !environment.isEmpty()) {
             return new Loaded(SymbolLookup.libraryLookup(Path.of(environment), Arena.global()), "environment");
         }
-        Optional<Path> bundled;
+        Optional<BundledLibrary.Extracted> bundled;
         try {
             bundled = BundledLibrary.extract();
         } catch (IOException e) {
@@ -90,7 +90,7 @@ final class Native {
         }
         if (bundled.isPresent()) {
             try {
-                return new Loaded(SymbolLookup.libraryLookup(bundled.get(), Arena.global()), "bundled");
+                return new Loaded(SymbolLookup.libraryLookup(bundled.get().library(), Arena.global()), "bundled");
             } finally {
                 BundledLibrary.delete(bundled.get());
             }

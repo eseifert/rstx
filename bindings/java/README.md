@@ -83,7 +83,7 @@ Its files are signed with the rstx release signing key, `2348585F27A677866E3F2B8
 
 ## Requirements
 
-Java 22 or later, for the Foreign Function and Memory API. The jar on Maven Central bundles the C library `librstx` for Linux (x86_64 and aarch64, with glibc or musl, as on Alpine Linux), macOS (x86_64 and Apple silicon) and Windows (x86_64). When the package is first used, it copies the library for the platform into a new temporary directory, readable only by the user, and loads it from there; on Linux and macOS it deletes the copy right away, while Windows does not allow that for a loaded library, so the copy stays there.
+Java 22 or later, for the Foreign Function and Memory API. The jar on Maven Central bundles the C library `librstx` for Linux (x86_64 and aarch64, with glibc or musl, as on Alpine Linux), macOS (x86_64 and Apple silicon) and Windows (x86_64). When the package is first used, it copies the library for the platform (with `libgcc_s` on musl) into a new temporary directory, readable only by the user, and loads it from there; on Linux and macOS it deletes the copy right away, while Windows does not allow that for a loaded library, so the copy stays there.
 
 On other platforms, or to use another build, install the C library of the same version, for example with [cargo-c](https://github.com/lu-zero/cargo-c) from rstx's sources:
 
@@ -102,7 +102,7 @@ Without the option, Java warns once when the library is loaded.
 
 ## Building and testing
 
-The package is built with Maven; a jar built from the sources bundles no library unless `natives/PLATFORM/` has one (`python3 -I scripts/java_natives.py WHEEL_DIR` copies them from Python wheels):
+The package is built with Maven; a jar built from the sources bundles no library unless `natives/PLATFORM/` has one, listed in `natives/PLATFORM/index` (`python3 -I scripts/java_natives.py WHEEL_DIR` copies them from Python wheels):
 
 ```sh
 RSTX_LIBRARY=/usr/local/lib/librstx.so mvn test

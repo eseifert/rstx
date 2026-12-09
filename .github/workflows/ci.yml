@@ -256,6 +256,7 @@ jobs:
         run: |
           mkdir -p natives/linux-x86_64
           cp -L "$GITHUB_WORKSPACE/prefix/lib/librstx.so" natives/linux-x86_64/
+          echo librstx.so > natives/linux-x86_64/index
           RSTX_TEST_LOADED_FROM=bundled mvn --batch-mode --no-transfer-progress verify
 
   js:

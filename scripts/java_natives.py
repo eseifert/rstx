@@ -6,9 +6,14 @@
 Usage: python3 -I scripts/java_natives.py WHEEL_DIR [OUT_DIR] [--allow-missing]
 
 Finds the wheels (``rstx-*-py3-none-PLATFORM.whl``) below WHEEL_DIR and copies
-the library each one bundles (``rstx/_lib/``) to OUT_DIR/PLATFORM/ (default
-bindings/java/natives), with the Java package's names of the platforms:
-``linux-x86_64``, ``linux-aarch64``, ``linux-x86_64-musl``,
+the library each one bundles (``rstx/_lib/``), with the libraries it depends on
+that the wheel carries (``rstx.libs/`` from auditwheel and delvewheel,
+``rstx/.dylibs/`` from delocate), to OUT_DIR/PLATFORM/ (default
+bindings/java/natives), keeping their paths in the wheel: the library finds its
+dependencies relative to itself (auditwheel sets its RPATH to
+``$ORIGIN/../../rstx.libs``). OUT_DIR/PLATFORM/index lists the files, the
+library first, for the Java package to extract. The platforms have the Java
+package's names: ``linux-x86_64``, ``linux-aarch64``, ``linux-x86_64-musl``,
 ``linux-aarch64-musl``, ``macos-x86_64``, ``macos-aarch64`` and
 ``windows-x86_64``. The wheels' libraries are those to bundle: manylinux and
 musllinux wheels are built for old C libraries, and their musl libraries are
@@ -60,13 +65,18 @@ def main(argv: list[str]) -> int:
             sys.exit(f"two wheels for {name}")
         found.add(name)
         with zipfile.ZipFile(wheel) as zf:
-            libraries = [n for n in zf.namelist() if n.startswith("rstx/_lib/") and not n.endswith("/")]
+            names = [n for n in zf.namelist() if not n.endswith("/")]
+            libraries = [n for n in names if n.startswith("rstx/_lib/")]
             if len(libraries) != 1:
                 sys.exit(f"{wheel.name} has {len(libraries)} libraries in rstx/_lib")
-            target = out / name / pathlib.PurePosixPath(libraries[0]).name
-            target.parent.mkdir(parents=True)
-            target.write_bytes(zf.read(libraries[0]))
-            print(f"{wheel.name} -> {target}")
+            dependencies = sorted(n for n in names if n.startswith(("rstx.libs/", "rstx/.dylibs/")))
+            files = libraries + dependencies
+            for member in files:
+                target = out / name / member
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(zf.read(member))
+                print(f"{wheel.name}: {member} -> {target}")
+            (out / name / "index").write_text("".join(f + "\n" for f in files), encoding="utf-8")
     missing = PLATFORMS - found
     if missing and not allow_missing:
         sys.exit(f"no wheels for {', '.join(sorted(missing))}")
