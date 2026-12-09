@@ -1039,11 +1039,13 @@ impl<'a> Translator<'a> {
         empty: bool,
         tag: &Tag,
     ) -> String {
-        let mut atts: Vec<(&str, &str)> = tag
-            .atts
-            .iter()
-            .map(|(name, value)| (name.as_str(), value.as_str()))
-            .collect();
+        // Room for the attributes added below (`lang`, `class`, `id`).
+        let mut atts: Vec<(&str, &str)> = Vec::with_capacity(tag.atts.len() + 3);
+        atts.extend(
+            tag.atts
+                .iter()
+                .map(|(name, value)| (name.as_str(), value.as_str())),
+        );
         let mut classes: Vec<&str> = tag.classes.iter().map(String::as_str).collect();
         let mut language = None;
         let node_classes = node.map_or(&[][..], |id| self.classes_of(id));
@@ -1072,7 +1074,8 @@ impl<'a> Translator<'a> {
             .and_then(|id| self.extra_ids.get(&id))
             .map_or(&[][..], Vec::as_slice);
         let mut ids = node_ids.iter().chain(extra_ids).chain(&tag.ids);
-        let mut out = String::new();
+        // Room for most tags, so that the string rarely grows.
+        let mut out = String::with_capacity(64 + tagname.len() + suffix.len());
         let mut spans = String::new();
         if let Some(first) = ids.next() {
             atts.push(("id", first));
