@@ -274,29 +274,110 @@ pub(crate) fn line_end(bytes: &[u8], i: usize) -> (usize, usize) {
     (bytes.len(), bytes.len())
 }
 
+/// What [`split_lines`] looks for in a byte: [`TERMINATOR`] for one a line
+/// terminator can start with, [`NORMALISED`] for whitespace that is
+/// replaced (tab, vertical tab, form feed), 0 for the others.
+// The indexes are constants below 256, evaluated at compile time.
+#[allow(clippy::indexing_slicing)]
+static CLASS: [u8; 256] = {
+    let mut table = [0; 256];
+    let mut b = 0;
+    while b < 256 {
+        if TERMINATOR_START[b] {
+            table[b] = TERMINATOR;
+        }
+        b += 1;
+    }
+    table[b'\t' as usize] = NORMALISED;
+    table[0x0b] = NORMALISED;
+    table[0x0c] = NORMALISED;
+    table
+};
+const TERMINATOR: u8 = 1;
+const NORMALISED: u8 = 2;
+
 /// Splits `src` into normalised lines, starting at byte offset `start`
 /// (which must be a character boundary).
+///
+/// Each line is scanned once, for its terminator and for whitespace that
+/// is normalised at the same time.
 pub(crate) fn split_lines(src: &str, start: usize, tab_width: u32) -> Vec<Line<'_>> {
     let bytes = src.as_bytes();
     let mut lines = Vec::new();
     let mut start = start.min(bytes.len());
     while start < bytes.len() {
-        let (end, next) = line_end(bytes, start);
-        lines.push(make_line(src, start, end, tab_width, lines.len()));
+        let mut normalised = false;
+        let mut i = start;
+        let (end, next) = loop {
+            // Skip words of eight bytes that are all printable ASCII.
+            while let Some(word) = bytes
+                .get(i..i + 8)
+                .and_then(|w| <[u8; 8]>::try_from(w).ok())
+            {
+                if !is_printable_ascii(u64::from_le_bytes(word)) {
+                    break;
+                }
+                i += 8;
+            }
+            let Some(&b) = bytes.get(i) else {
+                break (bytes.len(), bytes.len());
+            };
+            match CLASS.get(usize::from(b)) {
+                Some(&TERMINATOR) => match terminator_len(bytes, i) {
+                    0 => i += 1,
+                    t => break (i, i + t),
+                },
+                Some(&NORMALISED) => {
+                    normalised = true;
+                    i += 1;
+                }
+                _ => i += 1,
+            }
+        };
+        lines.push(make_line(
+            src,
+            start,
+            end,
+            normalised,
+            tab_width,
+            lines.len(),
+        ));
         start = next;
     }
     lines
 }
 
-fn make_line(src: &str, start: usize, end: usize, tab_width: u32, offset: usize) -> Line<'_> {
+/// Whether all eight bytes of `word` are ASCII and at least `0x20`, so
+/// that none is in [`CLASS`].
+const fn is_printable_ascii(word: u64) -> bool {
+    const LOW: u64 = 0x0101_0101_0101_0101;
+    const HIGH: u64 = 0x8080_8080_8080_8080;
+    // A byte below 0x20 sets its high bit in `word - 0x20` (bytes at or
+    // above 0x80 have it in `word`).
+    (word | word.wrapping_sub(LOW * 0x20)) & HIGH == 0
+}
+
+fn make_line(
+    src: &str,
+    start: usize,
+    end: usize,
+    normalised: bool,
+    tab_width: u32,
+    offset: usize,
+) -> Line<'_> {
     // `start` and `end` are always on character boundaries: they are either the
     // ends of the string or next to an ASCII byte / a complete terminator.
     let raw = src.get(start..end).unwrap_or_default();
     // Every character that normalisation changes is whitespace, so stripping
     // first and normalising afterwards gives the same result as docutils.
-    let trimmed = raw.trim_end_matches(py_isspace);
+    // Most lines end with an ASCII character that is not whitespace.
+    let trimmed = match raw.as_bytes().last() {
+        Some(&b) if b.is_ascii() && !py_isspace(char::from(b)) => raw,
+        _ => raw.trim_end_matches(py_isspace),
+    };
     let end = start + trimmed.len();
-    let text = if trimmed.contains(['\t', '\u{0b}', '\u{0c}']) {
+    // The whitespace that is normalised may have been stripped.
+    let text = if normalised && trimmed.contains(['\t', '\u{0b}', '\u{0c}']) {
         Cow::Owned(expand(trimmed, tab_width as usize))
     } else {
         Cow::Borrowed(trimmed)
@@ -359,6 +440,37 @@ mod tests {
             ["a", "b", "c", "d", "e"]
         );
         assert_eq!(texts("a\n\n\n"), ["a", "", ""]);
+    }
+
+    #[test]
+    fn long_lines() {
+        // Lines longer than a word of eight bytes, with what ends or changes
+        // them at every position of a word.
+        for n in 0..20 {
+            let head = "x".repeat(n);
+            assert_eq!(
+                texts(&format!("{head}\r\nabcdefghijk")),
+                [&*head, "abcdefghijk"]
+            );
+            assert_eq!(
+                texts(&format!("{head}\u{2028}abcdefghi")),
+                [&*head, "abcdefghi"]
+            );
+            assert_eq!(texts(&format!("{head}\u{1d}b")), [&*head, "b"]);
+            assert_eq!(
+                texts(&format!("{head}\u{2027}abcdefghi")),
+                [format!("{head}\u{2027}abcdefghi")]
+            );
+            assert_eq!(
+                texts(&format!("{head}\u{0c}abcdefghi")),
+                [format!("{head} abcdefghi")]
+            );
+            let tab = " ".repeat(8 - n % 8);
+            assert_eq!(
+                texts(&format!("{head}\tabcdefghi  ")),
+                [format!("{head}{tab}abcdefghi")]
+            );
+        }
     }
 
     #[test]
