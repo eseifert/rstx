@@ -6,7 +6,9 @@
 # The guard is the tag's signature, which GitHub must have verified with a
 # key of a maintainer's account; publishing runs in the `release`
 # environment, which only `v*` tags may deploy to and which crates.io's,
-# PyPI's and npm's trusted publishing are bound to.
+# PyPI's and npm's trusted publishing are bound to. Maven Central has no
+# trusted publishing: its token and the key that signs the Java package are
+# secrets of that environment.
 
 name: Release
 
@@ -320,6 +322,25 @@ jobs:
           path: dist/*.tgz
           if-no-files-found: error
 
+  java:
+    name: Java package
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Build the jars Maven Central gets, without signing them
+        # The tests ran in CI on the tagged commit; this checks that the
+        # sources and the API documentation build before anything is
+        # published. The publish job builds and signs them again.
+        working-directory: bindings/java
+        run: mvn --batch-mode --no-transfer-progress -P release -Dgpg.skip -DskipTests verify
+
   benchmark:
     name: Benchmark against docutils
     needs: verify
@@ -361,7 +382,7 @@ jobs:
 
   publish:
     name: Publish
-    needs: [verify, compatibility, c-library, wheels, sources, npm, benchmark]
+    needs: [verify, compatibility, c-library, wheels, sources, npm, java, benchmark]
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -432,6 +453,36 @@ jobs:
             # The ./ makes it a file: npm reads "release/..." as a GitHub
             # repository.
             npm publish "./release/rstx-rstx-$VERSION.tgz" --access public --tag "$tag"
+          fi
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          # Writes the server "central" into Maven's settings, with the
+          # token from these environment variables.
+          server-id: central
+          server-username: MAVEN_CENTRAL_USERNAME
+          server-password: MAVEN_CENTRAL_PASSWORD
+      - name: Publish the Java package
+        # A token of the Central Portal and the release key, secrets of the
+        # release environment (Maven Central has no trusted publishing).
+        # The plugin waits until the package is published.
+        working-directory: bindings/java
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: |
+          path=$(python3 -I -c 'import xml.etree.ElementTree as ET
+          ns = "{http://maven.apache.org/POM/4.0.0}"
+          pom = ET.parse("pom.xml").getroot()
+          print(pom.findtext(ns + "groupId").replace(".", "/") + "/" + pom.findtext(ns + "artifactId"))')
+          if curl -sSfI "https://repo1.maven.org/maven2/$path/$VERSION/" > /dev/null 2>&1; then
+            echo "$path $VERSION is already on Maven Central"
+          else
+            mvn --batch-mode --no-transfer-progress -P release -DskipTests deploy
           fi
       - name: Tag the Go module
         # Go finds the versions of the module in bindings/go by tags with

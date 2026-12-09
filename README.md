@@ -29,7 +29,7 @@ rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into th
 | Python 3.11+ | `pip install rstx` (wheels include the C library) |
 | C and C++ | the archive for your platform from the [releases](https://github.com/eseifert/rstx/releases) (library, `rstx.h`, `rstx.hpp`, pkg-config file), or [build it](CONTRIBUTING.md#building-everything) with cargo-c |
 | Go | `go get github.com/eseifert/rstx/bindings/go`, with the C library installed ([bindings/go](bindings/go/README.md)) |
-| Java 22+ | build it with Maven, with the C library installed ([bindings/java](bindings/java/README.md)) |
+| Java 22+ | `de.erichseifert.rstx:rstx` from Maven Central, with the C library installed ([bindings/java](bindings/java/README.md)) |
 | JavaScript | `npm install @rstx/rstx` ([bindings/js](bindings/js/README.md)); browsers, Node.js 22+, Deno and bundlers |
 | Editors | `cargo install rstx-lsp`, then configure the editor ([docs/editors.md](docs/editors.md)) |
 

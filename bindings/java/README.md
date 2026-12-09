@@ -63,6 +63,22 @@ Extensions extensions = Extensions.newBuilder()
 Document doc = Document.parse("Say :shout:`hello`.\n", ParseOptions.newBuilder().extensions(extensions).build());
 ```
 
+## Installation
+
+The package is `de.erichseifert.rstx:rstx` on Maven Central; its versions are those of rstx's releases that include it (`VERSION` below), and it needs the C library of the same version:
+
+```xml
+<dependency>
+  <groupId>de.erichseifert.rstx</groupId>
+  <artifactId>rstx</artifactId>
+  <version>VERSION</version>
+</dependency>
+```
+
+```kotlin
+implementation("de.erichseifert.rstx:rstx:VERSION")   // Gradle
+```
+
 ## Requirements
 
 Java 22 or later, for the Foreign Function and Memory API, and the C library `librstx` of the same version, for example installed with [cargo-c](https://github.com/lu-zero/cargo-c) from rstx's sources:
