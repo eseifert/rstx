@@ -376,7 +376,7 @@ jobs:
         # them again.
         if: ${{ matrix.jars }}
         working-directory: bindings/java
-        run: mvn --batch-mode --no-transfer-progress -P release -Dgpg.skip -DskipTests verify
+        run: mvn --batch-mode --no-transfer-progress --errors -P release -Dgpg.skip -DskipTests verify
 
   benchmark:
     name: Benchmark against docutils
@@ -495,11 +495,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
-          # Writes the server "central" into Maven's settings, with the
-          # token from these environment variables.
-          server-id: central
-          server-username: MAVEN_CENTRAL_USERNAME
-          server-password: MAVEN_CENTRAL_PASSWORD
+          # Writes the server "central-portal" into Maven's settings, with
+          # the token from these environment variables. Not "central":
+          # that is the id of the repository Maven downloads from.
+          server-id: central-portal
+          server-username-env-var: MAVEN_CENTRAL_USERNAME
+          server-password-env-var: MAVEN_CENTRAL_PASSWORD
       - name: Publish the Java package
         # A token of the Central Portal and the release key, secrets of the
         # release environment (Maven Central has no trusted publishing).
@@ -520,7 +521,7 @@ jobs:
           if curl -sSfI "https://repo1.maven.org/maven2/$path/$VERSION/" > /dev/null 2>&1; then
             echo "$path $VERSION is already on Maven Central"
           else
-            mvn --batch-mode --no-transfer-progress -P release -DskipTests deploy
+            mvn --batch-mode --no-transfer-progress --errors -P release -DskipTests deploy
           fi
       - name: Tag the Go module
         # Go finds the versions of the module in bindings/go by tags with

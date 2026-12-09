@@ -105,7 +105,8 @@ SPDX-License-Identifier: MIT OR Apache-2.0
     API documentation as jars, every file signed with the release key
     (MAVEN_GPG_KEY and MAVEN_GPG_PASSPHRASE, read by Bouncy Castle, so no gpg
     binary is needed), and the Central Portal's plugin, which uploads them
-    with the token of the server "central" in Maven's settings and waits
+    with the token of the server "central-portal" in Maven's settings (not
+    "central", the id of the repository Maven downloads from) and waits
     until they are published.
     -->
     <profile>
@@ -165,7 +166,7 @@ SPDX-License-Identifier: MIT OR Apache-2.0
             <version>0.12.0</version>
             <extensions>true</extensions>
             <configuration>
-              <publishingServerId>central</publishingServerId>
+              <publishingServerId>central-portal</publishingServerId>
               <autoPublish>true</autoPublish>
               <waitUntil>published</waitUntil>
             </configuration>
