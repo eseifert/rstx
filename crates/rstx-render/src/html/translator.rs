@@ -223,10 +223,7 @@ fn push_encoded(out: &mut String, text: &str) {
     let mut rest = text;
     // The characters to replace are ASCII, so the text between them is
     // copied in one piece.
-    while let Some(i) = rest
-        .bytes()
-        .position(|b| matches!(b, b'&' | b'<' | b'"' | b'>' | b'@'))
-    {
+    while let Some(i) = find_special(rest.as_bytes()) {
         let (before, after) = rest.split_at(i);
         out.push_str(before);
         let mut chars = after.chars();
@@ -240,6 +237,36 @@ fn push_encoded(out: &mut String, text: &str) {
         rest = chars.as_str();
     }
     out.push_str(rest);
+}
+
+/// The position of the first byte that [`encode`] replaces, looked for
+/// eight bytes at a time.
+fn find_special(bytes: &[u8]) -> Option<usize> {
+    const LOW7: u64 = 0x7f7f_7f7f_7f7f_7f7f;
+    const LOW: u64 = 0x0101_0101_0101_0101;
+    // The high bit of each byte of the result is clear where `word` has
+    // the byte `b` (adding 0x7f to the low seven bits of a byte that is
+    // not 0 carries into its high bit, never into the next byte).
+    let differs = |word: u64, b: u8| {
+        let x = word ^ (LOW * u64::from(b));
+        ((x & LOW7) + LOW7) | x
+    };
+    let (words, rest) = bytes.as_chunks::<8>();
+    for (n, &word) in words.iter().enumerate() {
+        let word = u64::from_le_bytes(word);
+        let found = !(differs(word, b'&')
+            & differs(word, b'<')
+            & differs(word, b'"')
+            & differs(word, b'>')
+            & differs(word, b'@'))
+            & !LOW7;
+        if found != 0 {
+            return Some(n * 8 + (found.trailing_zeros() / 8) as usize);
+        }
+    }
+    rest.iter()
+        .position(|b| matches!(b, b'&' | b'<' | b'"' | b'>' | b'@'))
+        .map(|i| words.len() * 8 + i)
 }
 
 /// Python's `'{:g}'.format(value)`.
@@ -3340,6 +3367,35 @@ fn python_list_after(repr: &str, key: &str) -> Vec<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_special_characters_in_words() {
+        let fillers = [
+            "",
+            "a",
+            "abcdefg",
+            "abcdefgh",
+            "\u{e9}\u{2026}xyz0123",
+            "\u{a7}\u{7f}!#%'=?",
+        ];
+        for filler in fillers {
+            for special in ['&', '<', '"', '>', '@'] {
+                for n in 0..17 {
+                    let text = format!("{}{filler}{special}x&", "-".repeat(n));
+                    let expected = text.bytes().position(|b| b"&<\">@".contains(&b));
+                    assert_eq!(find_special(text.as_bytes()), expected, "{text:?}");
+                }
+            }
+            assert_eq!(find_special(filler.repeat(5).as_bytes()), None);
+        }
+        // Bytes next to the special ones, which a carry could confuse.
+        let near = "%'!#;=?A\u{0}\u{1}\u{80}\u{ff}%%''==??AA";
+        assert_eq!(find_special(near.as_bytes()), None);
+        assert_eq!(
+            encode("a < b & \"c\" > d@e"),
+            "a &lt; b &amp; &quot;c&quot; &gt; d&#64;e"
+        );
+    }
 
     #[test]
     fn formats_like_python() {
