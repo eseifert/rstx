@@ -35,6 +35,76 @@ enum Flow {
 /// most are literal tags, which need no allocation.
 type Piece = Cow<'static, str>;
 
+/// docutils' `body` list: its pieces written one after the other into a
+/// single string, with the end of each, so that pieces made at run time
+/// are not allocated one by one and the body is not joined at the end.
+#[derive(Default)]
+struct Pieces {
+    text: String,
+    ends: Vec<usize>,
+}
+
+impl Pieces {
+    fn push(&mut self, piece: &str) {
+        self.text.push_str(piece);
+        self.ends.push(self.text.len());
+    }
+
+    /// The number of pieces.
+    fn len(&self) -> usize {
+        self.ends.len()
+    }
+
+    /// Where piece `i` starts in the text.
+    fn start(&self, i: usize) -> usize {
+        i.checked_sub(1)
+            .and_then(|i| self.ends.get(i))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    fn last(&self) -> Option<&str> {
+        let n = self.len().checked_sub(1)?;
+        self.text.get(self.start(n)..)
+    }
+
+    fn pop(&mut self) {
+        if let Some(n) = self.len().checked_sub(1) {
+            self.truncate(n);
+        }
+    }
+
+    /// Keeps the first `n` pieces.
+    fn truncate(&mut self, n: usize) {
+        if n < self.len() {
+            self.text.truncate(self.start(n));
+            self.ends.truncate(n);
+        }
+    }
+
+    fn clear(&mut self) {
+        self.truncate(0);
+    }
+
+    /// Copies of the pieces `start..end`.
+    fn to_vec(&self, start: usize, end: usize) -> Vec<Piece> {
+        (start..end.min(self.len()))
+            .filter_map(|i| {
+                let end = *self.ends.get(i)?;
+                self.text.get(self.start(i)..end)
+            })
+            .map(|piece| Piece::Owned(piece.to_owned()))
+            .collect()
+    }
+
+    /// Removes the pieces from `at` on and returns them.
+    fn split_off(&mut self, at: usize) -> Vec<Piece> {
+        let tail = self.to_vec(at, self.len());
+        self.truncate(at);
+        tail
+    }
+}
+
 enum Ctx {
     Text(Piece),
     Index(usize),
@@ -568,7 +638,7 @@ fn has_wrap_point(token: &[char]) -> bool {
 pub(super) struct Translator<'a> {
     doc: &'a Document,
     opts: &'a HtmlOptions,
-    body: Vec<Piece>,
+    body: Pieces,
     body_prefix: Vec<Piece>,
     body_pre_docinfo: Vec<Piece>,
     body_suffix: Vec<Piece>,
@@ -658,7 +728,7 @@ impl<'a> Translator<'a> {
         Translator {
             doc,
             opts,
-            body: Vec::new(),
+            body: Pieces::default(),
             body_prefix: vec!["</head>\n<body>\n".into()],
             body_pre_docinfo: Vec::new(),
             body_suffix: vec!["</body>\n</html>\n".into()],
@@ -713,7 +783,7 @@ impl<'a> Translator<'a> {
     /// translator writes them into the body.
     pub(super) fn run_node(mut self, id: NodeId) -> String {
         self.walk(id);
-        self.body.concat()
+        self.body.text
     }
 
     /// docutils' `walkabout` from `start`, with an explicit stack.
@@ -793,7 +863,7 @@ impl<'a> Translator<'a> {
         ];
         // The body is usually most of the page: it is joined once, and
         // copied into the whole page and `html_body`.
-        let body = self.body.concat();
+        let body = std::mem::take(&mut self.body.text);
         let mut whole = String::with_capacity(body.len() + 1024);
         for part in template {
             match part {
@@ -921,8 +991,8 @@ impl<'a> Translator<'a> {
 
     // ---- output helpers ----
 
-    fn push(&mut self, s: impl Into<Piece>) {
-        self.body.push(s.into());
+    fn push(&mut self, s: impl AsRef<str>) {
+        self.body.push(s.as_ref());
     }
 
     /// docutils' `attval`.
@@ -3108,8 +3178,8 @@ impl<'a> Translator<'a> {
                 self.push("</p>\n");
                 if parent_kind == Some(K::Document) {
                     self.subtitle = self.document_title_content();
-                    self.html_subtitle.extend(self.body.iter().cloned());
-                    let body = std::mem::take(&mut self.body);
+                    let body = std::mem::take(&mut self.body).split_off(0);
+                    self.html_subtitle.extend(body.iter().cloned());
                     self.body_pre_docinfo.extend(body);
                 }
             }
@@ -3146,8 +3216,8 @@ impl<'a> Translator<'a> {
                 self.push(close);
                 if self.in_document_title > 0 {
                     self.title = self.document_title_content();
-                    self.html_title.extend(self.body.iter().cloned());
-                    let body = std::mem::take(&mut self.body);
+                    let body = std::mem::take(&mut self.body).split_off(0);
+                    self.html_title.extend(body.iter().cloned());
                     self.body_pre_docinfo.extend(body);
                 }
             }
@@ -3161,10 +3231,7 @@ impl<'a> Translator<'a> {
     fn document_title_content(&mut self) -> Vec<Piece> {
         let start = std::mem::take(&mut self.in_document_title);
         let end = self.body.len().saturating_sub(1);
-        self.body
-            .get(start..end)
-            .map(<[Piece]>::to_vec)
-            .unwrap_or_default()
+        self.body.to_vec(start, end)
     }
 
     /// docutils' `depart_term` (also called after the last classifier).
@@ -3367,6 +3434,26 @@ fn python_list_after(repr: &str, key: &str) -> Vec<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pieces_behave_like_a_list_of_strings() {
+        let mut pieces = Pieces::default();
+        for piece in ["<p>", "", "text", "</p>\n"] {
+            pieces.push(piece);
+        }
+        assert_eq!(pieces.len(), 4);
+        assert_eq!(pieces.last(), Some("</p>\n"));
+        assert_eq!(pieces.to_vec(1, 3), ["", "text"]);
+        assert_eq!(pieces.to_vec(3, 1), Vec::<Piece>::new());
+        pieces.pop();
+        assert_eq!(pieces.last(), Some("text"));
+        assert_eq!(pieces.split_off(1), ["", "text"]);
+        assert_eq!((pieces.len(), pieces.text.as_str()), (1, "<p>"));
+        pieces.clear();
+        assert_eq!((pieces.len(), pieces.last()), (0, None));
+        pieces.pop();
+        assert_eq!(pieces.split_off(5), Vec::<Piece>::new());
+    }
 
     #[test]
     fn finds_special_characters_in_words() {
