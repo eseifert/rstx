@@ -558,10 +558,33 @@ pub struct Document {
 }
 
 /// The offsets at which the lines of `source` start (after each `\n`).
+///
+/// The bytes are compared eight at a time.
 fn line_starts(source: &str) -> Vec<usize> {
-    std::iter::once(0)
-        .chain(source.match_indices('\n').map(|(i, _)| i + 1))
-        .collect()
+    const LOW7: u64 = 0x7f7f_7f7f_7f7f_7f7f;
+    const NEWLINES: u64 = 0x0a0a_0a0a_0a0a_0a0a;
+    let bytes = source.as_bytes();
+    let mut starts = vec![0];
+    let (words, rest) = bytes.as_chunks::<8>();
+    let mut base = 0;
+    for &word in words {
+        // The bytes that are 0 in `x` are newlines; their high bit is set
+        // in `found` (and only theirs: adding 0x7f to the low seven bits
+        // of a byte carries into its high bit, never into the next byte).
+        let x = u64::from_le_bytes(word) ^ NEWLINES;
+        let mut found = !(((x & LOW7) + LOW7) | x) & !LOW7;
+        while found != 0 {
+            starts.push(base + (found.trailing_zeros() / 8) as usize + 1);
+            found &= found - 1;
+        }
+        base += 8;
+    }
+    for (i, &b) in rest.iter().enumerate() {
+        if b == b'\n' {
+            starts.push(base + i + 1);
+        }
+    }
+    starts
 }
 
 impl Document {
@@ -1639,6 +1662,29 @@ impl Iterator for Children<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn line_starts_after_each_newline() {
+        let texts = [
+            "",
+            "\n",
+            "a\nb",
+            "\n\u{0b}\n\u{0b}\u{0b}\n\n\u{8a}\u{0a}\u{1a}\n",
+            "0123456\n89abcdef\n\n\n\n\n\n\n\n\nxyz\n",
+            "\u{0b}\u{0b}\u{0b}\u{0b}\u{0b}\u{0b}\u{0b}\n\u{0b}\n\u{8b}",
+        ];
+        for text in texts {
+            let expected: Vec<usize> = std::iter::once(0)
+                .chain(
+                    text.bytes()
+                        .enumerate()
+                        .filter(|&(_, b)| b == b'\n')
+                        .map(|(i, _)| i + 1),
+                )
+                .collect();
+            assert_eq!(line_starts(text), expected, "{text:?}");
+        }
+    }
 
     /// Checks that the links of the attached nodes agree with each other.
     fn assert_links(doc: &Document) {
