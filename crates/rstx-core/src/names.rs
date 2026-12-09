@@ -63,7 +63,7 @@ pub(crate) fn simplename(s: &str) -> usize {
 
 /// docutils' `_non_id_translate_digraphs` and `_non_id_translate` of `c`,
 /// then the ASCII characters of its NFKD decomposition.
-fn push_id_ascii(ascii: &mut String, c: char) {
+fn id_ascii(c: char, mut push: impl FnMut(char)) {
     // _non_id_translate_digraphs, then _non_id_translate.
     let mapped: Option<&str> = match c {
         '\u{df}' => Some("sz"),
@@ -94,10 +94,10 @@ fn push_id_ascii(ascii: &mut String, c: char) {
         _ => None,
     };
     match mapped {
-        Some(s) => ascii.push_str(s),
+        Some(s) => s.chars().for_each(push),
         None => match ascii_fold(c) {
-            Some(FoldedChar::Ascii(a)) => ascii.push(a),
-            Some(FoldedChar::Str(s)) => ascii.push_str(s),
+            Some(FoldedChar::Ascii(a)) => push(a),
+            Some(FoldedChar::Str(s)) => s.chars().for_each(push),
             None => {}
         },
     }
@@ -108,7 +108,7 @@ fn push_id_ascii(ascii: &mut String, c: char) {
 pub(crate) fn sphinx_make_id(name: &str) -> String {
     let mut ascii = String::with_capacity(name.len());
     for c in name.chars() {
-        push_id_ascii(&mut ascii, c);
+        id_ascii(c, |a| ascii.push(a));
     }
     // ' '.join(id.split()), then runs of [^a-zA-Z0-9._] become '-'.
     let collapsed = whitespace_normalize_name(&ascii);
@@ -129,27 +129,39 @@ pub(crate) fn sphinx_make_id(name: &str) -> String {
 }
 
 /// docutils' `make_id`: an identifier matching `[a-z](-?[a-z0-9]+)*`.
+///
+/// docutils lowercases the name, folds it to ASCII, joins its words with
+/// single spaces, turns runs of other characters than `[a-z0-9]` into `-`
+/// and removes `[-0-9]+` at the start and `-+` at the end. This does it in
+/// one pass: whitespace is among the other characters, and the `-` of a
+/// run is written only once a letter or digit follows it, and only after
+/// the first letter.
 pub(crate) fn make_id(name: &str) -> String {
-    let mut ascii = String::with_capacity(name.len());
-    for c in name.to_lowercase().chars() {
-        push_id_ascii(&mut ascii, c);
-    }
-    // ' '.join(id.split()), then runs of [^a-z0-9] become '-'.
-    let collapsed = whitespace_normalize_name(&ascii);
-    let mut id = String::with_capacity(collapsed.len());
-    let mut in_run = false;
-    for c in collapsed.chars() {
-        if c.is_ascii_lowercase() || c.is_ascii_digit() {
+    let mut id = String::with_capacity(name.len());
+    let mut run = false;
+    let mut push = |c: char| {
+        if c.is_ascii_lowercase() || (c.is_ascii_digit() && !id.is_empty()) {
+            if run && !id.is_empty() {
+                id.push('-');
+            }
+            run = false;
             id.push(c);
-            in_run = false;
-        } else if !in_run {
-            id.push('-');
-            in_run = true;
+        } else {
+            run = true;
+        }
+    };
+    for c in name.chars() {
+        // Python's `str.lower()` differs from lowercasing each character
+        // only for a final sigma, which has no ASCII in its decomposition.
+        if c.is_ascii() {
+            push(c.to_ascii_lowercase());
+        } else {
+            for lower in c.to_lowercase() {
+                id_ascii(lower, &mut push);
+            }
         }
     }
-    // Leading [-0-9]+ and trailing -+ are removed.
-    let id = id.trim_start_matches(|c: char| c == '-' || c.is_ascii_digit());
-    id.trim_end_matches('-').to_owned()
+    id
 }
 
 /// `make_id` of a tag name. Tag names of elements are lowercase letters
@@ -763,6 +775,63 @@ impl Document {
 
 #[cfg(test)]
 mod tests {
+    /// docutils' `make_id` step by step, as rstx did it before.
+    fn make_id_in_steps(name: &str) -> String {
+        let mut ascii = String::new();
+        for c in name.to_lowercase().chars() {
+            super::id_ascii(c, |a| ascii.push(a));
+        }
+        let collapsed = super::whitespace_normalize_name(&ascii);
+        let mut id = String::new();
+        let mut in_run = false;
+        for c in collapsed.chars() {
+            if c.is_ascii_lowercase() || c.is_ascii_digit() {
+                id.push(c);
+                in_run = false;
+            } else if !in_run {
+                id.push('-');
+                in_run = true;
+            }
+        }
+        let id = id.trim_start_matches(|c: char| c == '-' || c.is_ascii_digit());
+        id.trim_end_matches('-').to_owned()
+    }
+
+    #[test]
+    fn make_id_in_one_pass() {
+        let names = [
+            "",
+            " ",
+            "a",
+            "A b",
+            "  Leading and trailing  ",
+            "1-2a",
+            "12 34",
+            "-a-",
+            "a--b",
+            "a 1",
+            "a\u{a0}\u{3000}b",
+            "x\ty",
+            "Straße",
+            "Ærøskøbing",
+            "İstanbul",
+            "ΣΑΣ σ",
+            "\u{3392}z",
+            "\u{2160}\u{2170}",
+            "9\u{2163}b",
+            "café-crème",
+            "_a_",
+            "a.b:c+d",
+            "\u{ff21}\u{ff22}",
+            "\u{1d400}x",
+            "日本語 text",
+            "a\u{301}",
+            "ǅungla",
+        ];
+        for name in names {
+            assert_eq!(super::make_id(name), make_id_in_steps(name), "{name:?}");
+        }
+    }
 
     #[test]
     fn sphinx_ids_keep_case_dots_and_underscores() {
