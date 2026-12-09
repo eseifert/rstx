@@ -520,17 +520,16 @@ pub struct Document {
     kinds_made: Vec<bool>,
 }
 
+/// The offsets at which the lines of `source` start (after each `\n`).
+fn line_starts(source: &str) -> Vec<usize> {
+    std::iter::once(0)
+        .chain(source.match_indices('\n').map(|(i, _)| i + 1))
+        .collect()
+}
+
 impl Document {
     pub(crate) fn new(source: String, source_name: &str, max_nodes: u32) -> Self {
-        let line_starts = std::iter::once(0)
-            .chain(
-                source
-                    .bytes()
-                    .enumerate()
-                    .filter(|&(_, b)| b == b'\n')
-                    .map(|(i, _)| i + 1),
-            )
-            .collect();
+        let line_starts = line_starts(&source);
         let input_bytes = source.len();
         let root = Node {
             kind: NodeKind::Document,
@@ -1105,15 +1104,7 @@ impl Document {
         for node in &mut self.nodes {
             node.span = span(node.span);
         }
-        self.line_starts = std::iter::once(0)
-            .chain(
-                source
-                    .bytes()
-                    .enumerate()
-                    .filter(|&(_, b)| b == b'\n')
-                    .map(|(i, _)| i + 1),
-            )
-            .collect();
+        self.line_starts = line_starts(&source);
         self.source = source;
         let diagnostics = std::mem::take(&mut self.diagnostics);
         self.diagnostics = diagnostics
