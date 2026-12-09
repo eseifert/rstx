@@ -55,6 +55,20 @@ SPDX-License-Identifier: MIT OR Apache-2.0
   </dependencies>
 
   <build>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <!--
+      The C libraries released jars bundle, one directory per platform,
+      which scripts/java_natives.py fills from the Python wheels. Without
+      them, the jar loads the library from the system.
+      -->
+      <resource>
+        <directory>natives</directory>
+        <targetPath>de/erichseifert/rstx/native</targetPath>
+      </resource>
+    </resources>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

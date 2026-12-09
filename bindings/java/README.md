@@ -81,13 +81,15 @@ implementation("de.erichseifert.rstx:rstx:VERSION")   // Gradle
 
 ## Requirements
 
-Java 22 or later, for the Foreign Function and Memory API, and the C library `librstx` of the same version, for example installed with [cargo-c](https://github.com/lu-zero/cargo-c) from rstx's sources:
+Java 22 or later, for the Foreign Function and Memory API. The jar on Maven Central bundles the C library `librstx` for Linux (x86_64 and aarch64, with glibc or musl, as on Alpine Linux), macOS (x86_64 and Apple silicon) and Windows (x86_64). When the package is first used, it copies the library for the platform into a new temporary directory, readable only by the user, and loads it from there; on Linux and macOS it deletes the copy right away, while Windows does not allow that for a loaded library, so the copy stays there.
+
+On other platforms, or to use another build, install the C library of the same version, for example with [cargo-c](https://github.com/lu-zero/cargo-c) from rstx's sources:
 
 ```sh
 cargo cinstall -p rstx-capi --profile release-capi --prefix /usr/local
 ```
 
-The package loads the file that the system property `rstx.library` or the environment variable `RSTX_LIBRARY` names, or else the library `rstx` from `java.library.path` (which includes `LD_LIBRARY_PATH` on Linux) or from where the operating system finds libraries. As it calls native code, enable that for its module, or for the class path:
+The package loads the file that the system property `rstx.library` or the environment variable `RSTX_LIBRARY` names, or else its bundled library, or else the library `rstx` from `java.library.path` (which includes `LD_LIBRARY_PATH` on Linux) or from where the operating system finds libraries. As it calls native code, enable that for its module, or for the class path:
 
 ```sh
 java --enable-native-access=de.erichseifert.rstx ...   # on the module path
@@ -98,7 +100,7 @@ Without the option, Java warns once when the library is loaded.
 
 ## Building and testing
 
-The package is built with Maven:
+The package is built with Maven; a jar built from the sources bundles no library unless `natives/PLATFORM/` has one (`python3 -I scripts/java_natives.py WHEEL_DIR` copies them from Python wheels):
 
 ```sh
 RSTX_LIBRARY=/usr/local/lib/librstx.so mvn test

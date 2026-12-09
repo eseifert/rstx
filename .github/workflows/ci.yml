@@ -248,7 +248,15 @@ jobs:
         run: cargo cinstall -p rstx-capi --profile release-capi --prefix "$PWD/prefix" --libdir lib
       - name: Build and test (finding the library in java.library.path)
         working-directory: bindings/java
-        run: LD_LIBRARY_PATH="$GITHUB_WORKSPACE/prefix/lib" mvn --batch-mode --no-transfer-progress verify
+        run: |
+          LD_LIBRARY_PATH="$GITHUB_WORKSPACE/prefix/lib" RSTX_TEST_LOADED_FROM=system \
+            mvn --batch-mode --no-transfer-progress verify
+      - name: Test with the library bundled in the jar
+        working-directory: bindings/java
+        run: |
+          mkdir -p natives/linux-x86_64
+          cp -L "$GITHUB_WORKSPACE/prefix/lib/librstx.so" natives/linux-x86_64/
+          RSTX_TEST_LOADED_FROM=bundled mvn --batch-mode --no-transfer-progress verify
 
   js:
     name: JavaScript package (Node ${{ matrix.node }})

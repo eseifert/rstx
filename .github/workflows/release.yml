@@ -323,21 +323,58 @@ jobs:
           if-no-files-found: error
 
   java:
-    name: Java package
-    needs: verify
-    runs-on: ubuntu-latest
+    name: Java package (${{ matrix.name }})
+    needs: [verify, wheels]
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every platform whose library the jar bundles; Alpine for musl.
+        include:
+          - { name: linux-x86_64, runner: ubuntu-latest, jars: true }
+          - { name: linux-aarch64, runner: ubuntu-24.04-arm }
+          - { name: linux-x86_64-musl, runner: ubuntu-latest, alpine: true }
+          - { name: linux-aarch64-musl, runner: ubuntu-24.04-arm, alpine: true }
+          - { name: macos-aarch64, runner: macos-latest }
+          - { name: macos-x86_64, runner: macos-15-intel }
+          - { name: windows-x86_64, runner: windows-latest }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: wheels-*
+          path: wheels
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: The libraries of the wheels, for the jar
+        run: python -I scripts/java_natives.py wheels bindings/java/natives
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: ${{ !matrix.alpine }}
         with:
           distribution: temurin
           java-version: "25"
+      - name: Test the jar with its bundled library
+        if: ${{ !matrix.alpine }}
+        shell: bash
+        working-directory: bindings/java
+        env:
+          RSTX_TEST_LOADED_FROM: bundled
+        run: mvn --batch-mode --no-transfer-progress verify
+      - name: Test the jar with its bundled library on Alpine Linux
+        if: ${{ matrix.alpine }}
+        # JavaScript actions do not run in Alpine containers, so this one
+        # runs by hand.
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src/bindings/java -e RSTX_TEST_LOADED_FROM=bundled \
+            maven:3-eclipse-temurin-25-alpine mvn --batch-mode --no-transfer-progress verify
       - name: Build the jars Maven Central gets, without signing them
-        # The tests ran in CI on the tagged commit; this checks that the
-        # sources and the API documentation build before anything is
-        # published. The publish job builds and signs them again.
+        # This checks that the sources and the API documentation build
+        # before anything is published. The publish job builds and signs
+        # them again.
+        if: ${{ matrix.jars }}
         working-directory: bindings/java
         run: mvn --batch-mode --no-transfer-progress -P release -Dgpg.skip -DskipTests verify
 
@@ -475,6 +512,7 @@ jobs:
           MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
         run: |
+          python3 -I "$GITHUB_WORKSPACE/scripts/java_natives.py" "$GITHUB_WORKSPACE/dist/python" natives
           path=$(python3 -I -c 'import xml.etree.ElementTree as ET
           ns = "{http://maven.apache.org/POM/4.0.0}"
           pom = ET.parse("pom.xml").getroot()

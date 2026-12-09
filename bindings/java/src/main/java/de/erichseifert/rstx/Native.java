@@ -8,6 +8,7 @@ import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
+import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -25,9 +26,9 @@ import java.util.Optional;
  * and Memory API.
  *
  * <p>The library is the file that the system property {@code rstx.library} or the environment variable
- * {@code RSTX_LIBRARY} names, or else the library {@code rstx} found as {@link System#loadLibrary} finds it (in
- * {@code java.library.path}) or as the operating system finds it. It is refused if its ABI revision is not the one
- * this package was written for.
+ * {@code RSTX_LIBRARY} names, or else the copy in the jar for the platform ({@link BundledLibrary}), or else the
+ * library {@code rstx} found as {@link System#loadLibrary} finds it (in {@code java.library.path}) or as the operating
+ * system finds it. It is refused if its ABI revision is not the one this package was written for.
  *
  * <p>The library keeps the message of its last error per thread. A virtual thread stays on its carrier thread from a
  * call to the {@code rstx_last_error} after it, as nothing between them blocks.
@@ -51,27 +52,60 @@ final class Native {
     static final int SERIAL_BINARY_VERSION = 1;
 
     private static final Linker LINKER = Linker.nativeLinker();
-    private static final SymbolLookup LIBRARY = load();
 
-    private static SymbolLookup load() {
+    /**
+     * The library, and where it was loaded from: {@code property}, {@code environment}, {@code bundled} or
+     * {@code system}.
+     */
+    private record Loaded(SymbolLookup lookup, String from) {}
+
+    private static final Loaded LOADED = load();
+    private static final SymbolLookup LIBRARY = LOADED.lookup();
+
+    /** Returns where the library was loaded from (for tests). */
+    static String loadedFrom() {
+        return LOADED.from();
+    }
+
+    private static Loaded load() {
         MemoryLayout sizeT = LINKER.canonicalLayouts().get("size_t");
         if (sizeT == null || sizeT.byteSize() != 8) {
             throw new UnsupportedOperationException("rstx needs a platform with 64-bit size_t");
         }
-        String path = Optional.ofNullable(System.getProperty("rstx.library")).orElse(System.getenv("RSTX_LIBRARY"));
-        if (path != null && !path.isEmpty()) {
-            return SymbolLookup.libraryLookup(Path.of(path), Arena.global());
+        String property = System.getProperty("rstx.library");
+        String environment = System.getenv("RSTX_LIBRARY");
+        if (property != null && !property.isEmpty()) {
+            return new Loaded(SymbolLookup.libraryLookup(Path.of(property), Arena.global()), "property");
+        }
+        if (environment != null && !environment.isEmpty()) {
+            return new Loaded(SymbolLookup.libraryLookup(Path.of(environment), Arena.global()), "environment");
+        }
+        Optional<Path> bundled;
+        try {
+            bundled = BundledLibrary.extract();
+        } catch (IOException e) {
+            UnsatisfiedLinkError error = new UnsatisfiedLinkError("cannot extract the bundled librstx: " + e);
+            error.initCause(e);
+            throw error;
+        }
+        if (bundled.isPresent()) {
+            try {
+                return new Loaded(SymbolLookup.libraryLookup(bundled.get(), Arena.global()), "bundled");
+            } finally {
+                BundledLibrary.delete(bundled.get());
+            }
         }
         try {
             System.loadLibrary("rstx");
-            return SymbolLookup.loaderLookup();
+            return new Loaded(SymbolLookup.loaderLookup(), "system");
         } catch (UnsatisfiedLinkError notInLibraryPath) {
             try {
-                return SymbolLookup.libraryLookup(System.mapLibraryName("rstx"), Arena.global());
+                return new Loaded(SymbolLookup.libraryLookup(System.mapLibraryName("rstx"), Arena.global()), "system");
             } catch (IllegalArgumentException notFound) {
-                UnsatisfiedLinkError error = new UnsatisfiedLinkError(
-                        "librstx not found: set the system property rstx.library or the environment variable "
-                                + "RSTX_LIBRARY to its path, add its directory to java.library.path, or install it");
+                UnsatisfiedLinkError error = new UnsatisfiedLinkError("librstx not found: the jar has none for "
+                        + BundledLibrary.platform().orElse("this platform") + "; set the system property "
+                        + "rstx.library or the environment variable RSTX_LIBRARY to its path, add its directory to "
+                        + "java.library.path, or install it");
                 error.addSuppressed(notInLibraryPath);
                 throw error;
             }

@@ -10,3 +10,4 @@
 __pycache__/
 /bindings/python/dist/
 /bindings/java/target/
+/bindings/java/natives/

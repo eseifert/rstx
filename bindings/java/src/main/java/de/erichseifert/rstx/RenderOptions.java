@@ -69,8 +69,8 @@ public final class RenderOptions {
     }
 
     /**
-     * Makes the library's options, which the caller frees with {@link Native#renderOptionsFree}; {@code callbacks} keeps what
-     * their callbacks use.
+     * Makes the library's options, which the caller frees with {@link Native#renderOptionsFree}; {@code callbacks}
+     * keeps what their callbacks use.
      */
     MemorySegment toNative(Arena arena, Callbacks callbacks) {
         MemorySegment out = arena.allocate(ADDRESS);
@@ -200,7 +200,8 @@ public final class RenderOptions {
 
         /**
          * Lets the HTML writer read the images it embeds ({@link #embedImages}), and the sizes of scaled images without
-         * a width or height, with {@code resolver}. Paths are those of the images' URIs, relative to where the page goes.
+         * a width or height, with {@code resolver}. Paths are those of the images' URIs, relative to where the page
+         * goes.
          */
         public Builder files(FileResolver resolver) {
             files = new FileReading.Resolver(resolver);
