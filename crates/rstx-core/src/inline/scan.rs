@@ -101,8 +101,9 @@ pub(super) struct Scanner {
     /// Whether the text is ASCII: then character offsets are byte offsets,
     /// and parts of it are copied from it without encoding characters.
     ascii: bool,
-    /// The end of the last character that [`Scanner::initial`] matches need
-    /// (0 if there is none).
+    /// Where [`Scanner::initial`] stops looking: the end of the last
+    /// character its matches need (0 if there is none), or in ASCII text,
+    /// which is searched eight bytes at a time, the end of the text.
     markup_end: usize,
     /// The last name chain scanned: positions `.0..end` all end at `.1`.
     chain: (usize, usize),
@@ -177,15 +178,16 @@ impl Scanner {
         crate::escape::escape2null_into(text, &mut escaped);
         chars.clear();
         let ascii = escaped.is_ascii();
-        // In ASCII text, bytes are characters and are searched faster.
-        let last = if ascii {
+        let markup_end = if ascii {
             chars.extend(escaped.bytes().map(char::from));
-            escaped.bytes().rposition(|b| is_markup(char::from(b)))
+            escaped.len()
         } else {
             chars.extend(escaped.chars());
-            chars.iter().rposition(|&c| is_markup(c))
+            chars
+                .iter()
+                .rposition(|&c| is_markup(c))
+                .map_or(0, |i| i + 1)
         };
-        let markup_end = last.map_or(0, |i| i + 1);
         Scanner {
             s: chars,
             text: escaped,
