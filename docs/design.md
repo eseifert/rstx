@@ -174,9 +174,10 @@ Python docstrings are the most common reST that is not a whole document: they ar
 | **JSON** | A versioned schema of the doctree. This is the universal interchange for languages without bindings. |
 | **pseudo-XML** | Byte-for-byte docutils `pseudoxml` format, used by the conformance tests. |
 | **Man pages** | roff with the `man` macros, byte for byte as docutils' `manpage` writer (`rst2man`) writes it apart from the generator comment, with references as text or with the macros `UR` and `MT`. Where docutils' writer fails on nodes it does not know (`header`, `meta`, Sphinx's nodes), rstx leaves out the header, `meta` and `pending` elements and writes the content of the others. |
+| **LaTeX** | LaTeX for pdfTeX, or for XeTeX and LuaTeX, byte for byte as docutils' `latex` and `xetex` writers (`rst2latex`, `rst2xetex`) write it apart from the generator comment, with docutils' settings and templates (the preamble snippets, `docutils.sty`, the character maps and the templates are generated from docutils). Stylesheets are referred to, never embedded, and templates other than docutils' are given as text, so the writer reads no files. docutils' LaTeX writer changes three settings of the transforms, which are `ParseOptions` in rstx: `toc_by_writer` (`use_latex_toc`, tables of contents by `\tableofcontents`), `sectnum_by_writer` (`sectnum_xform` off, section numbers by LaTeX) and `citations_by_writer` (`use_bibtex`, citations from BibTeX databases); `convert` sets the first, and the trimming of the space before footnote references, as docutils does. |
 | **XML** | docutils' XML (its `docutils_xml` writer, of the Docutils Generic DTD), byte for byte apart from the generator comment, with docutils' settings `newlines`, `indents`, `xml_declaration` and `doctype_declaration`; docutils reads it back. Raw XML is not checked for well-formedness. |
 | Plain text | For search indexing and LSP hover. |
-| Later | A normalising reStructuredText writer (for conversion; the LSP formats by editing the source instead, see "Editor integration"), LaTeX, Typst, DocBook, ODT. |
+| Later | A normalising reStructuredText writer (for conversion; the LSP formats by editing the source instead, see "Editor integration"), Typst, DocBook, ODT. |
 
 ---
 

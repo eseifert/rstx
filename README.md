@@ -10,7 +10,7 @@
 
 **A fast, embeddable reStructuredText engine with docutils' semantics.**
 
-rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into the same document tree as docutils and writes HTML, Markdown, manual pages, plain text, JSON and docutils' XML. It is a library first, for editors, documentation tools and applications: a Rust core with a stable C ABI, used from Rust, C, C++, Python, Go, Java and JavaScript, plus a command-line tool and a language server.
+rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into the same document tree as docutils and writes HTML, Markdown, LaTeX, manual pages, plain text, JSON and docutils' XML. It is a library first, for editors, documentation tools and applications: a Rust core with a stable C ABI, used from Rust, C, C++, Python, Go, Java and JavaScript, plus a command-line tool and a language server.
 
 - **docutils-compatible.** The same document tree and HTML as docutils 0.23 on docutils' own parser, directive and functional test cases, checked byte for byte in CI ([Compatibility](#compatibility)).
 - **Fast.** Parsing the Linux kernel's documentation runs about 71 times as fast as docutils, converting it to HTML about 66 times ([Performance](#performance)).
@@ -35,7 +35,7 @@ rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into th
 
 ```sh
 rstx convert README.rst > README.html        # an HTML page with docutils' stylesheets
-rstx convert --to markdown README.rst        # GitHub Flavored Markdown; also commonmark, myst, man, text, json, xml
+rstx convert --to markdown README.rst        # GitHub Flavored Markdown; also commonmark, myst, latex, xetex, man, text, json, xml
 rstx check docs/index.rst                    # diagnostics; exit status 1 on warnings
 rstx tree --dialect docutils README.rst      # docutils' pseudo-XML tree
 ```
@@ -123,16 +123,16 @@ rstx is checked against docutils and Sphinx themselves: their test cases, with t
 
 | Corpus | Cases | Result |
 |---|---|---|
-| docutils' parser test cases: the parser's tree, the tree after the standard transforms, the output of the HTML5, XML and man page writers | 498 | all identical to docutils' |
+| docutils' parser test cases: the parser's tree, the tree after the standard transforms, the output of the HTML5, XML, man page and LaTeX writers | 498 | all identical to docutils' |
 | docutils' directive test cases, checked the same way | 253 | all identical |
 | docutils' transform test cases | 163 | 162 identical; one uses `expose_internals`, which rstx does not support |
-| docutils' functional tests with an HTML5, XML, man page or pseudo-XML writer (whole documents) | 9 | all identical |
-| docutils' writer test cases of the man page writer | 18 | all identical |
+| docutils' functional tests with an HTML5, XML, man page, LaTeX, XeTeX or pseudo-XML writer (whole documents) | 27 | all identical |
+| docutils' writer test cases of the man page and LaTeX writers | 100 | all identical |
 | docutils' MathML conversion of LaTeX formulas | 760 | all identical |
 | Sphinx 9.2's document tree and HTML body, for single documents that use the Sphinx subset | 25 | all trees identical; all HTML bodies identical with `syntax_highlight` on (as Sphinx always highlights code) |
 | Sphinx's napoleon conversion of Google and NumPy docstrings, on napoleon's own test cases | 283 | all identical |
 
-The main limitations: rstx highlights code only in the languages it has lexers for (code in other languages stays plain), has no LaTeX or ODT writers, does not support docutils' `expose_internals`, `generator`, `datestamp` and `source_link` settings, and supports Sphinx only per document ([docs/sphinx.md](docs/sphinx.md)). Where rstx deviates from docutils on purpose, it is for security: file insertion and `raw` are off by default.
+The main limitations: rstx highlights code only in the languages it has lexers for (code in other languages stays plain), has no ODT writer, does not support docutils' `expose_internals`, `generator`, `datestamp` and `source_link` settings, and supports Sphinx only per document ([docs/sphinx.md](docs/sphinx.md)). Where rstx deviates from docutils on purpose, it is for security: file insertion and `raw` are off by default.
 
 How rstx compares with docutils 0.23 and Sphinx in detail (✓ supported, — not supported):
 
@@ -163,7 +163,8 @@ How rstx compares with docutils 0.23 and Sphinx in detail (✓ supported, — no
 | Plain text | — | ✓ | ✓ |
 | The document tree | XML, pseudo-XML | XML, pseudo-XML | JSON ([docs/json.md](docs/json.md)), docutils' XML (the same as docutils' on its test cases), pseudo-XML |
 | Manual pages | ✓ | ✓ | ✓, the same as docutils' manpage writer on its test cases; references as text or with the macros `UR` and `MT` |
-| Other formats | LaTeX, ODT, S5 slides | LaTeX, EPUB, Texinfo | — |
+| LaTeX | ✓ (pdfTeX, XeTeX and LuaTeX) | ✓ (its own writer) | ✓, the same as docutils' `latex` and `xetex` writers on their test cases and functional tests, with docutils' settings: document class, preamble, templates, stylesheets, table styles, tables of contents and section numbers by LaTeX, BibTeX |
+| Other formats | ODT, S5 slides | EPUB, Texinfo | — |
 
 ### Safety and integration
 
