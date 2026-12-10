@@ -241,6 +241,9 @@ const (
 	// [ConvertBytes] return. Its images are read as [FileReader] and
 	// [FileRoot] say, relative to the document's source.
 	FormatODT Format = C.RSTX_FORMAT_ODT
+	// FormatTypst is Typst markup, by default with a preamble that defines
+	// the functions it calls ([TypstPreamble]).
+	FormatTypst Format = C.RSTX_FORMAT_TYPST
 )
 
 // Render writes the document in format with the options given; without

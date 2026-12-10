@@ -340,6 +340,7 @@ pub(crate) struct Writers {
     pub(crate) man: rstx::man::ManOptions,
     pub(crate) latex: rstx::latex::LatexOptions,
     pub(crate) odt: rstx::odt::OdtOptions,
+    pub(crate) typst: rstx::typst::TypstOptions,
 }
 
 /// The writer options of a `RenderOptions` object, and its files
@@ -389,6 +390,7 @@ pub(crate) fn render_options(options: &JsValue) -> Result<(Writers, Option<Funct
             "odtFooter" => writers.odt.custom_footer = string(k, &value)?,
             "odtCreator" => writers.odt.creator = string(k, &value)?,
             "odtDate" => writers.odt.date = Some(timestamp(k, &value)?),
+            "typstPreamble" => writers.typst.preamble = boolean(k, &value)?,
             "mathjaxUrl" => {
                 let url = string(k, &value)?;
                 html.math_output = if url.is_empty() {

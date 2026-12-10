@@ -45,7 +45,12 @@ public enum Format {
      * {@link RenderOptions.Builder#files} and {@link RenderOptions.Builder#fileRoot} say, relative to the
      * document's source.
      */
-    ODT(13);
+    ODT(13),
+    /**
+     * Typst markup, by default with a preamble that defines the functions it calls
+     * ({@link RenderOptions.Builder#typstPreamble}).
+     */
+    TYPST(14);
 
     final int code;
 

@@ -238,6 +238,14 @@ class DocumentTest {
     }
 
     @Test
+    void typst() {
+        try (Document doc = Document.parse("Hi *there*\n")) {
+            var options = RenderOptions.newBuilder().typstPreamble(false).build();
+            assertEquals("Hi #emph[there]\n", doc.render(Format.TYPST, options));
+        }
+    }
+
+    @Test
     void odt() {
         byte[] pkg = Rstx.convertBytes("Hi\n", Format.ODT);
         assertEquals("PK\u0003\u0004", new String(pkg, 0, 4, StandardCharsets.ISO_8859_1));

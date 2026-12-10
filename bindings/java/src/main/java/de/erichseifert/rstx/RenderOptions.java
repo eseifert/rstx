@@ -62,6 +62,7 @@ public final class RenderOptions {
     private static final int ODT_FOOTER = 34;
     private static final int ODT_CREATOR = 35;
     private static final int ODT_DATE = 36;
+    private static final int TYPST_PREAMBLE = 37;
 
     private static final RenderOptions DEFAULTS = newBuilder().build();
 
@@ -337,6 +338,15 @@ public final class RenderOptions {
         /** Sets the author of comments and the creator of {@link Format#ODT} documents. */
         public Builder odtCreator(String name) {
             settings.put(ODT_CREATOR, Objects.requireNonNull(name, "name"));
+            return this;
+        }
+
+        /**
+         * Starts {@link Format#TYPST} with the preamble that defines the {@code rst-*} functions the body calls (default
+         * true); without it, a template defines them.
+         */
+        public Builder typstPreamble(boolean enabled) {
+            settings.put(TYPST_PREAMBLE, enabled);
             return this;
         }
 

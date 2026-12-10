@@ -28,7 +28,7 @@ use wasm_bindgen::prelude::*;
 #[wasm_bindgen(typescript_custom_section)]
 const TYPES: &'static str = r##"
 /** An output format of `render` and `convert`. */
-export type Format = "html" | "html-page" | "json" | "markdown" | "commonmark" | "myst" | "text" | "pseudoxml" | "xml" | "man" | "latex" | "xetex";
+export type Format = "html" | "html-page" | "json" | "markdown" | "commonmark" | "myst" | "text" | "pseudoxml" | "xml" | "man" | "latex" | "xetex" | "typst";
 
 /** A binary output format of `renderBytes` and `convertBytes`:
  * OpenDocument text. */
@@ -277,6 +277,10 @@ export interface RenderOptions {
   odtCreator?: string;
   /** The creation time of ODT documents (default: none). */
   odtDate?: Date | number;
+  /** Start Typst (`"typst"`) with the preamble that defines the `rst-*`
+   * functions the body calls (default true); without it, a template
+   * defines them. */
+  typstPreamble?: boolean;
   mathjaxUrl?: string;
   mathOutput?: "latex" | "mathml";
   stylesheetLinks?: string | string[];
@@ -507,6 +511,7 @@ fn render(
         "pseudoxml" => rstx::pseudoxml::to_string(doc),
         "xml" => rstx::xml::to_string(doc, &writers.xml),
         "man" => rstx::man::to_string(doc, &writers.man),
+        "typst" => rstx::typst::to_string(doc, &writers.typst),
         "odt" => {
             return Err(js_sys::RangeError::new(
                 "\"odt\" is a binary format; use renderBytes or convertBytes",
@@ -526,7 +531,7 @@ fn render(
             return Err(js_sys::RangeError::new(&format!(
                 "unknown format \"{format}\"; expected one of \"html\", \"html-page\", \"json\", \
                  \"markdown\", \"commonmark\", \"myst\", \"text\", \"pseudoxml\", \"xml\", \"man\", \
-                 \"latex\", \"xetex\""
+                 \"latex\", \"xetex\", \"typst\""
             ))
             .into());
         }

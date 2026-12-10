@@ -582,6 +582,13 @@ func ODTCreator(name string) RenderOption { return renderStr(C.RSTX_RENDER_ODT_C
 // ODTDate sets the creation time of [FormatODT] documents (default: none).
 func ODTDate(t time.Time) RenderOption { return renderInt(C.RSTX_RENDER_ODT_DATE, t.Unix()) }
 
+// TypstPreamble starts [FormatTypst] with the preamble that defines the
+// rst-* functions the body calls (default true); without it, a template
+// defines them.
+func TypstPreamble(enabled bool) RenderOption {
+	return renderBool(C.RSTX_RENDER_TYPST_PREAMBLE, enabled)
+}
+
 // LazyImages lets browsers load images lazily (default false).
 func LazyImages(enabled bool) RenderOption { return renderBool(C.RSTX_RENDER_LAZY_IMAGES, enabled) }
 

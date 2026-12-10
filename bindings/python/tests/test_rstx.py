@@ -16,6 +16,7 @@ import json
 import os
 import pathlib
 import tempfile
+import typing
 import unittest
 import unittest.mock
 
@@ -50,11 +51,16 @@ class ConvertTest(unittest.TestCase):
         self.assertIn("\\usepackage{fontspec}", latex)
         self.assertIn("\\cite{Knuth84}", latex)
         self.assertIn("\\bibliographystyle{alpha}\n\\bibliography{refs}", latex)
+        self.assertTrue(rstx.convert("Hi *there*\n", "typst").endswith("\nHi #emph[there]\n"))
+        self.assertEqual(rstx.parse("Hi\n").render("typst", typst_preamble=False), "Hi\n")
         package = rstx.convert("Hi\n", "odt")
         self.assertIsInstance(package, bytes)
         self.assertTrue(package.startswith(b"PK\x03\x04"))
         package = rstx.parse("Hi\n\n.. comment\n").render("odt", odt_creator="Me", odt_date=0)
         self.assertIn(b"<dc:creator>Me</dc:creator><text:p>comment", package)
+
+    def test_formats_have_numbers(self) -> None:
+        self.assertEqual(set(rstx._FORMATS), set(typing.get_args(rstx.Format)))
 
     def test_unknown_format(self) -> None:
         with self.assertRaises(ValueError):

@@ -77,6 +77,7 @@ TextFormat: TypeAlias = Literal[
     "man",
     "latex",
     "xetex",
+    "typst",
 ]
 """An output format of :meth:`Document.render` and :func:`convert` that is
 text."""
@@ -86,7 +87,23 @@ Format: TypeAlias = Literal[TextFormat, "odt"]
 ``"odt"`` (OpenDocument text) is binary."""
 
 # Output formats (RSTX_FORMAT_*).
-_FORMATS: dict[str, int] = {name: number for number, name in enumerate(get_args(Format))}
+_FORMATS: dict[str, int] = {
+    "html": 0,
+    "html-page": 1,
+    "json": 2,
+    "markdown": 3,
+    "commonmark": 4,
+    "myst": 5,
+    "text": 6,
+    "pseudoxml": 7,
+    "html-parts": 8,
+    "xml": 9,
+    "man": 10,
+    "latex": 11,
+    "xetex": 12,
+    "odt": 13,
+    "typst": 14,
+}
 
 
 class Level(enum.IntEnum):
@@ -246,6 +263,10 @@ class RenderOptions(TypedDict, total=False):
     """The author of comments and the creator of the ODT document."""
     odt_date: datetime.datetime | int
     """The creation time of the ODT document (default: none)."""
+    typst_preamble: bool
+    """Start Typst with the preamble that defines the ``rst-*`` functions
+    the body calls (default ``True``); without it, a template defines
+    them."""
 
 
 def _flag(value: object) -> int:
@@ -374,6 +395,7 @@ _RENDER_OPTIONS: dict[str, tuple[int, _Converter]] = {
     "odt_footer": (34, _text),
     "odt_creator": (35, _text),
     "odt_date": (36, _timestamp),
+    "typst_preamble": (37, _flag),
 }
 
 
@@ -1229,7 +1251,7 @@ class Document:
         XML), ``"man"`` (a manual page), ``"latex"`` (LaTeX for pdfTeX) or
         ``"xetex"`` (LaTeX for XeTeX and LuaTeX; parse with
         ``toc_by_writer`` and ``trim_footnote_reference_space`` for
-        docutils' LaTeX, as :func:`convert` does), or ``"odt"``
+        docutils' LaTeX, as :func:`convert` does), ``"typst"``, or ``"odt"``
         (OpenDocument text, as ``bytes``). Keyword arguments set the options
         of the writers (:class:`RenderOptions`). ``files`` and ``file_root``
         let the HTML writer read the images it embeds, and the sizes of

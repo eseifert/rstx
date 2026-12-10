@@ -268,6 +268,10 @@ func TestConvert(t *testing.T) {
 		!strings.Contains(latex, "\\bibliographystyle{alpha}\n\\bibliography{refs}") {
 		t.Errorf("XeTeX = %q, %v", latex, err)
 	}
+	typst, err := mustParse(t, "Hi *there*\n").Render(rstx.FormatTypst, rstx.TypstPreamble(false))
+	if err != nil || typst != "Hi #emph[there]\n" {
+		t.Errorf("Typst = %q, %v", typst, err)
+	}
 	pkg, err := rstx.ConvertBytes("Hi\n", rstx.FormatODT)
 	if err != nil || !bytes.HasPrefix(pkg, []byte("PK\x03\x04")) {
 		t.Errorf("ODT = %q, %v", pkg, err)

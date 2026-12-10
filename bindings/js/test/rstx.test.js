@@ -139,6 +139,11 @@ test("LaTeX", () => {
   assert.ok(xetex.includes("\\bibliographystyle{alpha}\n\\bibliography{refs}"), xetex);
 });
 
+test("Typst", () => {
+  assert.equal(parse("Hi *there*\n").render("typst", { typstPreamble: false }), "Hi #emph[there]\n");
+  assert.ok(convert("Hi\n", "typst").startsWith("// The functions"));
+});
+
 test("ODT", () => {
   const pkg = convertBytes("Hi\n", "odt");
   assert.ok(pkg instanceof Uint8Array);
