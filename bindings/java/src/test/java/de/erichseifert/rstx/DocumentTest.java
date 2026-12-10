@@ -238,6 +238,17 @@ class DocumentTest {
     }
 
     @Test
+    void odt() {
+        byte[] pkg = Rstx.convertBytes("Hi\n", Format.ODT);
+        assertEquals("PK\u0003\u0004", new String(pkg, 0, 4, StandardCharsets.ISO_8859_1));
+        try (Document doc = Document.parse("Hi\n\n.. comment\n")) {
+            var options = RenderOptions.newBuilder().odtCreator("Me").odtDate(Instant.EPOCH).build();
+            String text = new String(doc.renderBytes(Format.ODT, options), StandardCharsets.ISO_8859_1);
+            assertTrue(text.contains("<dc:creator>Me</dc:creator><text:p>comment"), text);
+        }
+    }
+
+    @Test
     void close() {
         Document doc = Document.parse("Text\n");
         Node root = doc.root();

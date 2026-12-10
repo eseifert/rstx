@@ -38,7 +38,14 @@ public enum Format {
      */
     LATEX(11),
     /** A LaTeX document for XeTeX and LuaTeX, as docutils' xetex writer writes it (see {@link #LATEX}). */
-    XETEX(12);
+    XETEX(12),
+    /**
+     * OpenDocument text ({@code .odt}), as docutils' odf_odt writer writes it: a zip archive, which
+     * {@link Document#renderBytes} and {@link Rstx#convertBytes} return. Its images are read as
+     * {@link RenderOptions.Builder#files} and {@link RenderOptions.Builder#fileRoot} say, relative to the
+     * document's source.
+     */
+    ODT(13);
 
     final int code;
 

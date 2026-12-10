@@ -34,12 +34,22 @@ public final class Rstx {
      * @throws RstxException if the input is too large
      */
     public static String convert(String source, Format format) {
+        return new String(convertBytes(source, format), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Converts {@code source} as {@link #convert} does, into bytes (UTF-8 for text formats), as {@link Format#ODT}
+     * needs.
+     *
+     * @throws RstxException if the input is too large
+     */
+    public static byte[] convertBytes(String source, Format format) {
         Objects.requireNonNull(format, "format");
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment src = Native.utf8(arena, source);
             MemorySegment out = arena.allocate(ADDRESS);
             Native.check(Native.convert(src, src.byteSize(), format.code, out));
-            return new String(Native.takeBuffer(out.get(ADDRESS, 0)), StandardCharsets.UTF_8);
+            return Native.takeBuffer(out.get(ADDRESS, 0));
         }
     }
 

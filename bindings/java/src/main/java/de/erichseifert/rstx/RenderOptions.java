@@ -8,6 +8,7 @@ import static java.lang.foreign.ValueLayout.ADDRESS;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -52,6 +53,15 @@ public final class RenderOptions {
     private static final int LATEX_DOCINFO = 25;
     private static final int LATEX_FOOTNOTES = 26;
     private static final int LATEX_CITATIONS = 27;
+    private static final int ODT_STYLESHEET = 28;
+    private static final int ODT_LINKS = 29;
+    private static final int ODT_SECTIONS = 30;
+    private static final int ODT_ENDNOTES = 31;
+    private static final int ODT_NATIVE_TOC = 32;
+    private static final int ODT_HEADER = 33;
+    private static final int ODT_FOOTER = 34;
+    private static final int ODT_CREATOR = 35;
+    private static final int ODT_DATE = 36;
 
     private static final RenderOptions DEFAULTS = newBuilder().build();
 
@@ -279,6 +289,63 @@ public final class RenderOptions {
             return this;
         }
 
+        /** Uses the {@code styles.xml} of another stylesheet for {@link Format#ODT}; empty for docutils' default. */
+        public Builder odtStylesheet(String stylesXml) {
+            settings.put(ODT_STYLESHEET, Objects.requireNonNull(stylesXml, "stylesXml"));
+            return this;
+        }
+
+        /** Writes links for references in {@link Format#ODT}, docutils' {@code create_links} (default false). */
+        public Builder odtLinks(boolean enabled) {
+            settings.put(ODT_LINKS, enabled);
+            return this;
+        }
+
+        /** Writes sections for the document's sections in {@link Format#ODT} (default true). */
+        public Builder odtSections(boolean enabled) {
+            settings.put(ODT_SECTIONS, enabled);
+            return this;
+        }
+
+        /** Writes endnotes instead of footnotes in {@link Format#ODT} (default false). */
+        public Builder odtEndnotes(boolean enabled) {
+            settings.put(ODT_ENDNOTES, enabled);
+            return this;
+        }
+
+        /** Writes tables of contents in {@link Format#ODT} as ODF's own (default true), not as lists. */
+        public Builder odtNativeToc(boolean enabled) {
+            settings.put(ODT_NATIVE_TOC, enabled);
+            return this;
+        }
+
+        /**
+         * Sets a line in the header of each page of {@link Format#ODT}, with fields such as {@code %p%} (the page
+         * number), docutils' {@code custom_header}.
+         */
+        public Builder odtHeader(String line) {
+            settings.put(ODT_HEADER, Objects.requireNonNull(line, "line"));
+            return this;
+        }
+
+        /** Sets a line in the footer of each page of {@link Format#ODT}, as {@link #odtHeader}. */
+        public Builder odtFooter(String line) {
+            settings.put(ODT_FOOTER, Objects.requireNonNull(line, "line"));
+            return this;
+        }
+
+        /** Sets the author of comments and the creator of {@link Format#ODT} documents. */
+        public Builder odtCreator(String name) {
+            settings.put(ODT_CREATOR, Objects.requireNonNull(name, "name"));
+            return this;
+        }
+
+        /** Sets the creation time of {@link Format#ODT} documents (default: none). */
+        public Builder odtDate(Instant date) {
+            settings.put(ODT_DATE, date.getEpochSecond());
+            return this;
+        }
+
         /** Writes math for the MathJax script at {@code url}; an empty string writes math as LaTeX again. */
         public Builder mathJaxUrl(String url) {
             settings.put(MATHJAX_URL, Objects.requireNonNull(url, "url"));
@@ -301,8 +368,8 @@ public final class RenderOptions {
 
         /**
          * Lets the HTML writer read the images it embeds ({@link #embedImages}), and the sizes of scaled images without
-         * a width or height, with {@code resolver}. Paths are those of the images' URIs, relative to where the page
-         * goes.
+         * a width or height, and the ODT writer the images it stores, with {@code resolver}. Paths are those of the
+         * images' URIs, relative to where the page goes (for ODT, to the document's source).
          */
         public Builder files(FileResolver resolver) {
             files = new FileReading.Resolver(resolver);
@@ -310,7 +377,8 @@ public final class RenderOptions {
         }
 
         /**
-         * Lets the HTML writer read the images it embeds, and the sizes of scaled images, below the directory {@code
+         * Lets the HTML writer read the images it embeds, and the sizes of scaled images, and the ODT writer the images
+         * it stores, below the directory {@code
          * directory} itself (after resolving symbolic links), which must exist when the document is rendered; relative
          * paths are relative to the working directory. It replaces a resolver.
          */
@@ -319,7 +387,7 @@ public final class RenderOptions {
             return this;
         }
 
-        /** Lets the HTML writer read no files (the default), undoing {@link #files} and {@link #fileRoot}. */
+        /** Lets the writers read no files (the default), undoing {@link #files} and {@link #fileRoot}. */
         public Builder noFiles() {
             files = null;
             return this;

@@ -3,8 +3,9 @@
 
 // The package's API: the module's exports without the functions that
 // instantiate it, which the entry points call.
-export { Document, convert, parse, parseDocstring, version } from "./dist/rstx_wasm.js";
+export { Document, convert, convertBytes, parse, parseDocstring, version } from "./dist/rstx_wasm.js";
 export type {
+  BinaryFormat,
   Context,
   Diagnostic,
   DirectiveDescription,

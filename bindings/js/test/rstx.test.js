@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { Document, convert, parse, version } from "@rstx/rstx";
+import { Document, convert, convertBytes, parse, version } from "@rstx/rstx";
 
 /** The node and its descendants in document order. */
 function* walk(node) {
@@ -137,6 +137,17 @@ test("LaTeX", () => {
   assert.ok(xetex.startsWith("\\documentclass[a4paper]{report}\n"), xetex);
   assert.ok(xetex.includes("\\cite{Knuth84}"), xetex);
   assert.ok(xetex.includes("\\bibliographystyle{alpha}\n\\bibliography{refs}"), xetex);
+});
+
+test("ODT", () => {
+  const pkg = convertBytes("Hi\n", "odt");
+  assert.ok(pkg instanceof Uint8Array);
+  assert.deepEqual([...pkg.subarray(0, 4)], [0x50, 0x4b, 3, 4]);
+  assert.throws(() => convert("Hi\n", "odt"), RangeError);
+  const doc = parse("Hi\n\n.. comment\n");
+  const bytes = doc.renderBytes("odt", { odtCreator: "Me", odtDate: 0 });
+  assert.ok(new TextDecoder().decode(bytes).includes("<dc:creator>Me</dc:creator><text:p>comment"));
+  assert.equal(new TextDecoder().decode(doc.renderBytes("text")), "Hi\n");
 });
 
 test("Symbol.dispose frees", () => {

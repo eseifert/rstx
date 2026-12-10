@@ -51,6 +51,7 @@ __all__ = [
     "RenderOptions",
     "Span",
     "TargetName",
+    "TextFormat",
     "XrefResolver",
     "convert",
     "parse",
@@ -62,7 +63,7 @@ __all__ = [
     "version",
 ]
 
-Format: TypeAlias = Literal[
+TextFormat: TypeAlias = Literal[
     "html",
     "html-page",
     "json",
@@ -77,7 +78,12 @@ Format: TypeAlias = Literal[
     "latex",
     "xetex",
 ]
-"""An output format of :meth:`Document.render` and :func:`convert`."""
+"""An output format of :meth:`Document.render` and :func:`convert` that is
+text."""
+
+Format: TypeAlias = Literal[TextFormat, "odt"]
+"""An output format of :meth:`Document.render` and :func:`convert`:
+``"odt"`` (OpenDocument text) is binary."""
 
 # Output formats (RSTX_FORMAT_*).
 _FORMATS: dict[str, int] = {name: number for number, name in enumerate(get_args(Format))}
@@ -221,6 +227,25 @@ class RenderOptions(TypedDict, total=False):
     latex_citations: bool
     """Write citations with LaTeX's ``thebibliography`` (docutils'
     ``use_latex_citations``)."""
+    odt_stylesheet: str
+    """The ``styles.xml`` of another ODT stylesheet."""
+    odt_links: bool
+    """Links for references in ODT (docutils' ``create_links``)."""
+    odt_sections: bool
+    """ODT sections for the document's sections (default ``True``)."""
+    odt_endnotes: bool
+    """Endnotes instead of footnotes in ODT."""
+    odt_native_toc: bool
+    """Tables of contents as ODF's own (default ``True``), not as lists."""
+    odt_header: str
+    """A line in the header of each ODT page, with fields such as ``%p%``
+    (the page number; docutils' ``custom_header``)."""
+    odt_footer: str
+    """A line in the footer of each ODT page."""
+    odt_creator: str
+    """The author of comments and the creator of the ODT document."""
+    odt_date: datetime.datetime | int
+    """The creation time of the ODT document (default: none)."""
 
 
 def _flag(value: object) -> int:
@@ -340,6 +365,15 @@ _RENDER_OPTIONS: dict[str, tuple[int, _Converter]] = {
     "latex_docinfo": (25, _flag),
     "latex_footnotes": (26, _flag),
     "latex_citations": (27, _flag),
+    "odt_stylesheet": (28, _text),
+    "odt_links": (29, _flag),
+    "odt_sections": (30, _flag),
+    "odt_endnotes": (31, _flag),
+    "odt_native_toc": (32, _flag),
+    "odt_header": (33, _text),
+    "odt_footer": (34, _text),
+    "odt_creator": (35, _text),
+    "odt_date": (36, _timestamp),
 }
 
 
@@ -1161,6 +1195,25 @@ class Document:
             result.append(Diagnostic(Level(level.value), message, start.value, end.value, line.value or None, source))
         return result
 
+    @overload
+    def render(
+        self,
+        format: TextFormat = "html",
+        *,
+        files: FileReader | None = None,
+        file_root: str | os.PathLike[str] | None = None,
+        **options: Unpack[RenderOptions],
+    ) -> str: ...
+    @overload
+    def render(
+        self,
+        format: Literal["odt"],
+        *,
+        files: FileReader | None = None,
+        file_root: str | os.PathLike[str] | None = None,
+        **options: Unpack[RenderOptions],
+    ) -> bytes: ...
+
     def render(
         self,
         format: Format = "html",
@@ -1168,7 +1221,7 @@ class Document:
         files: FileReader | None = None,
         file_root: str | os.PathLike[str] | None = None,
         **options: Unpack[RenderOptions],
-    ) -> str:
+    ) -> str | bytes:
         """Renders the document: ``format`` is ``"html"`` (the body of a
         page), ``"html-page"``, ``"json"``, ``"markdown"``,
         ``"commonmark"``, ``"myst"``, ``"text"``, ``"pseudoxml"``,
@@ -1176,18 +1229,20 @@ class Document:
         XML), ``"man"`` (a manual page), ``"latex"`` (LaTeX for pdfTeX) or
         ``"xetex"`` (LaTeX for XeTeX and LuaTeX; parse with
         ``toc_by_writer`` and ``trim_footnote_reference_space`` for
-        docutils' LaTeX, as :func:`convert` does). Keyword arguments set the options of the writers
-        (:class:`RenderOptions`). ``files`` and
-        ``file_root`` let the HTML writer read the images it embeds, and
-        the sizes of scaled images, as they let :func:`parse` read files:
-        ``files(path, "image")`` with the path of the image's URI, relative
-        to where the page goes."""
+        docutils' LaTeX, as :func:`convert` does), or ``"odt"``
+        (OpenDocument text, as ``bytes``). Keyword arguments set the options
+        of the writers (:class:`RenderOptions`). ``files`` and ``file_root``
+        let the HTML writer read the images it embeds, and the sizes of
+        scaled images, as they let :func:`parse` read files: ``files(path,
+        "image")`` with the path of the image's URI, relative to where the
+        page goes; the ODT writer reads the images it stores the same way,
+        with their paths relative to the document's source."""
         # The reader's callback stays alive until the call returns.
         handle, _reader = _render_options("render", options, files, file_root)
         try:
             buffer = ctypes.c_void_p()
             _check(lib.rstx_render(self.handle, _format(format), handle, ctypes.byref(buffer)))
-            return _take(buffer)
+            return _take_bytes(buffer) if format == "odt" else _take(buffer)
         finally:
             if handle is not None:
                 lib.rstx_render_options_free(handle)
@@ -1395,13 +1450,19 @@ class Node:
         return tree.nodes[i][10]
 
 
-def convert(text: str | bytes, format: Format = "html") -> str:
+@overload
+def convert(text: str | bytes, format: TextFormat = "html") -> str: ...
+@overload
+def convert(text: str | bytes, format: Literal["odt"]) -> bytes: ...
+
+
+def convert(text: str | bytes, format: Format = "html") -> str | bytes:
     """Converts reStructuredText to ``format`` (see ``Document.render``) in
     one call, with the secure defaults."""
     data = _encode(text)
     buffer = ctypes.c_void_p()
     _check(lib.rstx_convert(data, len(data), _format(format), ctypes.byref(buffer)))
-    return _take(buffer)
+    return _take_bytes(buffer) if format == "odt" else _take(buffer)
 
 
 def to_html(text: str | bytes) -> str:

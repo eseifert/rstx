@@ -4,6 +4,7 @@
 package rstx_test
 
 import (
+	"bytes"
 	"errors"
 	"slices"
 	"strings"
@@ -266,6 +267,15 @@ func TestConvert(t *testing.T) {
 		!strings.Contains(latex, "\\cite{Knuth84}") ||
 		!strings.Contains(latex, "\\bibliographystyle{alpha}\n\\bibliography{refs}") {
 		t.Errorf("XeTeX = %q, %v", latex, err)
+	}
+	pkg, err := rstx.ConvertBytes("Hi\n", rstx.FormatODT)
+	if err != nil || !bytes.HasPrefix(pkg, []byte("PK\x03\x04")) {
+		t.Errorf("ODT = %q, %v", pkg, err)
+	}
+	doc = mustParse(t, "Hi\n\n.. comment\n")
+	pkg, err = doc.RenderBytes(rstx.FormatODT, rstx.ODTCreator("Me"), rstx.ODTDate(time.Unix(0, 0)))
+	if err != nil || !bytes.Contains(pkg, []byte("<dc:creator>Me</dc:creator><text:p>comment")) {
+		t.Errorf("ODT with options = %q, %v", pkg, err)
 	}
 }
 

@@ -50,10 +50,15 @@ class ConvertTest(unittest.TestCase):
         self.assertIn("\\usepackage{fontspec}", latex)
         self.assertIn("\\cite{Knuth84}", latex)
         self.assertIn("\\bibliographystyle{alpha}\n\\bibliography{refs}", latex)
+        package = rstx.convert("Hi\n", "odt")
+        self.assertIsInstance(package, bytes)
+        self.assertTrue(package.startswith(b"PK\x03\x04"))
+        package = rstx.parse("Hi\n\n.. comment\n").render("odt", odt_creator="Me", odt_date=0)
+        self.assertIn(b"<dc:creator>Me</dc:creator><text:p>comment", package)
 
     def test_unknown_format(self) -> None:
         with self.assertRaises(ValueError):
-            rstx.convert("Hi\n", "pdf")  # type: ignore[arg-type]
+            rstx.convert("Hi\n", "pdf")  # type: ignore[call-overload]
 
     def test_safe_by_default(self) -> None:
         html = rstx.to_html("`x <javascript:alert(1)>`_\n\n.. raw:: html\n\n   <script>x</script>\n")
@@ -302,7 +307,7 @@ class DocumentTest(unittest.TestCase):
         self.assertIn("<h3>Section</h3>", page)
         self.assertIn('href="a.css"', page)
         with self.assertRaises(TypeError):
-            doc.render(no_such_option=1)  # type: ignore[call-arg]
+            doc.render(no_such_option=1)  # type: ignore[call-overload]
         self.assertIn("```{note}", rstx.parse(".. note:: x\n").render("myst"))
 
 

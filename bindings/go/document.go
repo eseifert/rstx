@@ -236,26 +236,45 @@ const (
 	// FormatXeTeX is a LaTeX document for XeTeX and LuaTeX, as docutils'
 	// xetex writer writes it (see [FormatLatex]).
 	FormatXeTeX Format = C.RSTX_FORMAT_XETEX
+	// FormatODT is OpenDocument text (.odt), as docutils' odf_odt writer
+	// writes it: a zip archive, which [Document.RenderBytes] and
+	// [ConvertBytes] return. Its images are read as [FileReader] and
+	// [FileRoot] say, relative to the document's source.
+	FormatODT Format = C.RSTX_FORMAT_ODT
 )
 
 // Render writes the document in format with the options given; without
-// options, the defaults are safe for untrusted input.
+// options, the defaults are safe for untrusted input. Binary formats
+// ([FormatODT]) come as a string of their bytes; [Document.RenderBytes]
+// returns them as a slice.
 func (d *Document) Render(format Format, opts ...RenderOption) (string, error) {
 	return d.render(C.rstx_format(format), opts)
 }
 
+// RenderBytes writes the document in format with the options given, as
+// [Document.Render] does, into a byte slice.
+func (d *Document) RenderBytes(format Format, opts ...RenderOption) ([]byte, error) {
+	return d.renderBytes(C.rstx_format(format), opts)
+}
+
 func (d *Document) render(format C.rstx_format, opts []RenderOption) (string, error) {
+	data, err := d.renderBytes(format, opts)
+	// The slice is not used elsewhere.
+	return unsafe.String(unsafe.SliceData(data), len(data)), err
+}
+
+func (d *Document) renderBytes(format C.rstx_format, opts []RenderOption) ([]byte, error) {
 	options, err := newRenderOptions(opts)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer options.free()
-	var out string
+	var out []byte
 	err = d.use(func(handle *C.rstx_document) error {
 		var buffer *C.rstx_buffer
 		err := call(func() C.rstx_status { return C.rstx_render(handle, format, options.ptr, &buffer) })
 		if err == nil {
-			out, err = takeBuffer(buffer)
+			out, err = takeBytes(buffer)
 		}
 		options.raise()
 		return err
@@ -282,18 +301,20 @@ func (d *Document) HTMLParts(opts ...RenderOption) (map[string]string, error) {
 // untrusted input, and writes the document in format: a conversion in
 // one call.
 func Convert(src string, format Format) (string, error) {
+	data, err := ConvertBytes(src, format)
+	// The slice is not used elsewhere.
+	return unsafe.String(unsafe.SliceData(data), len(data)), err
+}
+
+// ConvertBytes converts src to format as [Convert] does, into a byte
+// slice, as binary formats ([FormatODT]) need.
+func ConvertBytes(src string, format Format) ([]byte, error) {
 	ptr, n := cString(src)
 	var buffer *C.rstx_buffer
 	if err := call(func() C.rstx_status { return C.rstx_convert(ptr, n, C.rstx_format(format), &buffer) }); err != nil {
-		return "", err
+		return nil, err
 	}
-	return takeBuffer(buffer)
-}
-
-// takeBuffer copies the text of buffer and frees it.
-func takeBuffer(buffer *C.rstx_buffer) (string, error) {
-	data, err := takeBytes(buffer)
-	return unsafe.String(unsafe.SliceData(data), len(data)), err
+	return takeBytes(buffer)
 }
 
 // takeBytes copies the data of buffer and frees it.

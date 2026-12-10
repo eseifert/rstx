@@ -30,6 +30,10 @@ const TYPES: &'static str = r##"
 /** An output format of `render` and `convert`. */
 export type Format = "html" | "html-page" | "json" | "markdown" | "commonmark" | "myst" | "text" | "pseudoxml" | "xml" | "man" | "latex" | "xetex";
 
+/** A binary output format of `renderBytes` and `convertBytes`:
+ * OpenDocument text. */
+export type BinaryFormat = "odt";
+
 /** A point in the source: 1-based line and column, and the 0-based offset,
  * in UTF-16 code units, as JavaScript strings count them. */
 export interface Point { line: number; column: number; offset: number }
@@ -253,6 +257,26 @@ export interface RenderOptions {
   /** Write citations with LaTeX's `thebibliography` (docutils'
    * `use_latex_citations`; default false). */
   latexCitations?: boolean;
+  /** The `styles.xml` of another ODT stylesheet. */
+  odtStylesheet?: string;
+  /** Links for references in ODT (docutils' `create_links`; default
+   * false). */
+  odtLinks?: boolean;
+  /** ODT sections for the document's sections (default true). */
+  odtSections?: boolean;
+  /** Endnotes instead of footnotes in ODT (default false). */
+  odtEndnotes?: boolean;
+  /** Tables of contents as ODF's own (default true), not as lists. */
+  odtNativeToc?: boolean;
+  /** A line in the header of each ODT page, with fields such as `%p%`
+   * (the page number; docutils' `custom_header`). */
+  odtHeader?: string;
+  /** A line in the footer of each ODT page. */
+  odtFooter?: string;
+  /** The author of comments and the creator of ODT documents. */
+  odtCreator?: string;
+  /** The creation time of ODT documents (default: none). */
+  odtDate?: Date | number;
   mathjaxUrl?: string;
   mathOutput?: "latex" | "mathml";
   stylesheetLinks?: string | string[];
@@ -275,6 +299,9 @@ extern "C" {
     /// The name of a format.
     #[wasm_bindgen(typescript_type = "Format")]
     pub type FormatName;
+    /// The name of a format of `renderBytes`.
+    #[wasm_bindgen(typescript_type = "Format | BinaryFormat")]
+    pub type AnyFormatName;
     /// The source of a document: a string, or UTF-8 bytes.
     #[wasm_bindgen(typescript_type = "string | Uint8Array")]
     pub type Source;
@@ -431,15 +458,30 @@ pub fn parse_docstring(
 }
 
 fn format_name(name: Option<FormatName>) -> Result<String, JsValue> {
+    format_string(name.as_ref().map(AsRef::as_ref))
+}
+
+fn format_string(name: Option<&JsValue>) -> Result<String, JsValue> {
     match name {
         None => Ok("html".to_owned()),
-        Some(name) => {
-            let value: &JsValue = name.as_ref();
-            value
-                .as_string()
-                .ok_or_else(|| TypeError::new("the format must be a string").into())
-        }
+        Some(value) => value
+            .as_string()
+            .ok_or_else(|| TypeError::new("the format must be a string").into()),
     }
+}
+
+/// The document in `format` as bytes: OpenDocument text, or the UTF-8
+/// of a text format.
+fn render_bytes(
+    doc: &Doc,
+    format: &str,
+    writers: &options::Writers,
+    files: Option<&dyn rstx::FileResolver>,
+) -> Result<Vec<u8>, JsValue> {
+    if format == "odt" {
+        return Ok(rstx::odt::convert(doc, &writers.odt, files).bytes);
+    }
+    render(doc, format, writers, files).map(String::into_bytes)
 }
 
 fn render(
@@ -465,6 +507,12 @@ fn render(
         "pseudoxml" => rstx::pseudoxml::to_string(doc),
         "xml" => rstx::xml::to_string(doc, &writers.xml),
         "man" => rstx::man::to_string(doc, &writers.man),
+        "odt" => {
+            return Err(js_sys::RangeError::new(
+                "\"odt\" is a binary format; use renderBytes or convertBytes",
+            )
+            .into());
+        }
         "latex" | "xetex" => {
             let mut latex = writers.latex.clone();
             latex.engine = if format == "latex" {
@@ -556,6 +604,32 @@ impl Document {
         )
     }
 
+    /// The document in `format` (`"odt"`, OpenDocument text, or a text
+    /// format as UTF-8) with `options`, as bytes. The ODT writer reads the
+    /// images it stores through `files`, with their paths relative to the
+    /// document's source.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` or `RangeError` for an unknown format or invalid
+    /// options.
+    #[wasm_bindgen(js_name = renderBytes)]
+    pub fn render_bytes(
+        &self,
+        format: Option<AnyFormatName>,
+        options: Option<RenderOptions>,
+    ) -> Result<Vec<u8>, JsValue> {
+        let (writers, files) =
+            options::render_options(&options.map_or(JsValue::UNDEFINED, Into::into))?;
+        let files = files.map(callbacks::Files);
+        render_bytes(
+            &self.doc,
+            &format_string(format.as_ref().map(AsRef::as_ref))?,
+            &writers,
+            files.as_ref().map(|f| f as &dyn rstx::FileResolver),
+        )
+    }
+
     /// The parts of the document's HTML page, as docutils' `publish_parts`
     /// returns them: `whole`, `head`, `stylesheet`, `body`, `html_body`,
     /// `title`, `docinfo` and the others (more may be added).
@@ -597,4 +671,24 @@ pub fn convert(source: &str, format: Option<FormatName>) -> Result<String, JsVal
     }
     let doc = rstx::parse(source, &opts).map_err(|e| input_error(&e))?;
     render(&doc, &format, &options::Writers::default(), None)
+}
+
+/// Parses `source` with the default options, which are safe for untrusted
+/// input, and writes the document in `format` as bytes, as `"odt"`
+/// (OpenDocument text) needs.
+///
+/// # Errors
+///
+/// An `InputError` for input that is too large, and a `TypeError` or
+/// `RangeError` for an unknown format.
+#[wasm_bindgen(js_name = convertBytes)]
+pub fn convert_bytes(source: &str, format: Option<AnyFormatName>) -> Result<Vec<u8>, JsValue> {
+    let format = format_string(format.as_ref().map(AsRef::as_ref))?;
+    let mut opts = rstx::ParseOptions::default();
+    if matches!(format.as_str(), "latex" | "xetex") {
+        opts.toc_by_writer = true;
+        opts.trim_footnote_reference_space = true;
+    }
+    let doc = rstx::parse(source, &opts).map_err(|e| input_error(&e))?;
+    render_bytes(&doc, &format, &options::Writers::default(), None)
 }

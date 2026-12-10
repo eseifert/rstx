@@ -8,4 +8,4 @@ import init from "./dist/rstx_wasm.js";
 
 await init();
 
-export { Document, convert, parse, parseDocstring, version } from "./dist/rstx_wasm.js";
+export { Document, convert, convertBytes, parse, parseDocstring, version } from "./dist/rstx_wasm.js";

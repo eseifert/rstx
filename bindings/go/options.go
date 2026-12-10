@@ -545,6 +545,43 @@ func LatexCitations(enabled bool) RenderOption {
 	return renderBool(C.RSTX_RENDER_LATEX_CITATIONS, enabled)
 }
 
+// ODTStylesheet uses the styles.xml of another stylesheet for
+// [FormatODT] (an empty one restores docutils' default stylesheet).
+func ODTStylesheet(stylesXML string) RenderOption {
+	return renderStr(C.RSTX_RENDER_ODT_STYLESHEET, stylesXML)
+}
+
+// ODTLinks writes links for references in [FormatODT] (docutils'
+// create_links; default false).
+func ODTLinks(enabled bool) RenderOption { return renderBool(C.RSTX_RENDER_ODT_LINKS, enabled) }
+
+// ODTSections writes sections for the document's sections in [FormatODT]
+// (default true).
+func ODTSections(enabled bool) RenderOption { return renderBool(C.RSTX_RENDER_ODT_SECTIONS, enabled) }
+
+// ODTEndnotes writes endnotes instead of footnotes in [FormatODT].
+func ODTEndnotes(enabled bool) RenderOption { return renderBool(C.RSTX_RENDER_ODT_ENDNOTES, enabled) }
+
+// ODTNativeTOC writes tables of contents as ODF's own (default true), not
+// as lists.
+func ODTNativeTOC(enabled bool) RenderOption {
+	return renderBool(C.RSTX_RENDER_ODT_NATIVE_TOC, enabled)
+}
+
+// ODTHeader sets a line in the header of each page of [FormatODT], with
+// fields such as %p% (the page number; docutils' custom_header).
+func ODTHeader(line string) RenderOption { return renderStr(C.RSTX_RENDER_ODT_HEADER, line) }
+
+// ODTFooter sets a line in the footer of each page of [FormatODT].
+func ODTFooter(line string) RenderOption { return renderStr(C.RSTX_RENDER_ODT_FOOTER, line) }
+
+// ODTCreator sets the author of comments and the creator of [FormatODT]
+// documents.
+func ODTCreator(name string) RenderOption { return renderStr(C.RSTX_RENDER_ODT_CREATOR, name) }
+
+// ODTDate sets the creation time of [FormatODT] documents (default: none).
+func ODTDate(t time.Time) RenderOption { return renderInt(C.RSTX_RENDER_ODT_DATE, t.Unix()) }
+
 // LazyImages lets browsers load images lazily (default false).
 func LazyImages(enabled bool) RenderOption { return renderBool(C.RSTX_RENDER_LAZY_IMAGES, enabled) }
 

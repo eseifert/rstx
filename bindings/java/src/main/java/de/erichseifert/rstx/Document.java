@@ -313,6 +313,21 @@ public final class Document implements AutoCloseable {
         return new String(render(Objects.requireNonNull(format, "format").code, options), StandardCharsets.UTF_8);
     }
 
+    /** Writes the document in {@code format} with the default options, as bytes, as {@link Format#ODT} needs. */
+    public byte[] renderBytes(Format format) {
+        return renderBytes(format, RenderOptions.defaults());
+    }
+
+    /**
+     * Writes the document in {@code format} with {@code options}, as bytes (UTF-8 for text formats).
+     *
+     * @throws IllegalArgumentException if the library refuses a value of the options
+     * @throws IllegalStateException if the document is closed
+     */
+    public byte[] renderBytes(Format format, RenderOptions options) {
+        return render(Objects.requireNonNull(format, "format").code, options);
+    }
+
     private byte[] render(int format, RenderOptions options) {
         Objects.requireNonNull(options, "options");
         return use(h -> {

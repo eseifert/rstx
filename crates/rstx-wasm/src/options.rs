@@ -339,6 +339,7 @@ pub(crate) struct Writers {
     pub(crate) xml: rstx::xml::XmlOptions,
     pub(crate) man: rstx::man::ManOptions,
     pub(crate) latex: rstx::latex::LatexOptions,
+    pub(crate) odt: rstx::odt::OdtOptions,
 }
 
 /// The writer options of a `RenderOptions` object, and its files
@@ -376,6 +377,18 @@ pub(crate) fn render_options(options: &JsValue) -> Result<(Writers, Option<Funct
             "latexDocinfo" => writers.latex.use_latex_docinfo = boolean(k, &value)?,
             "latexFootnotes" => writers.latex.latex_footnotes = boolean(k, &value)?,
             "latexCitations" => writers.latex.use_latex_citations = boolean(k, &value)?,
+            "odtStylesheet" => {
+                let xml = string(k, &value)?;
+                writers.odt.stylesheet = (!xml.is_empty()).then_some(xml);
+            }
+            "odtLinks" => writers.odt.create_links = boolean(k, &value)?,
+            "odtSections" => writers.odt.create_sections = boolean(k, &value)?,
+            "odtEndnotes" => writers.odt.endnotes_end_doc = boolean(k, &value)?,
+            "odtNativeToc" => writers.odt.generate_oowriter_toc = boolean(k, &value)?,
+            "odtHeader" => writers.odt.custom_header = string(k, &value)?,
+            "odtFooter" => writers.odt.custom_footer = string(k, &value)?,
+            "odtCreator" => writers.odt.creator = string(k, &value)?,
+            "odtDate" => writers.odt.date = Some(timestamp(k, &value)?),
             "mathjaxUrl" => {
                 let url = string(k, &value)?;
                 html.math_output = if url.is_empty() {
