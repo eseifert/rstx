@@ -2,7 +2,7 @@
 
 `@rstx/rstx` on npm.
 
-Fast, safe reStructuredText parsing and conversion in WebAssembly: the JavaScript package of [rstx](https://github.com/eseifert/rstx), whose Rust core parses reStructuredText into the same document tree as docutils and writes HTML (like docutils' HTML5 writer), Markdown (GitHub Flavored Markdown, CommonMark or MyST), LaTeX, OpenDocument text, manual pages, plain text, JSON, docutils' XML and pseudo-XML. It also reads a single-document subset of Sphinx. It runs in browsers, Node.js (22 or later), Deno and bundlers, without native code.
+Fast, safe reStructuredText parsing and conversion in WebAssembly: the JavaScript package of [rstx](https://github.com/eseifert/rstx), whose Rust core parses reStructuredText into the same document tree as docutils and writes HTML (like docutils' HTML5 writer), Markdown (GitHub Flavored Markdown, CommonMark or MyST), LaTeX, Typst, OpenDocument text, manual pages, plain text, JSON, docutils' XML and pseudo-XML. It also reads a single-document subset of Sphinx. It runs in browsers, Node.js (22 or later), Deno and bundlers, without native code.
 
 ```js
 import { convert, parse } from "@rstx/rstx";
@@ -17,7 +17,7 @@ for (const d of doc.diagnostics) {
 const page = doc.render("html-page", { initialHeaderLevel: 2 });
 ```
 
-`parse` takes a string or UTF-8 bytes (a `Uint8Array`) and options with camelCase keys (`rawEnabled`, `reportLevel`, `dialect: "sphinx"` for the single-document Sphinx subset, `tags`, the `max*` limits, ...); `render` takes a format (`"html"`, `"html-page"`, `"json"`, `"markdown"`, `"commonmark"`, `"myst"`, `"text"`, `"pseudoxml"`, `"xml"`, `"man"`, `"latex"` or `"xetex"`; `renderBytes` and `convertBytes` also take `"odt"` and return a `Uint8Array`) and writer options (`safe`, `initialHeaderLevel`, `mathOutput: "mathml"`, `flavor: "sphinx"`, `xmlIndents`, `manMacroReferences`, `latexDocumentClass`, ...). The package has TypeScript types for all of them. Unknown options and values of the wrong type throw a `TypeError`, values out of range a `RangeError`, and input the parser refuses (too large, or bytes that are not UTF-8) an `Error` named `InputError` with the `code` `TOO_LARGE` or `INVALID_UTF8`. Problems in the document itself are no errors: they are system messages in the tree and `diagnostics`.
+`parse` takes a string or UTF-8 bytes (a `Uint8Array`) and options with camelCase keys (`rawEnabled`, `reportLevel`, `dialect: "sphinx"` for the single-document Sphinx subset, `tags`, the `max*` limits, ...); `render` takes a format (`"html"`, `"html-page"`, `"json"`, `"markdown"`, `"commonmark"`, `"myst"`, `"text"`, `"pseudoxml"`, `"xml"`, `"man"`, `"latex"`, `"xetex"` or `"typst"`; `renderBytes` and `convertBytes` also take `"odt"` and return a `Uint8Array`) and writer options (`safe`, `initialHeaderLevel`, `mathOutput: "mathml"`, `flavor: "sphinx"`, `xmlIndents`, `manMacroReferences`, `latexDocumentClass`, ...). The package has TypeScript types for all of them. Unknown options and values of the wrong type throw a `TypeError`, values out of range a `RangeError`, and input the parser refuses (too large, or bytes that are not UTF-8) an `Error` named `InputError` with the `code` `TOO_LARGE` or `INVALID_UTF8`. Problems in the document itself are no errors: they are system messages in the tree and `diagnostics`.
 
 ## Files and cross-references
 

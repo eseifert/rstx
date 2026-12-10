@@ -15,6 +15,8 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - `ParseOptions::toc_by_writer`, `sectnum_by_writer` and `citations_by_writer` leave tables of contents, section numbers and BibTeX citations to the LaTeX writer.
 - `rstx::odt`: OpenDocument text as docutils' `odf_odt` writer writes it, the same `content.xml` on its test cases, with its settings.
 - ODT in `Parser::to_odt`, the CLI (`--to odt`), C (`RSTX_FORMAT_ODT`) and the Python, Go, Java and JavaScript packages, as bytes.
+- `rstx::typst`: Typst that compiles with Typst's built-in functions alone, with math converted from LaTeX and a preamble templates can replace.
+- Typst in `convert` (`Format::Typst`), the CLI (`--to typst`), C (`RSTX_FORMAT_TYPST`) and the Python, Go, Java and JavaScript packages.
 
 ### Changed
 
