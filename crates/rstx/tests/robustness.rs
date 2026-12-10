@@ -138,7 +138,23 @@ fn random_inputs_never_panic() {
         let _ = rstx::xml::to_string(&doc, &rstx::xml::XmlOptions::default());
         let _ = rstx::man::to_string(&doc, &rstx::man::ManOptions::default());
         let _ = rstx::latex::to_string(&doc, &rstx::latex::LatexOptions::default());
+        let _ = rstx::odt::parts(&doc, &rstx::odt::OdtOptions::default(), None);
     }
+}
+
+#[test]
+fn odt_of_deeply_nested_raw_content_is_refused() {
+    let mut opts = rstx::ParseOptions::default();
+    opts.raw_enabled = true;
+    let content = "\n   <text:span>".repeat(50_000) + &"\n   </text:span>".repeat(50_000);
+    let src = format!(".. raw:: odt\n\n   <text:p>{content}</text:p>\n");
+    let doc = rstx::parse(&src, &opts).unwrap();
+    let parts = rstx::odt::parts(&doc, &rstx::odt::OdtOptions::default(), None);
+    assert!(
+        parts.diagnostics[0].message.contains("nested too deeply"),
+        "{:?}",
+        parts.diagnostics
+    );
 }
 
 #[test]

@@ -267,16 +267,31 @@ const STYLES_NAMESPACES: &[(&str, &str)] = &[
 /// `styles.xml`: the stylesheet with the page size where it has none, the
 /// header and footer, and the document's language.
 fn styles_xml(t: &mut translator::Translator<'_>, doc: &Document, opts: &OdtOptions) -> String {
-    let Some(root) = t.styles_root else {
-        return STYLES_XML.to_owned();
-    };
-    setup_paper(&mut t.styles, root);
     let has_header = !t.header_content.is_empty() || !opts.custom_header.is_empty();
     let has_footer = !t.footer_content.is_empty() || !opts.custom_footer.is_empty();
+    let (language, region) = language_region(doc.language_code());
+    if opts.stylesheet.is_none()
+        && !has_header
+        && !has_footer
+        && language.as_deref().is_none_or(|l| l == "en")
+        && region.as_deref().is_none_or(|r| r == "US")
+    {
+        // The default stylesheet has the page size and the language.
+        return STYLES_XML.to_owned();
+    }
+    let Some(root) = t.stylesheet() else {
+        return opts
+            .stylesheet
+            .clone()
+            .unwrap_or_else(|| STYLES_XML.to_owned());
+    };
+    setup_paper(&mut t.styles, root);
     if has_header || has_footer {
         add_header_footer(t, root, opts);
     }
-    set_language(&mut t.styles, root, doc.language_code());
+    if let Some(language) = language {
+        set_language(&mut t.styles, root, &language, region.as_deref());
+    }
     let prefixes = t.styles.prefixes().to_vec();
     let mut registered: Vec<(&str, &str)> = prefixes
         .iter()
@@ -307,21 +322,18 @@ fn setup_paper(styles: &mut Tree, root: El) {
     }
 }
 
-/// `update_stylesheet`: the language and region of `language_code` (a
-/// BCP 47 tag) on the default paragraph and graphic styles.
-fn set_language(styles: &mut Tree, root: El, language_code: &str) {
+/// The language and the region of `language_code` (a BCP 47 tag), as
+/// docutils' writer takes them.
+fn language_region(language_code: &str) -> (Option<String>, Option<String>) {
     let subtags: Vec<String> = language_code
         .replace('_', "-")
         .split('-')
         .map(str::to_owned)
         .collect();
-    let Some(language) = subtags
+    let language = subtags
         .first()
         .map(|l| l.to_lowercase())
-        .filter(|l| !l.is_empty())
-    else {
-        return;
-    };
+        .filter(|l| !l.is_empty());
     let mut region = None;
     for subtag in subtags.iter().skip(1) {
         if subtag.len() == 2 && subtag.chars().all(char::is_alphabetic) {
@@ -332,6 +344,12 @@ fn set_language(styles: &mut Tree, root: El, language_code: &str) {
             break;
         }
     }
+    (language, region)
+}
+
+/// `update_stylesheet`: `language` and `region` on the default paragraph
+/// and graphic styles.
+fn set_language(styles: &mut Tree, root: El, language: &str, region: Option<&str>) {
     let style = |name: &str| format!("{{{STYLE_NS}}}{name}");
     let Some(office_styles) = styles
         .children(root)
@@ -360,8 +378,8 @@ fn set_language(styles: &mut Tree, root: El, language_code: &str) {
         else {
             continue;
         };
-        styles.set(properties, &format!("{{{FO_NS}}}language"), &language);
-        styles.set(properties, &style("language-complex"), &language);
+        styles.set(properties, &format!("{{{FO_NS}}}language"), language);
+        styles.set(properties, &style("language-complex"), language);
         if let Some(region) = &region {
             styles.set(properties, &format!("{{{FO_NS}}}country"), region);
             styles.set(properties, &style("country-complex"), region);
@@ -873,15 +891,26 @@ mod tests {
             p.meta
         );
         assert!(p.manifest.contains("manifest:full-path=\"settings.xml\""));
-        assert!(p.styles.starts_with(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<office:document-styles xmlns:"
-        ));
-        assert!(
-            p.styles
-                .contains("<style:default-style style:family=\"paragraph\">")
-        );
+        // The default stylesheet, as it is.
+        assert_eq!(p.styles, STYLES_XML);
         let bytes = p.to_bytes();
         assert!(bytes.starts_with(b"PK\x03\x04"));
+    }
+
+    #[test]
+    fn styles_get_the_language() {
+        let mut parse_opts = ParseOptions::default();
+        parse_opts.language_code = "de-AT".to_owned();
+        let doc = parse("Hi\n", &parse_opts).unwrap();
+        let styles = parts(&doc, &OdtOptions::default(), None).styles;
+        assert!(styles.starts_with(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<office:document-styles xmlns:draw="
+        ));
+        assert!(
+            styles.contains("fo:language=\"de\" fo:country=\"AT\""),
+            "{styles}"
+        );
+        assert!(styles.contains("style:language-complex=\"de\""));
     }
 
     #[test]

@@ -397,6 +397,9 @@ struct Parser<'t, 's> {
     scopes: Vec<Vec<(String, String)>>,
 }
 
+/// The deepest nesting of elements the parser reads (it recurses).
+const MAX_DEPTH: usize = 512;
+
 impl Parser<'_, '_> {
     fn rest(&self) -> &str {
         self.src.get(self.pos..).unwrap_or_default()
@@ -503,6 +506,9 @@ impl Parser<'_, '_> {
     }
 
     fn element(&mut self) -> Result<El, String> {
+        if self.scopes.len() >= MAX_DEPTH {
+            return Err(self.error("elements nested too deeply"));
+        }
         self.skip("<");
         let raw_tag = self.name()?;
         let mut raw_attrs = Vec::new();
@@ -716,6 +722,8 @@ mod tests {
         assert!(tree.parse("<a><b></a>").is_err());
         assert!(tree.parse("<a>&nbsp;</a>").is_err());
         assert!(tree.parse("<x:a/>").is_err());
+        let deep = "<a>".repeat(100_000) + &"</a>".repeat(100_000);
+        assert!(tree.parse(&deep).is_err());
     }
 
     #[test]

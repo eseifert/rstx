@@ -139,7 +139,8 @@ pub(super) struct Translator<'a> {
     current: El,
     /// The parsed stylesheet (`dom_stylesheet`), in its own tree.
     pub(super) styles: Tree,
-    pub(super) styles_root: Option<El>,
+    styles_root: Option<El>,
+    styles_parsed: bool,
     paragraph_style_stack: Vec<String>,
     list_style_stack: Vec<String>,
     section_level: usize,
@@ -212,6 +213,7 @@ impl<'a> Translator<'a> {
             current: body_text,
             styles: Tree::default(),
             styles_root: None,
+            styles_parsed: false,
             paragraph_style_stack: Vec::new(),
             list_style_stack: Vec::new(),
             section_level: 0,
@@ -261,14 +263,22 @@ impl<'a> Translator<'a> {
         t
     }
 
-    /// `retrieve_styles`: the stylesheet, and the table styles of the
-    /// default one.
-    fn retrieve_styles(&mut self) {
-        let source = self.opts.stylesheet.as_deref().unwrap_or(STYLES_XML);
-        match self.styles.parse(source) {
-            Ok(root) => self.styles_root = Some(root),
-            Err(e) => self.warn(None, &format!("Cannot parse the stylesheet: {e}")),
+    /// The root of the parsed stylesheet (docutils' `dom_stylesheet`),
+    /// which is parsed when it is first needed.
+    pub(super) fn stylesheet(&mut self) -> Option<El> {
+        if !self.styles_parsed {
+            self.styles_parsed = true;
+            let source = self.opts.stylesheet.as_deref().unwrap_or(STYLES_XML);
+            match self.styles.parse(source) {
+                Ok(root) => self.styles_root = Some(root),
+                Err(e) => self.warn(None, &format!("Cannot parse the stylesheet: {e}")),
+            }
         }
+        self.styles_root
+    }
+
+    /// `retrieve_styles`: the table styles of the default stylesheet.
+    fn retrieve_styles(&mut self) {
         if self.opts.stylesheet.is_none() {
             self.table_styles = TABLE_STYLES
                 .iter()
@@ -1407,7 +1417,7 @@ impl<'a> Translator<'a> {
     /// stylesheet's page layout, in centimetres.
     fn page_width(&mut self) -> f64 {
         let mut width = None;
-        let Some(root) = self.styles_root else {
+        let Some(root) = self.stylesheet() else {
             return 15.24;
         };
         let style = "{urn:oasis:names:tc:opendocument:xmlns:style:1.0}";
