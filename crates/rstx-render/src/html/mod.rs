@@ -21,7 +21,7 @@
 //! assert!(to_string(&doc, &HtmlOptions::default()).starts_with("<!DOCTYPE html>"));
 //! ```
 
-mod imagesize;
+pub(crate) mod imagesize;
 mod math_tables;
 mod mathml;
 mod pygments;

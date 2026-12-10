@@ -23,7 +23,9 @@ pub struct FileRequest<'a> {
     /// source that contains the directive (as docutils' `adapt_path` makes
     /// it). Absolute paths stay absolute; `/` is the separator. For an
     /// image the HTML writer embeds or reads the size of, the path of the
-    /// image's URI, which is relative to where the page goes.
+    /// image's URI, which is relative to where the page goes; for an image
+    /// the ODT writer stores, that path relative to the directory of the
+    /// document's source, as a directive's.
     pub path: &'a str,
     /// The name of the directive asking (`include`, `raw` or `csv-table`,
     /// as written), or `image` for the HTML writer.

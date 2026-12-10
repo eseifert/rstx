@@ -225,6 +225,11 @@ pub mod __private {
         doc.notes().sectnum_by_writer
     }
 
+    /// The name of the document's source (docutils' `source_path`).
+    pub fn source_name(doc: &crate::Document) -> &str {
+        doc.source_name()
+    }
+
     /// The `author_separators` of docutils' language module for the
     /// document's language (English if there is none).
     pub fn author_separators(doc: &crate::Document) -> &'static [&'static str] {
