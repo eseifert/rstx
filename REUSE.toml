@@ -18,11 +18,11 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Erich Seifert <dev@erichseifert.de>"
 SPDX-License-Identifier = "MIT OR Apache-2.0"
 
-# Inputs of docutils' parser, directive, transform and functional tests
+# Inputs of docutils' parser, directive, transform, writer and functional tests
 # (with the files they read) and docutils' output for them. The last
 # matching annotation wins, so this overrides the one above.
 [[annotations]]
-path = ["tests/corpus/docutils-parser/**", "tests/corpus/docutils-directives/**", "tests/corpus/docutils-transforms/**", "tests/corpus/docutils-functional/**"]
+path = ["tests/corpus/docutils-parser/**", "tests/corpus/docutils-directives/**", "tests/corpus/docutils-transforms/**", "tests/corpus/docutils-writers/**", "tests/corpus/docutils-functional/**"]
 precedence = "override"
 SPDX-FileCopyrightText = "David Goodger and the Docutils contributors"
 SPDX-License-Identifier = "LicenseRef-Docutils-Public-Domain"

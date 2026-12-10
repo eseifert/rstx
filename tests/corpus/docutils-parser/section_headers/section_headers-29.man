@@ -1,0 +1,54 @@
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.23 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.TH "" "" "" ""
+.SH Name
+ \- 
+.INDENT 0.0
+.TP
+.B ==
+Not a title: a definition list item.
+.UNINDENT
+.IP "System Message: WARNING/2 (<string>:, line 3)"
+Definition list ends without a blank line; unexpected unindent.
+.INDENT 0.0
+.TP
+.B \-\-
+Another definition list item.  It\(aqs in a different list,
+but that\(aqs an acceptable limitation given that this will
+probably never happen in real life.
+.sp
+The next line will trigger a warning:
+.UNINDENT
+.IP "System Message: WARNING/2 (<string>:, line 9)"
+Definition list ends without a blank line; unexpected unindent.
+.sp
+==
+.\" End of generated man page.

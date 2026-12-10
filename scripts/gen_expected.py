@@ -15,21 +15,28 @@ The corpora differ in what docutils runs:
 * tests/corpus/docutils: the full publisher with its standard transforms,
   like ``rst2pseudoxml`` (configuration files ignored, warnings kept in the
   tree but not printed), ``FILE.html``, the HTML5 writer's whole page
-  (with links to the stylesheets ``minimal.css`` and ``plain.css``), and
-  ``FILE.xml``, the XML writer's output with indentation;
+  (with links to the stylesheets ``minimal.css`` and ``plain.css``),
+  ``FILE.xml``, the XML writer's output with indentation, and
+  ``FILE.man``, the manpage writer's output;
 * tests/corpus/docutils-parser: the parser only, without transforms, like
   docutils' own parser tests (``Parser.parse`` then ``document.pformat``);
 * tests/corpus/docutils-directives: the parser only, with file insertion and
   the ``raw`` directive disabled, which are rstx's secure defaults;
 * tests/corpus/docutils-transforms: the parser, then the transforms and with
   the settings that ``GROUP.meta`` next to ``GROUP-NN.rst`` lists, like
-  docutils' own transform tests.
+  docutils' own transform tests;
+* tests/corpus/docutils-writers: the full publisher with the writer and the
+  settings that ``GROUP.meta`` lists, like docutils' own writer tests:
+  ``FILE.man`` for the manpage writer.
 
 For the parser and directive corpora, ``FILE.publish.pxml`` is the output of
 the full publisher with the same settings, which checks the parser and the
 standard transforms together, ``FILE.html`` the body of the HTML5
-writer's output (``publish_parts()["html_body"]``, with math as LaTeX), and
-``FILE.xml`` the XML writer's output with indentation (``indents``).
+writer's output (``publish_parts()["html_body"]``, with math as LaTeX),
+``FILE.xml`` the XML writer's output with indentation (``indents``), and
+``FILE.man`` the manpage writer's output. Where docutils' manpage writer
+fails (on nodes it does not know, such as ``header`` and ``meta``), there is
+no ``FILE.man``.
 """
 
 import ast
@@ -114,6 +121,28 @@ def publish_xml(src: bytes, secure: bool = False) -> bytes:
     return publish_string(src, writer_name="xml", settings_overrides=settings)
 
 
+def publish_man(src: bytes, secure: bool = False) -> bytes | None:
+    """The manpage writer's output, or None where it fails."""
+    fresh_registries()
+    settings = dict(SETTINGS)
+    if secure:
+        settings.update(file_insertion_enabled=False, raw_enabled=False)
+    try:
+        return publish_string(src, writer_name="manpage", settings_overrides=settings)
+    except Exception:  # noqa: BLE001 (docutils' writer fails on unknown nodes)
+        return None
+
+
+def write_or_remove(path: pathlib.Path, data: bytes | None) -> int:
+    """Writes ``data`` to ``path``, or removes it for None; returns the
+    number of files written."""
+    if data is None:
+        path.unlink(missing_ok=True)
+        return 0
+    path.write_bytes(data)
+    return 1
+
+
 def parse_only(src: bytes, secure: bool = False) -> bytes:
     fresh_registries()
     parser = Parser()
@@ -156,6 +185,27 @@ def with_transforms(path: pathlib.Path) -> bytes:
 
 # The corpora whose fixtures also get the full publisher's output, and
 # whether with the secure settings.
+# The extension of each writer's output.
+WRITER_EXTENSIONS = {"manpage": ".man"}
+
+
+def with_writer(path: pathlib.Path) -> tuple[str, bytes]:
+    """The extension and the output of the writer of the fixture's group,
+    with its settings (``GROUP.meta``)."""
+    fresh_registries()
+    group = path.stem.rsplit("-", 1)[0]
+    settings = dict(SETTINGS)
+    writer = ""
+    for line in (path.parent / f"{group}.meta").read_text(encoding="utf-8").splitlines():
+        kind, name, *rest = line.split(" ", 2)
+        if kind == "writer":
+            writer = name
+        else:
+            settings[name] = ast.literal_eval(rest[0])
+    output = publish_string(path.read_bytes(), writer_name=writer, settings_overrides=settings)
+    return WRITER_EXTENSIONS[writer], output
+
+
 PUBLISHED = {
     "tests/corpus/docutils-parser": False,
     "tests/corpus/docutils-directives": True,
@@ -166,6 +216,7 @@ CORPORA = {
     "tests/corpus/docutils-parser": lambda path: parse_only(path.read_bytes()),
     "tests/corpus/docutils-directives": lambda path: parse_only(path.read_bytes(), secure=True),
     "tests/corpus/docutils-transforms": with_transforms,
+    "tests/corpus/docutils-writers": with_writer,
 }
 
 
@@ -178,19 +229,26 @@ def main(argv: list[str]) -> int:
             print(f"unknown corpus {name!r}; known: {', '.join(CORPORA)}", file=sys.stderr)
             return 2
         published = PUBLISHED.get(name.rstrip("/"))
+        if name.rstrip("/") == "tests/corpus/docutils-writers":
+            for src in sorted(pathlib.Path(name).rglob("*.rst")):
+                extension, output = with_writer(src)
+                src.with_suffix(extension).write_bytes(output)
+                count += 1
+            continue
         for src in sorted(pathlib.Path(name).rglob("*.rst")):
             src.with_suffix(".pxml").write_bytes(convert(src))
             count += 1
             if name.rstrip("/") == "tests/corpus/docutils":
                 src.with_suffix(".html").write_bytes(publish_page(src.read_bytes()))
                 src.with_suffix(".xml").write_bytes(publish_xml(src.read_bytes()))
-                count += 2
+                count += 2 + write_or_remove(src.with_suffix(".man"), publish_man(src.read_bytes()))
             if published is not None:
                 out = src.with_suffix(".publish.pxml")
                 out.write_bytes(publish(src.read_bytes(), secure=published))
                 src.with_suffix(".html").write_bytes(publish_html(src.read_bytes(), secure=published))
                 src.with_suffix(".xml").write_bytes(publish_xml(src.read_bytes(), secure=published))
-                count += 3
+                man = publish_man(src.read_bytes(), secure=published)
+                count += 3 + write_or_remove(src.with_suffix(".man"), man)
     print(f"docutils {docutils.__version__}: wrote {count} file(s)", file=sys.stderr)
     return 0
 

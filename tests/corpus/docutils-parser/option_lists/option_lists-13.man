@@ -1,0 +1,65 @@
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.23 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.TH "" "" "" ""
+.SH Name
+ \- 
+Complex optargs:
+.INDENT 0.0
+.TP
+.BI \-\-source\-url\fB= <URL>
+Use the supplied <URL> verbatim.
+.TP
+.BI \-\-output\-encoding\fB= <name[:handler]>\fR,\fB \ \-o\fB <name[:handler]>
+Specify the text encoding for output.
+.TP
+.BI \-\-af\fB= <filter1[=parameter1:parameter2:...],filter2,...>
+Setup a chain of audio filters.
+Option argument containing delimiter \fB=\fP\&.
+.TP
+.BI \-f \ <[path]filename>
+Send output to file.
+.TP
+.BI \-d \ <src dest>
+Use diff from <src> to <dest>.
+.TP
+.BI \-\-point\fB= <x y z>
+3D coordinates.
+.TP
+.BI \-\-vector \ <\(dqx, y, z\(dq>
+Another option expecting 3 arguments.
+.TP
+.BI \-\-cvs\fB= <\(aqa[, b[, ...]]]\(aq>
+Comma separated arguments.
+.TP
+.BI \-g \ <a, , c>
+Complex arg with empty list element.
+.UNINDENT
+.\" End of generated man page.

@@ -1,0 +1,76 @@
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.23 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.TH "" "" "" ""
+.SH Name
+ \- 
+Some edge cases:
+.INDENT 0.0
+.TP
+.B Empty
+.TP
+.B Author
+Me
+.UNINDENT
+.IP "System Message: WARNING/2 (<string>:, line 5)"
+Field list ends without a blank line; unexpected unindent.
+.sp
+No blank line before this paragraph.
+.sp
+: Field: marker must not begin with whitespace.
+.sp
+:Field : marker must not end with whitespace.
+.sp
+Field: marker is missing its open\-colon.
+.sp
+:Field marker is missing its close\-colon.
+.INDENT 0.0
+.TP
+.B Field: names: with: colons:
+are possible.
+.TP
+.B \eField names with backslashes\e
+are possible, too.
+.TP
+.B \e
+A backslash.
+.UNINDENT
+.sp
+:Not a\e: field list.
+.sp
+:Not a : field list either.
+.sp
+:: Not a field list either.
+.INDENT 0.0
+.TP
+.B ::
+A definition list, not a field list.
+.UNINDENT
+.\" End of generated man page.

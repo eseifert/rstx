@@ -1,0 +1,60 @@
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.23 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.TH "" "" "" ""
+.SH Name
+ \- 
+Test bad subsection order (Title 4, with overlines).
+.SH Title 1
+.sp
+Paragraph 1.
+.SS Title 2
+.sp
+Paragraph 2.
+.SH Title 3
+.sp
+Paragraph 3.
+.IP "System Message: ERROR/3 (<string>:, line 19)"
+Inconsistent title style: skip from level 1 to 3.
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\(ga\(ga\(ga\(ga\(ga\(ga\(ga
+Title 4
+\(ga\(ga\(ga\(ga\(ga\(ga\(ga
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Established title styles: =/= \-/\-
+.sp
+Paragraph 4.
+.\" End of generated man page.

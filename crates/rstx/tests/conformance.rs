@@ -94,6 +94,9 @@ enum Expect {
     HighlightedHtml,
     /// `NAME.xml`, the XML writer's output with indentation.
     Xml,
+    /// `NAME.man`, the manpage writer's output (missing where docutils'
+    /// writer fails).
+    Man,
 }
 
 impl Expect {
@@ -105,6 +108,7 @@ impl Expect {
             Expect::Html => ("html", "EXPECTED_FAILURES.html"),
             Expect::HighlightedHtml => ("html", "EXPECTED_FAILURES.html-highlighted"),
             Expect::Xml => ("xml", "EXPECTED_FAILURES.xml"),
+            Expect::Man => ("man", "EXPECTED_FAILURES.man"),
         }
     }
 }
@@ -325,6 +329,98 @@ fn docutils_directives_xml() {
     check_xml("docutils-directives", &docutils_options());
 }
 
+#[test]
+fn docutils_man() {
+    check_man("docutils", &docutils_options());
+}
+
+#[test]
+fn docutils_parser_man() {
+    let mut opts = docutils_options();
+    opts.raw_enabled = true;
+    opts.file_insertion_enabled = true;
+    check_man("docutils-parser", &opts);
+}
+
+#[test]
+fn docutils_directives_man() {
+    check_man("docutils-directives", &docutils_options());
+}
+
+/// docutils' writer tests (`test/test_writers`): each group's
+/// `GROUP.meta` names the writer and the settings that differ from
+/// docutils' defaults.
+#[test]
+fn docutils_writers() {
+    let dir = corpus_dir("docutils-writers");
+    let mut paths: Vec<PathBuf> = fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.is_dir())
+        .flat_map(|d| fs::read_dir(d).unwrap().map(|e| e.unwrap().path()))
+        .filter(|p| p.extension().is_some_and(|e| e == "rst"))
+        .collect();
+    paths.sort();
+    assert!(!paths.is_empty(), "no tests found in {}", dir.display());
+    let mut outcomes = Vec::new();
+    for path in paths {
+        let name = path.strip_prefix(&dir).unwrap().with_extension("");
+        let name = name.to_string_lossy().replace('\\', "/");
+        let stem = path.file_stem().unwrap().to_str().unwrap();
+        let group = stem.rsplit_once('-').map_or(stem, |(g, _)| g);
+        let meta = fs::read_to_string(path.with_file_name(format!("{group}.meta"))).unwrap();
+        let (mut writer, mut settings) = ("", Vec::new());
+        for line in meta.lines() {
+            let mut parts = line.splitn(3, ' ');
+            match (parts.next(), parts.next(), parts.next()) {
+                (Some("writer"), Some(w), _) => writer = w,
+                (Some("setting"), Some(n), Some(v)) => settings.push((n, v)),
+                _ => panic!("bad line in {group}.meta: {line}"),
+            }
+        }
+        // docutils' defaults.
+        let mut opts = rstx::ParseOptions::default();
+        opts.raw_enabled = true;
+        opts.file_insertion_enabled = true;
+        let input = fs::read(&path).unwrap();
+        let doc = rstx::parse_bytes(&input, &opts).unwrap();
+        let (extension, actual) = match writer {
+            "manpage" => {
+                let mut man = rstx::man::ManOptions::default();
+                for &(name, value) in &settings {
+                    match (name, value) {
+                        ("text_references", "False") => man.macro_references = true,
+                        _ => panic!("unknown setting {name} in {group}.meta"),
+                    }
+                }
+                ("man", rstx::man::to_string(&doc, &man))
+            }
+            _ => panic!("unknown writer {writer} in {group}.meta"),
+        };
+        let expected =
+            String::from_utf8(fs::read(path.with_extension(extension)).unwrap()).unwrap();
+        outcomes.push((
+            name,
+            without_generator(&expected),
+            without_generator(&actual),
+        ));
+    }
+    check_outcomes("docutils-writers", "", XFAIL_FILE, outcomes);
+}
+
+/// docutils' man pages.
+fn check_man(corpus: &str, opts: &rstx::ParseOptions) {
+    let man_opts = rstx::man::ManOptions::default();
+    check_corpus_with(corpus, Expect::Man, |_, input| {
+        let mut host = rstx::Host::default();
+        host.files = Some(&NoFiles);
+        rstx::parse_bytes_with(input, opts, &host).map_or_else(
+            |e| format!("<input error: {e}>\n"),
+            |doc| rstx::man::to_string(&doc, &man_opts),
+        )
+    });
+}
+
 /// docutils' XML, indented.
 fn check_xml(corpus: &str, opts: &rstx::ParseOptions) {
     let mut xml_opts = rstx::xml::XmlOptions::default();
@@ -390,11 +486,21 @@ fn check_corpus_with(corpus: &str, expect: Expect, run: impl Fn(&Path, &[u8]) ->
         let name = path.strip_prefix(&dir).unwrap().with_extension("");
         let name = name.to_string_lossy().replace('\\', "/");
         let input = fs::read(path).unwrap();
-        let expected =
-            String::from_utf8(fs::read(path.with_extension(extension)).unwrap()).unwrap();
+        let Ok(expected) = fs::read(path.with_extension(extension)) else {
+            assert!(
+                expect == Expect::Man,
+                "{} has no .{extension}",
+                path.display()
+            );
+            continue;
+        };
+        let expected = String::from_utf8(expected).unwrap();
         let mut actual = run(path, &input);
         let mut expected = expected;
-        if matches!(expect, Expect::Html | Expect::HighlightedHtml | Expect::Xml) {
+        if matches!(
+            expect,
+            Expect::Html | Expect::HighlightedHtml | Expect::Xml | Expect::Man
+        ) {
             // The generator differs, of course.
             expected = without_generator(&expected);
             actual = without_generator(&actual);
@@ -407,6 +513,7 @@ fn check_corpus_with(corpus: &str, expect: Expect, run: impl Fn(&Path, &[u8]) ->
         Expect::Html => " HTML",
         Expect::HighlightedHtml => " highlighted HTML",
         Expect::Xml => " XML",
+        Expect::Man => " man page",
     };
     check_outcomes(corpus, label, xfail_file, outcomes);
 }
@@ -416,7 +523,9 @@ fn check_corpus_with(corpus: &str, expect: Expect, run: impl Fn(&Path, &[u8]) ->
 fn without_generator(output: &str) -> String {
     let mut out = String::new();
     for line in output.lines() {
-        if !line.starts_with("<meta name=\"generator\"") && !line.starts_with("<!-- Generated by ")
+        if !line.starts_with("<meta name=\"generator\"")
+            && !line.starts_with("<!-- Generated by ")
+            && !line.starts_with(".\\\" by the ")
         {
             out.push_str(line);
             out.push('\n');
@@ -552,6 +661,9 @@ fn docutils_functional() {
                 let doc = rstx::parse_bytes_with(&input, &opts, &host).unwrap();
                 if writer == "pseudoxml" {
                     return rstx::pseudoxml::to_string(&doc);
+                }
+                if writer == "manpage" {
+                    return rstx::man::to_string(&doc, &rstx::man::ManOptions::default());
                 }
                 if writer == "docutils_xml" {
                     let mut xml = rstx::xml::XmlOptions::default();

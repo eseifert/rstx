@@ -1,0 +1,87 @@
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.23 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.TH "" "" "" ""
+.SH Name
+ \- 
+
+.sp
+.ce
+----
+
+.ce 0
+.sp
+.IP "System Message: WARNING/2 (<string>:, line 1)"
+Transition at the start of the document.
+.sp
+According to the DTD, a section or document may not begin with a transition.
+.sp
+Note: There is currently no warning, but in future these
+DTD violations should be prevented or at least trigger a warning.
+Alternatively, the DTD may be relaxed to accomodate for more use cases.
+.sp
+The DTD specifies that two transitions may not
+be adjacent:
+
+.sp
+.ce
+----
+
+.ce 0
+.sp
+
+.sp
+.ce
+----
+
+.ce 0
+.sp
+.IP "System Message: WARNING/2 (<string>:, line 14)"
+At least one body element should separate transitions.
+
+.sp
+.ce
+----
+
+.ce 0
+.sp
+.sp
+The DTD also specifies that a section or document
+may not end with a transition.
+
+.sp
+.ce
+----
+
+.ce 0
+.sp
+.IP "System Message: WARNING/2 (<string>:, line 21)"
+Transition at the end of the document.
+.\" End of generated man page.

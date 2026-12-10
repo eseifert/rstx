@@ -13,6 +13,7 @@ list in ``test_MODULE.py`` of a test directory becomes
 * test/test_parsers/test_rst: tests/corpus/docutils-parser;
 * test/test_parsers/test_rst/test_directives: tests/corpus/docutils-directives;
 * test/test_transforms: tests/corpus/docutils-transforms;
+* test/test_writers: tests/corpus/docutils-writers (see below);
 * test/functional: tests/corpus/docutils-functional (see below).
 
 The transform tests apply some transforms after parsing, with some settings,
@@ -21,6 +22,12 @@ group also gets ``DEST/MODULE/GROUP.meta``, one ``transform NAME [PRIORITY]``
 or ``setting NAME VALUE`` per line: the transforms to apply (as modules of
 ``docutils.transforms`` and class names, in no particular order) and the
 settings that differ from the defaults (Python literals).
+
+The writer tests convert their cases with a writer of rstx and some
+settings (see WRITER_TESTS). Each dictionary of cases of a module becomes a
+group, ``DEST/MODULE/GROUP-NN.rst`` with ``DEST/MODULE/GROUP.meta``: a
+``writer NAME`` line and a ``setting NAME VALUE`` line (a Python literal)
+for each setting that differs from the defaults.
 
 Only the inputs are imported. Run scripts/gen_expected.py afterwards: it
 produces the expected output with the docutils version CI pins, using
@@ -95,7 +102,7 @@ CORPORA = {
 FUNCTIONAL_TESTS_DIR = "test/functional"
 FUNCTIONAL_CORPUS = "tests/corpus/docutils-functional"
 # The writers of functional tests rstx has.
-FUNCTIONAL_WRITERS = {"docutils_xml", "html5", "pseudoxml"}
+FUNCTIONAL_WRITERS = {"docutils_xml", "html5", "manpage", "pseudoxml"}
 # The settings docutils' test_functional.py gives every functional test.
 FUNCTIONAL_DEFAULTS = {
     "_disable_config": True,
@@ -104,6 +111,18 @@ FUNCTIONAL_DEFAULTS = {
     "input_encoding": "utf-8",
     "embed_stylesheet": False,
     "syntax_highlight": "none",
+}
+
+WRITERS_TESTS_DIR = "test/test_writers"
+WRITERS_CORPUS = "tests/corpus/docutils-writers"
+# The writer test modules whose writers rstx has: for each dictionary of
+# cases, the writer and the settings its harness uses.
+WRITER_TESTS = {
+    "test_manpage": {
+        "totest": ("manpage", {}),
+        "totest_refs": ("manpage", {"text_references": False}),
+        "totest_system_msgs": ("manpage", {}),
+    },
 }
 
 TRANSFORMS_TESTS_DIR = "test/test_transforms"
@@ -164,6 +183,7 @@ def main(argv: list[str]) -> int:
     for tests, dest in CORPORA.items():
         import_dir(pathlib.Path(argv[0]) / tests, pathlib.Path(dest))
     import_transform_tests(pathlib.Path(argv[0]) / TRANSFORMS_TESTS_DIR, pathlib.Path(TRANSFORMS_CORPUS))
+    import_writer_tests(pathlib.Path(argv[0]) / WRITERS_TESTS_DIR, pathlib.Path(WRITERS_CORPUS))
     import_functional_tests(pathlib.Path(argv[0]), pathlib.Path(FUNCTIONAL_CORPUS))
     return 0
 
@@ -244,6 +264,48 @@ def import_transform_tests(tests: pathlib.Path, dest: pathlib.Path) -> None:
             for i, case in enumerate(list_items(cases_list)):
                 # Only the input matters; the expected output may be an
                 # f-string.
+                if not isinstance(case, (ast.List, ast.Tuple)) or not case.elts:
+                    continue
+                try:
+                    text = ast.literal_eval(case.elts[0])
+                except ValueError:
+                    continue
+                if isinstance(text, str):
+                    (out / f"{group}-{i:02}.rst").write_bytes(text.encode("utf-8"))
+                    count += 1
+    print(f"imported {count} case(s) into {dest}", file=sys.stderr)
+
+
+def import_writer_tests(tests: pathlib.Path, dest: pathlib.Path) -> None:
+    count = 0
+    for stem, dicts in WRITER_TESTS.items():
+        module = tests / f"{stem}.py"
+        tree = ast.parse(module.read_text(encoding="utf-8"), str(module))
+        header = module.read_text(encoding="utf-8")[:1000]
+        if "public domain" not in header:
+            print(f"warning: {module.name} is not public domain; annotate it in REUSE.toml",
+                  file=sys.stderr)
+        out = dest / stem.removeprefix("test_")
+        shutil.rmtree(out, ignore_errors=True)
+        out.mkdir(parents=True)
+        for node in tree.body:
+            if not (
+                isinstance(node, ast.Assign)
+                and len(node.targets) == 1
+                and isinstance(target := node.targets[0], ast.Subscript)
+                and isinstance(target.value, ast.Name)
+                and target.value.id in dicts
+                and isinstance(target.slice, ast.Constant)
+            ):
+                continue
+            writer, settings = dicts[target.value.id]
+            suffix = target.value.id.removeprefix("totest")
+            group = re.sub(r"[^A-Za-z0-9_]+", "_", str(target.slice.value) + suffix)
+            meta = [f"writer {writer}"] + [f"setting {k} {v!r}" for k, v in sorted(settings.items())]
+            (out / f"{group}.meta").write_text("\n".join(meta) + "\n", encoding="utf-8")
+            for i, case in enumerate(list_items(node.value)):
+                # Only the input matters; the expected output may be built
+                # from other strings.
                 if not isinstance(case, (ast.List, ast.Tuple)) or not case.elts:
                     continue
                 try:

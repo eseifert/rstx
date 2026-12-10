@@ -1,0 +1,72 @@
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.23 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.TH "" "" "" ""
+.SH Name
+ \- 
+Duplicate targets:
+.SH Target
+.sp
+Implicit section header target.
+.IP [TARGET] 5
+Citation target.
+.IP [1] 5
+.IP "System Message: WARNING/2 (<string>:, line 10)"
+Duplicate explicit target name: \(dqtarget\(dq.
+.sp
+Autonumber\-labeled footnote target.
+.IP "System Message: WARNING/2 (<string>:, line 12)"
+Duplicate explicit target name: \(dqtarget\(dq.
+.sp
+Explicit internal target.
+.IP "System Message: WARNING/2 (<string>:, line 16)"
+Duplicate explicit target name: \(dqtarget\(dq.
+.nf
+Do not insert <system_message> element for duplicate
+target, if this results in an invalid doctree.
+.fi
+.sp
+directive with target
+.INDENT 0.0
+.TP
+.B field list
+with
+.TP
+.B target
+in a field name
+.UNINDENT
+.SH Docutils System Messages
+.IP "System Message: WARNING/2 (<string>:, line 18)"
+Duplicate explicit target name: \(dqtarget\(dq.
+.IP "System Message: WARNING/2 (<string>:, line 21)"
+Duplicate explicit target name: \(dqtarget\(dq.
+.IP "System Message: WARNING/2 (<string>:, line 24)"
+Duplicate explicit target name: \(dqtarget\(dq.
+.\" End of generated man page.

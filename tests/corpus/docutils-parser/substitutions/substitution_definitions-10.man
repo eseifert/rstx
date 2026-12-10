@@ -1,0 +1,109 @@
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.23 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.TH "" "" "" ""
+.SH Name
+ \- 
+Here are some bad cases:
+.IP "System Message: WARNING/2 (<string>:, line 4)"
+Explicit markup ends without a blank line; unexpected unindent.
+.sp
+No blank line after.
+.IP "System Message: WARNING/2 (<string>:, line 6)"
+Substitution definition \(dqempty\(dq missing contents.
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\&.. |empty|
+
+.EE
+.UNINDENT
+.UNINDENT
+.IP "System Message: ERROR/3 (<string>:, line 8)"
+Unknown directive type \(dqdirective\(dq.
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+directive:: symbol.png
+.EE
+.UNINDENT
+.UNINDENT
+.IP "System Message: WARNING/2 (<string>:, line 8)"
+Substitution definition \(dqunknown\(dq empty or invalid.
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\&.. |unknown| directive:: symbol.png
+
+.EE
+.UNINDENT
+.UNINDENT
+.IP "System Message: WARNING/2 (<string>:, line 10)"
+Substitution definition \(dqinvalid 1\(dq empty or invalid.
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\&.. |invalid 1| there\(aqs no directive here
+.EE
+.UNINDENT
+.UNINDENT
+.IP "System Message: WARNING/2 (<string>:, line 11)"
+Substitution definition \(dqinvalid 2\(dq empty or invalid.
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\&.. |invalid 2| there\(aqs no directive here
+   With some block quote text, line 1.
+   And some more, line 2.
+
+.EE
+.UNINDENT
+.UNINDENT
+.IP "System Message: WARNING/2 (<string>:, line 15)"
+Substitution definition \(dqinvalid 3\(dq empty or invalid.
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\&.. |invalid 3| there\(aqs no directive here
+
+.EE
+.UNINDENT
+.UNINDENT
+.\" | bad name | bad data
+.
+.\" |
+.
+.\" End of generated man page.

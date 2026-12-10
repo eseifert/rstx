@@ -1,0 +1,484 @@
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.23 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.TH "" "" "" ""
+.SH Name
+ \- 
+Code in each language that rubricator has a lexer for, highlighted as
+docutils highlights it with Pygments.
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+#include <stdio.h>
+/* A comment. */
+int main(void) { printf(\(dq%d\en\(dq, 0x2A); return 0; }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+template <typename T> constexpr T twice(T x) noexcept { return x * 2; }
+std::vector<int> v{1, 2, 3}; // a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+public sealed class Point { public int X { get; init; } = 1; }
+var s = $\(dq{p.X}\(dq;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+a:hover, \&.note > p { color: #f00 !important; margin: 0 1.5em; }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+FROM debian:stable
+RUN apt\-get update && apt\-get install \-y curl
+ENV LANG=C.UTF\-8
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+func main() {
+    ch := make(chan int, 1)
+    fmt\&.Println(\(garaw\(ga, \(aqx\(aq, 1e3)
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+def greet(String name) { println \(dqHello, ${name}!\(dq }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<!DOCTYPE html>
+<p class=\(dqx\(dq>Text &amp; <b>bold</b><!\-\- a comment \-\-></p>
+<script>let x = 1;</script>
+<style>p { color: red; }</style>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+@Override
+public String toString() { return \(dqx\(dq + 1L; }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+const re = /a+b/g; let s = \(gat ${1 + 2}\(ga; async function f() { await g(); }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+const App = () => <div className=\(dqx\(dq>{items\&.map(i => <Item key={i} />)}</div>;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+{\(dqa\(dq: [1, 2.5, true, null], \(dqb\(dq: {\(dqc\(dq: \(dqd\(dq}}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+data class User(val name: String, var age: Int = 0)
+fun main() = println(\(dq${User(\(dqa\(dq).name}\(dq)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+local t = { x = 1, [2] = \(dqtwo\(dq } \-\- a comment
+for k, v in pairs(t) do print(k, v) end
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+CFLAGS ?= \-O2
+all: main\&.o
+     $(CC) $(CFLAGS) \-o $@ $^
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# Title
+
+Some *emphasis*, \(gacode\(ga and a [link](https://example.org).
+
+\- item
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<?php
+$x = [\(aqa\(aq => 1];
+echo \(dqValue: {$x[\(aqa\(aq]}\en\(dq;
+?>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+@decorator
+async def f(x: int = 1, *args, **kwargs) \-> str:
+    return f\(dq{x!r:>10}\(dq  # a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+>>> 1 + 1
+2
+>>> print(\(dqa\(dq)
+a
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+Traceback (most recent call last):
+  File \(dq<stdin>\(dq, line 1, in <module>
+ZeroDivisionError: division by zero
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+Title
+=====
+
+Some *emphasis* and a \(galink <https://example.org>\(ga_\&.
+
+\&.. note:: A note.
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+class Foo < Bar
+  def initialize(x) = @x = x
+end
+puts :symbol, \(dq#{1 + 1}\(dq
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+#[derive(Debug)]
+pub struct S<\(aqa> { name: &\(aqa str }
+fn main() { println!(\(dq{}\(dq, 1_000u32); }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+for f in *.rst; do echo \(dq${f%.rst}\(dq | wc \-c; done
+export X=$(pwd)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+$ echo hello
+hello
+# whoami
+root
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+SELECT name, COUNT(*) FROM users WHERE id > 10 GROUP BY name; \-\- a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+struct Point { var x: Double }
+let p = Point(x: 1.5); print(\(dq\e(p\&.x)\(dq)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\edocumentclass{article}
+\ebegin{document}
+Some $x^2$ math. % a comment
+\eend{document}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+interface Shape { area(): number }
+const f = <T,>(x: T): T => x;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<?xml version=\(dq1.0\(dq?>
+<root attr=\(dq1\(dq><![CDATA[data]]><child/></root>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+key: value
+list:
+  \- 1
+  \- \(dqtwo\(dq
+anchor: &a {x: 1}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+const std = @import(\(dqstd\(dq);
+pub fn main() !void { std\&.debug\&.print(\(dq{d}\en\(dq, \&.{42}); }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+[section]
+key = value ; a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+[package]
+name = \(dqx\(dq
+version = \(dq0.1.0\(dq
+date = 2026\-12\-09
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+cmake_minimum_required(VERSION 3.20)
+add_executable(app main.c) # a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\-\-\- a/file
++++ b/file
+@@ \-1 +1 @@
+\-old
++new
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+#: src/main.c:10
+msgid \(dqHello\(dq
+msgstr \(dq\(dq
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+{% for item in items %}{{ item.name|upper }}{% endfor %}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<ul>{% for i in items %}<li>{{ i }}</li>{% endfor %}</ul>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+p { color: {{ color }}; }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+var items = {{ items|safe }};
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<items>{% for i in items %}<item>{{ i }}</item>{% endfor %}</items>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+name: {{ name }}
+{% if x %}enabled: true{% endif %}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+SELECT * FROM {{ table }} WHERE id = {{ id }}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+{{#each items}}<li>{{this}}</li>{{/each}}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<ul>{{#each items}}<li>{{name}}</li>{{/each}}</ul>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+cc_library(name = \(dqlib\(dq, srcs = glob([\(dq*.c\(dq]))
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Inline code in a language: \fBplain\fP, and with a role:
+.sp
+\fBprint(len([1, 2]))\fP
+.\" End of generated man page.

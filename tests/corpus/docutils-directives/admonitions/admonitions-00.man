@@ -1,0 +1,112 @@
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.23 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.TH "" "" "" ""
+.SH Name
+ \- 
+.sp
+\fBAttention!:\fP
+.INDENT 0.0
+.INDENT 3.5
+Directives at large.
+.UNINDENT
+.UNINDENT
+.sp
+\fBNote:\fP
+.INDENT 0.0
+.INDENT 3.5
+Admonitions support the generic \(dqname\(dq and \(dqclass\(dq options.
+.UNINDENT
+.UNINDENT
+.sp
+\fBTip:\fP
+.INDENT 0.0
+.INDENT 3.5
+15% if the
+service is good.
+.UNINDENT
+.UNINDENT
+.sp
+\fBHint:\fP
+.INDENT 0.0
+.INDENT 3.5
+It\(aqs bigger than a bread box.
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.IP \(bu 2
+.
+\fBWarning:\fP
+.INDENT 2.0
+.INDENT 3.5
+Strong prose may provoke extreme mental exertion.
+Reader discretion is strongly advised.
+.UNINDENT
+.UNINDENT
+.IP \(bu 2
+.
+\fBError:\fP
+.INDENT 2.0
+.INDENT 3.5
+Does not compute.
+.UNINDENT
+.UNINDENT
+.UNINDENT
+.sp
+\fBCaution!:\fP
+.INDENT 0.0
+.INDENT 3.5
+Don\(aqt take any wooden nickels.
+.UNINDENT
+.UNINDENT
+.sp
+\fB!DANGER!:\fP
+.INDENT 0.0
+.INDENT 3.5
+Mad scientist at work!
+.UNINDENT
+.UNINDENT
+.sp
+\fBImportant:\fP
+.INDENT 0.0
+.INDENT 3.5
+.INDENT 0.0
+.IP \(bu 2
+Wash behind your ears.
+.IP \(bu 2
+Clean up your room.
+.IP \(bu 2
+Call your mother.
+.IP \(bu 2
+Back up your data.
+.UNINDENT
+.UNINDENT
+.UNINDENT
+.\" End of generated man page.

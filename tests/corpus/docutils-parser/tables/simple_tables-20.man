@@ -1,0 +1,106 @@
+'\" t
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.23 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.TH "" "" "" ""
+.SH Name
+ \- 
+.IP "System Message: ERROR/3 (<string>:, line 4)"
+Malformed table.
+Text in column margin in table line 4.
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+==  ===========  ===========
+1   Span columns 2 & 3
+\-\-  \-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-
+2   Span columns 2 & 3
+    \-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-
+3
+==  ===========  ===========
+.EE
+.UNINDENT
+.UNINDENT
+.IP "System Message: ERROR/3 (<string>:, line 13)"
+Malformed table.
+Column span incomplete in table line 5.
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+==  ===========  ===========
+1 Span cols 1&2  but not 3
+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-  \-\-\-\-\-\-\-\-\-\-\-
+2 Span cols 1&2  but not 3
+\-\-\-\-\-\-\-\-\-\-\-\-\-\-\-
+3   no spans     here
+==  ===========  ===========
+.EE
+.UNINDENT
+.UNINDENT
+.TS
+box center;
+l|l|l.
+T{
+1
+T}	T{
+.IP "System Message: ERROR/3 (<string>:, line 19)"
+Unexpected section title.
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+Not a span
+\-\-\-\-\-\-\-\-\-\-\-
+.EE
+.UNINDENT
+.UNINDENT
+T}	T{
+.IP "System Message: ERROR/3 (<string>:, line 19)"
+Unexpected section title.
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+Not a span
+\-\-\-\-\-\-\-\-\-\-\-
+.EE
+.UNINDENT
+.UNINDENT
+T}
+_
+T{
+2
+T}	T{
+T}	T{
+T}
+.TE
+.\" End of generated man page.

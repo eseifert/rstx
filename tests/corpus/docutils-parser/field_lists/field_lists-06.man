@@ -1,0 +1,75 @@
+.\" Man page generated from reStructuredText
+.\" by the Docutils 0.23 manpage writer.
+.
+.
+.nr rst2man-indent-level 0
+.
+.de1 rstReportMargin
+\\$1 \\n[an-margin]
+level \\n[rst2man-indent-level]
+level margin: \\n[rst2man-indent\\n[rst2man-indent-level]]
+-
+\\n[rst2man-indent0]
+\\n[rst2man-indent1]
+\\n[rst2man-indent2]
+..
+.de1 INDENT
+.\" .rstReportMargin pre:
+. RS \\$1
+. nr rst2man-indent\\n[rst2man-indent-level] \\n[an-margin]
+. nr rst2man-indent-level +1
+.\" .rstReportMargin post:
+..
+.de UNINDENT
+. RE
+.\" indent \\n[an-margin]
+.\" old: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.nr rst2man-indent-level -1
+.\" new: \\n[rst2man-indent\\n[rst2man-indent-level]]
+.in \\n[rst2man-indent\\n[rst2man-indent-level]]u
+..
+.TH "" "" "" ""
+.SH Name
+ \- 
+Multiple body elements:
+.INDENT 0.0
+.TP
+.B Authors
+.INDENT 7.0
+.IP \(bu 2
+Me
+.IP \(bu 2
+Myself
+.IP \(bu 2
+I
+.UNINDENT
+.TP
+.B Abstract
+This is a field list item\(aqs body,
+containing multiple elements.
+.sp
+Here\(aqs a literal block:
+.INDENT 7.0
+.INDENT 3.5
+.sp
+.EX
+def f(x):
+    return x**2 + x
+.EE
+.UNINDENT
+.UNINDENT
+.sp
+Even nested field lists are possible:
+.INDENT 7.0
+.TP
+.B Date
+2001\-08\-11
+.TP
+.B Day
+Saturday
+.TP
+.B Time
+15:07
+.UNINDENT
+.UNINDENT
+.\" End of generated man page.

@@ -1,0 +1,10 @@
+source functional/input/standalone_rst_manpage.rst
+expected functional/expected/standalone_rst_manpage.man
+writer manpage
+setting _disable_config True
+setting halt_level 5
+setting warning_stream ''
+setting input_encoding 'utf-8'
+setting embed_stylesheet False
+setting syntax_highlight 'none'
+setting sectsubtitle_xform True
