@@ -6,6 +6,7 @@
 use std::ffi::c_char;
 
 use rstx::html::{HtmlOptions, MathOutput, Stylesheet};
+use rstx::man::ManOptions;
 use rstx::markdown::{Flavor, MarkdownOptions};
 use rstx::xml::XmlOptions;
 
@@ -49,6 +50,9 @@ pub const RSTX_FORMAT_HTML_PARTS: rstx_format = 8;
 /// docutils' XML (of the Docutils Generic DTD), with an XML declaration
 /// and the document type.
 pub const RSTX_FORMAT_XML: rstx_format = 9;
+/// A manual page in roff with the `man` macros, as docutils' `manpage`
+/// writer writes it.
+pub const RSTX_FORMAT_MAN: rstx_format = 10;
 
 /// Options of the writers. Create them with `rstx_render_options_new`
 /// (the defaults, safe for untrusted input), free them with
@@ -64,6 +68,7 @@ pub struct rstx_render_options {
 struct Writers {
     html: HtmlOptions,
     xml: XmlOptions,
+    man: ManOptions,
 }
 
 /// A render option id, for `rstx_render_options_set_int` and
@@ -144,6 +149,9 @@ pub const RSTX_RENDER_EMBED_IMAGES: rstx_render_option = 16;
 /// XML: put elements that are not inline on lines of their own, indented
 /// by four spaces per level (docutils' `indents`; 0 or 1, default 0).
 pub const RSTX_RENDER_XML_INDENTS: rstx_render_option = 17;
+/// Manual pages: write references with the macros `UR` and `MT` instead of
+/// as text (docutils' `--macro-references`; 0 or 1, default 0).
+pub const RSTX_RENDER_MAN_MACRO_REFERENCES: rstx_render_option = 18;
 
 /// Renders `doc` in `format` with `opts`, reading the images the HTML
 /// writer embeds through `files`.
@@ -170,6 +178,7 @@ fn render(
         RSTX_FORMAT_PSEUDOXML => rstx::pseudoxml::to_string(doc),
         RSTX_FORMAT_HTML_PARTS => rstx::html::parts_with(doc, opts, files).to_json(),
         RSTX_FORMAT_XML => rstx::xml::to_string(doc, &writers.xml),
+        RSTX_FORMAT_MAN => rstx::man::to_string(doc, &writers.man),
         _ => return Err(Error::InvalidArgument(format!("unknown format {format}"))),
     })
 }
@@ -366,6 +375,7 @@ pub unsafe extern "C" fn rstx_render_options_set_int(
             RSTX_RENDER_EMBED_IMAGES => html.embed_images = flag()?,
             RSTX_RENDER_XML_DECLARATION => html.xml_declaration = flag()?,
             RSTX_RENDER_XML_INDENTS => writers.xml.indents = flag()?,
+            RSTX_RENDER_MAN_MACRO_REFERENCES => writers.man.macro_references = flag()?,
             RSTX_RENDER_FLAVOR => {
                 html.flavor = match value {
                     RSTX_HTML_FLAVOR_DOCUTILS => rstx::html::HtmlFlavor::Docutils,
@@ -556,6 +566,46 @@ mod tests {
                 "<document source=\"&lt;string&gt;\">\n    <paragraph>Hi <emphasis>there\
                  </emphasis></paragraph>\n</document>\n"
             ));
+            rstx_render_options_free(options);
+            rstx_document_free(doc);
+        }
+    }
+
+    #[test]
+    fn renders_man_pages() {
+        let src = "Name\n====\n\nSee https://example.org.\n";
+        let (mut doc, mut options, mut buffer) =
+            (ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+        // SAFETY: valid arguments; every handle is freed once.
+        unsafe {
+            assert_eq!(
+                rstx_parse(src.as_ptr().cast(), src.len(), ptr::null(), &raw mut doc),
+                RSTX_OK
+            );
+            assert_eq!(
+                rstx_render(doc, RSTX_FORMAT_MAN, ptr::null(), &raw mut buffer),
+                RSTX_OK
+            );
+            let page = take(buffer);
+            assert!(page.contains(".TH \"Name\""), "{page}");
+            assert!(
+                page.contains("See \\%<https://\\:example\\:.org>\\&."),
+                "{page}"
+            );
+            assert_eq!(rstx_render_options_new(&raw mut options), RSTX_OK);
+            assert_eq!(
+                rstx_render_options_set_int(options, RSTX_RENDER_MAN_MACRO_REFERENCES, 1),
+                RSTX_OK
+            );
+            assert_eq!(
+                rstx_render(doc, RSTX_FORMAT_MAN, options, &raw mut buffer),
+                RSTX_OK
+            );
+            let page = take(buffer);
+            assert!(
+                page.contains(".UR \\%https://\\:example\\:.org\n.UE \\c\n"),
+                "{page}"
+            );
             rstx_render_options_free(options);
             rstx_document_free(doc);
         }

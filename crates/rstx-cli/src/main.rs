@@ -44,8 +44,8 @@ Options:
                    docutils' stylesheets), html-body (the content of the
                    page's <body>), json (the document tree), markdown
                    (GitHub Flavored Markdown), commonmark, myst (MyST
-                   Markdown), text (plain text), xml (docutils' XML) or
-                   pseudoxml
+                   Markdown), text (plain text), man (a manual page), xml
+                   (docutils' XML) or pseudoxml
   -h, --help       Show this help
   -V, --version    Show the version
 ";
@@ -60,6 +60,7 @@ enum Format {
     PseudoXml,
     Text,
     Xml,
+    Man,
 }
 
 fn main() -> ExitCode {
@@ -161,6 +162,7 @@ fn command<'a>(cmd: &str, args: &'a [String]) -> Result<Command<'a>, ExitCode> {
                     Some("pseudoxml") => Format::PseudoXml,
                     Some("text") => Format::Text,
                     Some("xml") => Format::Xml,
+                    Some("man") => Format::Man,
                     other => {
                         let other = other.unwrap_or_default();
                         eprintln!("rstx: unknown format '{other}'\n\n{USAGE}");
@@ -271,6 +273,50 @@ struct Input<'a> {
     docstring: Option<rstx::docstring::DocstringStyle>,
 }
 
+/// `doc` in `format`, with the problems of the conversion printed.
+fn render(
+    doc: &rstx::Document,
+    format: Format,
+    html: &rstx::html::HtmlOptions,
+    files: Option<&dyn rstx::FileResolver>,
+    source_name: &str,
+) -> io::Result<String> {
+    Ok(match format {
+        Format::Html => rstx::html::to_string_with(doc, html, files),
+        Format::HtmlBody => rstx::html::parts_with(doc, html, files).html_body,
+        Format::Json => {
+            let mut json = rstx::json::to_string(doc);
+            json.push('\n');
+            json
+        }
+        Format::Markdown(flavor) => {
+            let mut markdown_opts = rstx::markdown::MarkdownOptions::default();
+            markdown_opts.flavor = flavor;
+            let markdown = rstx::markdown::convert(doc, &markdown_opts);
+            let mut err = io::BufWriter::new(io::stderr().lock());
+            for loss in &markdown.losses {
+                let line = doc.line_col(loss.span.start).0;
+                writeln!(err, "{}:{line}: (markdown) {}", source_name, loss.message)?;
+            }
+            err.flush()?;
+            markdown.text
+        }
+        Format::PseudoXml => rstx::pseudoxml::to_string(doc),
+        Format::Text => rstx::text::to_string(doc),
+        Format::Xml => rstx::xml::to_string(doc, &rstx::xml::XmlOptions::default()),
+        Format::Man => {
+            let page = rstx::man::convert(doc, &rstx::man::ManOptions::default());
+            let mut err = io::BufWriter::new(io::stderr().lock());
+            for d in &page.diagnostics {
+                let line = d.line.unwrap_or_default();
+                writeln!(err, "{}:{line}: (man) {}", source_name, d.message)?;
+            }
+            err.flush()?;
+            page.text
+        }
+    })
+}
+
 fn run(command: &Command<'_>) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let Command {
         format,
@@ -314,36 +360,8 @@ fn run(command: &Command<'_>) -> Result<ExitCode, Box<dyn std::error::Error>> {
         None => rstx::parse_bytes_with(&input, &opts, &host)?,
     };
     if let Some(format) = format {
-        let out = match format {
-            Format::Html => rstx::html::to_string_with(&doc, html, files.as_ref().map(|f| f as _)),
-            Format::HtmlBody => {
-                rstx::html::parts_with(&doc, html, files.as_ref().map(|f| f as _)).html_body
-            }
-            Format::Json => {
-                let mut json = rstx::json::to_string(&doc);
-                json.push('\n');
-                json
-            }
-            Format::Markdown(flavor) => {
-                let mut markdown_opts = rstx::markdown::MarkdownOptions::default();
-                markdown_opts.flavor = flavor;
-                let markdown = rstx::markdown::convert(&doc, &markdown_opts);
-                let mut err = io::BufWriter::new(io::stderr().lock());
-                for loss in &markdown.losses {
-                    let line = doc.line_col(loss.span.start).0;
-                    writeln!(
-                        err,
-                        "{}:{line}: (markdown) {}",
-                        opts.source_name, loss.message
-                    )?;
-                }
-                err.flush()?;
-                markdown.text
-            }
-            Format::PseudoXml => rstx::pseudoxml::to_string(&doc),
-            Format::Text => rstx::text::to_string(&doc),
-            Format::Xml => rstx::xml::to_string(&doc, &rstx::xml::XmlOptions::default()),
-        };
+        let files = files.as_ref().map(|f| f as &dyn rstx::FileResolver);
+        let out = render(&doc, format, html, files, &opts.source_name)?;
         io::stdout().write_all(out.as_bytes())?;
         return Ok(ExitCode::SUCCESS);
     }

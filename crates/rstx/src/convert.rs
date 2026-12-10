@@ -11,7 +11,7 @@ use rstx_core::{
     Diagnostic, Dialect, Document, FileResolver, Host, InputError, Limits, ParseOptions,
     SmartQuotes,
 };
-use rstx_render::{html, json, markdown, pseudoxml, text, xml};
+use rstx_render::{html, json, man, markdown, pseudoxml, text, xml};
 
 /// An output format of [`convert`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,6 +33,9 @@ pub enum Format {
     Text,
     /// docutils' XML ([`crate::xml`]), with its default settings.
     Xml,
+    /// A manual page in roff ([`crate::man`]). What the page cannot show
+    /// is reported in [`Converted::diagnostics`].
+    Man,
 }
 
 /// The result of [`convert`]: the output and the problems found.
@@ -281,6 +284,11 @@ impl<'h> Parser<'h> {
             Format::PseudoXml => pseudoxml::to_string(&doc),
             Format::Text => text::to_string(&doc),
             Format::Xml => xml::to_string(&doc, &xml::XmlOptions::default()),
+            Format::Man => {
+                let page = man::convert(&doc, &man::ManOptions::default());
+                diagnostics.extend(page.diagnostics);
+                page.text
+            }
         };
         Ok(Converted {
             output,

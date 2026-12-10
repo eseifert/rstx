@@ -894,6 +894,10 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // and the document type.
 #define RSTX_FORMAT_XML 9
 
+// A manual page in roff with the `man` macros, as docutils' `manpage`
+// writer writes it.
+#define RSTX_FORMAT_MAN 10
+
 // HTML: only harmless URLs, no `<meta http-equiv>` (0 or 1; default 1).
 #define RSTX_RENDER_SAFE 1
 
@@ -964,6 +968,10 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // XML: put elements that are not inline on lines of their own, indented
 // by four spaces per level (docutils' `indents`; 0 or 1, default 0).
 #define RSTX_RENDER_XML_INDENTS 17
+
+// Manual pages: write references with the macros `UR` and `MT` instead of
+// as text (docutils' `--macro-references`; 0 or 1, default 0).
+#define RSTX_RENDER_MAN_MACRO_REFERENCES 18
 
 // The binary format of `docs/serialization.md`: flat little-endian arrays
 // of nodes, attributes and strings, for bindings that read the whole tree
