@@ -95,7 +95,7 @@ CORPORA = {
 FUNCTIONAL_TESTS_DIR = "test/functional"
 FUNCTIONAL_CORPUS = "tests/corpus/docutils-functional"
 # The writers of functional tests rstx has.
-FUNCTIONAL_WRITERS = {"html5", "pseudoxml"}
+FUNCTIONAL_WRITERS = {"docutils_xml", "html5", "pseudoxml"}
 # The settings docutils' test_functional.py gives every functional test.
 FUNCTIONAL_DEFAULTS = {
     "_disable_config": True,

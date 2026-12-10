@@ -14,8 +14,9 @@ The corpora differ in what docutils runs:
 
 * tests/corpus/docutils: the full publisher with its standard transforms,
   like ``rst2pseudoxml`` (configuration files ignored, warnings kept in the
-  tree but not printed), and ``FILE.html``, the HTML5 writer's whole page
-  (with links to the stylesheets ``minimal.css`` and ``plain.css``);
+  tree but not printed), ``FILE.html``, the HTML5 writer's whole page
+  (with links to the stylesheets ``minimal.css`` and ``plain.css``), and
+  ``FILE.xml``, the XML writer's output with indentation;
 * tests/corpus/docutils-parser: the parser only, without transforms, like
   docutils' own parser tests (``Parser.parse`` then ``document.pformat``);
 * tests/corpus/docutils-directives: the parser only, with file insertion and
@@ -26,8 +27,9 @@ The corpora differ in what docutils runs:
 
 For the parser and directive corpora, ``FILE.publish.pxml`` is the output of
 the full publisher with the same settings, which checks the parser and the
-standard transforms together, and ``FILE.html`` the body of the HTML5
-writer's output (``publish_parts()["html_body"]``, with math as LaTeX).
+standard transforms together, ``FILE.html`` the body of the HTML5
+writer's output (``publish_parts()["html_body"]``, with math as LaTeX), and
+``FILE.xml`` the XML writer's output with indentation (``indents``).
 """
 
 import ast
@@ -103,6 +105,15 @@ def publish_page(src: bytes) -> bytes:
     return publish_string(src, writer_name="html5", settings_overrides=settings)
 
 
+def publish_xml(src: bytes, secure: bool = False) -> bytes:
+    """The XML writer's output, indented."""
+    fresh_registries()
+    settings = dict(SETTINGS, indents=True)
+    if secure:
+        settings.update(file_insertion_enabled=False, raw_enabled=False)
+    return publish_string(src, writer_name="xml", settings_overrides=settings)
+
+
 def parse_only(src: bytes, secure: bool = False) -> bytes:
     fresh_registries()
     parser = Parser()
@@ -172,12 +183,14 @@ def main(argv: list[str]) -> int:
             count += 1
             if name.rstrip("/") == "tests/corpus/docutils":
                 src.with_suffix(".html").write_bytes(publish_page(src.read_bytes()))
-                count += 1
+                src.with_suffix(".xml").write_bytes(publish_xml(src.read_bytes()))
+                count += 2
             if published is not None:
                 out = src.with_suffix(".publish.pxml")
                 out.write_bytes(publish(src.read_bytes(), secure=published))
                 src.with_suffix(".html").write_bytes(publish_html(src.read_bytes(), secure=published))
-                count += 2
+                src.with_suffix(".xml").write_bytes(publish_xml(src.read_bytes(), secure=published))
+                count += 3
     print(f"docutils {docutils.__version__}: wrote {count} file(s)", file=sys.stderr)
     return 0
 

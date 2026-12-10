@@ -1,0 +1,12 @@
+source functional/input/standalone_rst_docutils_xml.rst
+expected functional/expected/standalone_rst_docutils_xml.xml
+writer docutils_xml
+setting _disable_config True
+setting halt_level 5
+setting warning_stream ''
+setting input_encoding 'utf-8'
+setting embed_stylesheet False
+setting syntax_highlight 'none'
+setting sectsubtitle_xform True
+setting indents True
+setting validate True
