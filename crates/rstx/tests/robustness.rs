@@ -547,6 +547,49 @@ fn included_files_count_as_input() {
     assert!(doc.len() > 120_000);
 }
 
+/// A file of 1000 lines of 20 bytes.
+struct LinesFile;
+
+impl rstx::FileResolver for LinesFile {
+    fn read(&self, _: &rstx::FileRequest<'_>) -> Result<Vec<u8>, rstx::FileError> {
+        Ok("0123456789abcdefghi\n".repeat(1000).into_bytes())
+    }
+}
+
+#[test]
+fn literalinclude_stops_repeating_lines_at_the_node_limit() {
+    let mut opts = ParseOptions::default();
+    opts.dialect = rstx::Dialect::SphinxSubset;
+    opts.file_insertion_enabled = true;
+    opts.limits.max_nodes = 20_000;
+    let mut host = rstx::Host::default();
+    host.files = Some(&LinesFile);
+    let parse = |spec: &str| {
+        let src = format!(".. literalinclude:: f.txt\n   :lines: {spec}\n");
+        rstx::parse_with(&src, &opts, &host).unwrap()
+    };
+    // The file twice fits.
+    let doc = parse("1-, 1-");
+    assert_eq!(doc.diagnostics(), []);
+    let tree = pseudoxml::to_string(&doc);
+    assert_eq!(tree.matches("0123456789abcdefghi").count(), 2_000);
+    // 100,000 times the file, two gigabytes, would not fit into the 20,000
+    // nodes (5 megabytes); the lines are taken only up to the limit.
+    let spec = vec![vec!["1-"; 1000].join(","); 100].join(",\n      ");
+    let start = std::time::Instant::now();
+    let doc = parse(&spec);
+    assert!(start.elapsed() < std::time::Duration::from_secs(5));
+    let messages: Vec<&str> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.message.as_str())
+        .collect();
+    assert_eq!(
+        messages,
+        ["node limit of 20000 reached; rest of the document ignored"]
+    );
+}
+
 /// Files of 600 bytes.
 struct MediumFiles;
 

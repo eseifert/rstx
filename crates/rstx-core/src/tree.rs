@@ -739,6 +739,23 @@ impl Document {
         }
     }
 
+    /// How many more bytes of text and attribute values the document can
+    /// store before it reaches the node limit (see
+    /// [`Limits::max_nodes_per_input_byte`](crate::Limits::max_nodes_per_input_byte)),
+    /// if it gets no more nodes; 0 once the limit was reached. Extensions
+    /// that build large text, such as a directive that repeats the lines of
+    /// a file, can stop building it once it outgrows this: storing it
+    /// would fail anyway.
+    pub fn remaining_bytes(&self) -> usize {
+        if self.node_limit_hit {
+            return 0;
+        }
+        self.node_limit()
+            .saturating_sub(self.nodes.len())
+            .saturating_mul(BYTES_PER_NODE)
+            .saturating_sub(self.stored_bytes)
+    }
+
     /// Whether `nodes` more nodes and `bytes` more bytes of text and
     /// attribute values fit into the node limit, where [`BYTES_PER_NODE`]
     /// bytes count as a node. If they do, the bytes are counted as stored;

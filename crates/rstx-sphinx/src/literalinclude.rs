@@ -374,13 +374,10 @@ impl Reader {
             return Ok(());
         };
         let total = self.lines.len();
-        let numbers: Vec<i64> = parse_line_num_spec(&spec, total)
-            .ok_or_else(|| format!("invalid line number spec: {}", repr(&spec)))?
-            .into_iter()
-            .flatten()
-            .collect();
+        let ranges = parse_line_num_spec(&spec, total)
+            .ok_or_else(|| format!("invalid line number spec: {}", repr(&spec)))?;
         let len = i64::try_from(total).unwrap_or(i64::MAX);
-        if numbers.iter().any(|&n| n >= len) {
+        if ranges.iter().any(|range| range.end > len) {
             let message = format!(
                 "line number spec is out of range(1-{total}): {}",
                 repr(&spec)
@@ -388,25 +385,38 @@ impl Reader {
             cx.diagnostic(Level::Warning, &message);
         }
         if self.lineno_match {
-            let first = numbers.first().copied().unwrap_or_default();
-            let consecutive = numbers
-                .iter()
-                .enumerate()
-                .all(|(i, &n)| i64::try_from(i).is_ok_and(|i| first + i == n));
+            // The numbers are consecutive if each item goes on where the
+            // one before it ended (no item is empty).
+            let consecutive = ranges.windows(2).all(|pair| match pair {
+                [before, after] => after.start == before.end,
+                _ => true,
+            });
             if !consecutive {
                 return Err("Cannot use \"lineno-match\" with a disjoint set of \"lines\"".into());
             }
+            let first = ranges.first().map_or(0, |range| range.start);
             self.lineno_start = self.lineno_start.saturating_add(first);
         }
+        // The spec can list the lines many times over (`1-,1-,...`); once
+        // they outgrow what the document can still store, which the literal
+        // block's text then fails on, there is no use in taking more.
+        let budget = cx.document().remaining_bytes();
+        let mut bytes = 0_usize;
         let mut lines = Vec::new();
-        for n in numbers.into_iter().filter(|&n| n < len) {
-            // Python counts negative indices from the end.
-            let index = if n < 0 { n + len } else { n };
-            let line = usize::try_from(index)
-                .ok()
-                .and_then(|i| self.lines.get(i))
-                .ok_or("list index out of range")?;
-            lines.push(line.clone());
+        'ranges: for range in ranges {
+            for n in range.start..range.end.min(len) {
+                // Python counts negative indices from the end.
+                let index = if n < 0 { n + len } else { n };
+                let line = usize::try_from(index)
+                    .ok()
+                    .and_then(|i| self.lines.get(i))
+                    .ok_or("list index out of range")?;
+                lines.push(line.clone());
+                bytes = bytes.saturating_add(line.len());
+                if bytes > budget {
+                    break 'ranges;
+                }
+            }
         }
         if lines.is_empty() {
             return Err(format!(
