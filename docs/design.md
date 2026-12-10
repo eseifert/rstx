@@ -173,9 +173,10 @@ Python docstrings are the most common reST that is not a whole document: they ar
 | **Markdown** | CommonMark, GFM (tables, footnotes), and **MyST** (directives kept as ```` ```{directive} ```` fences, so the conversion is lossless for Sphinx users). Anything lost in conversion is reported as a warning. |
 | **JSON** | A versioned schema of the doctree. This is the universal interchange for languages without bindings. |
 | **pseudo-XML** | Byte-for-byte docutils `pseudoxml` format, used by the conformance tests. |
+| **Man pages** | roff with the `man` macros, byte for byte as docutils' `manpage` writer (`rst2man`) writes it apart from the generator comment, with references as text or with the macros `UR` and `MT`. Where docutils' writer fails on nodes it does not know (`header`, `meta`, Sphinx's nodes), rstx leaves out the header, `meta` and `pending` elements and writes the content of the others. |
 | **XML** | docutils' XML (its `docutils_xml` writer, of the Docutils Generic DTD), byte for byte apart from the generator comment, with docutils' settings `newlines`, `indents`, `xml_declaration` and `doctype_declaration`; docutils reads it back. Raw XML is not checked for well-formedness. |
 | Plain text | For search indexing and LSP hover. |
-| Later | A normalising reStructuredText writer (for conversion; the LSP formats by editing the source instead, see "Editor integration"), LaTeX, man, Typst, DocBook, ODT (by demand). |
+| Later | A normalising reStructuredText writer (for conversion; the LSP formats by editing the source instead, see "Editor integration"), LaTeX, Typst, DocBook, ODT. |
 
 ---
 

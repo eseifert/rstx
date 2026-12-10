@@ -8,6 +8,8 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 - `rstx::xml`: docutils' XML, the same as docutils' on its test cases, with its settings `newlines`, `indents` and the declarations.
 - docutils' XML in `convert` (`Format::Xml`), the CLI (`--to xml`), C (`RSTX_FORMAT_XML`) and the Python, Go, Java and JavaScript packages.
+- `rstx::man`: manual pages as docutils' manpage writer writes them, the same on its test cases; references as text or with macros.
+- Manual pages in `convert` (`Format::Man`), the CLI (`--to man`), C (`RSTX_FORMAT_MAN`) and the Python, Go, Java and JavaScript packages.
 
 ### Changed
 
