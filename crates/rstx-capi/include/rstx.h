@@ -890,6 +890,10 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // added).
 #define RSTX_FORMAT_HTML_PARTS 8
 
+// docutils' XML (of the Docutils Generic DTD), with an XML declaration
+// and the document type.
+#define RSTX_FORMAT_XML 9
+
 // HTML: only harmless URLs, no `<meta http-equiv>` (0 or 1; default 1).
 #define RSTX_RENDER_SAFE 1
 
@@ -956,6 +960,10 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // of `rstx_render_options_set_file_root`; without either, nothing is
 // embedded.
 #define RSTX_RENDER_EMBED_IMAGES 16
+
+// XML: put elements that are not inline on lines of their own, indented
+// by four spaces per level (docutils' `indents`; 0 or 1, default 0).
+#define RSTX_RENDER_XML_INDENTS 17
 
 // The binary format of `docs/serialization.md`: flat little-endian arrays
 // of nodes, attributes and strings, for bindings that read the whole tree

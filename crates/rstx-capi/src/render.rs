@@ -7,6 +7,7 @@ use std::ffi::c_char;
 
 use rstx::html::{HtmlOptions, MathOutput, Stylesheet};
 use rstx::markdown::{Flavor, MarkdownOptions};
+use rstx::xml::XmlOptions;
 
 use crate::guard::{Error, guard};
 use crate::nodes::{write, write_bytes};
@@ -45,14 +46,24 @@ pub const RSTX_FORMAT_PSEUDOXML: rstx_format = 7;
 /// `subtitle`, `docinfo`, `header`, `footer` and `meta` (more may be
 /// added).
 pub const RSTX_FORMAT_HTML_PARTS: rstx_format = 8;
+/// docutils' XML (of the Docutils Generic DTD), with an XML declaration
+/// and the document type.
+pub const RSTX_FORMAT_XML: rstx_format = 9;
 
 /// Options of the writers. Create them with `rstx_render_options_new`
 /// (the defaults, safe for untrusted input), free them with
 /// `rstx_render_options_free`.
 pub struct rstx_render_options {
-    html: HtmlOptions,
+    writers: Writers,
     /// What the HTML writer reads images with, if anything.
     pub(crate) files: Option<crate::files::Files>,
+}
+
+/// The options of each writer.
+#[derive(Default)]
+struct Writers {
+    html: HtmlOptions,
+    xml: XmlOptions,
 }
 
 /// A render option id, for `rstx_render_options_set_int` and
@@ -130,14 +141,19 @@ pub const RSTX_MATH_OUTPUT_MATHML: i64 = 1;
 /// embedded.
 pub const RSTX_RENDER_EMBED_IMAGES: rstx_render_option = 16;
 
+/// XML: put elements that are not inline on lines of their own, indented
+/// by four spaces per level (docutils' `indents`; 0 or 1, default 0).
+pub const RSTX_RENDER_XML_INDENTS: rstx_render_option = 17;
+
 /// Renders `doc` in `format` with `opts`, reading the images the HTML
 /// writer embeds through `files`.
 fn render(
     doc: &rstx::Document,
     format: rstx_format,
-    opts: &HtmlOptions,
+    writers: &Writers,
     files: Option<&dyn rstx::FileResolver>,
 ) -> Result<String, Error> {
+    let opts = &writers.html;
     let markdown = |flavor| {
         let mut o = MarkdownOptions::default();
         o.flavor = flavor;
@@ -153,6 +169,7 @@ fn render(
         RSTX_FORMAT_TEXT => rstx::text::to_string(doc),
         RSTX_FORMAT_PSEUDOXML => rstx::pseudoxml::to_string(doc),
         RSTX_FORMAT_HTML_PARTS => rstx::html::parts_with(doc, opts, files).to_json(),
+        RSTX_FORMAT_XML => rstx::xml::to_string(doc, &writers.xml),
         _ => return Err(Error::InvalidArgument(format!("unknown format {format}"))),
     })
 }
@@ -189,10 +206,10 @@ pub unsafe extern "C" fn rstx_render(
     guard(|| {
         // SAFETY: guaranteed by the caller.
         let doc = &unsafe { doc.as_ref() }.ok_or(Error::NullPointer)?.doc;
-        let defaults = HtmlOptions::default();
+        let defaults = Writers::default();
         // SAFETY: guaranteed by the caller.
         let options = unsafe { options.as_ref() };
-        let opts = options.map_or(&defaults, |o| &o.html);
+        let opts = options.map_or(&defaults, |o| &o.writers);
         let files = options
             .and_then(|o| o.files.as_ref())
             .map(|f| f as &dyn rstx::FileResolver);
@@ -228,7 +245,7 @@ pub unsafe extern "C" fn rstx_convert(
             unsafe { std::slice::from_raw_parts(src.cast::<u8>(), len) }
         };
         let doc = rstx::parse_bytes(input, &rstx::ParseOptions::default()).map_err(Error::Input)?;
-        let data = render(&doc, format, &HtmlOptions::default(), None)?.into_bytes();
+        let data = render(&doc, format, &Writers::default(), None)?.into_bytes();
         // SAFETY: guaranteed by the caller.
         unsafe { new_buffer(data, out) }
     })
@@ -284,7 +301,7 @@ pub unsafe extern "C" fn rstx_render_options_new(
             return Err(Error::NullPointer);
         }
         let handle = Box::into_raw(Box::new(rstx_render_options {
-            html: HtmlOptions::default(),
+            writers: Writers::default(),
             files: None,
         }));
         // SAFETY: non-NULL, and the caller guarantees it is writable.
@@ -320,7 +337,10 @@ pub unsafe extern "C" fn rstx_render_options_set_int(
 ) -> rstx_status {
     guard(|| {
         // SAFETY: guaranteed by the caller.
-        let html = &mut unsafe { options.as_mut() }.ok_or(Error::NullPointer)?.html;
+        let writers = &mut unsafe { options.as_mut() }
+            .ok_or(Error::NullPointer)?
+            .writers;
+        let html = &mut writers.html;
         let invalid =
             || Error::InvalidArgument(format!("value {value} out of range for option {option}"));
         let flag = || match value {
@@ -345,6 +365,7 @@ pub unsafe extern "C" fn rstx_render_options_set_int(
             RSTX_RENDER_LAZY_IMAGES => html.lazy_images = flag()?,
             RSTX_RENDER_EMBED_IMAGES => html.embed_images = flag()?,
             RSTX_RENDER_XML_DECLARATION => html.xml_declaration = flag()?,
+            RSTX_RENDER_XML_INDENTS => writers.xml.indents = flag()?,
             RSTX_RENDER_FLAVOR => {
                 html.flavor = match value {
                     RSTX_HTML_FLAVOR_DOCUTILS => rstx::html::HtmlFlavor::Docutils,
@@ -392,7 +413,10 @@ pub unsafe extern "C" fn rstx_render_options_set_str(
 ) -> rstx_status {
     guard(|| {
         // SAFETY: guaranteed by the caller.
-        let html = &mut unsafe { options.as_mut() }.ok_or(Error::NullPointer)?.html;
+        let html = &mut unsafe { options.as_mut() }
+            .ok_or(Error::NullPointer)?
+            .writers
+            .html;
         // SAFETY: guaranteed by the caller.
         let value = unsafe { crate::str_arg(value, len) }?;
         match option {
@@ -493,6 +517,47 @@ mod tests {
                 rstx_convert(src.as_ptr().cast(), src.len(), 99, &raw mut buffer),
                 RSTX_ERROR_INVALID_ARGUMENT
             );
+        }
+    }
+
+    #[test]
+    fn renders_xml() {
+        let src = "Hi *there*\n";
+        let (mut doc, mut options, mut buffer) =
+            (ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+        // SAFETY: valid arguments; every handle is freed once.
+        unsafe {
+            assert_eq!(
+                rstx_parse(src.as_ptr().cast(), src.len(), ptr::null(), &raw mut doc),
+                RSTX_OK
+            );
+            assert_eq!(
+                rstx_render(doc, RSTX_FORMAT_XML, ptr::null(), &raw mut buffer),
+                RSTX_OK
+            );
+            let xml = take(buffer);
+            assert!(
+                xml.starts_with("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!DOCTYPE document")
+            );
+            assert!(xml.ends_with(
+                "<document source=\"&lt;string&gt;\"><paragraph>Hi <emphasis>there</emphasis>\
+                 </paragraph></document>"
+            ));
+            assert_eq!(rstx_render_options_new(&raw mut options), RSTX_OK);
+            assert_eq!(
+                rstx_render_options_set_int(options, RSTX_RENDER_XML_INDENTS, 1),
+                RSTX_OK
+            );
+            assert_eq!(
+                rstx_render(doc, RSTX_FORMAT_XML, options, &raw mut buffer),
+                RSTX_OK
+            );
+            assert!(take(buffer).ends_with(
+                "<document source=\"&lt;string&gt;\">\n    <paragraph>Hi <emphasis>there\
+                 </emphasis></paragraph>\n</document>\n"
+            ));
+            rstx_render_options_free(options);
+            rstx_document_free(doc);
         }
     }
 

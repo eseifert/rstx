@@ -11,7 +11,7 @@ use rstx_core::{
     Diagnostic, Dialect, Document, FileResolver, Host, InputError, Limits, ParseOptions,
     SmartQuotes,
 };
-use rstx_render::{html, json, markdown, pseudoxml, text};
+use rstx_render::{html, json, markdown, pseudoxml, text, xml};
 
 /// An output format of [`convert`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,6 +31,8 @@ pub enum Format {
     PseudoXml,
     /// Plain text ([`crate::text`]).
     Text,
+    /// docutils' XML ([`crate::xml`]), with its default settings.
+    Xml,
 }
 
 /// The result of [`convert`]: the output and the problems found.
@@ -278,6 +280,7 @@ impl<'h> Parser<'h> {
             }
             Format::PseudoXml => pseudoxml::to_string(&doc),
             Format::Text => text::to_string(&doc),
+            Format::Xml => xml::to_string(&doc, &xml::XmlOptions::default()),
         };
         Ok(Converted {
             output,

@@ -44,7 +44,8 @@ Options:
                    docutils' stylesheets), html-body (the content of the
                    page's <body>), json (the document tree), markdown
                    (GitHub Flavored Markdown), commonmark, myst (MyST
-                   Markdown), text (plain text) or pseudoxml
+                   Markdown), text (plain text), xml (docutils' XML) or
+                   pseudoxml
   -h, --help       Show this help
   -V, --version    Show the version
 ";
@@ -58,6 +59,7 @@ enum Format {
     Markdown(rstx::markdown::Flavor),
     PseudoXml,
     Text,
+    Xml,
 }
 
 fn main() -> ExitCode {
@@ -158,6 +160,7 @@ fn command<'a>(cmd: &str, args: &'a [String]) -> Result<Command<'a>, ExitCode> {
                     Some("commonmark") => Format::Markdown(rstx::markdown::Flavor::CommonMark),
                     Some("pseudoxml") => Format::PseudoXml,
                     Some("text") => Format::Text,
+                    Some("xml") => Format::Xml,
                     other => {
                         let other = other.unwrap_or_default();
                         eprintln!("rstx: unknown format '{other}'\n\n{USAGE}");
@@ -339,6 +342,7 @@ fn run(command: &Command<'_>) -> Result<ExitCode, Box<dyn std::error::Error>> {
             }
             Format::PseudoXml => rstx::pseudoxml::to_string(&doc),
             Format::Text => rstx::text::to_string(&doc),
+            Format::Xml => rstx::xml::to_string(&doc, &rstx::xml::XmlOptions::default()),
         };
         io::stdout().write_all(out.as_bytes())?;
         return Ok(ExitCode::SUCCESS);
