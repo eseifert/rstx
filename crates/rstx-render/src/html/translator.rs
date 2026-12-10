@@ -1074,6 +1074,15 @@ impl<'a> Translator<'a> {
 
     /// Appends docutils' `attval` of `text` to `out`.
     fn push_attval(&self, out: &mut String, text: &str) {
+        // Most values (classes, ids) are names that nothing below changes,
+        // cloaking included.
+        if text
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        {
+            out.push_str(text);
+            return;
+        }
         let whitespace = ['\n', '\r', '\t', '\u{b}', '\u{c}'];
         let cloak = self.in_mailto && self.opts.cloak_email_addresses;
         if cloak || text.bytes().any(|b| matches!(b, b'\t'..=b'\r')) {
@@ -1177,7 +1186,7 @@ impl<'a> Translator<'a> {
                         | NodeKind::Table
                 )
             );
-        if before {
+        if before && first_id.is_some() {
             spans(out, &mut ids);
         }
         out.push('<');
@@ -1227,7 +1236,7 @@ impl<'a> Translator<'a> {
         }
         out.push('>');
         out.push_str(suffix);
-        if !before {
+        if !before && first_id.is_some() {
             spans(out, &mut ids);
         }
     }
