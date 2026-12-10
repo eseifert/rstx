@@ -23,6 +23,7 @@ test("convert", () => {
   assert.equal(convert("Hello, *world*!\n", "text"), "Hello, world!\n");
   assert.throws(() => convert("x", "docx"), RangeError);
   assert.ok(convert("Hello\n", "xml").endsWith("<paragraph>Hello</paragraph></document>"));
+  assert.ok(convert("See https://example.org.\n", "man").includes("\\%<https://\\:example\\:.org>"));
 });
 
 test("tree", () => {
@@ -123,6 +124,7 @@ test("render", () => {
   assert.match(doc.render("markdown"), /^# Title/);
   assert.equal(JSON.parse(doc.render("json")).schema_version, 1);
   assert.match(doc.render("xml", { xmlIndents: true }), /\n {4}<section ids="section" names="section">\n/);
+  assert.match(doc.render("man", { manMacroReferences: true }), /^\.SH Section$/m);
 });
 
 test("Symbol.dispose frees", () => {

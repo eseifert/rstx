@@ -245,6 +245,15 @@ func TestConvert(t *testing.T) {
 	if err != nil || !strings.HasSuffix(xml, "\n    <paragraph>Hello</paragraph>\n</document>\n") {
 		t.Errorf("indented XML = %q, %v", xml, err)
 	}
+	page, err := rstx.Convert("Name\n====\n\nSee https://example.org.\n", rstx.FormatMan)
+	if err != nil || !strings.Contains(page, `\%<https://\:example\:.org>`) {
+		t.Errorf("man page = %q, %v", page, err)
+	}
+	doc = mustParse(t, "See https://example.org.\n")
+	page, err = doc.Render(rstx.FormatMan, rstx.ManMacroReferences(true))
+	if err != nil || !strings.Contains(page, ".UR \\%https://\\:example\\:.org\n") {
+		t.Errorf("man page with macros = %q, %v", page, err)
+	}
 }
 
 func TestClose(t *testing.T) {

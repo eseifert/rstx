@@ -224,6 +224,10 @@ const (
 	// FormatXML is docutils' XML (of the Docutils Generic DTD), with an XML
 	// declaration and the document type; [XMLIndents] indents it.
 	FormatXML Format = C.RSTX_FORMAT_XML
+	// FormatMan is a manual page in roff with the man macros, as docutils'
+	// manpage writer writes it; [ManMacroReferences] writes references with
+	// macros.
+	FormatMan Format = C.RSTX_FORMAT_MAN
 )
 
 // Render writes the document in format with the options given; without

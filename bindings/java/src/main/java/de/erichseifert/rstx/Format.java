@@ -25,7 +25,12 @@ public enum Format {
      * docutils' XML (of the Docutils Generic DTD), with an XML declaration and the document type;
      * {@link RenderOptions.Builder#xmlIndents} indents it.
      */
-    XML(9);
+    XML(9),
+    /**
+     * A manual page in roff with the man macros, as docutils' manpage writer writes it;
+     * {@link RenderOptions.Builder#manMacroReferences} writes references with macros.
+     */
+    MAN(10);
 
     final int code;
 

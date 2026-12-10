@@ -322,6 +322,7 @@ fn timestamp(key: &str, value: &JsValue) -> Result<i64, JsValue> {
 pub(crate) struct Writers {
     pub(crate) html: HtmlOptions,
     pub(crate) xml: rstx::xml::XmlOptions,
+    pub(crate) man: rstx::man::ManOptions,
 }
 
 /// The writer options of a `RenderOptions` object, and its files
@@ -349,6 +350,7 @@ pub(crate) fn render_options(options: &JsValue) -> Result<(Writers, Option<Funct
             "lazyImages" => html.lazy_images = boolean(k, &value)?,
             "xmlDeclaration" => html.xml_declaration = boolean(k, &value)?,
             "xmlIndents" => writers.xml.indents = boolean(k, &value)?,
+            "manMacroReferences" => writers.man.macro_references = boolean(k, &value)?,
             "mathjaxUrl" => {
                 let url = string(k, &value)?;
                 html.math_output = if url.is_empty() {

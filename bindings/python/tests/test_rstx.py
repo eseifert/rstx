@@ -35,6 +35,11 @@ class ConvertTest(unittest.TestCase):
         self.assertTrue(rstx.convert("Hi\n", "xml").endswith("<paragraph>Hi</paragraph></document>"))
         indented = rstx.parse("Hi\n").render("xml", xml_indents=True)
         self.assertTrue(indented.endswith("\n    <paragraph>Hi</paragraph>\n</document>\n"))
+        page = rstx.convert("Name\n====\n\nSee https://example.org.\n", "man")
+        self.assertIn('.TH "Name"', page)
+        self.assertIn("\\%<https://\\:example\\:.org>", page)
+        page = rstx.parse("See https://example.org.\n").render("man", man_macro_references=True)
+        self.assertIn(".UR \\%https://\\:example\\:.org\n", page)
 
     def test_unknown_format(self) -> None:
         with self.assertRaises(ValueError):

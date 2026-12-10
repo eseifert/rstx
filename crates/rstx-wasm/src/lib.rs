@@ -28,7 +28,7 @@ use wasm_bindgen::prelude::*;
 #[wasm_bindgen(typescript_custom_section)]
 const TYPES: &'static str = r##"
 /** An output format of `render` and `convert`. */
-export type Format = "html" | "html-page" | "json" | "markdown" | "commonmark" | "myst" | "text" | "pseudoxml" | "xml";
+export type Format = "html" | "html-page" | "json" | "markdown" | "commonmark" | "myst" | "text" | "pseudoxml" | "xml" | "man";
 
 /** A point in the source: 1-based line and column, and the 0-based offset,
  * in UTF-16 code units, as JavaScript strings count them. */
@@ -217,6 +217,10 @@ export interface RenderOptions {
   /** Put the elements of docutils' XML (`"xml"`) that are not inline on
    * lines of their own, indented (docutils' `indents`; default false). */
   xmlIndents?: boolean;
+  /** Write the references of manual pages (`"man"`) with the macros `UR`
+   * and `MT` instead of as text (docutils' `--macro-references`; default
+   * false). */
+  manMacroReferences?: boolean;
   mathjaxUrl?: string;
   mathOutput?: "latex" | "mathml";
   stylesheetLinks?: string | string[];
@@ -428,10 +432,11 @@ fn render(
         "text" => rstx::text::to_string(doc),
         "pseudoxml" => rstx::pseudoxml::to_string(doc),
         "xml" => rstx::xml::to_string(doc, &writers.xml),
+        "man" => rstx::man::to_string(doc, &writers.man),
         _ => {
             return Err(js_sys::RangeError::new(&format!(
                 "unknown format \"{format}\"; expected one of \"html\", \"html-page\", \"json\", \
-                 \"markdown\", \"commonmark\", \"myst\", \"text\", \"pseudoxml\", \"xml\""
+                 \"markdown\", \"commonmark\", \"myst\", \"text\", \"pseudoxml\", \"xml\", \"man\""
             ))
             .into());
         }

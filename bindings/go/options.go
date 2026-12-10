@@ -470,6 +470,13 @@ func EmbedImages(enabled bool) RenderOption { return renderBool(C.RSTX_RENDER_EM
 // of their own, indented (docutils' indents; default false).
 func XMLIndents(enabled bool) RenderOption { return renderBool(C.RSTX_RENDER_XML_INDENTS, enabled) }
 
+// ManMacroReferences writes the references of [FormatMan] with the macros
+// UR and MT instead of as text (docutils' --macro-references; default
+// false).
+func ManMacroReferences(enabled bool) RenderOption {
+	return renderBool(C.RSTX_RENDER_MAN_MACRO_REFERENCES, enabled)
+}
+
 // LazyImages lets browsers load images lazily (default false).
 func LazyImages(enabled bool) RenderOption { return renderBool(C.RSTX_RENDER_LAZY_IMAGES, enabled) }
 

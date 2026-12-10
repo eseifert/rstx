@@ -63,7 +63,7 @@ __all__ = [
 ]
 
 Format: TypeAlias = Literal[
-    "html", "html-page", "json", "markdown", "commonmark", "myst", "text", "pseudoxml", "html-parts", "xml"
+    "html", "html-page", "json", "markdown", "commonmark", "myst", "text", "pseudoxml", "html-parts", "xml", "man"
 ]
 """An output format of :meth:`Document.render` and :func:`convert`."""
 
@@ -142,7 +142,7 @@ class ParseOptions(TypedDict, total=False):
 class RenderOptions(TypedDict, total=False):
     """The options of the writers, keyword arguments of
     :meth:`Document.render` (the ``RSTX_RENDER_*`` options of ``rstx.h``):
-    those of the HTML writer, and ``xml_indents``."""
+    those of the HTML writer, ``xml_indents`` and ``man_macro_references``."""
 
     safe: bool
     """Only harmless URLs, no ``<meta http-equiv>`` (default ``True``)."""
@@ -172,6 +172,9 @@ class RenderOptions(TypedDict, total=False):
     xml_indents: bool
     """Put XML elements that are not inline on lines of their own, indented
     (docutils' ``indents``; default ``False``)."""
+    man_macro_references: bool
+    """Write the references of manual pages with the macros ``UR`` and ``MT``
+    instead of as text (docutils' ``--macro-references``; default ``False``)."""
     profile: Literal["browser", "qt"]
     """What renders it: web browsers, or Qt's rich text (``QTextBrowser``)."""
 
@@ -280,6 +283,7 @@ _RENDER_OPTIONS: dict[str, tuple[int, _Converter]] = {
     "math_output": (15, _choice({"latex": 0, "mathml": 1})),
     "embed_images": (16, _flag),
     "xml_indents": (17, _flag),
+    "man_macro_references": (18, _flag),
 }
 
 
@@ -1112,8 +1116,8 @@ class Document:
         """Renders the document: ``format`` is ``"html"`` (the body of a
         page), ``"html-page"``, ``"json"``, ``"markdown"``,
         ``"commonmark"``, ``"myst"``, ``"text"``, ``"pseudoxml"``,
-        ``"html-parts"`` (see :meth:`html_parts`) or ``"xml"`` (docutils'
-        XML). Keyword arguments set the options of the writers
+        ``"html-parts"`` (see :meth:`html_parts`), ``"xml"`` (docutils'
+        XML) or ``"man"`` (a manual page). Keyword arguments set the options of the writers
         (:class:`RenderOptions`). ``files`` and
         ``file_root`` let the HTML writer read the images it embeds, and
         the sizes of scaled images, as they let :func:`parse` read files:

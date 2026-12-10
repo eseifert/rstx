@@ -212,6 +212,16 @@ class DocumentTest {
     }
 
     @Test
+    void manPages() {
+        String page = Rstx.convert("Name\n====\n\nSee https://example.org.\n", Format.MAN);
+        assertTrue(page.contains("\\%<https://\\:example\\:.org>"), page);
+        try (Document doc = Document.parse("See https://example.org.\n")) {
+            page = doc.render(Format.MAN, RenderOptions.newBuilder().manMacroReferences(true).build());
+            assertTrue(page.contains(".UR \\%https://\\:example\\:.org\n"), page);
+        }
+    }
+
+    @Test
     void close() {
         Document doc = Document.parse("Text\n");
         Node root = doc.root();

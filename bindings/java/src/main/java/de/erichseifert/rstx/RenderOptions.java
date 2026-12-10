@@ -41,6 +41,7 @@ public final class RenderOptions {
     private static final int MATH_OUTPUT = 15;
     private static final int EMBED_IMAGES = 16;
     private static final int XML_INDENTS = 17;
+    private static final int MAN_MACRO_REFERENCES = 18;
 
     private static final RenderOptions DEFAULTS = newBuilder().build();
 
@@ -185,6 +186,15 @@ public final class RenderOptions {
          */
         public Builder xmlIndents(boolean enabled) {
             settings.put(XML_INDENTS, enabled);
+            return this;
+        }
+
+        /**
+         * Writes the references of {@link Format#MAN} with the macros UR and MT instead of as text (docutils'
+         * {@code --macro-references}; default false).
+         */
+        public Builder manMacroReferences(boolean enabled) {
+            settings.put(MAN_MACRO_REFERENCES, enabled);
             return this;
         }
 
