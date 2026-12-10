@@ -7,14 +7,17 @@
 //!
 //! Available now: [`html`] (HTML5 like docutils' `html5_polyglot` writer),
 //! [`json`] (the document tree), [`markdown`] (GFM, `CommonMark` and
-//! `MyST`), [`pseudoxml`] (docutils' test format) and [`text`] (plain
-//! text). Planned: a normalising reStructuredText writer.
+//! `MyST`), [`pseudoxml`] (docutils' test format), [`text`] (plain text)
+//! and [`xml`] (docutils' XML). Planned: a normalising reStructuredText
+//! writer.
 
+mod classes;
 pub mod html;
 pub mod json;
 pub mod markdown;
 pub mod pseudoxml;
 pub mod text;
+pub mod xml;
 
 /// The text of a Sphinx signature `id`, as Sphinx's nodes give it
 /// (`astext`): parameters in parentheses and separated by commas, optional
