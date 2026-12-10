@@ -16,6 +16,7 @@ impl<'s> Parser<'s, '_> {
     pub(super) fn text_blank(&mut self, m: &mut Machine<'s>) -> Outcome<'s> {
         let context = std::mem::take(&mut m.context);
         let literal_next = self.paragraph(m, &context, m.abs_line_number() - 1);
+        m.restore_context(context);
         if literal_next {
             return self.literal_block(m, State::Body);
         }
@@ -38,7 +39,7 @@ impl<'s> Parser<'s, '_> {
             Ok(len) => (len, false),
             Err(len) => (len, true),
         };
-        let block: Vec<Line<'s>> = self.lines(m.input.slice(start, start + len)).to_vec();
+        let block = m.input.slice(start, start + len);
         let mut msg = None;
         if indented {
             // The indented line follows the block (docutils passes its line
@@ -48,8 +49,9 @@ impl<'s> Parser<'s, '_> {
         }
         self.next_line(m, len.cast_signed() - 1);
         let mut lines = std::mem::take(&mut m.context);
-        lines.extend(block);
+        lines.extend_from_slice(self.lines(block));
         let literal_next = self.paragraph(m, &lines, startline);
+        m.restore_context(lines);
         if let Some(msg) = msg {
             self.doc.append_child(m.node, msg);
         }
@@ -144,7 +146,7 @@ impl<'s> Parser<'s, '_> {
             Trans::InitialQuoted => {
                 m.quote = line.text.chars().next();
                 m.initial_lineno = Some(m.abs_line_number());
-                m.context = vec![line.clone()];
+                m.set_context(line);
                 Outcome::Next(m.state)
             }
             Trans::Quoted => {
@@ -208,22 +210,28 @@ impl<'s> Parser<'s, '_> {
             .set_line(list, self.sm_line(m, m.abs_line_number() - 1));
         self.doc.append_child(m.node, list);
         let termline = std::mem::take(&mut m.context);
-        self.definition_list_item(m, list, &termline, |blank_finish| Resume::ListFirst {
-            list,
-            state: State::DefinitionList,
-            blank_finish,
-            name: "Definition list",
-        })
+        let outcome =
+            self.definition_list_item(m, list, &termline, |blank_finish| Resume::ListFirst {
+                list,
+                state: State::DefinitionList,
+                blank_finish,
+                name: "Definition list",
+            });
+        m.restore_context(termline);
+        outcome
     }
 
     /// `Definition.indent`: a further definition list item.
     pub(super) fn definition_indent(&mut self, m: &mut Machine<'s>) -> Outcome<'s> {
         let termline = std::mem::take(&mut m.context);
         let list = m.node;
-        self.definition_list_item(m, list, &termline, |blank_finish| Resume::ListItem {
-            blank_finish,
-            next: State::DefinitionList,
-        })
+        let outcome =
+            self.definition_list_item(m, list, &termline, |blank_finish| Resume::ListItem {
+                blank_finish,
+                next: State::DefinitionList,
+            });
+        m.restore_context(termline);
+        outcome
     }
 
     /// `Text.definition_list_item`: appends an item to `list` and starts the

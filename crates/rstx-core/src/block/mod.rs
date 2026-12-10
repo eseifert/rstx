@@ -465,6 +465,22 @@ struct Machine<'s> {
     detached: bool,
 }
 
+impl<'s> Machine<'s> {
+    /// Makes `line` the only line of the context, keeping the vector's
+    /// memory for the next one.
+    fn set_context(&mut self, line: &Line<'s>) {
+        self.context.clear();
+        self.context.push(line.clone());
+    }
+
+    /// Empties the context taken out of the machine and puts it back, so
+    /// that its memory is used again.
+    fn restore_context(&mut self, mut context: Vec<Line<'s>>) {
+        context.clear();
+        self.context = context;
+    }
+}
+
 impl Machine<'_> {
     fn new(input: Block, input_offset: isize, state: State, node: NodeId) -> Self {
         Machine {
@@ -741,7 +757,7 @@ impl<'s> Parser<'s, '_> {
             (S::Body, Trans::LineBlock) => self.body_line_block(m, line),
             (S::Body, Trans::Line) => self.body_line(m, line),
             (S::Body, Trans::Text) => {
-                m.context = vec![line.clone()];
+                m.set_context(line);
                 Outcome::Next(S::Text)
             }
             (S::BulletList, Trans::Bullet) => self.bullet_list_item(m, line),
@@ -765,7 +781,7 @@ impl<'s> Parser<'s, '_> {
             (S::Body, Trans::Anonymous) => self.anonymous(m, line, true),
             (S::Explicit, Trans::Anonymous) => self.anonymous(m, line, false),
             (S::DefinitionList, Trans::Text) => {
-                m.context = vec![line.clone()];
+                m.set_context(line);
                 Outcome::Next(S::Definition)
             }
             // Blank lines (and transitions not implemented yet) in Body; a

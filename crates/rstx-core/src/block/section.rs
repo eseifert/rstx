@@ -37,7 +37,7 @@ impl<'s> Parser<'s, '_> {
     /// `Body.line`: a section title overline or a transition marker.
     pub(super) fn body_line(&mut self, m: &mut Machine<'s>, line: &Line<'s>) -> Outcome<'s> {
         if m.match_titles {
-            m.context = vec![line.clone()];
+            m.set_context(line);
             return Outcome::Next(State::Line);
         }
         let marker = py_strip(&line.text);
