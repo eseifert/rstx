@@ -24,6 +24,8 @@ fuzz_target!(|data: &[u8]| {
         let _ = rstx::json::to_string(&doc);
         let _ = rstx::markdown::convert(&doc, &rstx::markdown::MarkdownOptions::default());
         let _ = rstx::text::to_string(&doc);
+        let _ = rstx::xml::to_string(&doc, &rstx::xml::XmlOptions::default());
+        let _ = rstx::man::convert(&doc, &rstx::man::ManOptions::default());
         for d in doc.diagnostics() {
             let _ = doc.line_col(d.span.start);
         }

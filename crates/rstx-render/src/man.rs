@@ -253,6 +253,8 @@ struct Translator<'a> {
     header_written: bool,
     line_block: usize,
     indents: Vec<f64>,
+    /// The first visible child of each parent `first_child` looked at.
+    first_visible: rstx_core::hash::HashMap<NodeId, Option<NodeId>>,
     diagnostics: Vec<Diagnostic>,
 }
 
@@ -278,6 +280,7 @@ impl<'a> Translator<'a> {
             header_written: false,
             line_block: 0,
             indents: vec![0.0],
+            first_visible: rstx_core::hash::HashMap::default(),
             diagnostics: Vec::new(),
         }
     }
@@ -918,10 +921,22 @@ impl<'a> Translator<'a> {
 
     /// docutils' `first_child`: whether `id` is the first child of its
     /// parent that is visible, after a label.
-    fn first_child(&self, id: NodeId) -> bool {
+    fn first_child(&mut self, id: NodeId) -> bool {
         let Some(parent) = self.node(id).and_then(Node::parent) else {
             return false;
         };
+        // Looked up once per parent: many paragraphs after many comments
+        // would take quadratic time.
+        if let Some(&first) = self.first_visible.get(&parent) {
+            return first == Some(id);
+        }
+        let first = self.first_visible_child(parent);
+        self.first_visible.insert(parent, first);
+        first == Some(id)
+    }
+
+    /// The first child of `parent` that is visible, after a label.
+    fn first_visible_child(&self, parent: NodeId) -> Option<NodeId> {
         let mut children = self.doc.children(parent).peekable();
         if children
             .peek()
@@ -929,8 +944,8 @@ impl<'a> Translator<'a> {
         {
             children.next();
         }
-        for child in children {
-            if matches!(
+        children.find(|&child| {
+            !matches!(
                 self.kind(Some(child)),
                 Some(
                     NodeKind::Comment
@@ -938,12 +953,8 @@ impl<'a> Translator<'a> {
                         | NodeKind::Target
                         | NodeKind::Pending
                 )
-            ) {
-                continue;
-            }
-            return child == id;
-        }
-        false
+            )
+        })
     }
 
     fn depart_term(&mut self, id: NodeId) {
