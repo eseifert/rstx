@@ -25,6 +25,8 @@ use super::math_tables::{
 };
 use rstx_core::__private::{is_py_alpha, is_py_digit};
 
+mod typst;
+
 /// Why LaTeX could not be converted (docutils' `MathError`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct MathError(pub(crate) String);
@@ -1578,6 +1580,19 @@ fn nbsp_margins(part: &str) -> String {
 
 /// `tex2mathml`: the `MathML` of `tex`, displayed if `block`.
 pub(crate) fn tex2mathml(tex: &str, block: bool) -> std::result::Result<String, MathError> {
+    let (tree, root) = parse_tex(tex, block)?;
+    Ok(tree.to_xml(root))
+}
+
+/// The Typst math of `tex`, displayed if `block`, converted as
+/// [`tex2mathml`] converts it.
+pub(crate) fn tex2typst(tex: &str, block: bool) -> std::result::Result<String, MathError> {
+    let (tree, root) = parse_tex(tex, block)?;
+    tree.to_typst(root)
+}
+
+/// The `MathML` tree of `tex` and its root.
+fn parse_tex(tex: &str, block: bool) -> std::result::Result<(Tree, Id), MathError> {
     let mut converter = Converter {
         tree: Tree::default(),
         depth: 0,
@@ -1600,7 +1615,7 @@ pub(crate) fn tex2mathml(tex: &str, block: bool) -> std::result::Result<String, 
         }
     }
     converter.parse(node, tex)?;
-    Ok(converter.tree.to_xml(root))
+    Ok((converter.tree, root))
 }
 
 #[cfg(test)]

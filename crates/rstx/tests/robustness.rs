@@ -139,6 +139,7 @@ fn random_inputs_never_panic() {
         let _ = rstx::man::to_string(&doc, &rstx::man::ManOptions::default());
         let _ = rstx::latex::to_string(&doc, &rstx::latex::LatexOptions::default());
         let _ = rstx::odt::parts(&doc, &rstx::odt::OdtOptions::default(), None);
+        let _ = rstx::typst::to_string(&doc, &rstx::typst::TypstOptions::default());
     }
 }
 

@@ -22,6 +22,7 @@ mod math;
 pub mod odt;
 pub mod pseudoxml;
 pub mod text;
+pub mod typst;
 pub mod xml;
 
 /// The text of a Sphinx signature `id`, as Sphinx's nodes give it

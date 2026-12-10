@@ -35,6 +35,7 @@ use std::fmt::Write as _;
 use rstx_core::{AttrValue, Diagnostic, Document, FileResolver};
 
 use etree::{El, REGISTERED, Tree};
+pub(crate) use translator::percent_decode;
 
 use template::{SETTINGS_XML, STYLES_XML};
 const MIME_TYPE: &str = "application/vnd.oasis.opendocument.text";
