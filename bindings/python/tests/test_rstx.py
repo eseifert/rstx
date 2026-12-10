@@ -382,6 +382,27 @@ class ExtensionTest(unittest.TestCase):
         self.assertIn("No aside.", messages)
         self.assertIn("ValueError: oops", messages)
 
+    def test_remaining_bytes(self) -> None:
+        ext = rstx.Extensions()
+        seen: list[int] = []
+
+        @ext.directive("budget")
+        def budget(cx: rstx.ExtensionContext) -> list[int]:
+            seen.append(cx.remaining_bytes())
+            return []
+
+        @ext.role("budget")
+        def budget_role(cx: rstx.ExtensionContext) -> list[int]:
+            seen.append(cx.remaining_bytes())
+            return []
+
+        rstx.parse(".. budget::\n\n:budget:`x`\n", extensions=ext, max_nodes=1000)
+        # At most 256 bytes for each of the 1000 nodes, less those made.
+        self.assertEqual(len(seen), 2)
+        for remaining in seen:
+            self.assertGreater(remaining, 900 * 256)
+            self.assertLessEqual(remaining, 1000 * 256)
+
 
 class DefaultRoleTest(unittest.TestCase):
     def test_default_role(self) -> None:

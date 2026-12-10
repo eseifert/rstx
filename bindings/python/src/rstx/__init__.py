@@ -586,6 +586,16 @@ class ExtensionContext:
         """A role's text, backslash escapes resolved."""
         return self._str(lib.rstx_context_text)
 
+    def remaining_bytes(self) -> int:
+        """How many more bytes of text and attribute values the document can
+        store before it reaches the node limit (``max_nodes`` and
+        ``max_nodes_per_input_byte``; 0 once it was reached): a function that
+        builds large text can stop once it outgrows this, as appending it
+        would fail anyway."""
+        count = ctypes.c_size_t()
+        _check(lib.rstx_context_remaining_bytes(self._handle, ctypes.byref(count)))
+        return count.value
+
     def new_element(self, kind: str) -> int:
         """A new element of ``kind`` (a docutils name such as
         ``"container"``), not attached to the tree yet."""
