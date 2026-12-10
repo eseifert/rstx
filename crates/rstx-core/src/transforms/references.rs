@@ -1120,7 +1120,7 @@ fn embedding_hint(refname: &str) -> String {
 /// `TargetNotes`: a footnote for each external target that is referred to
 /// (and each anonymous reference with a URI), and a reference to it after
 /// each reference.
-pub(super) fn target_notes(doc: &mut Document, pending: NodeId) {
+pub(super) fn target_notes(doc: &mut Document, pending: NodeId, trim_space: bool) {
     let classes = match doc.pending(pending).and_then(|p| p.detail("class")) {
         Some(crate::pending::Detail::List(classes)) => classes.clone(),
         _ => Vec::new(),
@@ -1145,7 +1145,15 @@ pub(super) fn target_notes(doc: &mut Document, pending: NodeId) {
         if refs.is_empty() {
             continue;
         }
-        target_footnote(doc, &uri, &refs, &classes, &mut notes, &mut nodelist);
+        target_footnote(
+            doc,
+            &uri,
+            &refs,
+            &classes,
+            trim_space,
+            &mut notes,
+            &mut nodelist,
+        );
     }
     for reference in all_of(doc, NodeKind::Reference) {
         let anonymous = matches!(
@@ -1153,7 +1161,15 @@ pub(super) fn target_notes(doc: &mut Document, pending: NodeId) {
             Some(AttrValue::Bool(true) | AttrValue::Int(1..))
         );
         if let Some(uri) = str_attr(doc, reference, "refuri").filter(|_| anonymous) {
-            target_footnote(doc, &uri, &[reference], &classes, &mut notes, &mut nodelist);
+            target_footnote(
+                doc,
+                &uri,
+                &[reference],
+                &classes,
+                trim_space,
+                &mut notes,
+                &mut nodelist,
+            );
         }
     }
     doc.replace_self(pending, &nodelist);
@@ -1166,6 +1182,7 @@ fn target_footnote(
     uri: &str,
     refs: &[NodeId],
     classes: &[String],
+    trim_space: bool,
     notes: &mut Vec<(String, NodeId)>,
     nodelist: &mut Vec<NodeId>,
 ) {
@@ -1218,8 +1235,10 @@ fn target_footnote(
         doc.set_id(refnode, None, None);
         doc.notes_mut().autofootnote_refs.push(refnode);
         doc.note_footnote_ref(refnode, None);
-        // A space before the reference.
-        let space = if classes.is_empty() {
+        // A space before the reference, unless such spaces are trimmed.
+        let space = if trim_space {
+            None
+        } else if classes.is_empty() {
             doc.new_text(" ".into(), span)
         } else {
             doc.new_node(NodeKind::Inline, span).inspect(|&inline| {

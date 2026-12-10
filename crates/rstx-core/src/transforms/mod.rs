@@ -222,7 +222,9 @@ fn run_pending(
                 .get_or_insert_with(|| parts::Sections::new(doc));
             parts::contents(doc, node, sections, opts.toc_backlinks, opts.toc_by_writer);
         }
-        Transform::TargetNotes => references::target_notes(doc, node),
+        Transform::TargetNotes => {
+            references::target_notes(doc, node, opts.trim_footnote_reference_space);
+        }
     }
 }
 
