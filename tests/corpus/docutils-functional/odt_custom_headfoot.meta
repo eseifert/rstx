@@ -1,0 +1,6 @@
+source functional/input/odt_custom_headfoot.rst
+expected functional/expected/odt_custom_headfoot.odt.xml
+writer odt
+setting custom_header 'Page %p% of %P%'
+setting custom_footer 'Title: %t%  Date: %d3%  Time: %t4%'
+setting language_code 'en-US'

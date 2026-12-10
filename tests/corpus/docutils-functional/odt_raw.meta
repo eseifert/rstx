@@ -1,0 +1,5 @@
+source functional/input/odt_raw.rst
+expected functional/expected/odt_raw.odt.xml
+writer odt
+setting _disable_config True
+setting language_code 'en-US'

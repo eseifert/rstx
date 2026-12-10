@@ -1,0 +1,5 @@
+source functional/input/odt_nested_class.rst
+expected functional/expected/odt_nested_class.odt.xml
+writer odt
+setting _disable_config True
+setting language_code 'en-US'

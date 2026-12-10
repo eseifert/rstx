@@ -61,6 +61,7 @@ import pathlib
 import re
 import shutil
 import sys
+import urllib.parse
 
 # Modules that test internal classes, or need a different harness.
 SKIP_MODULES = {"test_SimpleTableParser", "test_TableParser", "test_source_line"}
@@ -413,7 +414,83 @@ def import_functional_tests(src: pathlib.Path, dest: pathlib.Path) -> None:
         lines += [f"setting {name} {value!r}" for name, value in settings.items()]
         (dest / f"{config.stem}.meta").write_text("\n".join(lines) + "\n", encoding="utf-8")
         count += 1
+    count += import_odt_tests(src, dest)
     print(f"imported {count} functional test(s) into {dest}", file=sys.stderr)
+
+
+def odt_cases(module: pathlib.Path):
+    """Yields (input, expected, settings) for each ``process_test`` call of
+    docutils' test_odt.py (settings as its harness uses them)."""
+    defaults = {"_disable_config": True, "language_code": "en-US"}
+    for function in ast.parse(module.read_text(encoding="utf-8")).body:
+        for cls in [function] if not isinstance(function, ast.ClassDef) else function.body:
+            if not isinstance(cls, ast.FunctionDef) or not cls.name.startswith("test_"):
+                continue
+            local = {}
+            for statement in cls.body:
+                if isinstance(statement, ast.Assign) and isinstance(statement.targets[0], ast.Name):
+                    local[statement.targets[0].id] = ast.literal_eval(statement.value)
+                call = getattr(statement, "value", None)
+                if not (isinstance(call, ast.Call) and getattr(call.func, "attr", "") == "process_test"):
+                    continue
+                source, expected = (ast.literal_eval(a) for a in call.args[:2])
+                settings = defaults
+                for keyword in call.keywords:
+                    if keyword.arg == "settings_overrides":
+                        value = keyword.value
+                        settings = local[value.id] if isinstance(value, ast.Name) else ast.literal_eval(value)
+                yield source, expected, settings
+
+
+def import_odt_tests(src: pathlib.Path, dest: pathlib.Path) -> int:
+    """Imports the cases of docutils' test_odt.py as functional tests with
+    the writer ``odt``. docutils compares the ``content.xml`` of the
+    packages (with sorted attributes); the expected file is the
+    ``content.xml`` docutils writes now, with no ``$USER`` and the images
+    numbered from the first, and the images the documents show are copied."""
+    import io
+    import itertools
+    import os
+    import re
+    import zipfile
+
+    from docutils.core import publish_string
+    from docutils.writers import odf_odt
+
+    test = src / "test"
+    count = 0
+    for source, expected, settings in odt_cases(test / "test_writers" / "test_odt.py"):
+        stem = source.removesuffix(".rst")
+        source = f"functional/input/{source}"
+        expected = f"functional/expected/{stem}.odt.xml"
+        odf_odt.IMAGE_NAME_COUNTER = itertools.count()
+        os.environ["USER"] = ""
+        cwd = os.getcwd()
+        os.chdir(test)
+        try:
+            package = publish_string(
+                pathlib.Path(source).read_bytes(),
+                source_path=os.path.join(test, source),
+                writer=odf_odt.Writer(),
+                settings_overrides={**settings, "warning_stream": ""},
+            )
+        finally:
+            os.chdir(cwd)
+        content = zipfile.ZipFile(io.BytesIO(package)).read("content.xml")
+        (dest / "test" / expected).parent.mkdir(parents=True, exist_ok=True)
+        (dest / "test" / expected).write_bytes(content)
+        text = (test / source).read_text(encoding="utf-8")
+        paths = [source]
+        for uri in re.findall(r"^\.\. (?:image|figure):: (\S+)", text, re.M):
+            paths.append(os.path.join(os.path.dirname(source), urllib.parse.unquote(uri)))
+        for path in paths:
+            (dest / "test" / path).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(test / path, dest / "test" / path)
+        lines = [f"source {source}", f"expected {expected}", "writer odt"]
+        lines += [f"setting {name} {value!r}" for name, value in settings.items()]
+        (dest / f"{stem}.meta").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        count += 1
+    return count
 
 
 if __name__ == "__main__":

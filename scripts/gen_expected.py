@@ -18,6 +18,7 @@ The corpora differ in what docutils runs:
   (with links to the stylesheets ``minimal.css`` and ``plain.css``),
   ``FILE.xml``, the XML writer's output with indentation,
   ``FILE.man``, the manpage writer's output, and ``FILE.tex``, the LaTeX
+  writer's output, and ``FILE.odt.xml``, the ``content.xml`` of the ODT
   writer's output;
 * tests/corpus/docutils-parser: the parser only, without transforms, like
   docutils' own parser tests (``Parser.parse`` then ``document.pformat``);
@@ -35,10 +36,11 @@ the full publisher with the same settings, which checks the parser and the
 standard transforms together, ``FILE.html`` the body of the HTML5
 writer's output (``publish_parts()["html_body"]``, with math as LaTeX),
 ``FILE.xml`` the XML writer's output with indentation (``indents``),
-``FILE.man`` the manpage writer's output and ``FILE.tex`` the LaTeX writer's
-output. Where docutils' manpage or LaTeX writer fails (on nodes it does not
-know, such as ``header`` and ``meta``), there is no ``FILE.man`` or
-``FILE.tex``.
+``FILE.man`` the manpage writer's output, ``FILE.tex`` the LaTeX writer's
+output and ``FILE.odt.xml`` the ``content.xml`` of the ODT writer's output.
+Where docutils' writer fails (on nodes it does not know, such as ``header``
+and ``meta``, or on documents its ODT writer cannot handle), that file is
+missing.
 """
 
 import ast
@@ -152,6 +154,34 @@ def publish_tex(src: bytes, secure: bool = False) -> bytes | None:
         return None
 
 
+def publish_odt(src: bytes, secure: bool = False) -> bytes | None:
+    """The ``content.xml`` of the ODT writer's output, or None where it fails.
+
+    The writer names the user (``$USER``) as the author of comments, which
+    is empty here, and numbers its images across documents, which starts
+    anew for each."""
+    import itertools
+    import os
+    import warnings
+    import zipfile
+
+    from docutils.writers import odf_odt
+
+    fresh_registries()
+    odf_odt.IMAGE_NAME_COUNTER = itertools.count()
+    os.environ["USER"] = ""
+    settings = dict(SETTINGS)
+    if secure:
+        settings.update(file_insertion_enabled=False, raw_enabled=False)
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            package = publish_string(src, writer_name="odt", settings_overrides=settings)
+    except Exception:  # noqa: BLE001 (docutils' writer fails on some documents)
+        return None
+    return zipfile.ZipFile(io.BytesIO(package)).read("content.xml")
+
+
 def write_or_remove(path: pathlib.Path, data: bytes | None) -> int:
     """Writes ``data`` to ``path``, or removes it for None; returns the
     number of files written."""
@@ -262,6 +292,7 @@ def main(argv: list[str]) -> int:
                 src.with_suffix(".xml").write_bytes(publish_xml(src.read_bytes()))
                 count += 2 + write_or_remove(src.with_suffix(".man"), publish_man(src.read_bytes()))
                 count += write_or_remove(src.with_suffix(".tex"), publish_tex(src.read_bytes()))
+                count += write_or_remove(src.with_suffix(".odt.xml"), publish_odt(src.read_bytes()))
             if published is not None:
                 out = src.with_suffix(".publish.pxml")
                 out.write_bytes(publish(src.read_bytes(), secure=published))
@@ -271,6 +302,8 @@ def main(argv: list[str]) -> int:
                 count += 3 + write_or_remove(src.with_suffix(".man"), man)
                 tex = publish_tex(src.read_bytes(), secure=published)
                 count += write_or_remove(src.with_suffix(".tex"), tex)
+                odt = publish_odt(src.read_bytes(), secure=published)
+                count += write_or_remove(src.with_suffix(".odt.xml"), odt)
     print(f"docutils {docutils.__version__}: wrote {count} file(s)", file=sys.stderr)
     return 0
 

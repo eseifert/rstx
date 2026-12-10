@@ -100,6 +100,9 @@ enum Expect {
     /// `NAME.tex`, the LaTeX writer's output (missing where docutils'
     /// writer fails).
     Tex,
+    /// `NAME.odt.xml`, the `content.xml` of the ODT writer's output
+    /// (missing where docutils' writer fails).
+    Odt,
 }
 
 impl Expect {
@@ -113,6 +116,7 @@ impl Expect {
             Expect::Xml => ("xml", "EXPECTED_FAILURES.xml"),
             Expect::Man => ("man", "EXPECTED_FAILURES.man"),
             Expect::Tex => ("tex", "EXPECTED_FAILURES.tex"),
+            Expect::Odt => ("odt.xml", "EXPECTED_FAILURES.odt"),
         }
     }
 }
@@ -444,6 +448,37 @@ fn docutils_directives_latex() {
     check_latex("docutils-directives", &docutils_options());
 }
 
+#[test]
+fn docutils_odt() {
+    check_odt("docutils", &docutils_options());
+}
+
+#[test]
+fn docutils_parser_odt() {
+    let mut opts = docutils_options();
+    opts.raw_enabled = true;
+    opts.file_insertion_enabled = true;
+    check_odt("docutils-parser", &opts);
+}
+
+#[test]
+fn docutils_directives_odt() {
+    check_odt("docutils-directives", &docutils_options());
+}
+
+/// The `content.xml` of docutils' ODT writer, with its default settings.
+fn check_odt(corpus: &str, opts: &rstx::ParseOptions) {
+    let odt_opts = rstx::odt::OdtOptions::default();
+    check_corpus_with(corpus, Expect::Odt, |_, input| {
+        let mut host = rstx::Host::default();
+        host.files = Some(&NoFiles);
+        rstx::parse_bytes_with(input, opts, &host).map_or_else(
+            |e| format!("<input error: {e}>\n"),
+            |doc| rstx::odt::parts(&doc, &odt_opts, None).content,
+        )
+    });
+}
+
 /// docutils' LaTeX, with its writer's default settings, which change
 /// the parser's: tables of contents are left to the writer, and the space
 /// before footnote references (superscripts) is trimmed.
@@ -542,7 +577,7 @@ fn check_corpus_with(corpus: &str, expect: Expect, run: impl Fn(&Path, &[u8]) ->
         let input = fs::read(path).unwrap();
         let Ok(expected) = fs::read(path.with_extension(extension)) else {
             assert!(
-                matches!(expect, Expect::Man | Expect::Tex),
+                matches!(expect, Expect::Man | Expect::Tex | Expect::Odt),
                 "{} has no .{extension}",
                 path.display()
             );
@@ -569,6 +604,7 @@ fn check_corpus_with(corpus: &str, expect: Expect, run: impl Fn(&Path, &[u8]) ->
         Expect::Xml => " XML",
         Expect::Man => " man page",
         Expect::Tex => " LaTeX",
+        Expect::Odt => " ODT",
     };
     check_outcomes(corpus, label, xfail_file, outcomes);
 }
@@ -732,6 +768,17 @@ fn docutils_functional() {
                 if matches!(writer, "latex" | "xetex") {
                     return rstx::latex::to_string(&doc, &latex);
                 }
+                if writer == "odt" {
+                    let mut odt = rstx::odt::OdtOptions::default();
+                    for &(name, value) in &settings {
+                        match name {
+                            "custom_header" => odt.custom_header = python_string(value),
+                            "custom_footer" => odt.custom_footer = python_string(value),
+                            _ => {}
+                        }
+                    }
+                    return rstx::odt::parts(&doc, &odt, Some(&files)).content;
+                }
                 if writer == "docutils_xml" {
                     let mut xml = rstx::xml::XmlOptions::default();
                     xml.indents = settings.contains(&("indents", "True"));
@@ -877,6 +924,8 @@ fn functional_options(
             // The XML writer's settings: `indents` is read above, and
             // `validate` checks the output against docutils' DTD.
             ("indents" | "validate", _) if writer == "docutils_xml" => {}
+            // The ODT writer's settings, read above.
+            ("custom_header" | "custom_footer", _) if writer == "odt" => {}
             ("legacy_ids", _) => opts.legacy_ids = flag,
             ("report_level", _) => opts.report_level = value.parse().unwrap(),
             ("smart_quotes", "'yes'" | "True") => opts.smart_quotes = rstx::SmartQuotes::On,
