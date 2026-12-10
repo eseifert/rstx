@@ -52,6 +52,12 @@ impl Pieces {
         self.ends.push(self.text.len());
     }
 
+    /// Appends the piece `write` writes to the text.
+    fn push_with(&mut self, write: impl FnOnce(&mut String)) {
+        write(&mut self.text);
+        self.ends.push(self.text.len());
+    }
+
     /// The number of pieces.
     fn len(&self) -> usize {
         self.ends.len()
@@ -1226,6 +1232,14 @@ impl<'a> Translator<'a> {
         }
     }
 
+    /// Appends [`Translator::start`]'s tag to the body, without making a
+    /// string of it first.
+    fn open(&mut self, id: NodeId, tagname: &str, suffix: &str, tag: Tag<'_>) {
+        let mut body = std::mem::take(&mut self.body);
+        body.push_with(|text| self.write_starttag(text, Some(id), tagname, suffix, false, tag));
+        self.body = body;
+    }
+
     // Taking the tag by value lets the many callers build it in the call.
     #[allow(clippy::needless_pass_by_value)]
     fn start(&self, id: NodeId, tagname: &str, suffix: &str, tag: Tag) -> String {
@@ -1355,8 +1369,7 @@ impl<'a> Translator<'a> {
         self.push(format!(
             "<dt class=\"{name}\">{label}<span class=\"colon\">:</span></dt>\n"
         ));
-        let tag = self.start(id, "dd", "", Tag::class(name));
-        self.push(tag);
+        self.open(id, "dd", "", Tag::class(name));
     }
 
     // ---- visitor ----
@@ -1400,13 +1413,15 @@ impl<'a> Translator<'a> {
                 self.push(protect_literal_text(&encoded));
             }
             K::Text => {
-                let mut encoded = encode(self.node(id).and_then(Node::text).unwrap_or_default());
+                let text = self.node(id).and_then(Node::text).unwrap_or_default();
                 if self.in_mailto && self.opts.cloak_email_addresses {
-                    encoded = encoded
+                    let encoded = encode(text)
                         .replace("&#64;", "<span>&#64;</span>")
                         .replace('.', "<span>&#46;</span>");
+                    self.push(encoded);
+                } else {
+                    self.body.push_with(|out| push_encoded(out, text));
                 }
-                self.push(encoded);
             }
             K::Abbreviation | K::Acronym => {
                 // Sphinx's `abbr` role gives the explanation.
@@ -1414,18 +1429,15 @@ impl<'a> Translator<'a> {
                 if let Some(explanation) = self.attr(id, "explanation") {
                     tag = tag.att("title", explanation);
                 }
-                let tag = self.start(id, "abbr", "", tag);
-                self.push(tag);
+                self.open(id, "abbr", "", tag);
             }
             K::Address => {
                 self.docinfo_item(id, "address", false);
-                let tag = self.start(id, "pre", "", Tag::class("address"));
-                self.push(tag);
+                self.open(id, "pre", "", Tag::class("address"));
             }
             K::Admonition => {
                 let tagname = if self.sphinx() { "div" } else { "aside" };
-                let tag = self.start(id, tagname, "\n", Tag::classes(["admonition"]));
-                self.push(tag);
+                self.open(id, tagname, "\n", Tag::classes(["admonition"]));
             }
             K::Attribution => {
                 let (prefix, suffix) = match self.opts.attribution {
@@ -1434,8 +1446,7 @@ impl<'a> Translator<'a> {
                     Attribution::None => ("", ""),
                 };
                 self.context.push(Ctx::Text(suffix.into()));
-                let tag = self.start(id, "p", prefix, Tag::class("attribution"));
-                self.push(tag);
+                self.open(id, "p", prefix, Tag::class("attribution"));
             }
             K::Author => {
                 if parent_kind != Some(K::Authors) {
@@ -1452,8 +1463,7 @@ impl<'a> Translator<'a> {
                 }
             }
             K::BlockQuote => {
-                let tag = self.start(id, "blockquote", "\n", Tag::default());
-                self.push(tag);
+                self.open(id, "blockquote", "\n", Tag::default());
                 if self.sphinx() {
                     self.push("<div>");
                 }
@@ -1467,18 +1477,15 @@ impl<'a> Translator<'a> {
                 } else {
                     ""
                 };
-                let tag = self.start(id, "ul", "\n", Tag::class(class));
-                self.push(tag);
+                self.open(id, "ul", "\n", Tag::class(class));
             }
             K::Caption if self.is_code_wrapper(parent) => {
                 self.push("<div class=\"code-block-caption\">");
-                let tag = self.start(id, "span", "", Tag::class("caption-text"));
-                self.push(tag);
+                self.open(id, "span", "", Tag::class("caption-text"));
             }
             K::Caption => {
                 if parent_kind == Some(K::Figure) {
-                    let tag = self.start(id, "figcaption", "\n", Tag::default());
-                    self.push(tag);
+                    self.open(id, "figcaption", "\n", Tag::default());
                 }
                 self.push("<p>");
                 if self.sphinx() && parent_kind == Some(K::Figure) {
@@ -1489,25 +1496,22 @@ impl<'a> Translator<'a> {
                 if self.kind(self.previous_sibling(id)) != Some(K::Citation) {
                     self.push("<div role=\"list\" class=\"citation-list\">\n");
                 }
-                let tag = self.start(
+                self.open(
                     id,
                     "div",
                     "\n",
                     Tag::classes(["citation"]).att("role", "doc-biblioentry"),
                 );
-                self.push(tag);
             }
             K::CitationReference => {
                 let href = format!("#{}", self.attr(id, "refid").unwrap_or_default());
                 let tag = Tag::classes(["citation-reference"])
                     .att("href", href)
                     .att("role", "doc-biblioref");
-                let tag = self.start(id, "a", "[", tag);
-                self.push(tag);
+                self.open(id, "a", "[", tag);
             }
             K::Classifier => {
-                let tag = self.start(id, "span", "", Tag::class("classifier"));
-                self.push(tag);
+                self.open(id, "span", "", Tag::class("classifier"));
             }
             K::Colspec => {
                 self.colspecs.push(id);
@@ -1539,23 +1543,19 @@ impl<'a> Translator<'a> {
                 return Flow::SkipNode;
             }
             K::Compound => {
-                let tag = self.start(id, "div", "\n", Tag::class("compound"));
-                self.push(tag);
+                self.open(id, "div", "\n", Tag::class("compound"));
             }
             // Sphinx's elements, as its `HTML5Translator` writes them.
             K::VersionModified => {
                 let class = self.attr(id, "type").unwrap_or_default();
-                let tag = self.start(id, "div", "\n", Tag::class(&class));
-                self.push(tag);
+                self.open(id, "div", "\n", Tag::class(&class));
             }
             K::Seealso => {
-                let tag = self.start(id, "div", "\n", Tag::class("admonition seealso"));
-                self.push(tag);
+                self.open(id, "div", "\n", Tag::class("admonition seealso"));
                 self.push("<p class=\"admonition-title\">See also</p>\n");
             }
             K::Centered => {
-                let tag = self.start(id, "p", "\n", Tag::class("centered"));
-                self.push(tag);
+                self.open(id, "p", "\n", Tag::class("centered"));
                 self.push("<strong>");
             }
             K::Container => {
@@ -1574,8 +1574,7 @@ impl<'a> Translator<'a> {
                 } else {
                     "div".to_owned()
                 };
-                let tag = self.start(id, &tagname, "\n", Tag::class("docutils container"));
-                self.push(tag);
+                self.open(id, &tagname, "\n", Tag::class("docutils container"));
                 self.tagnames.insert(id, tagname);
             }
             K::Contact => self.docinfo_item(id, "contact", false),
@@ -1592,8 +1591,7 @@ impl<'a> Translator<'a> {
             }
             K::Definition => {
                 if !self.has_class(parent.and_then(|p| self.parent(p)), "details") {
-                    let tag = self.start(id, "dd", "", Tag::default());
-                    self.push(tag);
+                    self.open(id, "dd", "", Tag::default());
                 }
             }
             K::DefinitionList => {
@@ -1615,13 +1613,11 @@ impl<'a> Translator<'a> {
                     if self.has_class(parent, "open") {
                         tag = tag.att("open", "open");
                     }
-                    let tag = self.start(id, "details", "\n", tag);
-                    self.push(tag);
+                    self.open(id, "details", "\n", tag);
                 }
             }
             K::Description | K::DescContent => {
-                let tag = self.start(id, "dd", "", Tag::default());
-                self.push(tag);
+                self.open(id, "dd", "", Tag::default());
             }
             K::Docinfo => {
                 self.context.push(Ctx::Index(self.body.len()));
@@ -1629,18 +1625,15 @@ impl<'a> Translator<'a> {
                 if self.is_compactable(id) {
                     classes.push("simple");
                 }
-                let tag = self.start(id, "dl", "\n", Tag::classes(classes));
-                self.push(tag);
+                self.open(id, "dl", "\n", Tag::classes(classes));
             }
             K::DoctestBlock => {
-                let tag = self.start(id, "pre", "", Tag::classes(["code", "python", "doctest"]));
-                self.push(tag);
+                self.open(id, "pre", "", Tag::classes(["code", "python", "doctest"]));
             }
             // Sphinx writes its literal emphasis and manual pages as
             // emphasis, its literal strong as strong.
             K::Emphasis | K::LiteralEmphasis | K::Manpage => {
-                let tag = self.start(id, "em", "", Tag::default());
-                self.push(tag);
+                self.open(id, "em", "", Tag::default());
             }
             K::Entry => {
                 let row = parent;
@@ -1671,8 +1664,7 @@ impl<'a> Translator<'a> {
                 if let Some(row) = row {
                     self.columns.insert(row, next_column);
                 }
-                let tag = self.start(id, tagname, "", tag);
-                self.push(tag);
+                self.open(id, tagname, "", tag);
                 self.context
                     .push(Ctx::Text(format!("</{tagname}>\n").into()));
             }
@@ -1687,8 +1679,7 @@ impl<'a> Translator<'a> {
                 if let Some(start) = self.attr(id, "start") {
                     tag = tag.att("start", start);
                 }
-                let tag = self.start(id, "ol", "\n", tag);
-                self.push(tag);
+                self.open(id, "ol", "\n", tag);
             }
             K::FieldList => {
                 let mut classes = self.node_classes(id);
@@ -1710,8 +1701,7 @@ impl<'a> Translator<'a> {
                 {
                     classes.push("simple".to_owned());
                 }
-                let tag = self.start(id, "dl", "\n", tag);
-                self.push(tag);
+                self.open(id, "dl", "\n", tag);
             }
             K::Field => {
                 let ids = self.list(id, "ids").to_vec();
@@ -1783,8 +1773,7 @@ impl<'a> Translator<'a> {
                 if let Some(align) = align {
                     tag.class = format!("align-{align}").into();
                 }
-                let tag = self.start(id, "figure", "\n", tag);
-                self.push(tag);
+                self.open(id, "figure", "\n", tag);
             }
             K::Footer | K::Header => self.context.push(Ctx::Index(self.body.len())),
             K::Footnote => {
@@ -1793,8 +1782,7 @@ impl<'a> Translator<'a> {
                     self.push(format!("<aside class=\"footnote-list {style}\">\n"));
                 }
                 let tag = Tag::classes(["footnote", style]).att("role", "doc-footnote");
-                let tag = self.start(id, "aside", "\n", tag);
-                self.push(tag);
+                self.open(id, "aside", "\n", tag);
             }
             K::FootnoteReference => {
                 let href = format!("#{}", self.attr(id, "refid").unwrap_or_default());
@@ -1802,8 +1790,7 @@ impl<'a> Translator<'a> {
                 let tag = Tag::classes([style])
                     .att("role", "doc-noteref")
                     .att("href", href);
-                let tag = self.start(id, "a", "", tag);
-                self.push(tag);
+                self.open(id, "a", "", tag);
                 self.push("<span class=\"fn-bracket\">[</span>");
             }
             K::Generated => {
@@ -1828,23 +1815,19 @@ impl<'a> Translator<'a> {
                 if self.kind(self.previous_sibling(id)) != Some(K::Caption) {
                     self.push("<figcaption>\n");
                 }
-                let tag = self.start(id, "div", "\n", Tag::class("legend"));
-                self.push(tag);
+                self.open(id, "div", "\n", Tag::class("legend"));
             }
             K::Line => {
-                let tag = self.start(id, "div", "", Tag::class("line"));
-                self.push(tag);
+                self.open(id, "div", "", Tag::class("line"));
                 if self.doc.children(id).next().is_none() {
                     self.push("<br />");
                 }
             }
             K::LineBlock => {
-                let tag = self.start(id, "div", "\n", Tag::class("line-block"));
-                self.push(tag);
+                self.open(id, "div", "\n", Tag::class("line-block"));
             }
             K::ListItem => {
-                let tag = self.start(id, "li", "", Tag::default());
-                self.push(tag);
+                self.open(id, "li", "", Tag::default());
             }
             // Sphinx's code roles with a language, highlighted.
             K::Literal
@@ -1860,8 +1843,7 @@ impl<'a> Translator<'a> {
             K::Literal if self.sphinx() => {
                 let kbd = self.has_class(Some(id), "kbd");
                 let tagname = if kbd { "kbd" } else { "code" };
-                let tag = self.start(id, tagname, "", Tag::class("docutils literal notranslate"));
-                self.push(tag);
+                self.open(id, tagname, "", Tag::class("docutils literal notranslate"));
                 if !kbd {
                     self.protect_literal += 1;
                 }
@@ -1880,8 +1862,7 @@ impl<'a> Translator<'a> {
                 return Flow::SkipNode;
             }
             K::LiteralBlock => {
-                let tag = self.start(id, "pre", "", Tag::class("literal-block"));
-                self.push(tag);
+                self.open(id, "pre", "", Tag::class("literal-block"));
                 if self.has_class(Some(id), "code") {
                     self.push("<code>");
                 }
@@ -1923,31 +1904,26 @@ impl<'a> Translator<'a> {
                 self.meta.push(tag.into());
             }
             K::Option => {
-                let tag = self.start(id, "span", "", Tag::class("option"));
-                self.push(tag);
+                self.open(id, "span", "", Tag::class("option"));
             }
             K::OptionArgument => {
                 let delimiter = self.attr(id, "delimiter").unwrap_or_else(|| " ".to_owned());
                 self.push(delimiter);
-                let tag = self.start(id, "var", "", Tag::default());
-                self.push(tag);
+                self.open(id, "var", "", Tag::default());
             }
             K::OptionGroup => {
-                let tag = self.start(id, "dt", "", Tag::default());
-                self.push(tag);
+                self.open(id, "dt", "", Tag::default());
                 self.push("<kbd>");
             }
             K::OptionList => {
-                let tag = self.start(id, "dl", "\n", Tag::class("option-list"));
-                self.push(tag);
+                self.open(id, "dl", "\n", Tag::class("option-list"));
             }
             K::Organization => self.docinfo_item(id, "organization", false),
             K::Revision => self.docinfo_item(id, "revision", false),
             K::Status => self.docinfo_item(id, "status", false),
             K::Version => self.docinfo_item(id, "version", false),
             K::Paragraph => {
-                let tag = self.start(id, "p", "", Tag::default());
-                self.push(tag);
+                self.open(id, "p", "", Tag::default());
             }
             K::Problematic => {
                 if let Some(refid) = self.attr(id, "refid") {
@@ -1956,8 +1932,7 @@ impl<'a> Translator<'a> {
                 } else {
                     self.context.push(Ctx::Text(Piece::Borrowed("")));
                 }
-                let tag = self.start(id, "span", "", Tag::class("problematic"));
-                self.push(tag);
+                self.open(id, "span", "", Tag::class("problematic"));
             }
             K::Raw => {
                 let format = self.attr(id, "format").unwrap_or_default();
@@ -1969,8 +1944,7 @@ impl<'a> Translator<'a> {
                     };
                     let classes = !self.classes_of(id).is_empty();
                     if classes {
-                        let tag = self.start(id, tagname, "", Tag::default());
-                        self.push(tag);
+                        self.open(id, tagname, "", Tag::default());
                     }
                     let text = self.astext(id);
                     self.push(text);
@@ -2006,8 +1980,7 @@ impl<'a> Translator<'a> {
                 } else {
                     "\n"
                 };
-                let tag = self.start(id, "a", suffix, tag);
-                self.push(tag);
+                self.open(id, "a", suffix, tag);
             }
             K::Reference => {
                 let mut tag = Tag::classes(["reference"]);
@@ -2034,8 +2007,7 @@ impl<'a> Translator<'a> {
                 } else {
                     "\n"
                 };
-                let tag = self.start(id, "a", suffix, tag);
-                self.push(tag);
+                self.open(id, "a", suffix, tag);
             }
             K::Row => {
                 let mut tag = Tag::default();
@@ -2049,8 +2021,7 @@ impl<'a> Translator<'a> {
                         "row-odd"
                     });
                 }
-                let tag = self.start(id, "tr", "", tag);
-                self.push(tag);
+                self.open(id, "tr", "", tag);
                 self.columns.insert(id, 0);
             }
             K::Rubric => {
@@ -2059,29 +2030,23 @@ impl<'a> Translator<'a> {
                     Some(level @ 1..=6) if self.sphinx() => format!("h{level}"),
                     _ => "p".to_owned(),
                 };
-                let tag = self.start(id, &tagname, "", Tag::class("rubric"));
-                self.push(tag);
+                self.open(id, &tagname, "", Tag::class("rubric"));
             }
             K::Section => {
                 self.section_level += 1;
-                let tag = self.start(id, "section", "\n", Tag::default());
-                self.push(tag);
+                self.open(id, "section", "\n", Tag::default());
             }
             K::Sidebar => {
-                let tag = self.start(id, "aside", "\n", Tag::class("sidebar"));
-                self.push(tag);
+                self.open(id, "aside", "\n", Tag::class("sidebar"));
             }
             K::Strong | K::LiteralStrong => {
-                let tag = self.start(id, "strong", "", Tag::default());
-                self.push(tag);
+                self.open(id, "strong", "", Tag::default());
             }
             K::Subscript => {
-                let tag = self.start(id, "sub", "", Tag::default());
-                self.push(tag);
+                self.open(id, "sub", "", Tag::default());
             }
             K::Superscript => {
-                let tag = self.start(id, "sup", "", Tag::default());
-                self.push(tag);
+                self.open(id, "sup", "", Tag::default());
             }
             // Sphinx's index entries are not shown.
             K::SubstitutionDefinition | K::Pending | K::Index | K::TabularColSpec | K::Toctree => {
@@ -2090,12 +2055,10 @@ impl<'a> Translator<'a> {
             K::Hlist => self.push("<table class=\"hlist\"><tr>"),
             // Sphinx's object descriptions, with the signature as text.
             K::Desc => {
-                let tag = self.start(id, "dl", "\n", Tag::default());
-                self.push(tag);
+                self.open(id, "dl", "\n", Tag::default());
             }
             K::DescSignature => {
-                let tag = self.start(id, "dt", "\n", Tag::default());
-                self.push(tag);
+                self.open(id, "dt", "\n", Tag::default());
                 if self.sphinx() {
                     self.protect_literal += 1;
                 }
@@ -2103,8 +2066,7 @@ impl<'a> Translator<'a> {
 
             K::Hlistcol => self.push("<td>"),
             K::Productionlist => {
-                let tag = self.start(id, "pre", "\n", Tag::default());
-                self.push(tag);
+                self.open(id, "pre", "\n", Tag::default());
             }
             K::DescParameterlist | K::DescTypeParameterList => {
                 let (parameter, open) = if kind == K::DescParameterlist {
@@ -2167,12 +2129,10 @@ impl<'a> Translator<'a> {
             | K::DescSigLiteralNumber
             | K::DescSigLiteralString
             | K::DescSigLiteralChar => {
-                let tag = self.start(id, "span", "", Tag::default());
-                self.push(tag);
+                self.open(id, "span", "", Tag::default());
             }
             K::DescAnnotation => {
-                let tag = self.start(id, "span", "", Tag::class("property"));
-                self.push(tag);
+                self.open(id, "span", "", Tag::class("property"));
             }
             K::Subtitle => {
                 let class = match parent_kind {
@@ -2183,8 +2143,7 @@ impl<'a> Translator<'a> {
                     }
                     _ => "section-subtitle",
                 };
-                let tag = self.start(id, "p", "", Tag::classes([class]));
-                self.push(tag);
+                self.open(id, "p", "", Tag::classes([class]));
             }
             K::SystemMessage => self.visit_system_message(id),
             K::Table => {
@@ -2223,16 +2182,14 @@ impl<'a> Translator<'a> {
                     }
                     tag = tag.att("style", format!("width: {width};"));
                 }
-                let tag = self.start(id, "table", "\n", tag);
-                self.push(tag);
+                self.open(id, "table", "\n", tag);
             }
             K::Target => {
                 if ["refuri", "refid", "refname"]
                     .iter()
                     .all(|a| !self.has_attr(id, a))
                 {
-                    let tag = self.start(id, "span", "", Tag::class("target"));
-                    self.push(tag);
+                    self.open(id, "span", "", Tag::class("target"));
                     self.context.push(Ctx::Text("</span>".into()));
                 } else {
                     self.context.push(Ctx::Text(Piece::Borrowed("")));
@@ -2240,8 +2197,7 @@ impl<'a> Translator<'a> {
             }
             K::Tbody | K::Thead => {
                 let tagname = if kind == K::Tbody { "tbody" } else { "thead" };
-                let tag = self.start(id, tagname, "\n", Tag::default());
-                self.push(tag);
+                self.open(id, tagname, "\n", Tag::default());
             }
             K::Term => {
                 let dli = parent;
@@ -2273,8 +2229,7 @@ impl<'a> Translator<'a> {
             }
             K::Title => self.visit_title(id, parent, parent_kind),
             K::TitleReference => {
-                let tag = self.start(id, "cite", "", Tag::default());
-                self.push(tag);
+                self.open(id, "cite", "", Tag::default());
             }
             K::Topic => {
                 let mut tag = Tag::classes(["topic"]);
@@ -2296,8 +2251,7 @@ impl<'a> Translator<'a> {
                 } else {
                     "aside"
                 };
-                let tag = self.start(id, tagname, "\n", tag);
-                self.push(tag);
+                self.open(id, tagname, "\n", tag);
                 self.tagnames.insert(id, tagname.to_owned());
             }
             K::Transition => {
@@ -2710,8 +2664,7 @@ impl<'a> Translator<'a> {
             tagname = classes.remove(i);
             self.classes.insert(id, classes);
         }
-        let tag = self.start(id, &tagname, "", Tag::default());
-        self.push(tag);
+        self.open(id, &tagname, "", Tag::default());
         self.tagnames.insert(id, tagname);
     }
 
@@ -2726,13 +2679,11 @@ impl<'a> Translator<'a> {
             self.classes.insert(id, classes);
         }
         if tagname == "code" {
-            let tag = self.start(id, "code", "", Tag::default());
-            self.push(tag);
+            self.open(id, "code", "", Tag::default());
             self.tagnames.insert(id, tagname);
             return Flow::Continue;
         }
-        let tag = self.start(id, &tagname, "", Tag::class("docutils literal"));
-        self.push(tag);
+        self.open(id, &tagname, "", Tag::class("docutils literal"));
         let mut text = self.astext(id);
         if parent_kind != Some(NodeKind::LiteralBlock) {
             text = text.replace('\n', " ");
@@ -2808,8 +2759,7 @@ impl<'a> Translator<'a> {
             return;
         }
         let classes: Vec<&str> = class.split_whitespace().collect();
-        let tag = self.start(id, tagname, suffix, Tag::classes(classes));
-        self.push(tag);
+        self.open(id, tagname, suffix, Tag::classes(classes));
         self.push(code);
         self.push(suffix);
         self.push(format!("</{tagname}>{suffix}"));
@@ -2896,8 +2846,7 @@ impl<'a> Translator<'a> {
     }
 
     fn visit_system_message(&mut self, id: NodeId) {
-        let tag = self.start(id, "aside", "\n", Tag::class("system-message"));
-        self.push(tag);
+        self.open(id, "aside", "\n", Tag::class("system-message"));
         self.push("<p class=\"system-message-title\">");
         let backrefs = self.list(id, "backrefs");
         let backref_text = match backrefs {
@@ -2928,20 +2877,17 @@ impl<'a> Translator<'a> {
         let mut close = "</p>\n".to_owned();
         match parent_kind {
             Some(NodeKind::Topic) => {
-                let tag = self.start(id, "p", "", Tag::class("topic-title"));
-                self.push(tag);
+                self.open(id, "p", "", Tag::class("topic-title"));
                 if self.opts.toc_backlinks && self.has_class(parent, "contents") {
                     self.push("<a class=\"reference internal\" href=\"#top\">");
                     "</a></p>\n".clone_into(&mut close);
                 }
             }
             Some(NodeKind::Sidebar) => {
-                let tag = self.start(id, "p", "", Tag::class("sidebar-title"));
-                self.push(tag);
+                self.open(id, "p", "", Tag::class("sidebar-title"));
             }
             Some(NodeKind::Admonition) => {
-                let tag = self.start(id, "p", "", Tag::class("admonition-title"));
-                self.push(tag);
+                self.open(id, "p", "", Tag::class("admonition-title"));
             }
             // The caption of Sphinx's table of contents.
             Some(NodeKind::CompactParagraph) => {
@@ -2949,8 +2895,7 @@ impl<'a> Translator<'a> {
                 "</span></p>\n".clone_into(&mut close);
             }
             Some(NodeKind::Table) => {
-                let tag = self.start(id, "caption", "", Tag::default());
-                self.push(tag);
+                self.open(id, "caption", "", Tag::default());
                 "</caption>\n".clone_into(&mut close);
                 if self.sphinx() {
                     self.push("<span class=\"caption-text\">");
@@ -2961,8 +2906,7 @@ impl<'a> Translator<'a> {
                 }
             }
             Some(NodeKind::Document) => {
-                let tag = self.start(id, "h1", "", Tag::class("title"));
-                self.push(tag);
+                self.open(id, "h1", "", Tag::class("title"));
                 "</h1>\n".clone_into(&mut close);
                 self.in_document_title = self.body.len();
             }
@@ -3437,8 +3381,7 @@ impl<'a> Translator<'a> {
         {
             return;
         }
-        let tag = self.start(id, "colgroup", "\n", Tag::default());
-        self.push(tag);
+        self.open(id, "colgroup", "\n", Tag::default());
         let widths: Vec<f64> = self.colspecs.iter().map(|&c| self.propwidth(c)).collect();
         let total: f64 = widths.iter().sum();
         for (&colspec, width) in self.colspecs.clone().iter().zip(widths) {
