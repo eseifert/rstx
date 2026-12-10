@@ -253,6 +253,14 @@ pub trait Role: Send + Sync {
     /// A [`RoleError`] becomes a system message of its level, and the
     /// interpreted text a `problematic` node that links to it.
     fn run(&self, cx: &mut RoleContext<'_>) -> Result<Vec<NodeId>, RoleError>;
+
+    /// The options that the `role` directive takes for roles based on this
+    /// one, besides `class`, which it takes for every role (the `options`
+    /// of a docutils role function, such as the `language` of `code`);
+    /// [`RoleContext::option`] gives their values. None by default.
+    fn options(&self) -> &[(&str, OptionKind)] {
+        &[]
+    }
 }
 
 /// A transform the host defines (a docutils `Transform` class): it changes
@@ -1025,6 +1033,8 @@ pub struct RoleContext<'a> {
     pub(crate) text: &'a str,
     pub(crate) source_text: &'a str,
     pub(crate) classes: &'a [String],
+    /// The options of [`Role::options`] given to the `role` directive.
+    pub(crate) options: &'a [(String, OptionValue)],
     pub(crate) build: Builder,
     pub(crate) messages: Vec<NodeId>,
 }
@@ -1058,6 +1068,15 @@ impl RoleContext<'_> {
     /// docutils' roles give them to the elements they make.
     pub fn classes(&self) -> Option<&[String]> {
         (!self.classes.is_empty()).then_some(self.classes)
+    }
+
+    /// The value of option `name` (one of [`Role::options`]) of a role
+    /// defined with the `role` directive on top of this one, if it was
+    /// given.
+    pub fn option(&self, name: &str) -> Option<&OptionValue> {
+        self.options
+            .iter()
+            .find_map(|(n, v)| (n == name).then_some(v))
     }
 
     /// The line of the text block in the source (1-based), if known.

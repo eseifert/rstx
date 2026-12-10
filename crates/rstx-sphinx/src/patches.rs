@@ -206,7 +206,9 @@ impl Directive for Code {
 }
 
 /// Sphinx's `code_role`: a `literal` with the class `code` and the
-/// `language` of the role (empty for the `code` role itself).
+/// `language` of the role (empty for the `code` role itself), which the
+/// HTML writer highlights; with a language, also the classes `highlight`
+/// and the language.
 struct CodeRole;
 
 impl Role for CodeRole {
@@ -214,14 +216,27 @@ impl Role for CodeRole {
         let Some(node) = cx.new_element(NodeKind::Literal) else {
             return Ok(Vec::new());
         };
-        cx.add_class(node, "code");
-        for class in cx.classes().map(<[String]>::to_vec).unwrap_or_default() {
-            cx.add_class(node, &class);
+        let language = match cx.option("language") {
+            Some(OptionValue::Str(language)) => language.clone(),
+            _ => String::new(),
+        };
+        let mut classes = vec!["code".to_owned()];
+        if !language.is_empty() {
+            classes.push("highlight".to_owned());
         }
-        cx.set_attr(node, "language", AttrValue::Str(String::new()));
+        classes.extend(cx.classes().map(<[String]>::to_vec).unwrap_or_default());
+        if !language.is_empty() && !classes.contains(&language) {
+            classes.push(language.clone());
+        }
+        cx.set_attr(node, "classes", AttrValue::List(classes));
+        cx.set_attr(node, "language", AttrValue::Str(language));
         let text = cx.text().to_owned();
         cx.append_text(node, &text);
         Ok(vec![node])
+    }
+
+    fn options(&self) -> &[(&str, OptionKind)] {
+        &[("language", OptionKind::Unchanged)]
     }
 }
 

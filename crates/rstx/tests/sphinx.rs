@@ -541,3 +541,30 @@ fn the_default_role_can_be_set() {
     assert_eq!(messages, ["default role nonsense not found"]);
     assert!(tree(&doc).contains("<title_reference>"));
 }
+
+/// Sphinx's `code` role takes the `language` of a role based on it, which
+/// gives the literal the classes `highlight` and the language, as Sphinx's
+/// tree has them (`tests/corpus/sphinx/highlight.pxml` has more).
+#[test]
+fn code_roles_take_a_language() {
+    let src = "\
+.. role:: py(code)
+   :language: python
+
+.. role:: py2(py)
+   :class: extra
+
+:py:`import os` :py2:`x`
+";
+    let doc = parse(src);
+    assert_eq!(doc.diagnostics(), []);
+    let out = rstx::pseudoxml::to_string(&doc);
+    assert!(
+        out.contains("<literal classes=\"code highlight py python\" language=\"python\">"),
+        "{out}"
+    );
+    assert!(
+        out.contains("<literal classes=\"code highlight extra python\" language=\"python\">"),
+        "{out}"
+    );
+}

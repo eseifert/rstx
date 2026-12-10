@@ -8,6 +8,7 @@ use crate::block::explicit::After;
 use crate::block::{Machine, Outcome, Parser};
 use crate::diagnostics::Level;
 use crate::escape::{escape2null, unescape};
+use crate::extension::{DirectiveSpec, OptionKind, OptionValue};
 use crate::highlight::CodeClass;
 use crate::inline::{CustomRole, Role, RoleOptions};
 use std::borrow::Cow;
@@ -1105,9 +1106,11 @@ impl<'s> Parser<'s, '_> {
         let (resolved, inherited) = base.resolve();
         let resolved = resolved.clone();
         let inherited = inherited.cloned().unwrap_or_default();
-        let spec = match resolved {
-            Role::Raw => &ROLE_RAW,
-            Role::Code => &ROLE_CODE,
+        let host_spec = self.host_role_spec(&resolved);
+        let spec: &dyn super::Signature = match (&resolved, &host_spec) {
+            (_, Some(spec)) => spec,
+            (Role::Raw, _) => &ROLE_RAW,
+            (Role::Code, _) => &ROLE_CODE,
             _ => &ROLE_GENERIC,
         };
         let rest = call.content.slice(1, call.content.len());
@@ -1141,10 +1144,15 @@ impl<'s> Parser<'s, '_> {
             _ => None,
         };
         // A role based on a custom role runs it with the options merged.
+        let mut host = inherited.host;
+        if host_spec.is_some() {
+            merge_host_options(&mut host, &options);
+        }
         let options = RoleOptions {
             classes: Some(classes),
             format: text("format").or(inherited.format),
             language: text("language").or(inherited.language),
+            host,
         };
         let role = Role::Custom(Box::new(CustomRole {
             base: resolved,
@@ -1152,6 +1160,22 @@ impl<'s> Parser<'s, '_> {
         }));
         self.inline.roles.register(new_name, role);
         Ok(Run::Done(messages))
+    }
+
+    /// The options the `role` directive takes for a role based on the
+    /// host's `role`, if it names any: `class` and those
+    /// (`Role::options`).
+    fn host_role_spec(&self, role: &Role) -> Option<DirectiveSpec> {
+        let Role::Host(key) = role else {
+            return None;
+        };
+        let options = self.host.extensions?.role(key)?.options();
+        (!options.is_empty()).then(|| {
+            options.iter().fold(
+                DirectiveSpec::new().option("class", OptionKind::Class),
+                |spec, (name, kind)| spec.option(name, kind.clone()),
+            )
+        })
     }
 
     /// The `default-role` directive: sets (or resets) the role of
@@ -1169,6 +1193,29 @@ impl<'s> Parser<'s, '_> {
             messages.extend(self.directive_error(m, call, &msg));
         }
         Run::Done(messages)
+    }
+}
+
+/// Adds the `options` given to the `role` directive for a host role,
+/// except `class`, to those of the role it is based on (`host`), replacing
+/// those of the same name.
+fn merge_host_options(
+    host: &mut Vec<(String, OptionValue)>,
+    options: &[(super::OptName, OptValue)],
+) {
+    for (name, value) in options {
+        let value = match value {
+            OptValue::None => OptionValue::None,
+            OptValue::Str(s) => OptionValue::Str(s.clone()),
+            OptValue::List(items) => OptionValue::List(items.clone()),
+            OptValue::Int(n) => OptionValue::Int(*n),
+            // No option kind of the extension API makes these.
+            OptValue::IntList(_) => continue,
+        };
+        if *name != "class" {
+            host.retain(|(n, _)| n != name);
+            host.push((name.to_string(), value));
+        }
     }
 }
 

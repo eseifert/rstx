@@ -4,6 +4,14 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- `Role::options` and `RoleContext::option`: roles of the host can take options of the `role` directive besides `class`.
+
+### Fixed
+
+- In the Sphinx subset, the `role` directive takes `language` for roles based on `code`, as Sphinx's does, instead of reporting an unknown option.
+
 ## [0.3.4] - 2026-12-10
 
 Highlights code as docutils does with Pygments: with `syntax_highlight` `long` or `short`, the `code` directive and role split code into tokens with Pygments' classes, from the lexers of rubricator, which compiles Pygments' lexers to Rust. Parsing and writing HTML are faster.

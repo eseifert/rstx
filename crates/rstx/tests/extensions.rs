@@ -283,6 +283,62 @@ fn roles_get_unescaped_text_and_report_problems() {
     assert!(out.contains("No keys in :keys:`?`."));
 }
 
+/// `:tagged:`: a literal with the `tag` and `level` that a role based on
+/// it was given.
+struct Tagged;
+
+impl Role for Tagged {
+    fn run(&self, cx: &mut RoleContext<'_>) -> Result<Vec<NodeId>, RoleError> {
+        let node = cx.new_element(NodeKind::Literal).unwrap();
+        if let Some(OptionValue::Str(tag)) = cx.option("tag") {
+            let tag = tag.clone();
+            cx.set_attr(node, "tag", AttrValue::Str(tag));
+        }
+        if let Some(OptionValue::Int(level)) = cx.option("level") {
+            let level = *level;
+            cx.set_attr(node, "level", AttrValue::Int(level));
+        }
+        let text = cx.text().to_owned();
+        cx.append_text(node, &text);
+        Ok(vec![node])
+    }
+
+    fn options(&self) -> &[(&str, OptionKind)] {
+        &[("tag", OptionKind::Unchanged), ("level", OptionKind::Int)]
+    }
+}
+
+#[test]
+fn roles_based_on_host_roles_take_their_options() {
+    let mut extensions = Extensions::new();
+    extensions.add_role("tagged", Tagged);
+    extensions.add_role("keys", Keys);
+    let src = "\
+.. role:: a(tagged)
+   :tag: x
+   :level: 2
+
+.. role:: b(a)
+   :tag: y
+
+:a:`1` :b:`2` :tagged:`3`
+";
+    let out = tree(src, &extensions);
+    assert!(out.contains("<literal level=\"2\" tag=\"x\">"), "{out}");
+    // A role based on a custom role keeps its options, unless it gives
+    // them again.
+    assert!(out.contains("<literal level=\"2\" tag=\"y\">"), "{out}");
+    assert!(out.contains("<literal>\n            3\n"), "{out}");
+    // Invalid values and options the role does not name are errors.
+    let out = tree(".. role:: c(tagged)\n   :level: two\n", &extensions);
+    assert!(
+        out.contains("invalid option value: (option: \"level\"; value: 'two')"),
+        "{out}"
+    );
+    let out = tree(".. role:: d(keys)\n   :tag: x\n", &extensions);
+    assert!(out.contains("unknown option: \"tag\""), "{out}");
+}
+
 #[test]
 fn roles_can_be_based_on_and_be_the_default() {
     let src = "\

@@ -53,6 +53,8 @@ pub(crate) struct RoleOptions {
     pub(crate) format: Option<String>,
     /// `language` of `code`-based roles.
     pub(crate) language: Option<String>,
+    /// The options a host role takes ([`crate::extension::Role::options`]).
+    pub(crate) host: Vec<(String, crate::extension::OptionValue)>,
 }
 
 impl Role {
