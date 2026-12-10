@@ -127,6 +127,18 @@ test("render", () => {
   assert.match(doc.render("man", { manMacroReferences: true }), /^\.SH Section$/m);
 });
 
+test("LaTeX", () => {
+  const src = "Title\n=====\n\n.. contents::\n\nSection\n-------\n\nText [Knuth84]_.\n";
+  const latex = convert(src, "latex");
+  assert.ok(latex.startsWith("\\documentclass[a4paper]{article}\n"), latex);
+  assert.ok(latex.includes("\n\\tableofcontents\n"), latex);
+  const doc = parse(src, { citationsByWriter: true });
+  const xetex = doc.render("xetex", { latexDocumentClass: "report", latexBibtex: ["alpha", "refs"] });
+  assert.ok(xetex.startsWith("\\documentclass[a4paper]{report}\n"), xetex);
+  assert.ok(xetex.includes("\\cite{Knuth84}"), xetex);
+  assert.ok(xetex.includes("\\bibliographystyle{alpha}\n\\bibliography{refs}"), xetex);
+});
+
 test("Symbol.dispose frees", () => {
   const doc = parse("Text\n");
   doc[Symbol.dispose]();

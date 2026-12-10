@@ -104,6 +104,18 @@ fn strings(key: &str, value: &JsValue) -> Result<Vec<String>, JsValue> {
         .collect()
 }
 
+/// A string of comma-separated items or an array of strings (each of
+/// which may have commas too), as a list of the items.
+fn comma_list(key: &str, value: &JsValue) -> Result<Vec<String>, JsValue> {
+    Ok(strings(key, value)?
+        .iter()
+        .flat_map(|s| s.split(','))
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect())
+}
+
 fn function(key: &str, value: &JsValue) -> Result<Function, JsValue> {
     value
         .dyn_ref::<Function>()
@@ -179,6 +191,9 @@ pub(crate) fn parse_options(
             "trimFootnoteReferenceSpace" => {
                 opts.trim_footnote_reference_space = boolean(k, &value)?;
             }
+            "tocByWriter" => opts.toc_by_writer = boolean(k, &value)?,
+            "sectnumByWriter" => opts.sectnum_by_writer = boolean(k, &value)?,
+            "citationsByWriter" => opts.citations_by_writer = boolean(k, &value)?,
             "tocBacklinks" => {
                 opts.toc_backlinks = choice(
                     k,
@@ -323,6 +338,7 @@ pub(crate) struct Writers {
     pub(crate) html: HtmlOptions,
     pub(crate) xml: rstx::xml::XmlOptions,
     pub(crate) man: rstx::man::ManOptions,
+    pub(crate) latex: rstx::latex::LatexOptions,
 }
 
 /// The writer options of a `RenderOptions` object, and its files
@@ -351,6 +367,15 @@ pub(crate) fn render_options(options: &JsValue) -> Result<(Writers, Option<Funct
             "xmlDeclaration" => html.xml_declaration = boolean(k, &value)?,
             "xmlIndents" => writers.xml.indents = boolean(k, &value)?,
             "manMacroReferences" => writers.man.macro_references = boolean(k, &value)?,
+            "latexDocumentClass" => writers.latex.documentclass = string(k, &value)?,
+            "latexDocumentOptions" => writers.latex.documentoptions = string(k, &value)?,
+            "latexPreamble" => writers.latex.latex_preamble = Some(string(k, &value)?),
+            "latexStylesheets" => writers.latex.stylesheets = comma_list(k, &value)?,
+            "latexTableStyle" => writers.latex.table_style = comma_list(k, &value)?,
+            "latexBibtex" => writers.latex.use_bibtex = comma_list(k, &value)?,
+            "latexDocinfo" => writers.latex.use_latex_docinfo = boolean(k, &value)?,
+            "latexFootnotes" => writers.latex.latex_footnotes = boolean(k, &value)?,
+            "latexCitations" => writers.latex.use_latex_citations = boolean(k, &value)?,
             "mathjaxUrl" => {
                 let url = string(k, &value)?;
                 html.math_output = if url.is_empty() {

@@ -8,6 +8,7 @@ import static java.lang.foreign.ValueLayout.ADDRESS;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
@@ -42,6 +43,15 @@ public final class RenderOptions {
     private static final int EMBED_IMAGES = 16;
     private static final int XML_INDENTS = 17;
     private static final int MAN_MACRO_REFERENCES = 18;
+    private static final int LATEX_DOCUMENTCLASS = 19;
+    private static final int LATEX_DOCUMENTOPTIONS = 20;
+    private static final int LATEX_PREAMBLE = 21;
+    private static final int LATEX_STYLESHEETS = 22;
+    private static final int LATEX_TABLE_STYLE = 23;
+    private static final int LATEX_BIBTEX = 24;
+    private static final int LATEX_DOCINFO = 25;
+    private static final int LATEX_FOOTNOTES = 26;
+    private static final int LATEX_CITATIONS = 27;
 
     private static final RenderOptions DEFAULTS = newBuilder().build();
 
@@ -195,6 +205,77 @@ public final class RenderOptions {
          */
         public Builder manMacroReferences(boolean enabled) {
             settings.put(MAN_MACRO_REFERENCES, enabled);
+            return this;
+        }
+
+        /** Sets the LaTeX document class (default {@code article}). */
+        public Builder latexDocumentClass(String documentClass) {
+            settings.put(LATEX_DOCUMENTCLASS, Objects.requireNonNull(documentClass, "documentClass"));
+            return this;
+        }
+
+        /** Sets the options of the LaTeX document class (default {@code a4paper}). */
+        public Builder latexDocumentOptions(String options) {
+            settings.put(LATEX_DOCUMENTOPTIONS, Objects.requireNonNull(options, "options"));
+            return this;
+        }
+
+        /** Sets the LaTeX preamble, instead of docutils' default (PDF standard fonts). */
+        public Builder latexPreamble(String preamble) {
+            settings.put(LATEX_PREAMBLE, Objects.requireNonNull(preamble, "preamble"));
+            return this;
+        }
+
+        /** Uses these LaTeX packages or {@code .tex} files, which are referred to, not embedded. */
+        public Builder latexStylesheets(String... names) {
+            return latexStylesheets(List.of(names));
+        }
+
+        /** Uses these LaTeX packages or files, as {@link #latexStylesheets(String...)}. */
+        public Builder latexStylesheets(Collection<String> names) {
+            settings.put(LATEX_STYLESHEETS, String.join(",", names));
+            return this;
+        }
+
+        /**
+         * Sets the styles of LaTeX tables, such as {@code booktabs}, {@code borderless} or {@code colwidths-auto}
+         * (default {@code standard}).
+         */
+        public Builder latexTableStyle(String... styles) {
+            settings.put(LATEX_TABLE_STYLE, String.join(",", List.of(styles)));
+            return this;
+        }
+
+        /**
+         * Cites citation references without a citation from BibTeX databases, with {@code style} (parse with
+         * {@link ParseOptions.Builder#citationsByWriter}).
+         */
+        public Builder latexBibtex(String style, String... databases) {
+            var list = new ArrayList<String>();
+            list.add(Objects.requireNonNull(style, "style"));
+            list.addAll(List.of(databases));
+            settings.put(LATEX_BIBTEX, String.join(",", list));
+            return this;
+        }
+
+        /**
+         * Writes the authors, the date and the other bibliographic fields with {@code \maketitle}, docutils'
+         * {@code use_latex_docinfo} (default false).
+         */
+        public Builder latexDocinfo(boolean enabled) {
+            settings.put(LATEX_DOCINFO, enabled);
+            return this;
+        }
+
+        /** Writes footnotes with LaTeX's {@code \footnote} (default false). */
+        public Builder latexFootnotes(boolean enabled) {
+            settings.put(LATEX_FOOTNOTES, enabled);
+            return this;
+        }
+
+        /** Writes citations with LaTeX's {@code thebibliography}, docutils' {@code use_latex_citations} (default false). */
+        public Builder latexCitations(boolean enabled) {
+            settings.put(LATEX_CITATIONS, enabled);
             return this;
         }
 

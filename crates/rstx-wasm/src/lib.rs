@@ -28,7 +28,7 @@ use wasm_bindgen::prelude::*;
 #[wasm_bindgen(typescript_custom_section)]
 const TYPES: &'static str = r##"
 /** An output format of `render` and `convert`. */
-export type Format = "html" | "html-page" | "json" | "markdown" | "commonmark" | "myst" | "text" | "pseudoxml" | "xml" | "man";
+export type Format = "html" | "html-page" | "json" | "markdown" | "commonmark" | "myst" | "text" | "pseudoxml" | "xml" | "man" | "latex" | "xetex";
 
 /** A point in the source: 1-based line and column, and the 0-based offset,
  * in UTF-16 code units, as JavaScript strings count them. */
@@ -143,6 +143,15 @@ export interface ParseOptions {
   stripComments?: boolean;
   trimFootnoteReferenceSpace?: boolean;
   tocBacklinks?: "entry" | "top" | "none";
+  /** Leave tables of contents to the writer: LaTeX's `\\tableofcontents`
+   * (docutils' `use_latex_toc`; default false). */
+  tocByWriter?: boolean;
+  /** Leave section numbers to the writer: LaTeX numbers the sections
+   * (docutils' `sectnum_xform` off; default false). */
+  sectnumByWriter?: boolean;
+  /** Leave citation references without a citation to the writer, for
+   * `latexBibtex` (default false). */
+  citationsByWriter?: boolean;
   maxInputBytes?: number;
   maxNestingDepth?: number;
   maxNodes?: number;
@@ -221,6 +230,29 @@ export interface RenderOptions {
    * and `MT` instead of as text (docutils' `--macro-references`; default
    * false). */
   manMacroReferences?: boolean;
+  /** The LaTeX document class (default `"article"`). */
+  latexDocumentClass?: string;
+  /** The options of the LaTeX document class (default `"a4paper"`). */
+  latexDocumentOptions?: string;
+  /** The LaTeX preamble, instead of docutils' default (PDF standard
+   * fonts). */
+  latexPreamble?: string;
+  /** LaTeX packages or `.tex` files, referred to, not embedded. */
+  latexStylesheets?: string | string[];
+  /** The styles of LaTeX tables, such as `"booktabs"`, `"borderless"` or
+   * `"colwidths-auto"` (default `"standard"`). */
+  latexTableStyle?: string | string[];
+  /** The BibTeX style and databases, for citation references without a
+   * citation (parse with `citationsByWriter`). */
+  latexBibtex?: string | string[];
+  /** Write the authors, the date and the other bibliographic fields with
+   * `\\maketitle` (docutils' `use_latex_docinfo`; default false). */
+  latexDocinfo?: boolean;
+  /** Write footnotes with LaTeX's `\\footnote` (default false). */
+  latexFootnotes?: boolean;
+  /** Write citations with LaTeX's `thebibliography` (docutils'
+   * `use_latex_citations`; default false). */
+  latexCitations?: boolean;
   mathjaxUrl?: string;
   mathOutput?: "latex" | "mathml";
   stylesheetLinks?: string | string[];
@@ -433,10 +465,20 @@ fn render(
         "pseudoxml" => rstx::pseudoxml::to_string(doc),
         "xml" => rstx::xml::to_string(doc, &writers.xml),
         "man" => rstx::man::to_string(doc, &writers.man),
+        "latex" | "xetex" => {
+            let mut latex = writers.latex.clone();
+            latex.engine = if format == "latex" {
+                rstx::latex::Engine::PdfTex
+            } else {
+                rstx::latex::Engine::XeTex
+            };
+            rstx::latex::to_string(doc, &latex)
+        }
         _ => {
             return Err(js_sys::RangeError::new(&format!(
                 "unknown format \"{format}\"; expected one of \"html\", \"html-page\", \"json\", \
-                 \"markdown\", \"commonmark\", \"myst\", \"text\", \"pseudoxml\", \"xml\", \"man\""
+                 \"markdown\", \"commonmark\", \"myst\", \"text\", \"pseudoxml\", \"xml\", \"man\", \
+                 \"latex\", \"xetex\""
             ))
             .into());
         }
@@ -547,6 +589,12 @@ impl Document {
 #[wasm_bindgen]
 pub fn convert(source: &str, format: Option<FormatName>) -> Result<String, JsValue> {
     let format = format_name(format)?;
-    let doc = rstx::parse(source, &rstx::ParseOptions::default()).map_err(|e| input_error(&e))?;
+    let mut opts = rstx::ParseOptions::default();
+    if matches!(format.as_str(), "latex" | "xetex") {
+        // The settings docutils' LaTeX writers change.
+        opts.toc_by_writer = true;
+        opts.trim_footnote_reference_space = true;
+    }
+    let doc = rstx::parse(source, &opts).map_err(|e| input_error(&e))?;
     render(&doc, &format, &options::Writers::default(), None)
 }

@@ -254,6 +254,19 @@ func TestConvert(t *testing.T) {
 	if err != nil || !strings.Contains(page, ".UR \\%https://\\:example\\:.org\n") {
 		t.Errorf("man page with macros = %q, %v", page, err)
 	}
+	src := "Title\n=====\n\n.. contents::\n\nSection\n-------\n\nText [Knuth84]_.\n"
+	latex, err := rstx.Convert(src, rstx.FormatLatex)
+	if err != nil || !strings.HasPrefix(latex, "\\documentclass[a4paper]{article}\n") ||
+		!strings.Contains(latex, "\n\\tableofcontents\n") {
+		t.Errorf("LaTeX = %q, %v", latex, err)
+	}
+	doc = mustParse(t, src, rstx.CitationsByWriter(true))
+	latex, err = doc.Render(rstx.FormatXeTeX, rstx.LatexDocumentClass("report"), rstx.LatexBibtex("alpha", "refs"))
+	if err != nil || !strings.HasPrefix(latex, "\\documentclass[a4paper]{report}\n") ||
+		!strings.Contains(latex, "\\cite{Knuth84}") ||
+		!strings.Contains(latex, "\\bibliographystyle{alpha}\n\\bibliography{refs}") {
+		t.Errorf("XeTeX = %q, %v", latex, err)
+	}
 }
 
 func TestClose(t *testing.T) {

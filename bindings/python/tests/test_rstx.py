@@ -40,6 +40,16 @@ class ConvertTest(unittest.TestCase):
         self.assertIn("\\%<https://\\:example\\:.org>", page)
         page = rstx.parse("See https://example.org.\n").render("man", man_macro_references=True)
         self.assertIn(".UR \\%https://\\:example\\:.org\n", page)
+        src = "Title\n=====\n\n.. contents::\n\nSection\n-------\n\nText [Knuth84]_.\n"
+        latex = rstx.convert(src, "latex")
+        self.assertTrue(latex.startswith("\\documentclass[a4paper]{article}\n"))
+        self.assertIn("\n\\tableofcontents\n", latex)
+        doc = rstx.parse(src, citations_by_writer=True)
+        latex = doc.render("xetex", latex_documentclass="report", latex_bibtex=["alpha", "refs"])
+        self.assertTrue(latex.startswith("\\documentclass[a4paper]{report}\n"))
+        self.assertIn("\\usepackage{fontspec}", latex)
+        self.assertIn("\\cite{Knuth84}", latex)
+        self.assertIn("\\bibliographystyle{alpha}\n\\bibliography{refs}", latex)
 
     def test_unknown_format(self) -> None:
         with self.assertRaises(ValueError):

@@ -62,6 +62,9 @@ public final class ParseOptions {
     private static final int DEFAULT_ROLE = 30;
     private static final int TRIM_FOOTNOTE_REFERENCE_SPACE = 31;
     private static final int TOC_BACKLINKS = 32;
+    private static final int TOC_BY_WRITER = 33;
+    private static final int SECTNUM_BY_WRITER = 34;
+    private static final int CITATIONS_BY_WRITER = 35;
 
     /** The report level that keeps no system messages in the tree. */
     private static final int REPORT_NONE = 5;
@@ -326,6 +329,30 @@ public final class ParseOptions {
         /** Removes the whitespace before footnote references, docutils' {@code trim_footnote_reference_space}. */
         public Builder trimFootnoteReferenceSpace(boolean enabled) {
             settings.put(TRIM_FOOTNOTE_REFERENCE_SPACE, enabled);
+            return this;
+        }
+
+        /**
+         * Leaves tables of contents to the writer, docutils' {@code use_latex_toc} (default false): {@link Format#LATEX}
+         * writes {@code \tableofcontents}.
+         */
+        public Builder tocByWriter(boolean enabled) {
+            settings.put(TOC_BY_WRITER, enabled);
+            return this;
+        }
+
+        /** Leaves section numbers to the writer, docutils' {@code sectnum_xform} off (default false). */
+        public Builder sectnumByWriter(boolean enabled) {
+            settings.put(SECTNUM_BY_WRITER, enabled);
+            return this;
+        }
+
+        /**
+         * Leaves citation references without a citation to the writer (default false), for
+         * {@link RenderOptions.Builder#latexBibtex}.
+         */
+        public Builder citationsByWriter(boolean enabled) {
+            settings.put(CITATIONS_BY_WRITER, enabled);
             return this;
         }
 

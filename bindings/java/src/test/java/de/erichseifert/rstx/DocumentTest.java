@@ -222,6 +222,22 @@ class DocumentTest {
     }
 
     @Test
+    void latex() {
+        String src = "Title\n=====\n\n.. contents::\n\nSection\n-------\n\nText [Knuth84]_.\n";
+        String latex = Rstx.convert(src, Format.LATEX);
+        assertTrue(latex.startsWith("\\documentclass[a4paper]{article}\n"), latex);
+        assertTrue(latex.contains("\n\\tableofcontents\n"), latex);
+        var parseOptions = ParseOptions.newBuilder().citationsByWriter(true).build();
+        try (Document doc = Document.parse(src, parseOptions)) {
+            latex = doc.render(Format.XETEX,
+                    RenderOptions.newBuilder().latexDocumentClass("report").latexBibtex("alpha", "refs").build());
+            assertTrue(latex.startsWith("\\documentclass[a4paper]{report}\n"), latex);
+            assertTrue(latex.contains("\\cite{Knuth84}"), latex);
+            assertTrue(latex.contains("\\bibliographystyle{alpha}\n\\bibliography{refs}"), latex);
+        }
+    }
+
+    @Test
     void close() {
         Document doc = Document.parse("Text\n");
         Node root = doc.root();

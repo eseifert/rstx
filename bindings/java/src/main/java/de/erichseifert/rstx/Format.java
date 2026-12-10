@@ -30,7 +30,15 @@ public enum Format {
      * A manual page in roff with the man macros, as docutils' manpage writer writes it;
      * {@link RenderOptions.Builder#manMacroReferences} writes references with macros.
      */
-    MAN(10);
+    MAN(10),
+    /**
+     * A LaTeX document for pdfTeX, as docutils' latex writer writes it; parse with
+     * {@link ParseOptions.Builder#tocByWriter} and {@link ParseOptions.Builder#trimFootnoteReferenceSpace} for docutils'
+     * output, as {@link Rstx#convert} does.
+     */
+    LATEX(11),
+    /** A LaTeX document for XeTeX and LuaTeX, as docutils' xetex writer writes it (see {@link #LATEX}). */
+    XETEX(12);
 
     final int code;
 

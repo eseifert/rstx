@@ -228,6 +228,14 @@ const (
 	// manpage writer writes it; [ManMacroReferences] writes references with
 	// macros.
 	FormatMan Format = C.RSTX_FORMAT_MAN
+	// FormatLatex is a LaTeX document for pdfTeX, as docutils' latex
+	// writer writes it; parse with [TocByWriter] and
+	// [TrimFootnoteReferenceSpace] for docutils' output, as [Convert]
+	// does.
+	FormatLatex Format = C.RSTX_FORMAT_LATEX
+	// FormatXeTeX is a LaTeX document for XeTeX and LuaTeX, as docutils'
+	// xetex writer writes it (see [FormatLatex]).
+	FormatXeTeX Format = C.RSTX_FORMAT_XETEX
 )
 
 // Render writes the document in format with the options given; without

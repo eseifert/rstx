@@ -63,7 +63,19 @@ __all__ = [
 ]
 
 Format: TypeAlias = Literal[
-    "html", "html-page", "json", "markdown", "commonmark", "myst", "text", "pseudoxml", "html-parts", "xml", "man"
+    "html",
+    "html-page",
+    "json",
+    "markdown",
+    "commonmark",
+    "myst",
+    "text",
+    "pseudoxml",
+    "html-parts",
+    "xml",
+    "man",
+    "latex",
+    "xetex",
 ]
 """An output format of :meth:`Document.render` and :func:`convert`."""
 
@@ -137,12 +149,22 @@ class ParseOptions(TypedDict, total=False):
     toc_backlinks: Literal["entry", "top", "none"]
     """Where section titles link back to from a table of contents: its
     entries (the default), the table itself, or nowhere."""
+    toc_by_writer: bool
+    """Leave tables of contents to the writer: LaTeX's ``\\tableofcontents``
+    (docutils' ``use_latex_toc``)."""
+    sectnum_by_writer: bool
+    """Leave section numbers to the writer: LaTeX numbers the sections
+    (docutils' ``sectnum_xform`` off)."""
+    citations_by_writer: bool
+    """Leave citation references without a citation to the writer, for
+    ``latex_bibtex``."""
 
 
 class RenderOptions(TypedDict, total=False):
     """The options of the writers, keyword arguments of
     :meth:`Document.render` (the ``RSTX_RENDER_*`` options of ``rstx.h``):
-    those of the HTML writer, ``xml_indents`` and ``man_macro_references``."""
+    those of the HTML writer, ``xml_indents``, ``man_macro_references`` and
+    those of the LaTeX writer (``latex_*``)."""
 
     safe: bool
     """Only harmless URLs, no ``<meta http-equiv>`` (default ``True``)."""
@@ -177,6 +199,28 @@ class RenderOptions(TypedDict, total=False):
     instead of as text (docutils' ``--macro-references``; default ``False``)."""
     profile: Literal["browser", "qt"]
     """What renders it: web browsers, or Qt's rich text (``QTextBrowser``)."""
+    latex_documentclass: str
+    """The LaTeX document class (default ``"article"``)."""
+    latex_documentoptions: str
+    """The options of the document class (default ``"a4paper"``)."""
+    latex_preamble: str
+    """The preamble, instead of docutils' default (PDF standard fonts)."""
+    latex_stylesheets: Iterable[str]
+    """LaTeX packages or ``.tex`` files, referred to, not embedded."""
+    latex_table_style: Iterable[str]
+    """Table styles, such as ``"booktabs"``, ``"borderless"`` or
+    ``"colwidths-auto"`` (default ``"standard"``)."""
+    latex_bibtex: Iterable[str]
+    """The BibTeX style and databases, for citation references without a
+    citation (parse with ``citations_by_writer``)."""
+    latex_docinfo: bool
+    """Write the authors, the date and the other bibliographic fields with
+    ``\\maketitle`` (docutils' ``use_latex_docinfo``)."""
+    latex_footnotes: bool
+    """Write footnotes with LaTeX's ``\\footnote``."""
+    latex_citations: bool
+    """Write citations with LaTeX's ``thebibliography`` (docutils'
+    ``use_latex_citations``)."""
 
 
 def _flag(value: object) -> int:
@@ -262,6 +306,9 @@ _OPTIONS: dict[str, tuple[int, _Converter]] = {
     "default_role": (30, _text),
     "trim_footnote_reference_space": (31, _flag),
     "toc_backlinks": (32, _choice({"entry": 0, "top": 1, "none": 2})),
+    "toc_by_writer": (33, _flag),
+    "sectnum_by_writer": (34, _flag),
+    "citations_by_writer": (35, _flag),
 }
 
 # Render option name -> (RSTX_RENDER_* id, conversion).
@@ -284,6 +331,15 @@ _RENDER_OPTIONS: dict[str, tuple[int, _Converter]] = {
     "embed_images": (16, _flag),
     "xml_indents": (17, _flag),
     "man_macro_references": (18, _flag),
+    "latex_documentclass": (19, _text),
+    "latex_documentoptions": (20, _text),
+    "latex_preamble": (21, _text),
+    "latex_stylesheets": (22, _comma_list),
+    "latex_table_style": (23, _comma_list),
+    "latex_bibtex": (24, _comma_list),
+    "latex_docinfo": (25, _flag),
+    "latex_footnotes": (26, _flag),
+    "latex_citations": (27, _flag),
 }
 
 
@@ -1117,7 +1173,10 @@ class Document:
         page), ``"html-page"``, ``"json"``, ``"markdown"``,
         ``"commonmark"``, ``"myst"``, ``"text"``, ``"pseudoxml"``,
         ``"html-parts"`` (see :meth:`html_parts`), ``"xml"`` (docutils'
-        XML) or ``"man"`` (a manual page). Keyword arguments set the options of the writers
+        XML), ``"man"`` (a manual page), ``"latex"`` (LaTeX for pdfTeX) or
+        ``"xetex"`` (LaTeX for XeTeX and LuaTeX; parse with
+        ``toc_by_writer`` and ``trim_footnote_reference_space`` for
+        docutils' LaTeX, as :func:`convert` does). Keyword arguments set the options of the writers
         (:class:`RenderOptions`). ``files`` and
         ``file_root`` let the HTML writer read the images it embeds, and
         the sizes of scaled images, as they let :func:`parse` read files:

@@ -201,6 +201,22 @@ func TrimFootnoteReferenceSpace(enabled bool) ParseOption {
 	return boolOption(C.RSTX_OPT_TRIM_FOOTNOTE_REFERENCE_SPACE, enabled)
 }
 
+// TocByWriter leaves tables of contents to the writer (docutils'
+// use_latex_toc; default false): [FormatLatex] writes \tableofcontents.
+func TocByWriter(enabled bool) ParseOption { return boolOption(C.RSTX_OPT_TOC_BY_WRITER, enabled) }
+
+// SectnumByWriter leaves section numbers to the writer (docutils'
+// sectnum_xform off; default false): LaTeX numbers the sections.
+func SectnumByWriter(enabled bool) ParseOption {
+	return boolOption(C.RSTX_OPT_SECTNUM_BY_WRITER, enabled)
+}
+
+// CitationsByWriter leaves citation references without a citation to the
+// writer (default false), for [LatexBibtex].
+func CitationsByWriter(enabled bool) ParseOption {
+	return boolOption(C.RSTX_OPT_CITATIONS_BY_WRITER, enabled)
+}
+
 // MaxInputBytes sets the largest input, in bytes, the parser accepts;
 // larger input fails with [ErrTooLarge].
 func MaxInputBytes(n int) ParseOption { return intOption(C.RSTX_OPT_MAX_INPUT_BYTES, int64(n)) }
@@ -475,6 +491,58 @@ func XMLIndents(enabled bool) RenderOption { return renderBool(C.RSTX_RENDER_XML
 // false).
 func ManMacroReferences(enabled bool) RenderOption {
 	return renderBool(C.RSTX_RENDER_MAN_MACRO_REFERENCES, enabled)
+}
+
+// LatexDocumentClass sets the LaTeX document class (default "article").
+func LatexDocumentClass(class string) RenderOption {
+	return renderStr(C.RSTX_RENDER_LATEX_DOCUMENTCLASS, class)
+}
+
+// LatexDocumentOptions sets the options of the LaTeX document class
+// (default "a4paper").
+func LatexDocumentOptions(options string) RenderOption {
+	return renderStr(C.RSTX_RENDER_LATEX_DOCUMENTOPTIONS, options)
+}
+
+// LatexPreamble sets the LaTeX preamble, instead of docutils' default (PDF
+// standard fonts).
+func LatexPreamble(preamble string) RenderOption {
+	return renderStr(C.RSTX_RENDER_LATEX_PREAMBLE, preamble)
+}
+
+// LatexStylesheets sets the LaTeX packages or .tex files to use, which are
+// referred to, not embedded.
+func LatexStylesheets(names ...string) RenderOption {
+	return renderStr(C.RSTX_RENDER_LATEX_STYLESHEETS, strings.Join(names, ","))
+}
+
+// LatexTableStyle sets the styles of LaTeX tables, such as "booktabs",
+// "borderless" or "colwidths-auto" (default "standard").
+func LatexTableStyle(styles ...string) RenderOption {
+	return renderStr(C.RSTX_RENDER_LATEX_TABLE_STYLE, strings.Join(styles, ","))
+}
+
+// LatexBibtex sets the BibTeX style and databases, for citation references
+// without a citation (parse with [CitationsByWriter]).
+func LatexBibtex(style string, databases ...string) RenderOption {
+	return renderStr(C.RSTX_RENDER_LATEX_BIBTEX, strings.Join(append([]string{style}, databases...), ","))
+}
+
+// LatexDocinfo writes the authors, the date and the other bibliographic
+// fields with \maketitle (docutils' use_latex_docinfo; default false).
+func LatexDocinfo(enabled bool) RenderOption {
+	return renderBool(C.RSTX_RENDER_LATEX_DOCINFO, enabled)
+}
+
+// LatexFootnotes writes footnotes with LaTeX's \footnote (default false).
+func LatexFootnotes(enabled bool) RenderOption {
+	return renderBool(C.RSTX_RENDER_LATEX_FOOTNOTES, enabled)
+}
+
+// LatexCitations writes citations with LaTeX's thebibliography (docutils'
+// use_latex_citations; default false).
+func LatexCitations(enabled bool) RenderOption {
+	return renderBool(C.RSTX_RENDER_LATEX_CITATIONS, enabled)
 }
 
 // LazyImages lets browsers load images lazily (default false).
