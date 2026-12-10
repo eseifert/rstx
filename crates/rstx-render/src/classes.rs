@@ -170,3 +170,45 @@ pub(crate) fn is_inline(kind: NodeKind) -> bool {
             | K::DescSigLiteralChar
     )
 }
+
+/// docutils' `astext`: the text of `id` and its descendants, as each
+/// node class writes it.
+pub(crate) fn astext(doc: &rstx_core::Document, id: rstx_core::NodeId) -> String {
+    use rstx_core::AttrValue;
+    let Some(node) = doc.get(id) else {
+        return String::new();
+    };
+    let attr = |name: &str| match node.attr(name) {
+        Some(AttrValue::Str(s)) => Some(s.clone()),
+        Some(AttrValue::Int(n)) => Some(n.to_string()),
+        _ => None,
+    };
+    let kind = node.kind();
+    let children = || {
+        let sep = match kind {
+            NodeKind::OptionGroup => ", ",
+            NodeKind::OptionListItem => "  ",
+            NodeKind::Option => "",
+            kind if is_text_element(kind) => "",
+            _ => "\n\n",
+        };
+        let texts: Vec<String> = doc.children(id).map(|c| astext(doc, c)).collect();
+        texts.join(sep)
+    };
+    match kind {
+        NodeKind::Text => node.text().unwrap_or_default().to_owned(),
+        NodeKind::Image => attr("alt").unwrap_or_default(),
+        NodeKind::OptionArgument => {
+            attr("delimiter").unwrap_or_else(|| " ".to_owned()) + &children()
+        }
+        NodeKind::SystemMessage => format!(
+            "{}:{}: ({}/{}) {}",
+            attr("source").unwrap_or_default(),
+            attr("line").unwrap_or_default(),
+            attr("type").unwrap_or_default(),
+            attr("level").unwrap_or_default(),
+            children()
+        ),
+        _ => children(),
+    }
+}

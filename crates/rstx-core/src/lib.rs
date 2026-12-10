@@ -190,6 +190,13 @@ pub mod __private {
         crate::block::length_or_percentage_or_unitless(argument, default)
     }
 
+    /// docutils' `RomanNumeral(n).to_uppercase()`, for 1 to 4999.
+    pub fn roman_numeral(n: u32) -> Option<String> {
+        (1..=4999)
+            .contains(&n)
+            .then(|| crate::block::roman_numeral(n))
+    }
+
     /// Python's `repr()` of a string.
     pub fn repr(s: &str) -> String {
         crate::py::repr(s)

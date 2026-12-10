@@ -7,13 +7,14 @@
 //!
 //! Available now: [`html`] (HTML5 like docutils' `html5_polyglot` writer),
 //! [`json`] (the document tree), [`markdown`] (GFM, `CommonMark` and
-//! `MyST`), [`pseudoxml`] (docutils' test format), [`text`] (plain text)
-//! and [`xml`] (docutils' XML). Planned: a normalising reStructuredText
-//! writer.
+//! `MyST`), [`man`] (manual pages), [`pseudoxml`] (docutils' test
+//! format), [`text`] (plain text) and [`xml`] (docutils' XML). Planned: a
+//! normalising reStructuredText writer.
 
 mod classes;
 pub mod html;
 pub mod json;
+pub mod man;
 pub mod markdown;
 pub mod pseudoxml;
 pub mod text;

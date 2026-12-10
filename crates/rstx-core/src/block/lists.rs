@@ -749,7 +749,7 @@ fn roman_value(text: &str) -> Option<u32> {
 }
 
 /// `RomanNumeral.to_uppercase`.
-fn roman_numeral(mut n: u32) -> String {
+pub(crate) fn roman_numeral(mut n: u32) -> String {
     const PARTS: [(u32, &str); 13] = [
         (1000, "M"),
         (900, "CM"),

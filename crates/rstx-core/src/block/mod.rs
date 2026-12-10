@@ -23,6 +23,7 @@ pub(crate) use directives::options::length_or_percentage_or_unitless;
 pub(crate) use directives::standard_directive;
 mod explicit;
 mod lists;
+pub(crate) use lists::roman_numeral;
 mod patterns;
 mod section;
 mod substitutions;
