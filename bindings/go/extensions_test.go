@@ -83,6 +83,29 @@ func TestExtensionErrors(t *testing.T) {
 	}
 }
 
+func TestRemainingBytes(t *testing.T) {
+	var seen []int
+	var ext rstx.Extensions
+	ext.Directive("budget", rstx.Directive{Run: func(cx *rstx.Context) ([]rstx.NodeID, error) {
+		seen = append(seen, cx.RemainingBytes())
+		return nil, nil
+	}})
+	ext.Role("budget", func(cx *rstx.Context) ([]rstx.NodeID, error) {
+		seen = append(seen, cx.RemainingBytes())
+		return nil, nil
+	})
+	mustParse(t, ".. budget::\n\n:budget:`x`\n", &ext, rstx.MaxNodes(1000))
+	// At most 256 bytes for each of the 1000 nodes, less those made.
+	if len(seen) != 2 {
+		t.Fatalf("remaining bytes %v", seen)
+	}
+	for _, n := range seen {
+		if n <= 900*256 || n > 1000*256 {
+			t.Errorf("remaining bytes %d", n)
+		}
+	}
+}
+
 func TestExtensionArgumentsAndNil(t *testing.T) {
 	var got []string
 	var ext rstx.Extensions
@@ -125,7 +148,7 @@ func TestContextAfterCall(t *testing.T) {
 	})
 	mustParse(t, ":keep:`x`\n", &ext)
 	kept.NewElement(rstx.KindLiteral)
-	if kept.Err() == nil || kept.Text() != "" {
+	if kept.Err() == nil || kept.Text() != "" || kept.RemainingBytes() != 0 {
 		t.Error("a Context works after its call")
 	}
 }

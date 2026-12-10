@@ -26,6 +26,7 @@ import "C"
 import (
 	"errors"
 	"fmt"
+	"math"
 )
 
 // A NodeID identifies an element a directive or role made with
@@ -220,6 +221,19 @@ func (cx *Context) Content() string {
 // Text returns a role's text, backslash escapes resolved.
 func (cx *Context) Text() string {
 	return cx.str(func(ptr **C.char, n *C.size_t) C.rstx_status { return C.rstx_context_text(cx.ptr, ptr, n) })
+}
+
+// RemainingBytes returns how many more bytes of text and attribute values
+// the document can store before it reaches the node limit ([MaxNodes] and
+// [MaxNodesPerInputByte]; 0 once it was reached, and after the call): a
+// function that builds large text can stop once it outgrows this, as
+// appending it would fail anyway.
+func (cx *Context) RemainingBytes() int {
+	var n C.size_t
+	if cx.ptr == nil || C.rstx_context_remaining_bytes(cx.ptr, &n) != C.RSTX_OK {
+		return 0
+	}
+	return int(min(uint64(n), math.MaxInt))
 }
 
 // NewElement makes a new element of kind, not attached to the tree yet.
