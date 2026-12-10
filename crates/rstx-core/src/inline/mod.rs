@@ -927,7 +927,13 @@ impl Inliner<'_> {
             if lo >= hi {
                 continue;
             }
-            if !uri::may_match(self.sc.s.get(lo..hi).unwrap_or_default()) {
+            // In ASCII text, the colons and at signs a hyperlink needs are
+            // looked for first, which is much faster.
+            let none = self
+                .sc
+                .ascii_bytes(lo, hi)
+                .is_some_and(|b| !b.contains(&b':') && !b.contains(&b'@'));
+            if none || !uri::may_match(self.sc.s.get(lo..hi).unwrap_or_default()) {
                 pieces.push(Piece::Text(lo, hi));
                 continue;
             }

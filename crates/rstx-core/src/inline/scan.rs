@@ -114,6 +114,37 @@ fn is_markup(c: char) -> bool {
     matches!(c, '*' | '`' | '_' | '|' | '[' | ':')
 }
 
+/// The position of the first byte of ASCII text for which [`is_markup`] holds,
+/// looked for eight bytes at a time.
+fn find_markup_ascii(bytes: &[u8]) -> Option<usize> {
+    const LOW7: u64 = 0x7f7f_7f7f_7f7f_7f7f;
+    const LOW: u64 = 0x0101_0101_0101_0101;
+    // The high bit of each byte of the result is clear where `word` has
+    // the byte `b` (adding 0x7f to the low seven bits of a byte that is
+    // not 0 carries into its high bit, never into the next byte).
+    let differs = |word: u64, b: u8| {
+        let x = word ^ (LOW * u64::from(b));
+        ((x & LOW7) + LOW7) | x
+    };
+    let (words, rest) = bytes.as_chunks::<8>();
+    for (n, &word) in words.iter().enumerate() {
+        let word = u64::from_le_bytes(word);
+        let found = !(differs(word, b'*')
+            & differs(word, b'`')
+            & differs(word, b'_')
+            & differs(word, b'|')
+            & differs(word, b'[')
+            & differs(word, b':'))
+            & !LOW7;
+        if found != 0 {
+            return Some(n * 8 + (found.trailing_zeros() / 8) as usize);
+        }
+    }
+    rest.iter()
+        .position(|&b| is_markup(char::from(b)))
+        .map(|i| words.len() * 8 + i)
+}
+
 /// Whether `c` may be part of a name chain (`simplename`): a letter, a
 /// digit or a separator.
 fn is_name_char(c: char) -> bool {
@@ -158,6 +189,11 @@ impl Scanner {
 
     fn alnum(&self, i: usize) -> bool {
         self.at(i).is_some_and(is_alnum)
+    }
+
+    /// The bytes of `start..end` if the text is ASCII.
+    pub(super) fn ascii_bytes(&self, start: usize, end: usize) -> Option<&[u8]> {
+        self.ascii.as_ref()?.as_bytes().get(start..end)
     }
 
     /// The text of `start..end` (clamped).
@@ -213,11 +249,14 @@ impl Scanner {
     pub(super) fn initial(&mut self, r: usize) -> Option<Initial> {
         let mut p = r;
         while p < self.markup_end {
-            let t = p + self
-                .s
-                .get(p..self.markup_end)?
-                .iter()
-                .position(|&c| is_markup(c))?;
+            let t = p + match &self.ascii {
+                Some(text) => find_markup_ascii(text.as_bytes().get(p..self.markup_end)?)?,
+                None => self
+                    .s
+                    .get(p..self.markup_end)?
+                    .iter()
+                    .position(|&c| is_markup(c))?,
+            };
             let mut b = t;
             while b > p && self.at(b - 1).is_some_and(is_name_char) {
                 b -= 1;
@@ -484,6 +523,27 @@ mod tests {
 
     fn initial(text: &str) -> Option<Initial> {
         Scanner::new(text).initial(0)
+    }
+
+    #[test]
+    fn markup_bytes_are_found_in_words() {
+        let text: Vec<u8> = (0u8..128).cycle().take(1000).collect();
+        for start in 0..text.len() {
+            for end in [
+                start,
+                start + 1,
+                start + 7,
+                start + 8,
+                start + 9,
+                text.len(),
+            ] {
+                let Some(bytes) = text.get(start..end.min(text.len())) else {
+                    continue;
+                };
+                let expected = bytes.iter().position(|&b| is_markup(char::from(b)));
+                assert_eq!(find_markup_ascii(bytes), expected, "{start}..{end}");
+            }
+        }
     }
 
     #[test]
