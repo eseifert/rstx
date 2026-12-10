@@ -203,6 +203,15 @@ class DocumentTest {
     }
 
     @Test
+    void xml() {
+        assertTrue(Rstx.convert("Hello\n", Format.XML).endsWith("<paragraph>Hello</paragraph></document>"));
+        try (Document doc = Document.parse("Hello\n")) {
+            String xml = doc.render(Format.XML, RenderOptions.newBuilder().xmlIndents(true).build());
+            assertTrue(xml.endsWith("\n    <paragraph>Hello</paragraph>\n</document>\n"), xml);
+        }
+    }
+
+    @Test
     void close() {
         Document doc = Document.parse("Text\n");
         Node root = doc.root();

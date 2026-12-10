@@ -236,6 +236,15 @@ func TestConvert(t *testing.T) {
 	if err != nil || !strings.HasPrefix(xml, "<document source=\"<string>\">") {
 		t.Errorf("pseudo-XML = %q, %v", xml, err)
 	}
+	xml, err = rstx.Convert("Hello\n", rstx.FormatXML)
+	if err != nil || !strings.HasSuffix(xml, "<paragraph>Hello</paragraph></document>") {
+		t.Errorf("XML = %q, %v", xml, err)
+	}
+	doc := mustParse(t, "Hello\n")
+	xml, err = doc.Render(rstx.FormatXML, rstx.XMLIndents(true))
+	if err != nil || !strings.HasSuffix(xml, "\n    <paragraph>Hello</paragraph>\n</document>\n") {
+		t.Errorf("indented XML = %q, %v", xml, err)
+	}
 }
 
 func TestClose(t *testing.T) {

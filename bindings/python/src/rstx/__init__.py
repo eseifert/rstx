@@ -63,7 +63,7 @@ __all__ = [
 ]
 
 Format: TypeAlias = Literal[
-    "html", "html-page", "json", "markdown", "commonmark", "myst", "text", "pseudoxml", "html-parts"
+    "html", "html-page", "json", "markdown", "commonmark", "myst", "text", "pseudoxml", "html-parts", "xml"
 ]
 """An output format of :meth:`Document.render` and :func:`convert`."""
 
@@ -140,8 +140,9 @@ class ParseOptions(TypedDict, total=False):
 
 
 class RenderOptions(TypedDict, total=False):
-    """The options of the HTML writer, keyword arguments of
-    :meth:`Document.render` (the ``RSTX_RENDER_*`` options of ``rstx.h``)."""
+    """The options of the writers, keyword arguments of
+    :meth:`Document.render` (the ``RSTX_RENDER_*`` options of ``rstx.h``):
+    those of the HTML writer, and ``xml_indents``."""
 
     safe: bool
     """Only harmless URLs, no ``<meta http-equiv>`` (default ``True``)."""
@@ -168,6 +169,9 @@ class RenderOptions(TypedDict, total=False):
     """Link these stylesheets instead of embedding docutils'."""
     flavor: Literal["docutils", "sphinx"]
     """Whose HTML to write: docutils' or Sphinx's (for its themes)."""
+    xml_indents: bool
+    """Put XML elements that are not inline on lines of their own, indented
+    (docutils' ``indents``; default ``False``)."""
     profile: Literal["browser", "qt"]
     """What renders it: web browsers, or Qt's rich text (``QTextBrowser``)."""
 
@@ -275,6 +279,7 @@ _RENDER_OPTIONS: dict[str, tuple[int, _Converter]] = {
     "profile": (14, _choice({"browser": 0, "qt": 1})),
     "math_output": (15, _choice({"latex": 0, "mathml": 1})),
     "embed_images": (16, _flag),
+    "xml_indents": (17, _flag),
 }
 
 
@@ -1106,9 +1111,10 @@ class Document:
     ) -> str:
         """Renders the document: ``format`` is ``"html"`` (the body of a
         page), ``"html-page"``, ``"json"``, ``"markdown"``,
-        ``"commonmark"``, ``"myst"``, ``"text"``, ``"pseudoxml"`` or
-        ``"html-parts"`` (see :meth:`html_parts`). Keyword arguments set the
-        options of the HTML writer (:class:`RenderOptions`). ``files`` and
+        ``"commonmark"``, ``"myst"``, ``"text"``, ``"pseudoxml"``,
+        ``"html-parts"`` (see :meth:`html_parts`) or ``"xml"`` (docutils'
+        XML). Keyword arguments set the options of the writers
+        (:class:`RenderOptions`). ``files`` and
         ``file_root`` let the HTML writer read the images it embeds, and
         the sizes of scaled images, as they let :func:`parse` read files:
         ``files(path, "image")`` with the path of the image's URI, relative

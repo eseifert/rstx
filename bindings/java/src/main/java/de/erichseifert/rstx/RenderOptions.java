@@ -40,6 +40,7 @@ public final class RenderOptions {
     private static final int PROFILE = 14;
     private static final int MATH_OUTPUT = 15;
     private static final int EMBED_IMAGES = 16;
+    private static final int XML_INDENTS = 17;
 
     private static final RenderOptions DEFAULTS = newBuilder().build();
 
@@ -175,6 +176,15 @@ public final class RenderOptions {
         /** Starts HTML pages with an XML declaration (default false). */
         public Builder xmlDeclaration(boolean enabled) {
             settings.put(XML_DECLARATION, enabled);
+            return this;
+        }
+
+        /**
+         * Puts the elements of {@link Format#XML} that are not inline on lines of their own, indented (docutils'
+         * {@code indents}; default false).
+         */
+        public Builder xmlIndents(boolean enabled) {
+            settings.put(XML_INDENTS, enabled);
             return this;
         }
 

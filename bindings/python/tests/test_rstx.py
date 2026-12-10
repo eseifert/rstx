@@ -32,6 +32,9 @@ class ConvertTest(unittest.TestCase):
         self.assertEqual(tree["schema_version"], 1)
         self.assertEqual(tree["document"]["children"][0]["type"], "paragraph")
         self.assertIn("<paragraph>", rstx.convert(b"Hi\n", "pseudoxml"))
+        self.assertTrue(rstx.convert("Hi\n", "xml").endswith("<paragraph>Hi</paragraph></document>"))
+        indented = rstx.parse("Hi\n").render("xml", xml_indents=True)
+        self.assertTrue(indented.endswith("\n    <paragraph>Hi</paragraph>\n</document>\n"))
 
     def test_unknown_format(self) -> None:
         with self.assertRaises(ValueError):

@@ -28,7 +28,7 @@ use wasm_bindgen::prelude::*;
 #[wasm_bindgen(typescript_custom_section)]
 const TYPES: &'static str = r##"
 /** An output format of `render` and `convert`. */
-export type Format = "html" | "html-page" | "json" | "markdown" | "commonmark" | "myst" | "text" | "pseudoxml";
+export type Format = "html" | "html-page" | "json" | "markdown" | "commonmark" | "myst" | "text" | "pseudoxml" | "xml";
 
 /** A point in the source: 1-based line and column, and the 0-based offset,
  * in UTF-16 code units, as JavaScript strings count them. */
@@ -214,6 +214,9 @@ export interface RenderOptions {
   cloakEmailAddresses?: boolean;
   lazyImages?: boolean;
   xmlDeclaration?: boolean;
+  /** Put the elements of docutils' XML (`"xml"`) that are not inline on
+   * lines of their own, indented (docutils' `indents`; default false). */
+  xmlIndents?: boolean;
   mathjaxUrl?: string;
   mathOutput?: "latex" | "mathml";
   stylesheetLinks?: string | string[];
@@ -406,9 +409,10 @@ fn format_name(name: Option<FormatName>) -> Result<String, JsValue> {
 fn render(
     doc: &Doc,
     format: &str,
-    html: &rstx::html::HtmlOptions,
+    writers: &options::Writers,
     files: Option<&dyn rstx::FileResolver>,
 ) -> Result<String, JsValue> {
+    let html = &writers.html;
     let markdown = |flavor| {
         let mut o = MarkdownOptions::default();
         o.flavor = flavor;
@@ -423,10 +427,11 @@ fn render(
         "myst" => markdown(Flavor::Myst),
         "text" => rstx::text::to_string(doc),
         "pseudoxml" => rstx::pseudoxml::to_string(doc),
+        "xml" => rstx::xml::to_string(doc, &writers.xml),
         _ => {
             return Err(js_sys::RangeError::new(&format!(
                 "unknown format \"{format}\"; expected one of \"html\", \"html-page\", \"json\", \
-                 \"markdown\", \"commonmark\", \"myst\", \"text\", \"pseudoxml\""
+                 \"markdown\", \"commonmark\", \"myst\", \"text\", \"pseudoxml\", \"xml\""
             ))
             .into());
         }
@@ -493,13 +498,13 @@ impl Document {
         format: Option<FormatName>,
         options: Option<RenderOptions>,
     ) -> Result<String, JsValue> {
-        let (html, files) =
+        let (writers, files) =
             options::render_options(&options.map_or(JsValue::UNDEFINED, Into::into))?;
         let files = files.map(callbacks::Files);
         render(
             &self.doc,
             &format_name(format)?,
-            &html,
+            &writers,
             files.as_ref().map(|f| f as &dyn rstx::FileResolver),
         )
     }
@@ -513,12 +518,12 @@ impl Document {
     /// A `TypeError` or `RangeError` for invalid options.
     #[wasm_bindgen(js_name = htmlParts)]
     pub fn html_parts(&self, options: Option<RenderOptions>) -> Result<Parts, JsValue> {
-        let (html, files) =
+        let (writers, files) =
             options::render_options(&options.map_or(JsValue::UNDEFINED, Into::into))?;
         let files = files.map(callbacks::Files);
         let parts = rstx::html::parts_with(
             &self.doc,
-            &html,
+            &writers.html,
             files.as_ref().map(|f| f as &dyn rstx::FileResolver),
         );
         let json = parts.to_json();
@@ -538,5 +543,5 @@ impl Document {
 pub fn convert(source: &str, format: Option<FormatName>) -> Result<String, JsValue> {
     let format = format_name(format)?;
     let doc = rstx::parse(source, &rstx::ParseOptions::default()).map_err(|e| input_error(&e))?;
-    render(&doc, &format, &rstx::html::HtmlOptions::default(), None)
+    render(&doc, &format, &options::Writers::default(), None)
 }

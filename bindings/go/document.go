@@ -221,6 +221,9 @@ const (
 	FormatText Format = C.RSTX_FORMAT_TEXT
 	// FormatPseudoXML is docutils' pseudo-XML.
 	FormatPseudoXML Format = C.RSTX_FORMAT_PSEUDOXML
+	// FormatXML is docutils' XML (of the Docutils Generic DTD), with an XML
+	// declaration and the document type; [XMLIndents] indents it.
+	FormatXML Format = C.RSTX_FORMAT_XML
 )
 
 // Render writes the document in format with the options given; without

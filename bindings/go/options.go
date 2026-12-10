@@ -466,6 +466,10 @@ func CloakEmailAddresses(enabled bool) RenderOption {
 // is embedded.
 func EmbedImages(enabled bool) RenderOption { return renderBool(C.RSTX_RENDER_EMBED_IMAGES, enabled) }
 
+// XMLIndents puts the elements of [FormatXML] that are not inline on lines
+// of their own, indented (docutils' indents; default false).
+func XMLIndents(enabled bool) RenderOption { return renderBool(C.RSTX_RENDER_XML_INDENTS, enabled) }
+
 // LazyImages lets browsers load images lazily (default false).
 func LazyImages(enabled bool) RenderOption { return renderBool(C.RSTX_RENDER_LAZY_IMAGES, enabled) }
 

@@ -317,12 +317,18 @@ fn timestamp(key: &str, value: &JsValue) -> Result<i64, JsValue> {
     Ok((millis / 1000.0).floor() as i64)
 }
 
+/// The options of each writer.
+#[derive(Default)]
+pub(crate) struct Writers {
+    pub(crate) html: HtmlOptions,
+    pub(crate) xml: rstx::xml::XmlOptions,
+}
+
 /// The writer options of a `RenderOptions` object, and its files
 /// function.
-pub(crate) fn render_options(
-    options: &JsValue,
-) -> Result<(HtmlOptions, Option<Function>), JsValue> {
-    let mut html = HtmlOptions::default();
+pub(crate) fn render_options(options: &JsValue) -> Result<(Writers, Option<Function>), JsValue> {
+    let mut writers = Writers::default();
+    let html = &mut writers.html;
     let mut files = None;
     for (key, value) in entries(options, "options")? {
         if value.is_undefined() {
@@ -342,6 +348,7 @@ pub(crate) fn render_options(
             "cloakEmailAddresses" => html.cloak_email_addresses = boolean(k, &value)?,
             "lazyImages" => html.lazy_images = boolean(k, &value)?,
             "xmlDeclaration" => html.xml_declaration = boolean(k, &value)?,
+            "xmlIndents" => writers.xml.indents = boolean(k, &value)?,
             "mathjaxUrl" => {
                 let url = string(k, &value)?;
                 html.math_output = if url.is_empty() {
@@ -394,5 +401,5 @@ pub(crate) fn render_options(
             _ => return Err(TypeError::new(&format!("unknown render option {key}")).into()),
         }
     }
-    Ok((html, files))
+    Ok((writers, files))
 }
