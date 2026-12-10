@@ -16,8 +16,9 @@ The corpora differ in what docutils runs:
   like ``rst2pseudoxml`` (configuration files ignored, warnings kept in the
   tree but not printed), ``FILE.html``, the HTML5 writer's whole page
   (with links to the stylesheets ``minimal.css`` and ``plain.css``),
-  ``FILE.xml``, the XML writer's output with indentation, and
-  ``FILE.man``, the manpage writer's output;
+  ``FILE.xml``, the XML writer's output with indentation,
+  ``FILE.man``, the manpage writer's output, and ``FILE.tex``, the LaTeX
+  writer's output;
 * tests/corpus/docutils-parser: the parser only, without transforms, like
   docutils' own parser tests (``Parser.parse`` then ``document.pformat``);
 * tests/corpus/docutils-directives: the parser only, with file insertion and
@@ -33,10 +34,11 @@ For the parser and directive corpora, ``FILE.publish.pxml`` is the output of
 the full publisher with the same settings, which checks the parser and the
 standard transforms together, ``FILE.html`` the body of the HTML5
 writer's output (``publish_parts()["html_body"]``, with math as LaTeX),
-``FILE.xml`` the XML writer's output with indentation (``indents``), and
-``FILE.man`` the manpage writer's output. Where docutils' manpage writer
-fails (on nodes it does not know, such as ``header`` and ``meta``), there is
-no ``FILE.man``.
+``FILE.xml`` the XML writer's output with indentation (``indents``),
+``FILE.man`` the manpage writer's output and ``FILE.tex`` the LaTeX writer's
+output. Where docutils' manpage or LaTeX writer fails (on nodes it does not
+know, such as ``header`` and ``meta``), there is no ``FILE.man`` or
+``FILE.tex``.
 """
 
 import ast
@@ -129,6 +131,23 @@ def publish_man(src: bytes, secure: bool = False) -> bytes | None:
         settings.update(file_insertion_enabled=False, raw_enabled=False)
     try:
         return publish_string(src, writer_name="manpage", settings_overrides=settings)
+    except Exception:  # noqa: BLE001 (docutils' writer fails on unknown nodes)
+        return None
+
+
+def publish_tex(src: bytes, secure: bool = False) -> bytes | None:
+    """The LaTeX writer's output, or None where it fails."""
+    import warnings
+
+    fresh_registries()
+    settings = dict(SETTINGS)
+    if secure:
+        settings.update(file_insertion_enabled=False, raw_enabled=False)
+    try:
+        with warnings.catch_warnings():
+            # The FutureWarnings about changing defaults.
+            warnings.simplefilter("ignore")
+            return publish_string(src, writer_name="latex", settings_overrides=settings)
     except Exception:  # noqa: BLE001 (docutils' writer fails on unknown nodes)
         return None
 
@@ -242,6 +261,7 @@ def main(argv: list[str]) -> int:
                 src.with_suffix(".html").write_bytes(publish_page(src.read_bytes()))
                 src.with_suffix(".xml").write_bytes(publish_xml(src.read_bytes()))
                 count += 2 + write_or_remove(src.with_suffix(".man"), publish_man(src.read_bytes()))
+                count += write_or_remove(src.with_suffix(".tex"), publish_tex(src.read_bytes()))
             if published is not None:
                 out = src.with_suffix(".publish.pxml")
                 out.write_bytes(publish(src.read_bytes(), secure=published))
@@ -249,6 +269,8 @@ def main(argv: list[str]) -> int:
                 src.with_suffix(".xml").write_bytes(publish_xml(src.read_bytes(), secure=published))
                 man = publish_man(src.read_bytes(), secure=published)
                 count += 3 + write_or_remove(src.with_suffix(".man"), man)
+                tex = publish_tex(src.read_bytes(), secure=published)
+                count += write_or_remove(src.with_suffix(".tex"), tex)
     print(f"docutils {docutils.__version__}: wrote {count} file(s)", file=sys.stderr)
     return 0
 
