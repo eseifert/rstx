@@ -33,7 +33,6 @@ enum Flow {
     SkipNode,
 }
 
-/// An entry of docutils' heterogeneous `context` stack.
 /// A piece of output in docutils' lists of strings (`body`, `head`, ...):
 /// most are literal tags, which need no allocation.
 type Piece = Cow<'static, str>;
@@ -108,13 +107,13 @@ impl Pieces {
     }
 }
 
+/// An entry of docutils' heterogeneous `context` stack.
 enum Ctx {
     Text(Piece),
     Index(usize),
     Compact(bool),
 }
 
-/// The keyword arguments of docutils' `starttag`.
 /// Sphinx's state of a parameter list being written
 /// (`_visit_sig_parameter_list`), on one line.
 struct ParamList {
@@ -131,36 +130,95 @@ struct ParamList {
     group: usize,
 }
 
+/// The keyword arguments of docutils' `starttag`.
 #[derive(Default)]
-struct Tag {
+struct Tag<'t> {
     /// `classes`: classes before the node's.
-    classes: Vec<String>,
+    classes: Vec<Cow<'t, str>>,
     /// `CLASS`: classes after the node's.
-    class: String,
+    class: Cow<'t, str>,
     /// `ids`: ids after the node's.
-    ids: Vec<String>,
+    ids: Vec<Cow<'t, str>>,
     /// Other attributes.
-    atts: Vec<(String, String)>,
+    atts: Vec<(Cow<'t, str>, Cow<'t, str>)>,
 }
 
-impl Tag {
-    fn class(class: &str) -> Self {
+impl<'t> Tag<'t> {
+    fn class(class: impl Into<Cow<'t, str>>) -> Self {
         Tag {
-            class: class.to_owned(),
+            class: class.into(),
             ..Tag::default()
         }
     }
 
-    fn classes(classes: &[&str]) -> Self {
+    fn classes<C: Into<Cow<'t, str>>>(classes: impl IntoIterator<Item = C>) -> Self {
         Tag {
-            classes: classes.iter().map(|&c| c.to_owned()).collect(),
+            classes: classes.into_iter().map(Into::into).collect(),
             ..Tag::default()
         }
     }
 
-    fn att(mut self, name: &str, value: impl Into<String>) -> Self {
-        self.atts.push((name.to_owned(), value.into()));
+    fn att(mut self, name: impl Into<Cow<'t, str>>, value: impl Into<Cow<'t, str>>) -> Self {
+        self.atts.push((name.into(), value.into()));
         self
+    }
+}
+
+/// The value of an attribute [`Translator::write_starttag`] adds.
+#[derive(Clone, Copy)]
+enum Extra<'s> {
+    /// The classes, separated by spaces.
+    Class,
+    Value(&'s str),
+}
+
+/// A short list of borrowed strings, kept on the stack unless it grows
+/// long: the classes of a start tag.
+#[derive(Default)]
+struct Few<'s> {
+    head: [&'s str; 8],
+    len: usize,
+    tail: Vec<&'s str>,
+}
+
+impl<'s> Few<'s> {
+    fn push(&mut self, s: &'s str) {
+        match self.head.get_mut(self.len) {
+            Some(slot) => *slot = s,
+            None => self.tail.push(s),
+        }
+        self.len += 1;
+    }
+
+    fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    fn iter(&self) -> impl Iterator<Item = &'s str> + '_ {
+        self.head
+            .iter()
+            .take(self.len)
+            .copied()
+            .chain(self.tail.iter().copied())
+    }
+
+    fn contains(&self, s: &str) -> bool {
+        self.iter().any(|c| c == s)
+    }
+
+    fn retain(&mut self, keep: impl Fn(&str) -> bool) {
+        let kept: Few<'s> = self.iter().filter(|s| keep(s)).collect();
+        *self = kept;
+    }
+}
+
+impl<'s> FromIterator<&'s str> for Few<'s> {
+    fn from_iter<I: IntoIterator<Item = &'s str>>(iter: I) -> Self {
+        let mut few = Few::default();
+        for s in iter {
+            few.push(s);
+        }
+        few
     }
 }
 
@@ -816,7 +874,7 @@ impl<'a> Translator<'a> {
 
     /// `depart_document` and the template: the parts of the document.
     fn assemble(mut self, root: NodeId) -> Parts {
-        let main = self.starttag(Some(root), "main", "\n", false, &Tag::default());
+        let main = self.starttag(Some(root), "main", "\n", false, Tag::default());
         self.body_prefix.push(main.into());
         self.body_suffix.insert(0, "</main>\n".into());
         // `depart_document` and the template.
@@ -1012,7 +1070,7 @@ impl<'a> Translator<'a> {
     fn push_attval(&self, out: &mut String, text: &str) {
         let whitespace = ['\n', '\r', '\t', '\u{b}', '\u{c}'];
         let cloak = self.in_mailto && self.opts.cloak_email_addresses;
-        if cloak || text.bytes().any(|b| whitespace.contains(&char::from(b))) {
+        if cloak || text.bytes().any(|b| matches!(b, b'\t'..=b'\r')) {
             let encoded = encode(&text.replace(whitespace, " "));
             if cloak {
                 out.push_str(
@@ -1030,64 +1088,76 @@ impl<'a> Translator<'a> {
 
     /// docutils' `starttag` (with `empty` for `emptytag`). `node` gives
     /// the ids and classes; `None` stands for a new node without them.
-    ///
-    /// The tag is built from borrowed names, classes and ids, and attribute
-    /// values are encoded into it directly: writers make a start tag for
-    /// most nodes, and copying each part cost more than writing it.
     fn starttag(
         &self,
         node: Option<NodeId>,
         tagname: &str,
         suffix: &str,
         empty: bool,
-        tag: &Tag,
+        tag: Tag,
     ) -> String {
-        // Room for the attributes added below (`lang`, `class`, `id`).
-        let mut atts: Vec<(&str, &str)> = Vec::with_capacity(tag.atts.len() + 3);
-        atts.extend(
-            tag.atts
-                .iter()
-                .map(|(name, value)| (name.as_str(), value.as_str())),
-        );
-        let mut classes: Vec<&str> = tag.classes.iter().map(String::as_str).collect();
+        // Room for most tags, so that the string rarely grows.
+        let mut out = String::with_capacity(64 + tagname.len() + suffix.len());
+        self.write_starttag(&mut out, node, tagname, suffix, empty, tag);
+        out
+    }
+
+    /// Appends [`Translator::starttag`]'s tag to `out`.
+    ///
+    /// Writers make a start tag for most nodes, so the tag is written
+    /// directly from the node's and `tag`'s names, classes and ids, without
+    /// collecting them first.
+    fn write_starttag(
+        &self,
+        out: &mut String,
+        node: Option<NodeId>,
+        tagname: &str,
+        suffix: &str,
+        empty: bool,
+        mut tag: Tag,
+    ) {
+        let kind = self.kind(node);
+        // The classes before the node's are taken as they are; the node's
+        // and those after it only once, without `language-` ones (the
+        // first gives the `lang` attribute) and empty ones.
+        let mut classes: Few<'_> = tag.classes.iter().map(|c| &**c).collect();
         let mut language = None;
         let node_classes = node.map_or(&[][..], |id| self.classes_of(id));
-        let extra = tag.class.split_whitespace();
-        for class in node_classes.iter().map(String::as_str).chain(extra) {
+        let later = node_classes
+            .iter()
+            .map(String::as_str)
+            .chain(tag.class.split_whitespace());
+        for class in later {
             if let Some(lang) = class.strip_prefix("language-") {
                 language = language.or(Some(lang));
-            } else if !class.trim().is_empty() && !classes.contains(&class) {
+            } else if !class.trim().is_empty() && !classes.contains(class) {
                 classes.push(class);
             }
         }
-        if let Some(language) = language {
-            atts.push(("lang", language));
-        }
-        let kind = self.kind(node);
+        // docutils' writer drops the classes that choose a table's column
+        // widths.
         if kind == Some(NodeKind::Table) {
             classes
-                .retain(|c| !matches!(*c, "colwidths-auto" | "colwidths-given" | "colwidths-grid"));
-        }
-        let joined = classes.join(" ");
-        if !classes.is_empty() {
-            atts.push(("class", &joined));
+                .retain(|c| !matches!(c, "colwidths-auto" | "colwidths-given" | "colwidths-grid"));
         }
         let node_ids = node.map_or(&[][..], |id| self.list(id, "ids"));
         let extra_ids = node
             .and_then(|id| self.extra_ids.get(&id))
             .map_or(&[][..], Vec::as_slice);
-        let mut ids = node_ids.iter().chain(extra_ids).chain(&tag.ids);
-        // Room for most tags, so that the string rarely grows.
-        let mut out = String::with_capacity(64 + tagname.len() + suffix.len());
-        let mut spans = String::new();
-        if let Some(first) = ids.next() {
-            atts.push(("id", first));
+        let mut ids = node_ids
+            .iter()
+            .map(String::as_str)
+            .chain(extra_ids.iter().map(String::as_str))
+            .chain(tag.ids.iter().map(|id| &**id));
+        let first_id = ids.next();
+        // The other ids become empty spans.
+        let spans = |out: &mut String, ids: &mut dyn Iterator<Item = &str>| {
             for id in ids {
-                spans.push_str("<span id=\"");
-                spans.push_str(id);
-                spans.push_str("\"></span>");
+                out.push_str("<span id=\"");
+                out.push_str(id);
+                out.push_str("\"></span>");
             }
-        }
+        };
         let before = empty
             || matches!(
                 kind,
@@ -1102,17 +1172,49 @@ impl<'a> Translator<'a> {
                 )
             );
         if before {
-            out.push_str(&spans);
+            spans(out, &mut ids);
         }
-        atts.sort_by(|a, b| a.0.cmp(b.0));
         out.push('<');
         out.push_str(tagname);
-        for (name, value) in &atts {
+        // The attributes sorted by name, as docutils sorts them; the
+        // tag's own come before `class`, `id` and `lang` of the same name.
+        tag.atts.sort_by(|a, b| a.0.cmp(&b.0));
+        let class = (!classes.is_empty()).then_some(Extra::Class);
+        let id = first_id.map(Extra::Value);
+        let lang = language.map(Extra::Value);
+        let mut extras = [("class", class), ("id", id), ("lang", lang)]
+            .into_iter()
+            .filter_map(|(name, value)| Some((name, value?)))
+            .peekable();
+        let write_extra = |out: &mut String, (name, value): (&str, Extra<'_>)| {
             out.push(' ');
             out.push_str(name);
             out.push_str("=\"");
-            self.push_attval(&mut out, value);
+            match value {
+                Extra::Class => {
+                    for (i, class) in classes.iter().enumerate() {
+                        if i > 0 {
+                            out.push(' ');
+                        }
+                        self.push_attval(out, class);
+                    }
+                }
+                Extra::Value(value) => self.push_attval(out, value),
+            }
             out.push('"');
+        };
+        for (name, value) in &tag.atts {
+            while let Some(extra) = extras.next_if(|&(extra, _)| extra < &**name) {
+                write_extra(out, extra);
+            }
+            out.push(' ');
+            out.push_str(name);
+            out.push_str("=\"");
+            self.push_attval(out, value);
+            out.push('"');
+        }
+        for extra in extras {
+            write_extra(out, extra);
         }
         if empty {
             out.push_str(" /");
@@ -1120,15 +1222,14 @@ impl<'a> Translator<'a> {
         out.push('>');
         out.push_str(suffix);
         if !before {
-            out.push_str(&spans);
+            spans(out, &mut ids);
         }
-        out
     }
 
     // Taking the tag by value lets the many callers build it in the call.
     #[allow(clippy::needless_pass_by_value)]
     fn start(&self, id: NodeId, tagname: &str, suffix: &str, tag: Tag) -> String {
-        self.starttag(Some(id), tagname, suffix, false, &tag)
+        self.starttag(Some(id), tagname, suffix, false, tag)
     }
 
     /// `url`, or an empty URL if it is not safe and the output must be.
@@ -1287,7 +1388,7 @@ impl<'a> Translator<'a> {
             classes.push(name.to_owned());
             self.classes.insert(id, classes);
             let tagname = if self.sphinx() { "div" } else { "aside" };
-            let tag = self.start(id, tagname, "\n", Tag::classes(&["admonition"]));
+            let tag = self.start(id, tagname, "\n", Tag::classes(["admonition"]));
             let label = encode(&self.label(name));
             self.push(tag);
             self.push(format!("<p class=\"admonition-title\">{label}</p>\n"));
@@ -1323,7 +1424,7 @@ impl<'a> Translator<'a> {
             }
             K::Admonition => {
                 let tagname = if self.sphinx() { "div" } else { "aside" };
-                let tag = self.start(id, tagname, "\n", Tag::classes(&["admonition"]));
+                let tag = self.start(id, tagname, "\n", Tag::classes(["admonition"]));
                 self.push(tag);
             }
             K::Attribution => {
@@ -1392,13 +1493,13 @@ impl<'a> Translator<'a> {
                     id,
                     "div",
                     "\n",
-                    Tag::classes(&["citation"]).att("role", "doc-biblioentry"),
+                    Tag::classes(["citation"]).att("role", "doc-biblioentry"),
                 );
                 self.push(tag);
             }
             K::CitationReference => {
                 let href = format!("#{}", self.attr(id, "refid").unwrap_or_default());
-                let tag = Tag::classes(&["citation-reference"])
+                let tag = Tag::classes(["citation-reference"])
                     .att("href", href)
                     .att("role", "doc-biblioref");
                 let tag = self.start(id, "a", "[", tag);
@@ -1504,7 +1605,7 @@ impl<'a> Translator<'a> {
                     } else {
                         &[]
                     };
-                    self.start(id, "dl", "\n", Tag::classes(classes))
+                    self.start(id, "dl", "\n", Tag::classes(classes.iter().copied()))
                 };
                 self.push(tag);
             }
@@ -1528,11 +1629,11 @@ impl<'a> Translator<'a> {
                 if self.is_compactable(id) {
                     classes.push("simple");
                 }
-                let tag = self.start(id, "dl", "\n", Tag::classes(&classes));
+                let tag = self.start(id, "dl", "\n", Tag::classes(classes));
                 self.push(tag);
             }
             K::DoctestBlock => {
-                let tag = self.start(id, "pre", "", Tag::classes(&["code", "python", "doctest"]));
+                let tag = self.start(id, "pre", "", Tag::classes(["code", "python", "doctest"]));
                 self.push(tag);
             }
             // Sphinx writes its literal emphasis and manual pages as
@@ -1558,7 +1659,7 @@ impl<'a> Translator<'a> {
                     classes.push("stub");
                 }
                 let tagname = if classes.is_empty() { "td" } else { "th" };
-                let mut tag = Tag::classes(&classes);
+                let mut tag = Tag::classes(classes);
                 let mut next_column = column + 1;
                 if let Some(rows) = self.int(id, "morerows") {
                     tag = tag.att("rowspan", (rows + 1).to_string());
@@ -1578,10 +1679,10 @@ impl<'a> Translator<'a> {
             K::EnumeratedList => {
                 let mut tag = Tag::default();
                 if let Some(enumtype) = self.attr(id, "enumtype") {
-                    tag.classes.push(enumtype);
+                    tag.classes.push(enumtype.into());
                 }
                 if self.is_compactable(id) {
-                    tag.classes.push("simple".to_owned());
+                    tag.classes.push("simple".into());
                 }
                 if let Some(start) = self.attr(id, "start") {
                     tag = tag.att("start", start);
@@ -1659,7 +1760,7 @@ impl<'a> Translator<'a> {
                     field_classes.push(class);
                 }
                 let tag = Tag {
-                    classes: field_classes.clone(),
+                    classes: field_classes.iter().map(|c| c.clone().into()).collect(),
                     ..Tag::default()
                 };
                 let tagname = if kind == K::FieldName { "dt" } else { "dd" };
@@ -1680,7 +1781,7 @@ impl<'a> Translator<'a> {
                 let align = self.attr(id, "align").filter(|a| !a.is_empty());
                 let align = align.or_else(|| self.sphinx().then(|| "default".to_owned()));
                 if let Some(align) = align {
-                    tag.class = format!("align-{align}");
+                    tag.class = format!("align-{align}").into();
                 }
                 let tag = self.start(id, "figure", "\n", tag);
                 self.push(tag);
@@ -1691,14 +1792,14 @@ impl<'a> Translator<'a> {
                 if self.kind(self.previous_sibling(id)) != Some(K::Footnote) {
                     self.push(format!("<aside class=\"footnote-list {style}\">\n"));
                 }
-                let tag = Tag::classes(&["footnote", style]).att("role", "doc-footnote");
+                let tag = Tag::classes(["footnote", style]).att("role", "doc-footnote");
                 let tag = self.start(id, "aside", "\n", tag);
                 self.push(tag);
             }
             K::FootnoteReference => {
                 let href = format!("#{}", self.attr(id, "refid").unwrap_or_default());
                 let style = self.opts.footnote_references.name();
-                let tag = Tag::classes(&[style])
+                let tag = Tag::classes([style])
                     .att("role", "doc-noteref")
                     .att("href", href);
                 let tag = self.start(id, "a", "", tag);
@@ -1797,7 +1898,7 @@ impl<'a> Translator<'a> {
                 if self.opts.safe && self.has_attr(id, "http-equiv") {
                     return Flow::SkipNode;
                 }
-                let mut atts: Vec<(String, String)> = Vec::new();
+                let mut atts: Vec<(Cow<'_, str>, Cow<'_, str>)> = Vec::new();
                 if let Some(node) = self.node(id) {
                     for attr in node.attrs() {
                         if matches!(
@@ -1807,18 +1908,18 @@ impl<'a> Translator<'a> {
                             continue;
                         }
                         if let Some(value) = self.attr(id, &attr.name) {
-                            atts.push((attr.name.clone(), value));
+                            atts.push((attr.name.as_str().into(), value.into()));
                         }
                     }
                 }
                 if let Some(lang) = self.attr(id, "lang") {
-                    atts.push(("xml:lang".to_owned(), lang));
+                    atts.push(("xml:lang".into(), lang.into()));
                 }
                 let tag = Tag {
                     atts,
                     ..Tag::default()
                 };
-                let tag = self.starttag(Some(id), "meta", "\n", true, &tag);
+                let tag = self.starttag(Some(id), "meta", "\n", true, tag);
                 self.meta.push(tag.into());
             }
             K::Option => {
@@ -1909,24 +2010,24 @@ impl<'a> Translator<'a> {
                 self.push(tag);
             }
             K::Reference => {
-                let mut tag = Tag::classes(&["reference"]);
+                let mut tag = Tag::classes(["reference"]);
                 if let Some(mut uri) = self.attr(id, "refuri").map(|u| self.url(u, false)) {
                     if self.opts.cloak_email_addresses && uri.starts_with("mailto:") {
                         uri = uri.replace('@', "%40");
                         self.in_mailto = true;
                     }
                     tag = tag.att("href", uri);
-                    tag.classes.push("external".to_owned());
+                    tag.classes.push("external".into());
                 } else {
                     let href = format!("#{}", self.attr(id, "refid").unwrap_or_default());
                     tag = tag.att("href", href);
-                    tag.classes.push("internal".to_owned());
+                    tag.classes.push("internal".into());
                 }
                 let children = self.children(id);
                 if let [only] = children.as_slice()
                     && self.kind(Some(*only)) == Some(K::Image)
                 {
-                    tag.classes.push("image-reference".to_owned());
+                    tag.classes.push("image-reference".into());
                 }
                 let suffix = if parent_kind.is_some_and(is_text_element) {
                     ""
@@ -2082,7 +2183,7 @@ impl<'a> Translator<'a> {
                     }
                     _ => "section-subtitle",
                 };
-                let tag = self.start(id, "p", "", Tag::classes(&[class]));
+                let tag = self.start(id, "p", "", Tag::classes([class]));
                 self.push(tag);
             }
             K::SystemMessage => self.visit_system_message(id),
@@ -2094,7 +2195,7 @@ impl<'a> Translator<'a> {
                     .flat_map(|s| {
                         s.replace(',', " ")
                             .split_whitespace()
-                            .map(str::to_owned)
+                            .map(|c| Cow::Owned(c.to_owned()))
                             .collect::<Vec<_>>()
                     })
                     .collect();
@@ -2103,14 +2204,14 @@ impl<'a> Translator<'a> {
                     ..Tag::default()
                 };
                 if self.sphinx() {
-                    tag.classes.insert(0, "docutils".to_owned());
+                    tag.classes.insert(0, "docutils".into());
                     let align = self
                         .attr(id, "align")
                         .unwrap_or_else(|| "default".to_owned());
-                    tag.classes.push(format!("align-{align}"));
+                    tag.classes.push(format!("align-{align}").into());
                     self.table_rows.push(0);
                 } else if let Some(align) = self.attr(id, "align") {
-                    tag.classes.push(format!("align-{align}"));
+                    tag.classes.push(format!("align-{align}").into());
                 }
                 if let Some(mut width) = self.attr(id, "width") {
                     if width
@@ -2148,10 +2249,18 @@ impl<'a> Translator<'a> {
                     self.start(id, "summary", "", Tag::default())
                 } else {
                     let tag = Tag {
-                        classes: dli.map(|d| self.node_classes(d)).unwrap_or_default(),
-                        ids: dli
-                            .map(|d| self.list(d, "ids").to_vec())
-                            .unwrap_or_default(),
+                        classes: dli.map_or_else(Vec::new, |d| {
+                            self.classes_of(d)
+                                .iter()
+                                .map(|c| c.as_str().into())
+                                .collect()
+                        }),
+                        ids: dli.map_or_else(Vec::new, |d| {
+                            self.list(d, "ids")
+                                .iter()
+                                .map(|c| c.as_str().into())
+                                .collect()
+                        }),
                         ..Tag::default()
                     };
                     self.start(id, "dt", "", tag)
@@ -2168,7 +2277,7 @@ impl<'a> Translator<'a> {
                 self.push(tag);
             }
             K::Topic => {
-                let mut tag = Tag::classes(&["topic"]);
+                let mut tag = Tag::classes(["topic"]);
                 let tagname = if self.has_class(Some(id), "contents") {
                     tag.classes.clear();
                     if parent_kind == Some(K::Document) {
@@ -2192,7 +2301,7 @@ impl<'a> Translator<'a> {
                 self.tagnames.insert(id, tagname.to_owned());
             }
             K::Transition => {
-                let tag = self.starttag(Some(id), "hr", "\n", true, &Tag::class("docutils"));
+                let tag = self.starttag(Some(id), "hr", "\n", true, Tag::class("docutils"));
                 self.push(tag);
             }
             // Elements without markup of their own (the document, its
@@ -2355,7 +2464,7 @@ impl<'a> Translator<'a> {
         }
         let align = self.attr(id, "align").map(|a| format!("align-{a}"));
         if let Some(align) = &align {
-            tag.classes.push(align.clone());
+            tag.classes.push(align.clone().into());
         }
         let video = is_video(mime);
         let loading = if video {
@@ -2412,7 +2521,7 @@ impl<'a> Translator<'a> {
             format!("{svg}{suffix}")
         } else {
             let tag = tag.att("alt", alt).att("src", uri);
-            self.starttag(Some(id), "img", suffix, true, &tag)
+            self.starttag(Some(id), "img", suffix, true, tag)
         };
         self.push(element);
         if block {
@@ -2699,7 +2808,7 @@ impl<'a> Translator<'a> {
             return;
         }
         let classes: Vec<&str> = class.split_whitespace().collect();
-        let tag = self.start(id, tagname, suffix, Tag::classes(&classes));
+        let tag = self.start(id, tagname, suffix, Tag::classes(classes));
         self.push(tag);
         self.push(code);
         self.push(suffix);
@@ -2882,7 +2991,7 @@ impl<'a> Translator<'a> {
                 .att("class", "toc-backref")
                 .att("role", "doc-backlink")
                 .att("href", format!("#{refid}"));
-            start.push_str(&self.starttag(None, "a", "", false, &link));
+            start.push_str(&self.starttag(None, "a", "", false, link));
             format!("</a></{tagname}>\n")
         } else {
             format!("</{tagname}>\n")
@@ -3335,7 +3444,7 @@ impl<'a> Translator<'a> {
         for (&colspec, width) in self.colspecs.clone().iter().zip(widths) {
             let percent = width / total * 100.0;
             let tag = Tag::default().att("style", format!("width: {percent:.1}%"));
-            let tag = self.starttag(Some(colspec), "col", "\n", true, &tag);
+            let tag = self.starttag(Some(colspec), "col", "\n", true, tag);
             self.push(tag);
         }
         self.push("</colgroup>\n");
