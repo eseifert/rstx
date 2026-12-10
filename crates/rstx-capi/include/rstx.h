@@ -921,6 +921,12 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // writes it (see `RSTX_FORMAT_LATEX`).
 #define RSTX_FORMAT_XETEX 12
 
+// `OpenDocument` text (`.odt`), as docutils' `odf_odt` writer writes it: a
+// zip archive, so the buffer's data is binary. Its images are read through
+// the render options' file reader or below their file root, relative to
+// the document's source.
+#define RSTX_FORMAT_ODT 13
+
 // HTML: only harmless URLs, no `<meta http-equiv>` (0 or 1; default 1).
 #define RSTX_RENDER_SAFE 1
 
@@ -1032,6 +1038,41 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // LaTeX: write citations with LaTeX's `thebibliography` (docutils'
 // `use_latex_citations`; 0 or 1, default 0).
 #define RSTX_RENDER_LATEX_CITATIONS 27
+
+// ODT: the `styles.xml` of another stylesheet (a string option; empty for
+// docutils' default stylesheet).
+#define RSTX_RENDER_ODT_STYLESHEET 28
+
+// ODT: links for references (docutils' `create_links`; 0 or 1, default 0).
+#define RSTX_RENDER_ODT_LINKS 29
+
+// ODT: sections for the document's sections (docutils'
+// `create_sections`; 0 or 1, default 1).
+#define RSTX_RENDER_ODT_SECTIONS 30
+
+// ODT: endnotes instead of footnotes (docutils' `endnotes_end_doc`; 0 or
+// 1, default 0).
+#define RSTX_RENDER_ODT_ENDNOTES 31
+
+// ODT: tables of contents as ODF's own, not as lists (docutils'
+// `generate_oowriter_toc`; 0 or 1, default 1).
+#define RSTX_RENDER_ODT_NATIVE_TOC 32
+
+// ODT: a line in the header of each page, with fields such as `%p%` (a
+// string option; docutils' `custom_header`).
+#define RSTX_RENDER_ODT_HEADER 33
+
+// ODT: a line in the footer of each page (a string option; docutils'
+// `custom_footer`).
+#define RSTX_RENDER_ODT_FOOTER 34
+
+// ODT: the author of comments and the document's creator (a string
+// option; default empty).
+#define RSTX_RENDER_ODT_CREATOR 35
+
+// ODT: the creation time, in seconds since 1970-01-01 UTC (default: none,
+// which leaves it out and dates the package's files 1980-01-01).
+#define RSTX_RENDER_ODT_DATE 36
 
 // The binary format of `docs/serialization.md`: flat little-endian arrays
 // of nodes, attributes and strings, for bindings that read the whole tree
@@ -1538,7 +1579,8 @@ rstx_status rstx_options_set_file_root(rstx_options *options, const char *path, 
 
 // Lets the HTML writer read the images it embeds (see
 // `RSTX_RENDER_EMBED_IMAGES`), and the sizes of scaled images without a
-// width or height, with `reader`, which receives `user_data` first.
+// width or height, and the ODT writer the images it stores, with
+// `reader`, which receives `user_data` first.
 // `NULL` removes the reader.
 //
 // # Safety
@@ -1552,7 +1594,8 @@ rstx_status rstx_render_options_set_file_reader(rstx_render_options *options,
 
 // Lets the HTML writer read the images it embeds (see
 // `RSTX_RENDER_EMBED_IMAGES`), and the sizes of scaled images without a
-// width or height, below the directory `path` (`len` bytes of
+// width or height, and the ODT writer the images it stores, below the
+// directory `path` (`len` bytes of
 // UTF-8), which must exist: the library reads them itself, refusing paths
 // outside the directory, and takes relative paths relative to the working
 // directory. It replaces a file reader.

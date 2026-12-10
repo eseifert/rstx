@@ -11,9 +11,10 @@ use rstx_core::{
     Diagnostic, Dialect, Document, FileResolver, Host, InputError, Limits, ParseOptions,
     SmartQuotes,
 };
-use rstx_render::{html, json, latex, man, markdown, pseudoxml, text, xml};
+use rstx_render::{html, json, latex, man, markdown, odt, pseudoxml, text, xml};
 
-/// An output format of [`convert`].
+/// An output format of [`convert`]. `OpenDocument` text, which is binary,
+/// is written by [`Parser::to_odt`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Format {
@@ -148,6 +149,7 @@ pub struct Parser<'h> {
     host: Host<'h>,
     html: html::HtmlOptions,
     latex: latex::LatexOptions,
+    odt: odt::OdtOptions,
 }
 
 impl<'h> Parser<'h> {
@@ -255,6 +257,13 @@ impl<'h> Parser<'h> {
         self
     }
 
+    /// The options of the ODT writer, for [`Parser::to_odt`].
+    #[must_use]
+    pub fn odt_options(mut self, options: odt::OdtOptions) -> Self {
+        self.odt = options;
+        self
+    }
+
     /// The parser options set so far.
     pub fn options(&self) -> &ParseOptions {
         &self.opts
@@ -343,6 +352,22 @@ impl<'h> Parser<'h> {
     /// [`InputError::TooLarge`] if `src` exceeds the input size limit.
     pub fn to_html(&self, src: &str) -> Result<String, InputError> {
         self.convert(src, Format::Html).map(|c| c.output)
+    }
+
+    /// Converts `src` to an `OpenDocument` text package ([`crate::odt`]),
+    /// whose images are read through the host's file resolver, with the
+    /// problems found, as in [`Converted`].
+    ///
+    /// # Errors
+    ///
+    /// [`InputError::TooLarge`] if `src` exceeds the input size limit.
+    pub fn to_odt(&self, src: &str) -> Result<odt::Odt, InputError> {
+        let doc = self.parse(src)?;
+        let mut package = odt::convert(&doc, &self.odt, self.host.files);
+        let mut diagnostics = doc.diagnostics().to_vec();
+        diagnostics.append(&mut package.diagnostics);
+        package.diagnostics = diagnostics;
+        Ok(package)
     }
 
     /// Converts `src` to GitHub Flavored Markdown ([`Format::Markdown`]).

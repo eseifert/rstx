@@ -171,7 +171,8 @@ pub unsafe extern "C" fn rstx_options_set_file_root(
 
 /// Lets the HTML writer read the images it embeds (see
 /// `RSTX_RENDER_EMBED_IMAGES`), and the sizes of scaled images without a
-/// width or height, with `reader`, which receives `user_data` first.
+/// width or height, and the ODT writer the images it stores, with
+/// `reader`, which receives `user_data` first.
 /// `NULL` removes the reader.
 ///
 /// # Safety
@@ -195,7 +196,8 @@ pub unsafe extern "C" fn rstx_render_options_set_file_reader(
 
 /// Lets the HTML writer read the images it embeds (see
 /// `RSTX_RENDER_EMBED_IMAGES`), and the sizes of scaled images without a
-/// width or height, below the directory `path` (`len` bytes of
+/// width or height, and the ODT writer the images it stores, below the
+/// directory `path` (`len` bytes of
 /// UTF-8), which must exist: the library reads them itself, refusing paths
 /// outside the directory, and takes relative paths relative to the working
 /// directory. It replaces a file reader.

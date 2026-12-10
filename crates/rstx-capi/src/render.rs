@@ -9,6 +9,7 @@ use rstx::html::{HtmlOptions, MathOutput, Stylesheet};
 use rstx::latex::{Engine, LatexOptions};
 use rstx::man::ManOptions;
 use rstx::markdown::{Flavor, MarkdownOptions};
+use rstx::odt::OdtOptions;
 use rstx::xml::XmlOptions;
 
 use crate::guard::{Error, guard};
@@ -62,6 +63,11 @@ pub const RSTX_FORMAT_LATEX: rstx_format = 11;
 /// A LaTeX document for XeTeX and LuaTeX, as docutils' `xetex` writer
 /// writes it (see `RSTX_FORMAT_LATEX`).
 pub const RSTX_FORMAT_XETEX: rstx_format = 12;
+/// `OpenDocument` text (`.odt`), as docutils' `odf_odt` writer writes it: a
+/// zip archive, so the buffer's data is binary. Its images are read through
+/// the render options' file reader or below their file root, relative to
+/// the document's source.
+pub const RSTX_FORMAT_ODT: rstx_format = 13;
 
 /// Options of the writers. Create them with `rstx_render_options_new`
 /// (the defaults, safe for untrusted input), free them with
@@ -79,6 +85,7 @@ struct Writers {
     xml: XmlOptions,
     man: ManOptions,
     latex: LatexOptions,
+    odt: OdtOptions,
 }
 
 /// A render option id, for `rstx_render_options_set_int` and
@@ -190,6 +197,32 @@ pub const RSTX_RENDER_LATEX_FOOTNOTES: rstx_render_option = 26;
 /// LaTeX: write citations with LaTeX's `thebibliography` (docutils'
 /// `use_latex_citations`; 0 or 1, default 0).
 pub const RSTX_RENDER_LATEX_CITATIONS: rstx_render_option = 27;
+/// ODT: the `styles.xml` of another stylesheet (a string option; empty for
+/// docutils' default stylesheet).
+pub const RSTX_RENDER_ODT_STYLESHEET: rstx_render_option = 28;
+/// ODT: links for references (docutils' `create_links`; 0 or 1, default 0).
+pub const RSTX_RENDER_ODT_LINKS: rstx_render_option = 29;
+/// ODT: sections for the document's sections (docutils'
+/// `create_sections`; 0 or 1, default 1).
+pub const RSTX_RENDER_ODT_SECTIONS: rstx_render_option = 30;
+/// ODT: endnotes instead of footnotes (docutils' `endnotes_end_doc`; 0 or
+/// 1, default 0).
+pub const RSTX_RENDER_ODT_ENDNOTES: rstx_render_option = 31;
+/// ODT: tables of contents as ODF's own, not as lists (docutils'
+/// `generate_oowriter_toc`; 0 or 1, default 1).
+pub const RSTX_RENDER_ODT_NATIVE_TOC: rstx_render_option = 32;
+/// ODT: a line in the header of each page, with fields such as `%p%` (a
+/// string option; docutils' `custom_header`).
+pub const RSTX_RENDER_ODT_HEADER: rstx_render_option = 33;
+/// ODT: a line in the footer of each page (a string option; docutils'
+/// `custom_footer`).
+pub const RSTX_RENDER_ODT_FOOTER: rstx_render_option = 34;
+/// ODT: the author of comments and the document's creator (a string
+/// option; default empty).
+pub const RSTX_RENDER_ODT_CREATOR: rstx_render_option = 35;
+/// ODT: the creation time, in seconds since 1970-01-01 UTC (default: none,
+/// which leaves it out and dates the package's files 1980-01-01).
+pub const RSTX_RENDER_ODT_DATE: rstx_render_option = 36;
 
 /// Renders `doc` in `format` with `opts`, reading the images the HTML
 /// writer embeds through `files`.
@@ -198,14 +231,15 @@ fn render(
     format: rstx_format,
     writers: &Writers,
     files: Option<&dyn rstx::FileResolver>,
-) -> Result<String, Error> {
+) -> Result<Vec<u8>, Error> {
     let opts = &writers.html;
     let markdown = |flavor| {
         let mut o = MarkdownOptions::default();
         o.flavor = flavor;
         rstx::markdown::to_string(doc, &o)
     };
-    Ok(match format {
+    let text = match format {
+        RSTX_FORMAT_ODT => return Ok(rstx::odt::convert(doc, &writers.odt, files).bytes),
         RSTX_FORMAT_HTML => rstx::html::parts_with(doc, opts, files).html_body,
         RSTX_FORMAT_HTML_PAGE => rstx::html::to_string_with(doc, opts, files),
         RSTX_FORMAT_JSON => rstx::json::to_string(doc),
@@ -227,7 +261,8 @@ fn render(
             rstx::latex::to_string(doc, &latex)
         }
         _ => return Err(Error::InvalidArgument(format!("unknown format {format}"))),
-    })
+    };
+    Ok(text.into_bytes())
 }
 
 /// Stores a new buffer with `data` in `*out`.
@@ -269,7 +304,7 @@ pub unsafe extern "C" fn rstx_render(
         let files = options
             .and_then(|o| o.files.as_ref())
             .map(|f| f as &dyn rstx::FileResolver);
-        let data = render(doc, format, opts, files)?.into_bytes();
+        let data = render(doc, format, opts, files)?;
         // SAFETY: guaranteed by the caller.
         unsafe { new_buffer(data, out) }
     })
@@ -307,7 +342,7 @@ pub unsafe extern "C" fn rstx_convert(
             opts.trim_footnote_reference_space = true;
         }
         let doc = rstx::parse_bytes(input, &opts).map_err(Error::Input)?;
-        let data = render(&doc, format, &Writers::default(), None)?.into_bytes();
+        let data = render(&doc, format, &Writers::default(), None)?;
         // SAFETY: guaranteed by the caller.
         unsafe { new_buffer(data, out) }
     })
@@ -432,6 +467,11 @@ pub unsafe extern "C" fn rstx_render_options_set_int(
             RSTX_RENDER_LATEX_DOCINFO => writers.latex.use_latex_docinfo = flag()?,
             RSTX_RENDER_LATEX_FOOTNOTES => writers.latex.latex_footnotes = flag()?,
             RSTX_RENDER_LATEX_CITATIONS => writers.latex.use_latex_citations = flag()?,
+            RSTX_RENDER_ODT_LINKS => writers.odt.create_links = flag()?,
+            RSTX_RENDER_ODT_SECTIONS => writers.odt.create_sections = flag()?,
+            RSTX_RENDER_ODT_ENDNOTES => writers.odt.endnotes_end_doc = flag()?,
+            RSTX_RENDER_ODT_NATIVE_TOC => writers.odt.generate_oowriter_toc = flag()?,
+            RSTX_RENDER_ODT_DATE => writers.odt.date = Some(value),
             RSTX_RENDER_FLAVOR => {
                 html.flavor = match value {
                     RSTX_HTML_FLAVOR_DOCUTILS => rstx::html::HtmlFlavor::Docutils,
@@ -502,6 +542,12 @@ pub unsafe extern "C" fn rstx_render_options_set_str(
             RSTX_RENDER_LATEX_STYLESHEETS => writers.latex.stylesheets = list(),
             RSTX_RENDER_LATEX_TABLE_STYLE => writers.latex.table_style = list(),
             RSTX_RENDER_LATEX_BIBTEX => writers.latex.use_bibtex = list(),
+            RSTX_RENDER_ODT_STYLESHEET => {
+                writers.odt.stylesheet = (!value.is_empty()).then(|| value.to_owned());
+            }
+            RSTX_RENDER_ODT_HEADER => value.clone_into(&mut writers.odt.custom_header),
+            RSTX_RENDER_ODT_FOOTER => value.clone_into(&mut writers.odt.custom_footer),
+            RSTX_RENDER_ODT_CREATOR => value.clone_into(&mut writers.odt.creator),
             RSTX_RENDER_MATHJAX_URL => {
                 html.math_output = if value.is_empty() {
                     MathOutput::Latex
@@ -736,6 +782,52 @@ mod tests {
             // is LaTeX's too.
             assert!(latex.contains("\\tableofcontents"), "{latex}");
             assert!(latex.contains("\\chapter{Section%"), "{latex}");
+            rstx_render_options_free(options);
+            rstx_document_free(doc);
+        }
+    }
+
+    #[test]
+    fn renders_odt() {
+        let src = "Hi\n\n.. comment\n";
+        let (mut doc, mut options, mut buffer) =
+            (ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+        // SAFETY: valid arguments; every handle is freed once.
+        unsafe {
+            assert_eq!(
+                rstx_parse(src.as_ptr().cast(), src.len(), ptr::null(), &raw mut doc),
+                RSTX_OK
+            );
+            assert_eq!(rstx_render_options_new(&raw mut options), RSTX_OK);
+            let creator = "Me";
+            assert_eq!(
+                rstx_render_options_set_str(
+                    options,
+                    RSTX_RENDER_ODT_CREATOR,
+                    creator.as_ptr().cast(),
+                    creator.len()
+                ),
+                RSTX_OK
+            );
+            assert_eq!(
+                rstx_render_options_set_int(options, RSTX_RENDER_ODT_DATE, 1_796_908_456),
+                RSTX_OK
+            );
+            assert_eq!(
+                rstx_render(doc, RSTX_FORMAT_ODT, options, &raw mut buffer),
+                RSTX_OK
+            );
+            let (mut p, mut n) = (ptr::null(), 0);
+            assert_eq!(rstx_buffer_data(buffer, &raw mut p, &raw mut n), RSTX_OK);
+            let data = std::slice::from_raw_parts(p.cast::<u8>(), n).to_vec();
+            rstx_buffer_free(buffer);
+            assert!(data.starts_with(b"PK\x03\x04"));
+            let text = String::from_utf8_lossy(&data);
+            assert!(
+                text.contains("<dc:creator>Me</dc:creator><text:p>comment"),
+                "{text}"
+            );
+            assert!(text.contains("<meta:creation-date>2026-12-10T"), "{text}");
             rstx_render_options_free(options);
             rstx_document_free(doc);
         }

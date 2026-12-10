@@ -46,7 +46,8 @@ Options:
                    (GitHub Flavored Markdown), commonmark, myst (MyST
                    Markdown), text (plain text), man (a manual page),
                    latex (LaTeX for pdfTeX), xetex (LaTeX for XeTeX and
-                   LuaTeX), xml (docutils' XML) or pseudoxml
+                   LuaTeX), odt (OpenDocument text, with the images below
+                   the DIR of --root), xml (docutils' XML) or pseudoxml
   -h, --help       Show this help
   -V, --version    Show the version
 ";
@@ -63,6 +64,7 @@ enum Format {
     Xml,
     Man,
     Latex(rstx::latex::Engine),
+    Odt,
 }
 
 fn main() -> ExitCode {
@@ -167,6 +169,7 @@ fn command<'a>(cmd: &str, args: &'a [String]) -> Result<Command<'a>, ExitCode> {
                     Some("man") => Format::Man,
                     Some("latex") => Format::Latex(rstx::latex::Engine::PdfTex),
                     Some("xetex") => Format::Latex(rstx::latex::Engine::XeTex),
+                    Some("odt") => Format::Odt,
                     other => {
                         let other = other.unwrap_or_default();
                         eprintln!("rstx: unknown format '{other}'\n\n{USAGE}");
@@ -284,8 +287,9 @@ fn render(
     html: &rstx::html::HtmlOptions,
     files: Option<&dyn rstx::FileResolver>,
     source_name: &str,
-) -> io::Result<String> {
-    Ok(match format {
+    date: Option<i64>,
+) -> io::Result<Vec<u8>> {
+    let text = match format {
         Format::Html => rstx::html::to_string_with(doc, html, files),
         Format::HtmlBody => rstx::html::parts_with(doc, html, files).html_body,
         Format::Json => {
@@ -318,6 +322,18 @@ fn render(
             err.flush()?;
             page.text
         }
+        Format::Odt => {
+            let mut odt_opts = rstx::odt::OdtOptions::default();
+            odt_opts.date = date;
+            let package = rstx::odt::convert(doc, &odt_opts, files);
+            let mut err = io::BufWriter::new(io::stderr().lock());
+            for d in &package.diagnostics {
+                let line = d.line.unwrap_or_default();
+                writeln!(err, "{}:{line}: (odt) {}", source_name, d.message)?;
+            }
+            err.flush()?;
+            return Ok(package.bytes);
+        }
         Format::Latex(engine) => {
             let parts = rstx::latex::parts(doc, &rstx::latex::LatexOptions::for_engine(engine));
             let mut err = io::BufWriter::new(io::stderr().lock());
@@ -328,7 +344,8 @@ fn render(
             err.flush()?;
             parts.whole
         }
-    })
+    };
+    Ok(text.into_bytes())
 }
 
 fn run(command: &Command<'_>) -> Result<ExitCode, Box<dyn std::error::Error>> {
@@ -380,8 +397,8 @@ fn run(command: &Command<'_>) -> Result<ExitCode, Box<dyn std::error::Error>> {
     };
     if let Some(format) = format {
         let files = files.as_ref().map(|f| f as &dyn rstx::FileResolver);
-        let out = render(&doc, format, html, files, &opts.source_name)?;
-        io::stdout().write_all(out.as_bytes())?;
+        let out = render(&doc, format, html, files, &opts.source_name, opts.date)?;
+        io::stdout().write_all(&out)?;
         return Ok(ExitCode::SUCCESS);
     }
     let mut worst = None;
