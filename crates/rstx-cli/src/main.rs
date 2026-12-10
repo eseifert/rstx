@@ -44,8 +44,9 @@ Options:
                    docutils' stylesheets), html-body (the content of the
                    page's <body>), json (the document tree), markdown
                    (GitHub Flavored Markdown), commonmark, myst (MyST
-                   Markdown), text (plain text), man (a manual page), xml
-                   (docutils' XML) or pseudoxml
+                   Markdown), text (plain text), man (a manual page),
+                   latex (LaTeX for pdfTeX), xetex (LaTeX for XeTeX and
+                   LuaTeX), xml (docutils' XML) or pseudoxml
   -h, --help       Show this help
   -V, --version    Show the version
 ";
@@ -61,6 +62,7 @@ enum Format {
     Text,
     Xml,
     Man,
+    Latex(rstx::latex::Engine),
 }
 
 fn main() -> ExitCode {
@@ -163,6 +165,8 @@ fn command<'a>(cmd: &str, args: &'a [String]) -> Result<Command<'a>, ExitCode> {
                     Some("text") => Format::Text,
                     Some("xml") => Format::Xml,
                     Some("man") => Format::Man,
+                    Some("latex") => Format::Latex(rstx::latex::Engine::PdfTex),
+                    Some("xetex") => Format::Latex(rstx::latex::Engine::XeTex),
                     other => {
                         let other = other.unwrap_or_default();
                         eprintln!("rstx: unknown format '{other}'\n\n{USAGE}");
@@ -314,6 +318,16 @@ fn render(
             err.flush()?;
             page.text
         }
+        Format::Latex(engine) => {
+            let parts = rstx::latex::parts(doc, &rstx::latex::LatexOptions::for_engine(engine));
+            let mut err = io::BufWriter::new(io::stderr().lock());
+            for d in &parts.diagnostics {
+                let line = d.line.unwrap_or_default();
+                writeln!(err, "{}:{line}: (latex) {}", source_name, d.message)?;
+            }
+            err.flush()?;
+            parts.whole
+        }
     })
 }
 
@@ -330,6 +344,11 @@ fn run(command: &Command<'_>) -> Result<ExitCode, Box<dyn std::error::Error>> {
     opts.dialect = dialect;
     opts.default_role.clone_from(default_role);
     opts.date = Some(date()?);
+    if let Some(Format::Latex(_)) = format {
+        // The settings docutils' LaTeX writers change.
+        opts.toc_by_writer = true;
+        opts.trim_footnote_reference_space = true;
+    }
     let Input {
         path,
         root,

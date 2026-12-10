@@ -857,6 +857,19 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // `RSTX_TOC_BACKLINKS_NONE`.
 #define RSTX_OPT_TOC_BACKLINKS 32
 
+// Leave tables of contents to the writer (0 or 1; default 0), docutils'
+// `use_latex_toc`: the LaTeX writer then writes `\tableofcontents`.
+// `rstx_convert` sets it for LaTeX.
+#define RSTX_OPT_TOC_BY_WRITER 33
+
+// Leave section numbers to the writer (0 or 1; default 0), docutils'
+// `sectnum_xform` off: LaTeX numbers the sections.
+#define RSTX_OPT_SECTNUM_BY_WRITER 34
+
+// Leave citation references without a citation to the writer (0 or 1;
+// default 0), for the LaTeX writer's `RSTX_RENDER_LATEX_BIBTEX`.
+#define RSTX_OPT_CITATIONS_BY_WRITER 35
+
 // The body of an HTML page: a `<main>` element with the document (and the
 // header and footer, if any), as docutils' HTML5 writer writes it.
 #define RSTX_FORMAT_HTML 0
@@ -897,6 +910,16 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // A manual page in roff with the `man` macros, as docutils' `manpage`
 // writer writes it.
 #define RSTX_FORMAT_MAN 10
+
+// A LaTeX document for pdfTeX, as docutils' `latex` writer writes it.
+// Parse with `RSTX_OPT_TOC_BY_WRITER` and
+// `RSTX_OPT_TRIM_FOOTNOTE_REFERENCE_SPACE` for docutils' output, as
+// `rstx_convert` does.
+#define RSTX_FORMAT_LATEX 11
+
+// A LaTeX document for XeTeX and LuaTeX, as docutils' `xetex` writer
+// writes it (see `RSTX_FORMAT_LATEX`).
+#define RSTX_FORMAT_XETEX 12
 
 // HTML: only harmless URLs, no `<meta http-equiv>` (0 or 1; default 1).
 #define RSTX_RENDER_SAFE 1
@@ -972,6 +995,43 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // Manual pages: write references with the macros `UR` and `MT` instead of
 // as text (docutils' `--macro-references`; 0 or 1, default 0).
 #define RSTX_RENDER_MAN_MACRO_REFERENCES 18
+
+// LaTeX: the document class (a string option; default `article`).
+#define RSTX_RENDER_LATEX_DOCUMENTCLASS 19
+
+// LaTeX: the options of the document class (a string option; default
+// `a4paper`).
+#define RSTX_RENDER_LATEX_DOCUMENTOPTIONS 20
+
+// LaTeX: the preamble, instead of docutils' default (PDF standard fonts;
+// a string option).
+#define RSTX_RENDER_LATEX_PREAMBLE 21
+
+// LaTeX: the stylesheets (packages or `.tex` files), a comma-separated
+// list (a string option), which are referred to, not embedded.
+#define RSTX_RENDER_LATEX_STYLESHEETS 22
+
+// LaTeX: the table styles, a comma-separated list (a string option;
+// default `standard`), such as `booktabs`, `borderless` or
+// `colwidths-auto`.
+#define RSTX_RENDER_LATEX_TABLE_STYLE 23
+
+// LaTeX: the BibTeX style and databases, a comma-separated list (a string
+// option; default empty), for citation references without a citation
+// (parse with `RSTX_OPT_CITATIONS_BY_WRITER`).
+#define RSTX_RENDER_LATEX_BIBTEX 24
+
+// LaTeX: write the authors, the date and the other bibliographic fields
+// with `\maketitle` (docutils' `use_latex_docinfo`; 0 or 1, default 0).
+#define RSTX_RENDER_LATEX_DOCINFO 25
+
+// LaTeX: write footnotes with LaTeX's `\footnote` (docutils'
+// `latex_footnotes`; 0 or 1, default 0).
+#define RSTX_RENDER_LATEX_FOOTNOTES 26
+
+// LaTeX: write citations with LaTeX's `thebibliography` (docutils'
+// `use_latex_citations`; 0 or 1, default 0).
+#define RSTX_RENDER_LATEX_CITATIONS 27
 
 // The binary format of `docs/serialization.md`: flat little-endian arrays
 // of nodes, attributes and strings, for bindings that read the whole tree

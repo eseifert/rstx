@@ -114,6 +114,16 @@ pub const RSTX_OPT_TRIM_FOOTNOTE_REFERENCE_SPACE: rstx_option = 31;
 /// `RSTX_TOC_BACKLINKS_ENTRY` (the default), `RSTX_TOC_BACKLINKS_TOP` or
 /// `RSTX_TOC_BACKLINKS_NONE`.
 pub const RSTX_OPT_TOC_BACKLINKS: rstx_option = 32;
+/// Leave tables of contents to the writer (0 or 1; default 0), docutils'
+/// `use_latex_toc`: the LaTeX writer then writes `\tableofcontents`.
+/// `rstx_convert` sets it for LaTeX.
+pub const RSTX_OPT_TOC_BY_WRITER: rstx_option = 33;
+/// Leave section numbers to the writer (0 or 1; default 0), docutils'
+/// `sectnum_xform` off: LaTeX numbers the sections.
+pub const RSTX_OPT_SECTNUM_BY_WRITER: rstx_option = 34;
+/// Leave citation references without a citation to the writer (0 or 1;
+/// default 0), for the LaTeX writer's `RSTX_RENDER_LATEX_BIBTEX`.
+pub const RSTX_OPT_CITATIONS_BY_WRITER: rstx_option = 35;
 
 /// `RSTX_OPT_TOC_BACKLINKS`: to the title's entry in the table of contents.
 pub const RSTX_TOC_BACKLINKS_ENTRY: i64 = 0;
@@ -252,6 +262,9 @@ fn set_int(opts: &mut rstx::ParseOptions, option: rstx_option, value: i64) -> Re
         RSTX_OPT_LEGACY_IDS => opts.legacy_ids = flag()?,
         RSTX_OPT_STRIP_COMMENTS => opts.strip_comments = flag()?,
         RSTX_OPT_TRIM_FOOTNOTE_REFERENCE_SPACE => opts.trim_footnote_reference_space = flag()?,
+        RSTX_OPT_TOC_BY_WRITER => opts.toc_by_writer = flag()?,
+        RSTX_OPT_SECTNUM_BY_WRITER => opts.sectnum_by_writer = flag()?,
+        RSTX_OPT_CITATIONS_BY_WRITER => opts.citations_by_writer = flag()?,
         RSTX_OPT_TOC_BACKLINKS => {
             opts.toc_backlinks = match value {
                 RSTX_TOC_BACKLINKS_ENTRY => rstx::TocBacklinks::Entry,

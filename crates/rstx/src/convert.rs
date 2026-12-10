@@ -11,7 +11,7 @@ use rstx_core::{
     Diagnostic, Dialect, Document, FileResolver, Host, InputError, Limits, ParseOptions,
     SmartQuotes,
 };
-use rstx_render::{html, json, man, markdown, pseudoxml, text, xml};
+use rstx_render::{html, json, latex, man, markdown, pseudoxml, text, xml};
 
 /// An output format of [`convert`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +36,16 @@ pub enum Format {
     /// A manual page in roff ([`crate::man`]). What the page cannot show
     /// is reported in [`Converted::diagnostics`].
     Man,
+    /// A LaTeX document for pdfTeX ([`crate::latex`]), as docutils' `latex`
+    /// writer writes it. The document is parsed as for docutils' LaTeX
+    /// writer: tables of contents are left to LaTeX
+    /// ([`ParseOptions::toc_by_writer`]) and the space before footnote
+    /// references is removed
+    /// ([`ParseOptions::trim_footnote_reference_space`]).
+    Latex,
+    /// A LaTeX document for XeTeX and LuaTeX ([`crate::latex`]), as
+    /// docutils' `xetex` writer writes it, parsed as for [`Format::Latex`].
+    XeTex,
 }
 
 /// The result of [`convert`]: the output and the problems found.
@@ -137,6 +147,7 @@ pub struct Parser<'h> {
     opts: ParseOptions,
     host: Host<'h>,
     html: html::HtmlOptions,
+    latex: latex::LatexOptions,
 }
 
 impl<'h> Parser<'h> {
@@ -236,6 +247,14 @@ impl<'h> Parser<'h> {
         self
     }
 
+    /// The options of the LaTeX writer, for [`Format::Latex`] and
+    /// [`Format::XeTex`] (whose engine replaces the options').
+    #[must_use]
+    pub fn latex_options(mut self, options: latex::LatexOptions) -> Self {
+        self.latex = options;
+        self
+    }
+
     /// The parser options set so far.
     pub fn options(&self) -> &ParseOptions {
         &self.opts
@@ -267,7 +286,16 @@ impl<'h> Parser<'h> {
     ///
     /// [`InputError::TooLarge`] if `src` exceeds the input size limit.
     pub fn convert(&self, src: &str, format: Format) -> Result<Converted, InputError> {
-        let doc = self.parse(src)?;
+        let doc = if matches!(format, Format::Latex | Format::XeTex) {
+            // The settings docutils' LaTeX writers change.
+            let mut opts = self.opts.clone();
+            opts.toc_by_writer = self.latex.use_latex_toc;
+            opts.trim_footnote_reference_space = true;
+            opts.citations_by_writer = !self.latex.use_bibtex.is_empty();
+            crate::parse_with(src, &opts, &self.host)?
+        } else {
+            self.parse(src)?
+        };
         let mut diagnostics = doc.diagnostics().to_vec();
         let output = match format {
             Format::Html => html::parts_with(&doc, &self.html, self.host.files).html_body,
@@ -288,6 +316,18 @@ impl<'h> Parser<'h> {
                 let page = man::convert(&doc, &man::ManOptions::default());
                 diagnostics.extend(page.diagnostics);
                 page.text
+            }
+            Format::Latex | Format::XeTex => {
+                let engine = if format == Format::Latex {
+                    latex::Engine::PdfTex
+                } else {
+                    latex::Engine::XeTex
+                };
+                let mut opts = self.latex.clone();
+                opts.engine = engine;
+                let parts = latex::parts(&doc, &opts);
+                diagnostics.extend(parts.diagnostics);
+                parts.whole
             }
         };
         Ok(Converted {

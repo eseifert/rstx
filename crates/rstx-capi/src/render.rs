@@ -6,6 +6,7 @@
 use std::ffi::c_char;
 
 use rstx::html::{HtmlOptions, MathOutput, Stylesheet};
+use rstx::latex::{Engine, LatexOptions};
 use rstx::man::ManOptions;
 use rstx::markdown::{Flavor, MarkdownOptions};
 use rstx::xml::XmlOptions;
@@ -53,6 +54,14 @@ pub const RSTX_FORMAT_XML: rstx_format = 9;
 /// A manual page in roff with the `man` macros, as docutils' `manpage`
 /// writer writes it.
 pub const RSTX_FORMAT_MAN: rstx_format = 10;
+/// A LaTeX document for pdfTeX, as docutils' `latex` writer writes it.
+/// Parse with `RSTX_OPT_TOC_BY_WRITER` and
+/// `RSTX_OPT_TRIM_FOOTNOTE_REFERENCE_SPACE` for docutils' output, as
+/// `rstx_convert` does.
+pub const RSTX_FORMAT_LATEX: rstx_format = 11;
+/// A LaTeX document for XeTeX and LuaTeX, as docutils' `xetex` writer
+/// writes it (see `RSTX_FORMAT_LATEX`).
+pub const RSTX_FORMAT_XETEX: rstx_format = 12;
 
 /// Options of the writers. Create them with `rstx_render_options_new`
 /// (the defaults, safe for untrusted input), free them with
@@ -69,6 +78,7 @@ struct Writers {
     html: HtmlOptions,
     xml: XmlOptions,
     man: ManOptions,
+    latex: LatexOptions,
 }
 
 /// A render option id, for `rstx_render_options_set_int` and
@@ -152,6 +162,34 @@ pub const RSTX_RENDER_XML_INDENTS: rstx_render_option = 17;
 /// Manual pages: write references with the macros `UR` and `MT` instead of
 /// as text (docutils' `--macro-references`; 0 or 1, default 0).
 pub const RSTX_RENDER_MAN_MACRO_REFERENCES: rstx_render_option = 18;
+/// LaTeX: the document class (a string option; default `article`).
+pub const RSTX_RENDER_LATEX_DOCUMENTCLASS: rstx_render_option = 19;
+/// LaTeX: the options of the document class (a string option; default
+/// `a4paper`).
+pub const RSTX_RENDER_LATEX_DOCUMENTOPTIONS: rstx_render_option = 20;
+/// LaTeX: the preamble, instead of docutils' default (PDF standard fonts;
+/// a string option).
+pub const RSTX_RENDER_LATEX_PREAMBLE: rstx_render_option = 21;
+/// LaTeX: the stylesheets (packages or `.tex` files), a comma-separated
+/// list (a string option), which are referred to, not embedded.
+pub const RSTX_RENDER_LATEX_STYLESHEETS: rstx_render_option = 22;
+/// LaTeX: the table styles, a comma-separated list (a string option;
+/// default `standard`), such as `booktabs`, `borderless` or
+/// `colwidths-auto`.
+pub const RSTX_RENDER_LATEX_TABLE_STYLE: rstx_render_option = 23;
+/// LaTeX: the BibTeX style and databases, a comma-separated list (a string
+/// option; default empty), for citation references without a citation
+/// (parse with `RSTX_OPT_CITATIONS_BY_WRITER`).
+pub const RSTX_RENDER_LATEX_BIBTEX: rstx_render_option = 24;
+/// LaTeX: write the authors, the date and the other bibliographic fields
+/// with `\maketitle` (docutils' `use_latex_docinfo`; 0 or 1, default 0).
+pub const RSTX_RENDER_LATEX_DOCINFO: rstx_render_option = 25;
+/// LaTeX: write footnotes with LaTeX's `\footnote` (docutils'
+/// `latex_footnotes`; 0 or 1, default 0).
+pub const RSTX_RENDER_LATEX_FOOTNOTES: rstx_render_option = 26;
+/// LaTeX: write citations with LaTeX's `thebibliography` (docutils'
+/// `use_latex_citations`; 0 or 1, default 0).
+pub const RSTX_RENDER_LATEX_CITATIONS: rstx_render_option = 27;
 
 /// Renders `doc` in `format` with `opts`, reading the images the HTML
 /// writer embeds through `files`.
@@ -179,6 +217,15 @@ fn render(
         RSTX_FORMAT_HTML_PARTS => rstx::html::parts_with(doc, opts, files).to_json(),
         RSTX_FORMAT_XML => rstx::xml::to_string(doc, &writers.xml),
         RSTX_FORMAT_MAN => rstx::man::to_string(doc, &writers.man),
+        RSTX_FORMAT_LATEX | RSTX_FORMAT_XETEX => {
+            let mut latex = writers.latex.clone();
+            latex.engine = if format == RSTX_FORMAT_LATEX {
+                Engine::PdfTex
+            } else {
+                Engine::XeTex
+            };
+            rstx::latex::to_string(doc, &latex)
+        }
         _ => return Err(Error::InvalidArgument(format!("unknown format {format}"))),
     })
 }
@@ -253,7 +300,13 @@ pub unsafe extern "C" fn rstx_convert(
             // SAFETY: the caller guarantees `len` readable bytes at `src`.
             unsafe { std::slice::from_raw_parts(src.cast::<u8>(), len) }
         };
-        let doc = rstx::parse_bytes(input, &rstx::ParseOptions::default()).map_err(Error::Input)?;
+        let mut opts = rstx::ParseOptions::default();
+        if matches!(format, RSTX_FORMAT_LATEX | RSTX_FORMAT_XETEX) {
+            // The settings docutils' LaTeX writers change.
+            opts.toc_by_writer = true;
+            opts.trim_footnote_reference_space = true;
+        }
+        let doc = rstx::parse_bytes(input, &opts).map_err(Error::Input)?;
         let data = render(&doc, format, &Writers::default(), None)?.into_bytes();
         // SAFETY: guaranteed by the caller.
         unsafe { new_buffer(data, out) }
@@ -376,6 +429,9 @@ pub unsafe extern "C" fn rstx_render_options_set_int(
             RSTX_RENDER_XML_DECLARATION => html.xml_declaration = flag()?,
             RSTX_RENDER_XML_INDENTS => writers.xml.indents = flag()?,
             RSTX_RENDER_MAN_MACRO_REFERENCES => writers.man.macro_references = flag()?,
+            RSTX_RENDER_LATEX_DOCINFO => writers.latex.use_latex_docinfo = flag()?,
+            RSTX_RENDER_LATEX_FOOTNOTES => writers.latex.latex_footnotes = flag()?,
+            RSTX_RENDER_LATEX_CITATIONS => writers.latex.use_latex_citations = flag()?,
             RSTX_RENDER_FLAVOR => {
                 html.flavor = match value {
                     RSTX_HTML_FLAVOR_DOCUTILS => rstx::html::HtmlFlavor::Docutils,
@@ -423,13 +479,29 @@ pub unsafe extern "C" fn rstx_render_options_set_str(
 ) -> rstx_status {
     guard(|| {
         // SAFETY: guaranteed by the caller.
-        let html = &mut unsafe { options.as_mut() }
+        let writers = &mut unsafe { options.as_mut() }
             .ok_or(Error::NullPointer)?
-            .writers
-            .html;
+            .writers;
+        let html = &mut writers.html;
         // SAFETY: guaranteed by the caller.
         let value = unsafe { crate::str_arg(value, len) }?;
+        let list = || -> Vec<String> {
+            value
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .collect()
+        };
         match option {
+            RSTX_RENDER_LATEX_DOCUMENTCLASS => value.clone_into(&mut writers.latex.documentclass),
+            RSTX_RENDER_LATEX_DOCUMENTOPTIONS => {
+                value.clone_into(&mut writers.latex.documentoptions);
+            }
+            RSTX_RENDER_LATEX_PREAMBLE => writers.latex.latex_preamble = Some(value.to_owned()),
+            RSTX_RENDER_LATEX_STYLESHEETS => writers.latex.stylesheets = list(),
+            RSTX_RENDER_LATEX_TABLE_STYLE => writers.latex.table_style = list(),
+            RSTX_RENDER_LATEX_BIBTEX => writers.latex.use_bibtex = list(),
             RSTX_RENDER_MATHJAX_URL => {
                 html.math_output = if value.is_empty() {
                     MathOutput::Latex
@@ -606,6 +678,64 @@ mod tests {
                 page.contains(".UR \\%https://\\:example\\:.org\n.UE \\c\n"),
                 "{page}"
             );
+            rstx_render_options_free(options);
+            rstx_document_free(doc);
+        }
+    }
+
+    #[test]
+    fn renders_latex() {
+        let src = "Title\n=====\n\n.. contents::\n\nSection\n-------\n\nText.\n";
+        let (mut options, mut buffer) = (ptr::null_mut(), ptr::null_mut());
+        // SAFETY: valid arguments; every handle is freed once.
+        unsafe {
+            assert_eq!(
+                rstx_convert(
+                    src.as_ptr().cast(),
+                    src.len(),
+                    RSTX_FORMAT_LATEX,
+                    &raw mut buffer
+                ),
+                RSTX_OK
+            );
+            let latex = take(buffer);
+            assert!(
+                latex.starts_with("\\documentclass[a4paper]{article}\n"),
+                "{latex}"
+            );
+            assert!(latex.contains("\\usepackage[T1]{fontenc}"), "{latex}");
+            assert!(latex.contains("\n\\tableofcontents\n"), "{latex}");
+            assert!(latex.contains("\\section{Section}"), "{latex}");
+            let mut doc = ptr::null_mut();
+            assert_eq!(
+                rstx_parse(src.as_ptr().cast(), src.len(), ptr::null(), &raw mut doc),
+                RSTX_OK
+            );
+            assert_eq!(rstx_render_options_new(&raw mut options), RSTX_OK);
+            let class = "book";
+            assert_eq!(
+                rstx_render_options_set_str(
+                    options,
+                    RSTX_RENDER_LATEX_DOCUMENTCLASS,
+                    class.as_ptr().cast(),
+                    class.len()
+                ),
+                RSTX_OK
+            );
+            assert_eq!(
+                rstx_render(doc, RSTX_FORMAT_XETEX, options, &raw mut buffer),
+                RSTX_OK
+            );
+            let latex = take(buffer);
+            assert!(
+                latex.starts_with("\\documentclass[a4paper]{book}\n"),
+                "{latex}"
+            );
+            assert!(latex.contains("\\usepackage{fontspec}"), "{latex}");
+            // Parsed without RSTX_OPT_TOC_BY_WRITER, the table of contents
+            // is LaTeX's too.
+            assert!(latex.contains("\\tableofcontents"), "{latex}");
+            assert!(latex.contains("\\chapter{Section%"), "{latex}");
             rstx_render_options_free(options);
             rstx_document_free(doc);
         }
