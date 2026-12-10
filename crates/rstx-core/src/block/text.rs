@@ -65,13 +65,15 @@ impl<'s> Parser<'s, '_> {
     /// `RSTState.paragraph`: appends a paragraph (and its messages) made of
     /// `lines` to `m`'s node; returns whether a literal block follows.
     fn paragraph(&mut self, m: &Machine<'s>, lines: &[Line<'s>], lineno: isize) -> bool {
-        let data = join_lines(lines);
-        let data = data.trim_end_matches(py_isspace);
-        let (text, literal_next) = match literal_marker(data) {
-            None => (data, false),
-            Some(_) if data == "::" => return true, // no paragraph at all
-            Some(text) => (text, true),
+        let mut data = join_lines(lines);
+        let trimmed = data.trim_end_matches(py_isspace);
+        // The text is the start of the lines, which it is cut to.
+        let (len, literal_next) = match literal_marker(trimmed) {
+            None => (trimmed.len(), false),
+            Some(_) if trimmed == "::" => return true, // no paragraph at all
+            Some(text) => (text.len(), true),
         };
+        data.truncate(len);
         let span = lines_span(lines);
         let Some(para) = self.doc.new_node(NodeKind::Paragraph, span) else {
             return false;
@@ -79,7 +81,7 @@ impl<'s> Parser<'s, '_> {
         let line = self.source_line(m, Some(lineno));
         // docutils appends the paragraph after parsing its text, so messages
         // the inline parser adds to the parent come first.
-        let messages = self.inline_lines(m, para, text, lines, span, line);
+        let messages = self.inline_lines(m, para, data.into(), lines, span, line);
         self.doc.set_line(para, self.sm_line(m, lineno));
         self.doc.append_child(m.node, para);
         for msg in messages {

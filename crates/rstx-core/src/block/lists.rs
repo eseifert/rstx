@@ -596,7 +596,7 @@ impl<'s> Parser<'s, '_> {
         let node = self.doc.new_node(NodeKind::Line, span)?;
         let srcline = self.source_line(m, Some(lineno));
         self.doc.set_line(node, srcline);
-        let messages = self.inline_lines(m, node, &text, &lines, span, srcline);
+        let messages = self.inline_lines(m, node, text.into(), &lines, span, srcline);
         let indent = (line.text.trim_end() != "|").then(|| spaces.saturating_sub(1));
         self.line_indents.insert(node, indent);
         Some((node, messages, blank_finish))

@@ -107,26 +107,26 @@ pub(crate) fn parse(
     ctx: &mut Context,
     HostRoles { extensions, data }: HostRoles<'_>,
     target: Target,
-    text: &str,
+    text: std::borrow::Cow<'_, str>,
     source: Source<'_>,
     lines: Lines,
 ) -> Vec<NodeId> {
     let span = source.block;
     let buffer = std::mem::take(&mut ctx.map_buffer);
-    let map = source_map::SourceMap::new(buffer, text, source, doc.source());
-    if is_plain(text) {
+    let map = source_map::SourceMap::new(buffer, &text, source, doc.source());
+    if is_plain(&text) {
         // What `implicit_inline` makes of text without markup.
+        let len = crate::lines::char_len(&text);
         if !text.is_empty()
-            && let Some(id) = doc.new_text(text.to_owned(), span)
+            && let Some(id) = doc.new_text(text.into_owned(), span)
         {
-            let len = crate::lines::char_len(text);
             doc.set_span_deep(id, map.span(doc.source(), 0, len));
             doc.append_child(target.node, id);
         }
         ctx.map_buffer = map.into_buffer();
         return Vec::new();
     }
-    let sc = Scanner::escaped(text, std::mem::take(&mut ctx.scan_buffers));
+    let sc = Scanner::escaped(&text, std::mem::take(&mut ctx.scan_buffers));
     let mut inliner = Inliner {
         doc,
         ctx,

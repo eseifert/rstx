@@ -37,6 +37,7 @@ use crate::inline;
 use crate::lines::Line;
 use crate::options::ParseOptions;
 use crate::tree::{AttrValue, Document, NodeId, NodeKind, Span};
+use std::borrow::Cow;
 
 /// Parses `text` as a document of its own into a new detached node of `doc`
 /// (docutils: a new document, as the `DocInfo` transform makes), and returns
@@ -1215,17 +1216,18 @@ impl<'s> Parser<'s, '_> {
         span: Span,
         line: Option<usize>,
     ) -> Vec<NodeId> {
-        self.inline_lines(m, parent, text, &[], span, line)
+        self.inline_lines(m, parent, text.into(), &[], span, line)
     }
 
     /// [`Parser::inline_text`] for text whose lines are `sources` (with
     /// changes such as indentation removed), which locate the inline nodes
-    /// without a search.
+    /// without a search. Text given as a string becomes the text node of
+    /// text without markup.
     fn inline_lines(
         &mut self,
         m: &Machine<'s>,
         parent: NodeId,
-        text: &str,
+        text: Cow<'_, str>,
         sources: &[Line<'_>],
         span: Span,
         line: Option<usize>,

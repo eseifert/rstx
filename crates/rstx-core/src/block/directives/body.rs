@@ -324,7 +324,7 @@ impl<'s> Parser<'s, '_> {
             return Ok(Run::Done(Vec::new()));
         };
         let line = self.source_line(m, Some(call.lineno));
-        let messages = self.inline_lines(m, node, &text, &lines, call.span, line);
+        let messages = self.inline_lines(m, node, text.into(), &lines, call.span, line);
         self.set_option_attrs(node, call);
         if let Ok(number) = usize::try_from(call.content_offset + 1) {
             self.set_unsourced_line(m, node, number);
