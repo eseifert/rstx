@@ -9,6 +9,12 @@
 /// become NUL and that character (a backslash at the end becomes NUL).
 pub(crate) fn escape2null(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
+    escape2null_into(text, &mut out);
+    out
+}
+
+/// Appends [`escape2null`]'s result for `text` to `out`.
+pub(crate) fn escape2null_into(text: &str, out: &mut String) {
     let mut rest = text;
     while let Some((before, after)) = rest.split_once('\\') {
         out.push_str(before);
@@ -20,7 +26,6 @@ pub(crate) fn escape2null(text: &str) -> String {
         rest = chars.as_str();
     }
     out.push_str(rest);
-    out
 }
 
 /// docutils' `nodes.unescape`: removes the NULs of escapes, together with

@@ -16,12 +16,12 @@
 
 mod chars;
 mod roles;
-mod scan;
+pub(crate) mod scan;
 pub(crate) mod source_map;
 mod uri;
 
 use crate::diagnostics::Level;
-use crate::escape::{escape2null, split_escaped_whitespace, unescape};
+use crate::escape::{split_escaped_whitespace, unescape};
 use crate::extension::{Builder, Data, Extensions, RoleContext};
 use crate::languages::RstLanguage;
 use crate::names::{fully_normalize_name, whitespace_normalize_name};
@@ -55,6 +55,8 @@ pub(crate) struct Context {
     pub(crate) keep_escapes: bool,
     /// The memory of the last text block's source map.
     pub(crate) map_buffer: source_map::Buffer,
+    /// The memory of the last text block's scanner.
+    pub(crate) scan_buffers: scan::Buffers,
 }
 
 /// The roles the host registered, and its extensions' data.
@@ -124,6 +126,7 @@ pub(crate) fn parse(
         ctx.map_buffer = map.into_buffer();
         return Vec::new();
     }
+    let sc = Scanner::escaped(text, std::mem::take(&mut ctx.scan_buffers));
     let mut inliner = Inliner {
         doc,
         ctx,
@@ -133,7 +136,7 @@ pub(crate) fn parse(
         span,
         line: lines.line,
         current_line: lines.current,
-        sc: Scanner::new(escape2null(text)),
+        sc,
         map,
     };
     let (nodes, messages) = inliner.parse();
@@ -141,6 +144,7 @@ pub(crate) fn parse(
         inliner.doc.append_child(target.node, id);
     }
     inliner.ctx.map_buffer = inliner.map.into_buffer();
+    inliner.ctx.scan_buffers = inliner.sc.into_buffers();
     messages
 }
 

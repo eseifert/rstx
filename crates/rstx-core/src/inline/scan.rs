@@ -96,9 +96,11 @@ pub(super) struct EndMatch {
 /// The characters of a text block and the matchers' caches.
 pub(super) struct Scanner {
     pub(super) s: Vec<char>,
-    /// The text, if it is ASCII: then character offsets are byte offsets,
+    /// The text.
+    text: String,
+    /// Whether the text is ASCII: then character offsets are byte offsets,
     /// and parts of it are copied from it without encoding characters.
-    ascii: Option<String>,
+    ascii: bool,
     /// The end of the last character that [`Scanner::initial`] matches need
     /// (0 if there is none).
     markup_end: usize,
@@ -151,23 +153,54 @@ fn is_name_char(c: char) -> bool {
     is_alnum(c) || matches!(c, '-' | '.' | '_' | '+' | ':')
 }
 
+/// The memory of a [`Scanner`], kept from one text block to the next so
+/// that it is used again.
+#[derive(Debug, Default)]
+pub(crate) struct Buffers {
+    text: String,
+    chars: Vec<char>,
+}
+
 impl Scanner {
-    pub(super) fn new(text: impl Into<String>) -> Self {
-        let text = text.into();
-        let s = crate::lines::chars(&text);
+    #[cfg(test)]
+    pub(super) fn new(text: &str) -> Self {
+        Self::escaped(text, Buffers::default())
+    }
+
+    /// A scanner of `text` after `escape2null`, in `buffers`.
+    pub(super) fn escaped(text: &str, buffers: Buffers) -> Self {
+        let Buffers {
+            text: mut escaped,
+            mut chars,
+        } = buffers;
+        escaped.clear();
+        crate::escape::escape2null_into(text, &mut escaped);
+        chars.clear();
+        let ascii = escaped.is_ascii();
         // In ASCII text, bytes are characters and are searched faster.
-        let last = if text.is_ascii() {
-            text.bytes().rposition(|b| is_markup(char::from(b)))
+        let last = if ascii {
+            chars.extend(escaped.bytes().map(char::from));
+            escaped.bytes().rposition(|b| is_markup(char::from(b)))
         } else {
-            s.iter().rposition(|&c| is_markup(c))
+            chars.extend(escaped.chars());
+            chars.iter().rposition(|&c| is_markup(c))
         };
         let markup_end = last.map_or(0, |i| i + 1);
         Scanner {
-            s,
+            s: chars,
+            text: escaped,
+            ascii,
             markup_end,
-            ascii: text.is_ascii().then_some(text),
             chain: (0, 0),
             ends: [None; EndKind::COUNT],
+        }
+    }
+
+    /// The scanner's memory, for the next one.
+    pub(super) fn into_buffers(self) -> Buffers {
+        Buffers {
+            text: self.text,
+            chars: self.s,
         }
     }
 
@@ -193,14 +226,18 @@ impl Scanner {
 
     /// The bytes of `start..end` if the text is ASCII.
     pub(super) fn ascii_bytes(&self, start: usize, end: usize) -> Option<&[u8]> {
-        self.ascii.as_ref()?.as_bytes().get(start..end)
+        self.text.as_bytes().get(start..end).filter(|_| self.ascii)
     }
 
     /// The text of `start..end` (clamped).
     pub(super) fn text(&self, start: usize, end: usize) -> String {
         let end = end.min(self.s.len());
-        if let Some(text) = &self.ascii {
-            return text.get(start.min(end)..end).unwrap_or_default().to_owned();
+        if self.ascii {
+            return self
+                .text
+                .get(start.min(end)..end)
+                .unwrap_or_default()
+                .to_owned();
         }
         self.s
             .get(start.min(end)..end)
@@ -249,13 +286,13 @@ impl Scanner {
     pub(super) fn initial(&mut self, r: usize) -> Option<Initial> {
         let mut p = r;
         while p < self.markup_end {
-            let t = p + match &self.ascii {
-                Some(text) => find_markup_ascii(text.as_bytes().get(p..self.markup_end)?)?,
-                None => self
-                    .s
+            let t = p + if self.ascii {
+                find_markup_ascii(self.text.as_bytes().get(p..self.markup_end)?)?
+            } else {
+                self.s
                     .get(p..self.markup_end)?
                     .iter()
-                    .position(|&c| is_markup(c))?,
+                    .position(|&c| is_markup(c))?
             };
             let mut b = t;
             while b > p && self.at(b - 1).is_some_and(is_name_char) {
