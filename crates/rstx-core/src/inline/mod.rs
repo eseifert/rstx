@@ -226,13 +226,13 @@ impl Inliner<'_> {
             }
             messages.extend(step.messages);
             if !step.inlines.is_empty() {
-                processed.extend(self.implicit_inline(pending, step.before_end));
+                self.implicit_inline(pending, step.before_end, &mut processed);
                 processed.extend(step.inlines);
                 pending = step.next;
             }
             r = step.next;
         }
-        processed.extend(self.implicit_inline(pending, self.sc.len()));
+        self.implicit_inline(pending, self.sc.len(), &mut processed);
         (processed, messages)
     }
 
@@ -915,10 +915,19 @@ impl Inliner<'_> {
     /// hyperlinks and text nodes. docutils recurses into the text before and
     /// after each hyperlink, searching each part as a string of its own;
     /// a work stack does the same here.
-    fn implicit_inline(&mut self, start: usize, end: usize) -> Vec<NodeId> {
+    fn implicit_inline(&mut self, start: usize, end: usize, nodes: &mut Vec<NodeId>) {
         enum Piece {
             Text(usize, usize),
             Uri(uri::UriMatch),
+        }
+        if start >= end {
+            return;
+        }
+        // Most text has no hyperlink: it becomes one text node, found
+        // without the work lists below.
+        if !self.may_have_uri(start, end) {
+            self.text_piece(start, end, nodes);
+            return;
         }
         let mut pieces = Vec::new();
         let mut uris = uri::UriScanner::new(&self.sc.s);
@@ -931,13 +940,7 @@ impl Inliner<'_> {
             if lo >= hi {
                 continue;
             }
-            // In ASCII text, the colons and at signs a hyperlink needs are
-            // looked for first, which is much faster.
-            let none = self
-                .sc
-                .ascii_bytes(lo, hi)
-                .is_some_and(|b| !b.contains(&b':') && !b.contains(&b'@'));
-            if none || !uri::may_match(self.sc.s.get(lo..hi).unwrap_or_default()) {
+            if !self.may_have_uri(lo, hi) {
                 pieces.push(Piece::Text(lo, hi));
                 continue;
             }
@@ -958,33 +961,48 @@ impl Inliner<'_> {
                 _ => pieces.push(Piece::Text(lo, hi)),
             }
         }
-        let mut nodes = Vec::with_capacity(pieces.len());
         for piece in pieces {
-            let span = match piece {
-                Piece::Text(lo, hi) => self.map.span(self.doc.source(), lo, hi),
-                Piece::Uri(ref m) => self.map.span(self.doc.source(), m.start, m.end),
-            };
-            let node = match piece {
-                Piece::Text(lo, hi) => {
-                    let text = self.sc.text(lo, hi);
-                    if self.ctx.keep_escapes || !text.contains('\0') {
-                        self.doc.new_text(text, self.span)
-                    } else {
-                        let node = self.text_node(&unescape(&text));
-                        if let Some(node) = node.filter(|_| text.contains('\0')) {
-                            self.doc.set_escaped_text(node, text);
-                        }
-                        node
+            match piece {
+                Piece::Text(lo, hi) => self.text_piece(lo, hi, nodes),
+                Piece::Uri(m) => {
+                    let span = self.map.span(self.doc.source(), m.start, m.end);
+                    if let Some(node) = self.standalone_uri(m) {
+                        self.doc.set_span_deep(node, span);
+                        nodes.push(node);
                     }
                 }
-                Piece::Uri(m) => self.standalone_uri(m),
-            };
-            if let Some(node) = node {
-                self.doc.set_span_deep(node, span);
             }
-            nodes.extend(node);
         }
-        nodes
+    }
+
+    /// Whether characters `lo..hi` may contain a standalone hyperlink.
+    fn may_have_uri(&self, lo: usize, hi: usize) -> bool {
+        // In ASCII text, the colons and at signs a hyperlink needs are
+        // looked for first, which is much faster.
+        let none = self
+            .sc
+            .ascii_bytes(lo, hi)
+            .is_some_and(|b| !b.contains(&b':') && !b.contains(&b'@'));
+        !none && uri::may_match(self.sc.s.get(lo..hi).unwrap_or_default())
+    }
+
+    /// Appends the text node of characters `lo..hi` to `nodes`.
+    fn text_piece(&mut self, lo: usize, hi: usize, nodes: &mut Vec<NodeId>) {
+        let span = self.map.span(self.doc.source(), lo, hi);
+        let text = self.sc.text(lo, hi);
+        let node = if self.ctx.keep_escapes || !text.contains('\0') {
+            self.doc.new_text(text, self.span)
+        } else {
+            let node = self.text_node(&unescape(&text));
+            if let Some(node) = node {
+                self.doc.set_escaped_text(node, text);
+            }
+            node
+        };
+        if let Some(node) = node {
+            self.doc.set_span_deep(node, span);
+            nodes.push(node);
+        }
     }
 
     /// docutils' `standalone_uri`: a reference to the hyperlink.
