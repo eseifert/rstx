@@ -1,0 +1,63 @@
+<document source="<string>">
+    <paragraph>
+        Plain Python, written as Sphinx guesses it:
+    <literal_block force="0" language="default" linenos="0" xml:space="preserve">
+        import os
+        print(os.sep)  # "<sep>" & more
+    <paragraph>
+        Not Python, so not highlighted:
+    <literal_block force="0" language="default" linenos="0" xml:space="preserve">
+        $ ls -l
+    <literal_block force="0" highlight_args="{}" language="python" linenos="0" xml:space="preserve">
+        import os
+        x = "<a>"
+    <literal_block force="0" highlight_args="{}" language="rust" linenos="0" xml:space="preserve">
+        fn main() {
+            let s = "multi
+        line";
+        }
+    <literal_block force="0" highlight_args="{'hl_lines': [2, 3]}" language="c" linenos="1" xml:space="preserve">
+        /* a comment
+           over lines */
+        int x = 1;
+    <container classes="literal-block-wrapper" ids="id1" literal_block="1">
+        <caption>
+            A docstring over lines
+        <literal_block force="0" highlight_args="{'hl_lines': [1, 3], 'linenostart': 9}" language="python" linenos="1" xml:space="preserve">
+            def f():
+                """Doc
+                string."""
+                return 1
+    <literal_block force="0" highlight_args="{}" language="pycon" linenos="0" xml:space="preserve">
+        >>> 1 + 1
+        2
+    <literal_block force="0" highlight_args="{}" language="none" linenos="0" xml:space="preserve">
+        import os
+    <literal_block force="0" highlight_args="{}" language="nolang" linenos="0" xml:space="preserve">
+        one <two>
+    <literal_block force="0" highlight_args="{}" language="python" linenos="0" xml:space="preserve">
+        x = $y
+    <literal_block force="1" highlight_args="{}" language="python" linenos="0" xml:space="preserve">
+        x = $y
+    <literal_block force="0" language="bash" linenos="0" xml:space="preserve">
+        echo "$HOME"
+    <literal_block force="0" language="default" linenos="0" xml:space="preserve">
+        >>> print(1)
+        1
+    <paragraph>
+        Inline: 
+        <literal classes="code highlight py python" language="python">
+            import os
+        , 
+        <literal classes="code" language="">
+            x < 1
+        , 
+        <literal classes="code plain" language="">
+            y
+        , 
+        <literal classes="code highlight extra nolang" language="nolang">
+            z & w
+        , 
+        <literal classes="code highlight py python" language="python">
+            a = $b
+        .

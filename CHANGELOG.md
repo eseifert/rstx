@@ -6,7 +6,11 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Added
 
+- With `syntax_highlight` `long` or `short`, the HTML of the Sphinx subset's code blocks (`code-block`, `sourcecode`, Sphinx's `code`, literal blocks) is highlighted as Sphinx writes it, with Pygments' short classes, line numbers and emphasised lines; the tree stays as Sphinx's.
+- The same for the Sphinx subset's code roles with a language (`.. role:: py(code)` with `:language: python`).
+- Sphinx's warnings about unknown languages and code its lexer does not accept are diagnostics when highlighting is on.
 - `Role::options` and `RoleContext::option`: roles of the host can take options of the `role` directive besides `class`.
+- `Document::syntax_highlight`: the `syntax_highlight` the document was parsed with.
 
 ### Fixed
 

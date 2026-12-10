@@ -24,6 +24,7 @@
 mod imagesize;
 mod math_tables;
 mod mathml;
+mod pygments;
 mod qt;
 mod svg;
 mod translator;

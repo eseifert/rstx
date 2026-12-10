@@ -386,6 +386,36 @@ fn many_tables_are_linear() {
 }
 
 #[test]
+fn highlighted_sphinx_code_is_linear() {
+    // A long code block with all its lines emphasised, and many code
+    // roles, parsed (which lexes them for Sphinx's warnings) and written.
+    let time = |n: usize| {
+        let mut src = format!(
+            ".. role:: py(code)\n   :language: python\n\n.. code-block:: python\n   :linenos:\n   :emphasize-lines: 1-{n}\n\n"
+        );
+        src.push_str(&"   x = \"<a>\" + $b  # \"\"\"\n".repeat(n));
+        src.push('\n');
+        src.push_str(&":py:`f(x, $)`\n".repeat(n));
+        src.push('\n');
+        let mut opts = ParseOptions::default();
+        opts.dialect = rstx::Dialect::SphinxSubset;
+        opts.syntax_highlight = rstx::SyntaxHighlight::Short;
+        let mut html_opts = rstx::html::HtmlOptions::default();
+        html_opts.flavor = rstx::html::HtmlFlavor::Sphinx;
+        let start = std::time::Instant::now();
+        let doc = parse(&src, &opts).unwrap();
+        let html = rstx::html::parts(&doc, &html_opts).body;
+        assert!(html.contains("<span class=\"hll\">") && html.contains("highlight-python\">"));
+        start.elapsed()
+    };
+    let small = time(1_000);
+    let large = time(8_000);
+    // Eight times the input; quadratic time would be 64 times.
+    let bound = small * 20 + std::time::Duration::from_millis(100);
+    assert!(large < bound, "{small:?} for 1000, {large:?} for 8000");
+}
+
+#[test]
 fn many_footnotes_render_linearly() {
     // The HTML writer groups consecutive footnotes, which needs the
     // previous sibling of each.

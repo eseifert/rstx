@@ -551,6 +551,8 @@ pub struct Document {
     language: Option<&'static Language>,
     /// The `language_code` the document was parsed with.
     language_code: String,
+    /// The `syntax_highlight` the document was parsed with.
+    syntax_highlight: crate::SyntaxHighlight,
     /// The diagnostic of each system message node.
     message_diagnostics: crate::hash::HashMap<NodeId, usize>,
     /// For each kind (by its number), whether a node of the kind was made.
@@ -635,6 +637,7 @@ impl Document {
             escaped_texts: crate::hash::HashMap::default(),
             language: None,
             language_code: String::from("en"),
+            syntax_highlight: crate::SyntaxHighlight::default(),
             message_diagnostics: crate::hash::HashMap::default(),
             kinds_made: NodeKind::ALL
                 .iter()
@@ -971,6 +974,21 @@ impl Document {
     /// Sets the language the document was parsed with.
     pub(crate) fn set_language_code(&mut self, language_code: &str) {
         language_code.clone_into(&mut self.language_code);
+    }
+
+    /// How the document's code is highlighted
+    /// ([`ParseOptions::syntax_highlight`](crate::ParseOptions::syntax_highlight)).
+    /// The HTML writer highlights the code blocks (and the code roles with
+    /// a language) of the Sphinx subset when it is not
+    /// [`SyntaxHighlight::None`](crate::SyntaxHighlight::None), as Sphinx
+    /// highlights them when it writes them.
+    pub fn syntax_highlight(&self) -> crate::SyntaxHighlight {
+        self.syntax_highlight
+    }
+
+    /// Sets how the document's code is highlighted.
+    pub(crate) fn set_syntax_highlight(&mut self, syntax_highlight: crate::SyntaxHighlight) {
+        self.syntax_highlight = syntax_highlight;
     }
 
     /// docutils' `languages.get_language(language_code, reporter)`: the

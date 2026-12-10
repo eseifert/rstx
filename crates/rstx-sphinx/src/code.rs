@@ -7,14 +7,17 @@
 //! literal block a language (`transforms/post_transforms/code.py`).
 //!
 //! The code is not split into tokens here: the language is kept for the
-//! writers, as Sphinx highlights code when it writes it.
+//! writers, as Sphinx highlights code when it writes it. With
+//! `syntax_highlight` on, the warnings Sphinx logs when it highlights the
+//! code are reported here (`HighlightWarnings`), as the writers report
+//! nothing.
 
-use rstx_core::__private::{int, repr, strip};
+use rstx_core::__private::{int, repr, sphinx_highlight, strip};
 use rstx_core::extension::{
     Directive, DirectiveContext, DirectiveError, DirectiveSpec, DocumentTransform, Extensions,
     OptionKind, OptionValue, TransformContext,
 };
-use rstx_core::{AttrValue, Level, NodeId, NodeKind};
+use rstx_core::{AttrValue, Level, NodeId, NodeKind, SyntaxHighlight};
 
 /// The language of code blocks without one, Sphinx's default
 /// `highlight_language`.
@@ -29,6 +32,7 @@ pub(crate) fn register(extensions: &mut Extensions) {
     extensions.add_directive("code-block", CodeBlock);
     extensions.add_directive("sourcecode", CodeBlock);
     extensions.add_transform(HighlightLanguage);
+    extensions.add_transform(HighlightWarnings);
 }
 
 /// The language the last `highlight` directive set, for the code blocks
@@ -332,6 +336,66 @@ impl DocumentTransform for HighlightLanguage {
         }
         for id in removed {
             cx.remove(id);
+        }
+    }
+}
+
+/// The warnings Sphinx logs when it highlights code (`PygmentsBridge`):
+/// about languages Pygments does not know and about code with error
+/// tokens, for the code blocks (literal blocks with a language and only
+/// text) and the code roles with a language that the HTML writer
+/// highlights, if `syntax_highlight` is on. Sphinx logs them when it writes
+/// the page, after its transforms.
+struct HighlightWarnings;
+
+impl DocumentTransform for HighlightWarnings {
+    fn priority(&self) -> u32 {
+        999
+    }
+
+    fn apply(&self, cx: &mut TransformContext<'_>) {
+        if cx.options().syntax_highlight == SyntaxHighlight::None {
+            return;
+        }
+        let doc = cx.document();
+        let mut warnings = Vec::new();
+        let mut stack = vec![doc.root()];
+        while let Some(id) = stack.pop() {
+            let Some(node) = doc.get(id) else {
+                continue;
+            };
+            let language = match node.attr("language") {
+                Some(AttrValue::Str(language)) => language.as_str(),
+                _ => "",
+            };
+            let code = match node.kind() {
+                NodeKind::LiteralBlock
+                    if node.attr("language").is_some()
+                        && doc
+                            .children(id)
+                            .all(|c| doc.get(c).is_some_and(|n| n.kind() == NodeKind::Text)) =>
+                {
+                    true
+                }
+                NodeKind::Literal => {
+                    !language.is_empty()
+                        && matches!(node.attr("classes"), Some(AttrValue::List(classes))
+                            if classes.iter().any(|c| c == "code"))
+                }
+                _ => false,
+            };
+            if code {
+                let force = matches!(node.attr("force"), Some(AttrValue::Bool(true)));
+                let (_, found) =
+                    sphinx_highlight(&crate::glossary::astext(doc, id), language, force);
+                warnings.extend(found.into_iter().map(|warning| (id, warning)));
+            } else {
+                let children: Vec<NodeId> = doc.children(id).collect();
+                stack.extend(children.into_iter().rev());
+            }
+        }
+        for (id, warning) in warnings {
+            cx.diagnostic(Level::Warning, &warning, id);
         }
     }
 }

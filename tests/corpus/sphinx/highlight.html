@@ -1,0 +1,57 @@
+<p>Plain Python, written as Sphinx guesses it:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">sep</span><span class="p">)</span>  <span class="c1"># "&lt;sep&gt;" &amp; more</span>
+</pre></div>
+</div>
+<p>Not Python, so not highlighted:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>$ ls -l
+</pre></div>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="n">x</span> <span class="o">=</span> <span class="s2">"&lt;a&gt;"</span>
+</pre></div>
+</div>
+<div class="highlight-rust notranslate"><div class="highlight"><pre><span></span><span class="k">fn</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">let</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"multi</span>
+<span class="s">line"</span><span class="p">;</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<div class="highlight-c notranslate"><div class="highlight"><pre><span></span><span class="linenos">1</span><span class="cm">/* a comment</span>
+<span class="hll"><span class="linenos">2</span><span class="cm">   over lines */</span>
+</span><span class="hll"><span class="linenos">3</span><span class="kt">int</span><span class="w"> </span><span class="n">x</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+</span></pre></div>
+</div>
+<div class="literal-block-wrapper docutils container" id="id1">
+<div class="code-block-caption"><span class="caption-text">A docstring over lines</span><a class="headerlink" href="#id1" title="Link to this code">¶</a></div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="hll"><span class="linenos"> 9</span><span class="k">def</span><span class="w"> </span><span class="nf">f</span><span class="p">():</span>
+</span><span class="linenos">10</span><span class="w">    </span><span class="sd">"""Doc</span>
+<span class="hll"><span class="linenos">11</span><span class="sd">    string."""</span>
+</span><span class="linenos">12</span>    <span class="k">return</span> <span class="mi">1</span>
+</pre></div>
+</div>
+</div>
+<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="mi">1</span> <span class="o">+</span> <span class="mi">1</span>
+<span class="go">2</span>
+</pre></div>
+</div>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>import os
+</pre></div>
+</div>
+<div class="highlight-nolang notranslate"><div class="highlight"><pre><span></span>one &lt;two&gt;
+</pre></div>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">x</span> <span class="o">=</span> <span class="err">$</span><span class="n">y</span>
+</pre></div>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">x</span> <span class="o">=</span> <span class="err">$</span><span class="n">y</span>
+</pre></div>
+</div>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">echo</span><span class="w"> </span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">"</span>
+</pre></div>
+</div>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="nb">print</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+<span class="go">1</span>
+</pre></div>
+</div>
+<p>Inline: <code class="code highlight py python docutils literal highlight-python"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span></code>, <code class="code docutils literal notranslate"><span class="pre">x</span> <span class="pre">&lt;</span> <span class="pre">1</span></code>, <code class="code plain docutils literal notranslate"><span class="pre">y</span></code>, <code class="code highlight extra nolang docutils literal highlight-nolang">z &amp; w</code>, <code class="code highlight py python docutils literal highlight-python"><span class="n">a</span> <span class="o">=</span> <span class="err">$</span><span class="n">b</span></code>.</p>

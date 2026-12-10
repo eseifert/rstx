@@ -16,7 +16,10 @@
 //! * `sphinx`: the Sphinx subset, compared with the document Sphinx makes
 //!   of the fixture as the only document of a project, after all its
 //!   transforms, and its HTML with the body of Sphinx's HTML page
-//!   (`scripts/gen_sphinx_expected.py`).
+//!   (`scripts/gen_sphinx_expected.py`): with `syntax_highlight` `short`,
+//!   which highlights code as Sphinx does (expected failures in
+//!   `EXPECTED_FAILURES.html-highlighted`), and with rstx's default
+//!   `none`, which leaves it plain.
 //!
 //! * `docutils-functional`: docutils' functional tests with a writer rstx
 //!   has, whole documents converted with the settings that `NAME.meta`
@@ -87,6 +90,8 @@ enum Expect {
     Published,
     /// `NAME.html`, the full publisher's HTML body.
     Html,
+    /// `NAME.html`, compared with rstx's HTML of highlighted code.
+    HighlightedHtml,
 }
 
 impl Expect {
@@ -96,6 +101,7 @@ impl Expect {
             Expect::Pxml => ("pxml", XFAIL_FILE),
             Expect::Published => ("publish.pxml", "EXPECTED_FAILURES.publish"),
             Expect::Html => ("html", "EXPECTED_FAILURES.html"),
+            Expect::HighlightedHtml => ("html", "EXPECTED_FAILURES.html-highlighted"),
         }
     }
 }
@@ -216,9 +222,18 @@ impl rstx::FileResolver for SphinxFiles {
 
 /// The document Sphinx makes of `input`, with the corpus' files.
 fn sphinx_parse(input: &[u8]) -> Result<rstx::Document, rstx::InputError> {
+    sphinx_parse_with(input, &sphinx_options())
+}
+
+/// The document Sphinx makes of `input` with `opts`, with the corpus'
+/// files.
+fn sphinx_parse_with(
+    input: &[u8],
+    opts: &rstx::ParseOptions,
+) -> Result<rstx::Document, rstx::InputError> {
     let mut host = rstx::Host::default();
     host.files = Some(&SphinxFiles);
-    rstx::parse_bytes_with(input, &sphinx_options(), &host)
+    rstx::parse_bytes_with(input, opts, &host)
 }
 
 #[test]
@@ -232,15 +247,30 @@ fn sphinx_pseudoxml() {
 }
 
 /// The body of the HTML page (docutils' `body` part, which Sphinx's
-/// templates place in the page).
+/// templates place in the page), without highlighting: Sphinx's code
+/// blocks are written plain, as before rstx highlighted them.
 #[test]
 fn sphinx_html() {
+    check_sphinx_html(Expect::Html, &sphinx_options());
+}
+
+/// The body of the HTML page with code highlighted, as Sphinx always
+/// highlights it.
+#[test]
+fn sphinx_html_highlighted() {
+    let mut opts = sphinx_options();
+    opts.syntax_highlight = rstx::SyntaxHighlight::Short;
+    check_sphinx_html(Expect::HighlightedHtml, &opts);
+}
+
+/// Compares the body of the HTML page of the Sphinx corpus with Sphinx's.
+fn check_sphinx_html(expect: Expect, opts: &rstx::ParseOptions) {
     let mut html_opts = rstx::html::HtmlOptions::default();
     html_opts.safe = false;
     html_opts.flavor = rstx::html::HtmlFlavor::Sphinx;
     html_opts.initial_header_level = 1;
-    check_corpus_with("sphinx", Expect::Html, |_, input| {
-        sphinx_parse(input).map_or_else(
+    check_corpus_with("sphinx", expect, |_, input| {
+        sphinx_parse_with(input, opts).map_or_else(
             |e| format!("<input error: {e}>\n"),
             |doc| rstx::html::parts(&doc, &html_opts).body,
         )
@@ -329,7 +359,7 @@ fn check_corpus_with(corpus: &str, expect: Expect, run: impl Fn(&Path, &[u8]) ->
             String::from_utf8(fs::read(path.with_extension(extension)).unwrap()).unwrap();
         let mut actual = run(path, &input);
         let mut expected = expected;
-        if expect == Expect::Html {
+        if matches!(expect, Expect::Html | Expect::HighlightedHtml) {
             // The generator differs, of course.
             expected = without_generator(&expected);
             actual = without_generator(&actual);
@@ -340,6 +370,7 @@ fn check_corpus_with(corpus: &str, expect: Expect, run: impl Fn(&Path, &[u8]) ->
         Expect::Pxml => "",
         Expect::Published => " published",
         Expect::Html => " HTML",
+        Expect::HighlightedHtml => " highlighted HTML",
     };
     check_outcomes(corpus, label, xfail_file, outcomes);
 }

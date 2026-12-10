@@ -14,9 +14,12 @@ use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::hash::{BuildHasherDefault, Hasher};
 
-use rstx_core::__private::{is_py_word, length_or_percentage_or_unitless};
-use rstx_core::{AttrValue, Document, FileRequest, FileResolver, Node, NodeId, NodeKind};
+use rstx_core::__private::{is_py_word, length_or_percentage_or_unitless, sphinx_highlight, strip};
+use rstx_core::{
+    AttrValue, Document, FileRequest, FileResolver, Node, NodeId, NodeKind, SyntaxHighlight,
+};
 
+use super::pygments;
 use super::svg::Prepare;
 use super::{
     Attribution, HtmlFlavor, HtmlOptions, MathOutput, Parts, SAFE_URL_SCHEMES, Stylesheet,
@@ -1742,6 +1745,17 @@ impl<'a> Translator<'a> {
                 let tag = self.start(id, "li", "", Tag::default());
                 self.push(tag);
             }
+            // Sphinx's code roles with a language, highlighted.
+            K::Literal
+                if self.sphinx()
+                    && self.doc.syntax_highlight() != SyntaxHighlight::None
+                    && !self.has_class(Some(id), "kbd")
+                    && self.has_class(Some(id), "code")
+                    && self.attr(id, "language").is_some_and(|l| !l.is_empty()) =>
+            {
+                self.visit_highlighted_literal(id);
+                return Flow::SkipNode;
+            }
             K::Literal if self.sphinx() => {
                 let kbd = self.has_class(Some(id), "kbd");
                 let tagname = if kbd { "kbd" } else { "code" };
@@ -2218,15 +2232,39 @@ impl<'a> Translator<'a> {
         })
     }
 
-    /// A Sphinx code block: the code as Pygments writes it for a lexer
-    /// without tokens (rstx does not highlight), with line numbers and
-    /// emphasised lines, in Sphinx's `highlight-LANGUAGE` container.
+    /// A Sphinx code block: the code as Pygments writes it, with line
+    /// numbers and emphasised lines, in Sphinx's `highlight-LANGUAGE`
+    /// container. With the document's `syntax_highlight` on, the code is
+    /// highlighted as Sphinx highlights it (always with Pygments' short
+    /// classes, which Sphinx's style sheets use); else it is written as
+    /// for a lexer without tokens.
     fn visit_code_block(&mut self, id: NodeId) {
         let language = self.attr(id, "language").unwrap_or_default();
         let class = format!("highlight-{language} notranslate");
         let mut out = self.start(id, "div", "", Tag::class(&class));
         out.push_str("<div class=\"highlight\"><pre><span></span>");
         let text = self.astext(id);
+        let args = self.attr(id, "highlight_args").unwrap_or_default();
+        let hl_lines: Vec<i64> = python_list_after(&args, "'hl_lines': [");
+        let start = python_int_after(&args, "'linenostart': ").unwrap_or(1);
+        let linenos = matches!(
+            self.node(id).and_then(|n| n.attr("linenos")),
+            Some(AttrValue::Bool(true))
+        );
+        if self.doc.syntax_highlight() != SyntaxHighlight::None {
+            let force = matches!(
+                self.node(id).and_then(|n| n.attr("force")),
+                Some(AttrValue::Bool(true))
+            );
+            let (tokens, _) = sphinx_highlight(&text, &language, force);
+            let lines = pygments::format_lines(&tokens);
+            out.push_str(&pygments::number_and_emphasise(
+                lines, linenos, start, &hl_lines,
+            ));
+            out.push_str("</pre></div>\n</div>\n");
+            self.push(out);
+            return;
+        }
         // Pygments' lexers strip leading and trailing newlines, except
         // those Sphinx makes itself (`lexer_classes`, with `stripnl`
         // off), which only end the last line.
@@ -2247,13 +2285,6 @@ impl<'a> Translator<'a> {
         } else {
             text.trim_matches('\n')
         };
-        let args = self.attr(id, "highlight_args").unwrap_or_default();
-        let hl_lines: Vec<i64> = python_list_after(&args, "'hl_lines': [");
-        let start = python_int_after(&args, "'linenostart': ").unwrap_or(1);
-        let linenos = matches!(
-            self.node(id).and_then(|n| n.attr("linenos")),
-            Some(AttrValue::Bool(true))
-        );
         let lines: Vec<&str> = code.split('\n').collect();
         let count = i64::try_from(lines.len()).unwrap_or(i64::MAX);
         let width = start.saturating_add(count - 1).to_string().len();
@@ -2271,6 +2302,20 @@ impl<'a> Translator<'a> {
             out.push_str(&html);
         }
         out.push_str("</pre></div>\n</div>\n");
+        self.push(out);
+    }
+
+    /// A Sphinx code role with a language, highlighted as Sphinx's
+    /// `visit_literal` highlights it: Pygments' lines without a `<pre>`,
+    /// stripped of whitespace at the start and the end.
+    fn visit_highlighted_literal(&mut self, id: NodeId) {
+        let language = self.attr(id, "language").unwrap_or_default();
+        let class = format!("docutils literal highlight highlight-{language}");
+        let mut out = self.start(id, "code", "", Tag::class(&class));
+        let (tokens, _) = sphinx_highlight(&self.astext(id), &language, false);
+        let html: String = pygments::format_lines(&tokens).concat();
+        out.push_str(strip(&html));
+        out.push_str("</code>");
         self.push(out);
     }
 

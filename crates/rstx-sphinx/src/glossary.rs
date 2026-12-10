@@ -252,7 +252,7 @@ fn make_glossary_term(
 }
 
 /// The text of `id` and its descendants.
-fn astext(doc: &Document, id: NodeId) -> String {
+pub(crate) fn astext(doc: &Document, id: NodeId) -> String {
     let mut text = String::new();
     let mut stack = vec![id];
     while let Some(id) = stack.pop() {

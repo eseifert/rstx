@@ -3,7 +3,10 @@
 
 //! Code analysis as docutils does it with Pygments (`utils.code_analyzer`):
 //! the tokens of rubricator's lexers (Pygments' lexers compiled to Rust)
-//! with the classes docutils gives them, and its line numbers.
+//! with the classes docutils gives them, and its line numbers; and code as
+//! Sphinx highlights it (`sphinx`).
+
+pub(crate) mod sphinx;
 
 /// The classes of a token of docutils' code analysis
 /// (`utils.code_analyzer`).

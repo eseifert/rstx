@@ -119,7 +119,7 @@ Everything in the reST spec and docutils' standard directives, roles and transfo
 
 Default settings that differ from docutils' (the conformance tests set docutils' values):
 - `file_insertion_enabled` and `raw_enabled` are off (security).
-- `syntax_highlight` is `none`: code stays plain unless the host asks for highlighting (docutils' default is `long`).
+- `syntax_highlight` is `none`: code stays plain unless the host asks for highlighting (docutils' default is `long`). In the Sphinx subset, code blocks and code roles stay plain in the tree, as in Sphinx, and the document keeps the setting (`Document::syntax_highlight`), so that the HTML writer highlights them as Sphinx writes them (always with Pygments' short classes, which Sphinx's style sheets use) without an option of its own.
 
 ### Sphinx: a reasonable subset, strictly per document
 Constraints:
@@ -129,7 +129,7 @@ Constraints:
 
 `rstx-sphinx` is an optional plugin crate that registers these with the core registry. It is enabled by a `dialect = Docutils | SphinxSubset` option, which defaults to `SphinxSubset` for the CLI and LSP, since most real-world .rst is Sphinx-flavoured.
 - **Directives, fully handled**:
-  - code-block/sourcecode, highlight;
+  - code-block/sourcecode, highlight (highlighted by the HTML writer as Sphinx highlights them, with `syntax_highlight` on);
   - versionadded/versionchanged/deprecated/versionremoved, seealso;
   - centered, hlist, glossary, productionlist;
   - `only`: tags are passed in through options; by default unknown expressions keep the content and emit an info diagnostic;

@@ -32,6 +32,16 @@ pub enum Dialect {
 /// language that Pygments knows but rubricator has no lexer for stays plain
 /// text. rstx's default is `None`, which leaves code plain (docutils' is
 /// `Long`).
+///
+/// In [`Dialect::SphinxSubset`], Sphinx's code blocks (`code-block`,
+/// `sourcecode`, Sphinx's `code` and literal blocks, in the language of
+/// the last `highlight` directive or `default`) and code roles with a
+/// language stay plain in the tree, as in Sphinx, and the HTML writer
+/// highlights them as Sphinx does with Pygments when this is `Long` or
+/// `Short`. It always writes Pygments' short classes there (`kn`), which
+/// Sphinx writes and Sphinx's and Pygments' style sheets use, so both
+/// values mean the same for these. The warnings Sphinx logs about unknown
+/// languages and code that its lexer does not accept are then diagnostics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum SyntaxHighlight {

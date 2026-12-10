@@ -542,6 +542,271 @@ fn the_default_role_can_be_set() {
     assert!(tree(&doc).contains("<title_reference>"));
 }
 
+/// The body of the Sphinx-flavoured HTML of `src`, parsed with
+/// `syntax_highlight` `highlight`, and the messages of the diagnostics.
+fn highlighted(src: &str, highlight: rstx::SyntaxHighlight) -> (String, Vec<String>) {
+    let mut opts = rstx::ParseOptions::default();
+    opts.dialect = rstx::Dialect::SphinxSubset;
+    opts.syntax_highlight = highlight;
+    let doc = rstx::parse(src, &opts).unwrap();
+    let mut html_opts = rstx::html::HtmlOptions::default();
+    html_opts.flavor = rstx::html::HtmlFlavor::Sphinx;
+    let body = rstx::html::parts(&doc, &html_opts).body;
+    let messages = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.message.clone())
+        .collect();
+    (body, messages)
+}
+
+/// Checks the HTML of `src` with `syntax_highlight` `short` (and `long`,
+/// which writes the same short classes, as Sphinx does) and `none`, and
+/// that only highlighting reports `warnings`. The expected highlighted HTML
+/// is Sphinx's (`tests/corpus/sphinx/highlight.html` has more), the plain
+/// HTML what rstx wrote before it highlighted Sphinx's code.
+fn check_highlighting(src: &str, short: &str, none: &str, warnings: &[&str]) {
+    let (html, messages) = highlighted(src, rstx::SyntaxHighlight::Short);
+    assert_eq!(html, short, "short: {src}");
+    assert_eq!(messages, warnings, "short: {src}");
+    let (html, messages) = highlighted(src, rstx::SyntaxHighlight::Long);
+    assert_eq!(html, short, "long: {src}");
+    assert_eq!(messages, warnings, "long: {src}");
+    let (html, messages) = highlighted(src, rstx::SyntaxHighlight::None);
+    assert_eq!(html, none, "none: {src}");
+    assert_eq!(messages, Vec::<String>::new(), "none: {src}");
+}
+
+#[test]
+fn code_blocks_are_highlighted_as_sphinx_highlights_them() {
+    check_highlighting(
+        ".. code-block:: python\n\n   import os\n   x = \"<a>\"\n",
+        "\
+<div class=\"highlight-python notranslate\"><div class=\"highlight\"><pre><span></span><span class=\"kn\">import</span><span class=\"w\"> </span><span class=\"nn\">os</span>
+<span class=\"n\">x</span> <span class=\"o\">=</span> <span class=\"s2\">\"&lt;a&gt;\"</span>
+</pre></div>
+</div>
+",
+        "\
+<div class=\"highlight-python notranslate\"><div class=\"highlight\"><pre><span></span>import os
+x = \"&lt;a&gt;\"
+</pre></div>
+</div>
+",
+        &[],
+    );
+    // Sphinx's `code` directive; a string over lines is closed at the end
+    // of each line and opened again.
+    check_highlighting(
+        ".. code:: rust\n\n   let s = \"a\n   b\";\n",
+        "\
+<div class=\"highlight-rust notranslate\"><div class=\"highlight\"><pre><span></span><span class=\"kd\">let</span><span class=\"w\"> </span><span class=\"n\">s</span><span class=\"w\"> </span><span class=\"o\">=</span><span class=\"w\"> </span><span class=\"s\">\"a</span>
+<span class=\"s\">b\"</span><span class=\"p\">;</span>
+</pre></div>
+</div>
+",
+        "\
+<div class=\"highlight-rust notranslate\"><div class=\"highlight\"><pre><span></span>let s = \"a
+b\";
+</pre></div>
+</div>
+",
+        &[],
+    );
+    // Line numbers and emphasised lines, with a comment over lines.
+    check_highlighting(
+        ".. sourcecode:: c\n   :linenos:\n   :emphasize-lines: 2-3\n\n   /* a comment\n      over lines */\n   int x = 1;\n",
+        "\
+<div class=\"highlight-c notranslate\"><div class=\"highlight\"><pre><span></span><span class=\"linenos\">1</span><span class=\"cm\">/* a comment</span>
+<span class=\"hll\"><span class=\"linenos\">2</span><span class=\"cm\">   over lines */</span>
+</span><span class=\"hll\"><span class=\"linenos\">3</span><span class=\"kt\">int</span><span class=\"w\"> </span><span class=\"n\">x</span><span class=\"w\"> </span><span class=\"o\">=</span><span class=\"w\"> </span><span class=\"mi\">1</span><span class=\"p\">;</span>
+</span></pre></div>
+</div>
+",
+        "\
+<div class=\"highlight-c notranslate\"><div class=\"highlight\"><pre><span></span><span class=\"linenos\">1</span>/* a comment
+<span class=\"hll\"><span class=\"linenos\">2</span>   over lines */
+</span><span class=\"hll\"><span class=\"linenos\">3</span>int x = 1;
+</span></pre></div>
+</div>
+",
+        &[],
+    );
+}
+
+#[test]
+fn languages_resolve_as_in_sphinx() {
+    // The language of the `highlight` directive.
+    check_highlighting(
+        ".. highlight:: bash\n\n::\n\n   echo \"$HOME\"\n",
+        "\
+<div class=\"highlight-bash notranslate\"><div class=\"highlight\"><pre><span></span><span class=\"nb\">echo</span><span class=\"w\"> </span><span class=\"s2\">\"</span><span class=\"nv\">$HOME</span><span class=\"s2\">\"</span>
+</pre></div>
+</div>
+",
+        "\
+<div class=\"highlight-bash notranslate\"><div class=\"highlight\"><pre><span></span>echo \"$HOME\"
+</pre></div>
+</div>
+",
+        &[],
+    );
+    // `default` (Sphinx's `highlight_language`) is Python, or a Python
+    // session; code that is not Python stays plain, without a warning.
+    check_highlighting(
+        "::\n\n   >>> print(1)\n   1\n\n::\n\n   $ ls\n",
+        "\
+<div class=\"highlight-default notranslate\"><div class=\"highlight\"><pre><span></span><span class=\"gp\">&gt;&gt;&gt; </span><span class=\"nb\">print</span><span class=\"p\">(</span><span class=\"mi\">1</span><span class=\"p\">)</span>
+<span class=\"go\">1</span>
+</pre></div>
+</div>
+<div class=\"highlight-default notranslate\"><div class=\"highlight\"><pre><span></span>$ ls
+</pre></div>
+</div>
+",
+        "\
+<div class=\"highlight-default notranslate\"><div class=\"highlight\"><pre><span></span>&gt;&gt;&gt; print(1)
+1
+</pre></div>
+</div>
+<div class=\"highlight-default notranslate\"><div class=\"highlight\"><pre><span></span>$ ls
+</pre></div>
+</div>
+",
+        &[],
+    );
+    // `none` and unknown languages stay plain; Sphinx warns about the
+    // latter.
+    let plain = "\
+<div class=\"highlight-none notranslate\"><div class=\"highlight\"><pre><span></span>import &lt;os&gt;
+</pre></div>
+</div>
+<div class=\"highlight-nolang notranslate\"><div class=\"highlight\"><pre><span></span>import &lt;os&gt;
+</pre></div>
+</div>
+";
+    check_highlighting(
+        ".. code-block:: none\n\n   import <os>\n\n.. code-block:: nolang\n\n   import <os>\n",
+        plain,
+        plain,
+        &["Pygments lexer name 'nolang' is not known"],
+    );
+}
+
+#[test]
+fn error_tokens_are_highlighted_with_a_warning() {
+    // Error tokens are highlighted (Sphinx's relaxed mode), with a warning
+    // unless the block is forced.
+    let errors = "\
+<div class=\"highlight-python notranslate\"><div class=\"highlight\"><pre><span></span><span class=\"n\">x</span> <span class=\"o\">=</span> <span class=\"err\">$</span><span class=\"n\">y</span>
+</pre></div>
+</div>
+";
+    check_highlighting(
+        ".. code-block:: python\n\n   x = $y\n",
+        errors,
+        "\
+<div class=\"highlight-python notranslate\"><div class=\"highlight\"><pre><span></span>x = $y
+</pre></div>
+</div>
+",
+        &[
+            "Lexing literal_block 'x = $y' as \"python\" resulted in an error at token: '$'. \
+             Retrying in relaxed mode.",
+        ],
+    );
+    let (html, messages) = highlighted(
+        ".. code-block:: python\n   :force:\n\n   x = $y\n",
+        rstx::SyntaxHighlight::Short,
+    );
+    assert_eq!(html, errors);
+    assert_eq!(messages, Vec::<String>::new());
+}
+
+#[test]
+fn code_blocks_stay_escaped() {
+    let src = ".. code-block:: html\n\n   <script>alert('&')</script>\n\n.. code-block:: python\n\n   \"</pre><script>\"  # <b>\n";
+    let (html, _) = highlighted(src, rstx::SyntaxHighlight::Short);
+    assert!(!html.contains("<script") && !html.contains("<b>"), "{html}");
+    assert!(html.contains("&lt;/pre&gt;&lt;script&gt;"));
+}
+
+#[test]
+fn code_roles_with_a_language_are_highlighted() {
+    let src = "\
+.. role:: py(code)
+   :language: python
+
+.. role:: plain(code)
+
+:py:`import os` :code:`x < 1` :plain:`y`
+";
+    let others = "<code class=\"code docutils literal notranslate\"><span class=\"pre\">x</span> <span class=\"pre\">&lt;</span> <span class=\"pre\">1</span></code> <code class=\"code plain docutils literal notranslate\"><span class=\"pre\">y</span></code></p>\n";
+    check_highlighting(
+        src,
+        &format!(
+            "<p><code class=\"code highlight py python docutils literal highlight-python\"><span class=\"kn\">import</span><span class=\"w\"> </span><span class=\"nn\">os</span></code> {others}"
+        ),
+        &format!(
+            "<p><code class=\"code highlight py python docutils literal notranslate\"><span class=\"pre\">import</span> <span class=\"pre\">os</span></code> {others}"
+        ),
+        &[],
+    );
+    // A language Pygments does not know.
+    check_highlighting(
+        ".. role:: weird(code)\n   :language: nolang\n   :class: extra\n\n:weird:`z & w`\n",
+        "<p><code class=\"code highlight extra nolang docutils literal highlight-nolang\">z &amp; w</code></p>\n",
+        "<p><code class=\"code highlight extra nolang docutils literal notranslate\"><span class=\"pre\">z</span> <span class=\"pre\">&amp;</span> <span class=\"pre\">w</span></code></p>\n",
+        &["Pygments lexer name 'nolang' is not known"],
+    );
+    // A role based on the custom role keeps its language.
+    let (html, _) = highlighted(
+        ".. role:: py(code)\n   :language: python\n\n.. role:: py2(py)\n\n:py2:`None`\n",
+        rstx::SyntaxHighlight::Short,
+    );
+    assert!(
+        html.contains("highlight-python\"><span class=\"kc\">None</span></code>"),
+        "{html}"
+    );
+}
+
+/// The warnings of `tests/corpus/sphinx/highlight.rst`, with their lines, are
+/// those Sphinx 9.2 logs when it writes the page.
+#[test]
+fn highlighting_warns_as_sphinx_does() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/corpus/sphinx/highlight.rst");
+    let src = &std::fs::read_to_string(path).unwrap();
+    let mut opts = rstx::ParseOptions::default();
+    opts.dialect = rstx::Dialect::SphinxSubset;
+    opts.syntax_highlight = rstx::SyntaxHighlight::Short;
+    let doc = rstx::parse(src, &opts).unwrap();
+    let warnings: Vec<(Option<usize>, &str)> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| (d.line, d.message.as_str()))
+        .collect();
+    assert_eq!(
+        warnings,
+        [
+            (Some(49), "Pygments lexer name 'nolang' is not known"),
+            (
+                Some(53),
+                "Lexing literal_block 'x = $y' as \"python\" resulted in an error at token: \
+                 '$'. Retrying in relaxed mode."
+            ),
+            (Some(84), "Pygments lexer name 'nolang' is not known"),
+            (
+                Some(84),
+                "Lexing literal_block 'a = $b' as \"python\" resulted in an error at token: \
+                 '$'. Retrying in relaxed mode."
+            ),
+        ]
+    );
+    opts.syntax_highlight = rstx::SyntaxHighlight::None;
+    assert_eq!(rstx::parse(src, &opts).unwrap().diagnostics(), []);
+}
+
 /// Sphinx's `code` role takes the `language` of a role based on it, which
 /// gives the literal the classes `highlight` and the language, as Sphinx's
 /// tree has them (`tests/corpus/sphinx/highlight.pxml` has more).

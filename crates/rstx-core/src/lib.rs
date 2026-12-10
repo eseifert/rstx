@@ -116,6 +116,7 @@ pub fn parse_with(src: &str, opts: &ParseOptions, host: &Host<'_>) -> Result<Doc
     doc.set_legacy_ids(opts.legacy_ids);
     doc.set_auto_id_prefix(&opts.auto_id_prefix);
     doc.set_language_code(&opts.language_code);
+    doc.set_syntax_highlight(opts.syntax_highlight);
     // `lines` borrows from `src`, the caller's copy; the document owns its own.
     let start = if opts.strip_bom && src.starts_with('\u{feff}') {
         '\u{feff}'.len_utf8()
@@ -252,6 +253,20 @@ pub mod __private {
     /// Python's `str.strip()` without arguments.
     pub fn strip(s: &str) -> &str {
         crate::lines::py_strip(s)
+    }
+
+    /// Sphinx's `PygmentsBridge.highlight_block`: the tokens of `code` in
+    /// `language` (the classes of Pygments' HTML formatter, empty for plain
+    /// text, and the text; the last ends with a line end), and the warnings
+    /// Sphinx logs about the language and lexing errors.
+    #[allow(clippy::type_complexity)]
+    pub fn sphinx_highlight(
+        code: &str,
+        language: &str,
+        force: bool,
+    ) -> (Vec<(std::borrow::Cow<'static, str>, String)>, Vec<String>) {
+        let highlighted = crate::highlight::sphinx::highlight_block(code, language, force);
+        (highlighted.tokens, highlighted.warnings)
     }
 }
 
