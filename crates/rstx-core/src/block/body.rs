@@ -5,7 +5,7 @@
 
 use super::explicit::Ctx;
 use super::{Block, Machine, Outcome, Parser, Resume, State, join_lines, lines_span};
-use crate::lines::{Line, char_len, py_lstrip, trim_left};
+use crate::lines::{Line, indentation, py_lstrip, trim_left};
 use crate::tree::{NodeId, NodeKind};
 
 /// What happens after the last block quote of `Body.block_quote`.
@@ -234,7 +234,7 @@ fn check_attribution(lines: &[Line<'_>], start: usize) -> Option<(usize, usize)>
             end = i;
             break;
         }
-        let line_indent = char_len(&line.text) - char_len(py_lstrip(&line.text));
+        let line_indent = indentation(&line.text, py_lstrip(&line.text));
         match indent {
             None => indent = Some(line_indent),
             Some(n) if n != line_indent => return None,

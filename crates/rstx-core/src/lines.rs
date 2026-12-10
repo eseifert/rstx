@@ -152,6 +152,11 @@ pub(crate) fn char_len(s: &str) -> usize {
     }
 }
 
+/// The number of characters `text` has before `stripped`, its end.
+pub(crate) fn indentation(text: &str, stripped: &str) -> usize {
+    char_len(text.get(..text.len() - stripped.len()).unwrap_or_default())
+}
+
 /// Python's `str.lstrip()`.
 pub(crate) fn py_lstrip(s: &str) -> &str {
     s.trim_start_matches(py_isspace)
@@ -208,7 +213,7 @@ pub(crate) fn get_indented<'a>(
                 break true;
             }
         } else if block_indent.is_none() {
-            let line_indent = char_len(text) - char_len(stripped);
+            let line_indent = indentation(text, stripped);
             indent = Some(indent.map_or(line_indent, |i| i.min(line_indent)));
         }
         end += 1;
