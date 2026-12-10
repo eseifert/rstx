@@ -8,13 +8,16 @@ RSTX_LIBRARY=.../librstx.so python -m unittest discover bindings/python/tests
 """
 
 import ctypes
+import ctypes.util
 import datetime
 import doctest
 import gc
 import json
+import os
 import pathlib
 import tempfile
 import unittest
+import unittest.mock
 
 import rstx
 from rstx import _ffi
@@ -337,6 +340,25 @@ class FilesTest(unittest.TestCase):
             doc = rstx.parse(f".. image:: {image.as_uri()}\n   :loading: embed\n")
             html = doc.render(file_root=root, safe=False)
         self.assertEqual(html, '<main>\n<svg xmlns="http://www.w3.org/2000/svg" />\n</main>\n')
+
+
+class LoadTest(unittest.TestCase):
+    def test_missing_function(self) -> None:
+        # An older library of the same ABI revision lacks newer functions.
+        extra: dict[str, tuple[str, list[str]]] = {"rstx_no_such_function": ("rstx_status", [])}
+        message = r"^librstx \d+\.\d+\.\d+ has no function rstx_no_such_function: this package needs a newer"
+        with unittest.mock.patch.dict(_ffi.FUNCTIONS, extra), self.assertRaisesRegex(ImportError, message):
+            _ffi._load()
+
+    def test_not_librstx(self) -> None:
+        libc = ctypes.util.find_library("c")
+        if libc is None:
+            self.skipTest("no C library to load")
+        with (
+            unittest.mock.patch.dict(os.environ, {"RSTX_LIBRARY": libc}),
+            self.assertRaisesRegex(ImportError, "is not librstx$"),
+        ):
+            _ffi._load()
 
 
 class DoctestTest(unittest.TestCase):

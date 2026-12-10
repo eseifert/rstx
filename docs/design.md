@@ -217,7 +217,7 @@ RAII wrappers (`rstx::Document`, `rstx::Options`), `std::string_view` text, rang
   2. the copy bundled inside the wheel (`rstx/_lib/librstx.so.*` / `.dylib` / `rstx.dll`);
   3. the system library through `ctypes.util.find_library("rstx")`.
 
-  The third option lets distros (Gentoo included) package the Python module against the system `librstx`. At load time the module checks `rstx_abi_version()` and refuses a library with another ABI revision.
+  The third option lets distros (Gentoo included) package the Python module against the system `librstx`. At load time the module checks `rstx_abi_version()` and refuses a library with another ABI revision, or an older release of the same revision that lacks a function the module declares, naming the function.
 - **Memory and lifetime**:
   - Handles are owned by Python objects and released with `weakref.finalize`. `Document` is also a context manager.
   - `Node` objects hold a strong reference to their `Document`, so a borrowed string can never outlive its document.

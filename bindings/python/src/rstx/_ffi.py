@@ -313,15 +313,32 @@ def _find_library() -> str:
 
 
 def _load() -> ctypes.CDLL:
-    lib = ctypes.CDLL(_find_library())
-    for name, (restype, argtypes) in FUNCTIONS.items():
-        function = getattr(lib, name)
-        function.restype = TYPES[restype]
-        function.argtypes = [TYPES[t] for t in argtypes]
+    path = _find_library()
+    lib = ctypes.CDLL(path)
     # The ABI revision changes with every incompatible change.
-    abi = lib.rstx_abi_version()
+    try:
+        abi_version = lib.rstx_abi_version
+    except AttributeError:
+        raise ImportError(f"{path} is not librstx") from None
+    abi_version.restype = ctypes.c_uint32
+    abi_version.argtypes = []
+    abi = abi_version()
     if abi != ABI_VERSION:
         raise ImportError(f"librstx has ABI {abi}, this package needs {ABI_VERSION}")
+    # Within an ABI revision, releases only add functions, so an older
+    # library may lack some that this package declares.
+    for name, (restype, argtypes) in FUNCTIONS.items():
+        try:
+            function = getattr(lib, name)
+        except AttributeError:
+            lib.rstx_version.restype = ctypes.c_uint32
+            v = lib.rstx_version()
+            raise ImportError(
+                f"librstx {v >> 16}.{(v >> 8) & 0xFF}.{v & 0xFF} has no function {name}: "
+                "this package needs a newer librstx"
+            ) from None
+        function.restype = TYPES[restype]
+        function.argtypes = [TYPES[t] for t in argtypes]
     return lib
 
 
