@@ -927,6 +927,10 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // the document's source.
 #define RSTX_FORMAT_ODT 13
 
+// Typst markup, by default with a preamble that defines the functions it
+// calls (see `RSTX_RENDER_TYPST_PREAMBLE`).
+#define RSTX_FORMAT_TYPST 14
+
 // HTML: only harmless URLs, no `<meta http-equiv>` (0 or 1; default 1).
 #define RSTX_RENDER_SAFE 1
 
@@ -1073,6 +1077,10 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // ODT: the creation time, in seconds since 1970-01-01 UTC (default: none,
 // which leaves it out and dates the package's files 1980-01-01).
 #define RSTX_RENDER_ODT_DATE 36
+
+// Typst: start with the preamble that defines the `rst-*` functions the
+// body calls (0 or 1; default 1); without it, a template defines them.
+#define RSTX_RENDER_TYPST_PREAMBLE 37
 
 // The binary format of `docs/serialization.md`: flat little-endian arrays
 // of nodes, attributes and strings, for bindings that read the whole tree

@@ -11,7 +11,7 @@ use rstx_core::{
     Diagnostic, Dialect, Document, FileResolver, Host, InputError, Limits, ParseOptions,
     SmartQuotes,
 };
-use rstx_render::{html, json, latex, man, markdown, odt, pseudoxml, text, xml};
+use rstx_render::{html, json, latex, man, markdown, odt, pseudoxml, text, typst, xml};
 
 /// An output format of [`convert`]. `OpenDocument` text, which is binary,
 /// is written by [`Parser::to_odt`].
@@ -47,6 +47,10 @@ pub enum Format {
     /// A LaTeX document for XeTeX and LuaTeX ([`crate::latex`]), as
     /// docutils' `xetex` writer writes it, parsed as for [`Format::Latex`].
     XeTex,
+    /// Typst markup ([`crate::typst`]), with the preamble that defines the
+    /// functions it calls. What Typst cannot show is reported in
+    /// [`Converted::diagnostics`].
+    Typst,
 }
 
 /// The result of [`convert`]: the output and the problems found.
@@ -325,6 +329,11 @@ impl<'h> Parser<'h> {
                 let page = man::convert(&doc, &man::ManOptions::default());
                 diagnostics.extend(page.diagnostics);
                 page.text
+            }
+            Format::Typst => {
+                let typst = typst::convert(&doc, &typst::TypstOptions::default());
+                diagnostics.extend(typst.diagnostics);
+                typst.text
             }
             Format::Latex | Format::XeTex => {
                 let engine = if format == Format::Latex {

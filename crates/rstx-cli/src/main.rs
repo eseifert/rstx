@@ -47,7 +47,8 @@ Options:
                    Markdown), text (plain text), man (a manual page),
                    latex (LaTeX for pdfTeX), xetex (LaTeX for XeTeX and
                    LuaTeX), odt (OpenDocument text, with the images below
-                   the DIR of --root), xml (docutils' XML) or pseudoxml
+                   the DIR of --root), typst, xml (docutils' XML) or
+                   pseudoxml
   -h, --help       Show this help
   -V, --version    Show the version
 ";
@@ -65,6 +66,7 @@ enum Format {
     Man,
     Latex(rstx::latex::Engine),
     Odt,
+    Typst,
 }
 
 fn main() -> ExitCode {
@@ -170,6 +172,7 @@ fn command<'a>(cmd: &str, args: &'a [String]) -> Result<Command<'a>, ExitCode> {
                     Some("latex") => Format::Latex(rstx::latex::Engine::PdfTex),
                     Some("xetex") => Format::Latex(rstx::latex::Engine::XeTex),
                     Some("odt") => Format::Odt,
+                    Some("typst") => Format::Typst,
                     other => {
                         let other = other.unwrap_or_default();
                         eprintln!("rstx: unknown format '{other}'\n\n{USAGE}");
@@ -333,6 +336,16 @@ fn render(
             }
             err.flush()?;
             return Ok(package.bytes);
+        }
+        Format::Typst => {
+            let typst = rstx::typst::convert(doc, &rstx::typst::TypstOptions::default());
+            let mut err = io::BufWriter::new(io::stderr().lock());
+            for d in &typst.diagnostics {
+                let line = d.line.unwrap_or_default();
+                writeln!(err, "{}:{line}: (typst) {}", source_name, d.message)?;
+            }
+            err.flush()?;
+            typst.text
         }
         Format::Latex(engine) => {
             let parts = rstx::latex::parts(doc, &rstx::latex::LatexOptions::for_engine(engine));

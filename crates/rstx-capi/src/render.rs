@@ -10,6 +10,7 @@ use rstx::latex::{Engine, LatexOptions};
 use rstx::man::ManOptions;
 use rstx::markdown::{Flavor, MarkdownOptions};
 use rstx::odt::OdtOptions;
+use rstx::typst::TypstOptions;
 use rstx::xml::XmlOptions;
 
 use crate::guard::{Error, guard};
@@ -68,6 +69,9 @@ pub const RSTX_FORMAT_XETEX: rstx_format = 12;
 /// the render options' file reader or below their file root, relative to
 /// the document's source.
 pub const RSTX_FORMAT_ODT: rstx_format = 13;
+/// Typst markup, by default with a preamble that defines the functions it
+/// calls (see `RSTX_RENDER_TYPST_PREAMBLE`).
+pub const RSTX_FORMAT_TYPST: rstx_format = 14;
 
 /// Options of the writers. Create them with `rstx_render_options_new`
 /// (the defaults, safe for untrusted input), free them with
@@ -86,6 +90,7 @@ struct Writers {
     man: ManOptions,
     latex: LatexOptions,
     odt: OdtOptions,
+    typst: TypstOptions,
 }
 
 /// A render option id, for `rstx_render_options_set_int` and
@@ -223,6 +228,9 @@ pub const RSTX_RENDER_ODT_CREATOR: rstx_render_option = 35;
 /// ODT: the creation time, in seconds since 1970-01-01 UTC (default: none,
 /// which leaves it out and dates the package's files 1980-01-01).
 pub const RSTX_RENDER_ODT_DATE: rstx_render_option = 36;
+/// Typst: start with the preamble that defines the `rst-*` functions the
+/// body calls (0 or 1; default 1); without it, a template defines them.
+pub const RSTX_RENDER_TYPST_PREAMBLE: rstx_render_option = 37;
 
 /// Renders `doc` in `format` with `opts`, reading the images the HTML
 /// writer embeds through `files`.
@@ -251,6 +259,7 @@ fn render(
         RSTX_FORMAT_HTML_PARTS => rstx::html::parts_with(doc, opts, files).to_json(),
         RSTX_FORMAT_XML => rstx::xml::to_string(doc, &writers.xml),
         RSTX_FORMAT_MAN => rstx::man::to_string(doc, &writers.man),
+        RSTX_FORMAT_TYPST => rstx::typst::to_string(doc, &writers.typst),
         RSTX_FORMAT_LATEX | RSTX_FORMAT_XETEX => {
             let mut latex = writers.latex.clone();
             latex.engine = if format == RSTX_FORMAT_LATEX {
@@ -472,6 +481,7 @@ pub unsafe extern "C" fn rstx_render_options_set_int(
             RSTX_RENDER_ODT_ENDNOTES => writers.odt.endnotes_end_doc = flag()?,
             RSTX_RENDER_ODT_NATIVE_TOC => writers.odt.generate_oowriter_toc = flag()?,
             RSTX_RENDER_ODT_DATE => writers.odt.date = Some(value),
+            RSTX_RENDER_TYPST_PREAMBLE => writers.typst.preamble = flag()?,
             RSTX_RENDER_FLAVOR => {
                 html.flavor = match value {
                     RSTX_HTML_FLAVOR_DOCUTILS => rstx::html::HtmlFlavor::Docutils,
@@ -828,6 +838,44 @@ mod tests {
                 "{text}"
             );
             assert!(text.contains("<meta:creation-date>2026-12-10T"), "{text}");
+            rstx_render_options_free(options);
+            rstx_document_free(doc);
+        }
+    }
+
+    #[test]
+    fn renders_typst() {
+        let src = "Hi *there*\n";
+        let (mut doc, mut options, mut buffer) =
+            (ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+        // SAFETY: valid arguments; every handle is freed once.
+        unsafe {
+            assert_eq!(
+                rstx_convert(
+                    src.as_ptr().cast(),
+                    src.len(),
+                    RSTX_FORMAT_TYPST,
+                    &raw mut buffer
+                ),
+                RSTX_OK
+            );
+            let typst = take(buffer);
+            assert!(typst.starts_with("// The functions"), "{typst}");
+            assert!(typst.ends_with("\nHi #emph[there]\n"), "{typst}");
+            assert_eq!(
+                rstx_parse(src.as_ptr().cast(), src.len(), ptr::null(), &raw mut doc),
+                RSTX_OK
+            );
+            assert_eq!(rstx_render_options_new(&raw mut options), RSTX_OK);
+            assert_eq!(
+                rstx_render_options_set_int(options, RSTX_RENDER_TYPST_PREAMBLE, 0),
+                RSTX_OK
+            );
+            assert_eq!(
+                rstx_render(doc, RSTX_FORMAT_TYPST, options, &raw mut buffer),
+                RSTX_OK
+            );
+            assert_eq!(take(buffer), "Hi #emph[there]\n");
             rstx_render_options_free(options);
             rstx_document_free(doc);
         }
