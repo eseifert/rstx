@@ -53,6 +53,20 @@ test("directives and roles", () => {
   }
 });
 
+test("functions see the bytes the document can still store", () => {
+  const seen = [];
+  const budget = (cx) => {
+    seen.push(cx.remainingBytes);
+    return [];
+  };
+  parse(".. budget::\n\n:budget:`x`\n", { extensions: { directives: { budget: { run: budget } }, roles: { budget } }, maxNodes: 1000 });
+  // At most 256 bytes for each of the 1000 nodes, less those made.
+  assert.equal(seen.length, 2);
+  for (const remaining of seen) {
+    assert.ok(remaining > 900 * 256 && remaining <= 1000 * 256, String(remaining));
+  }
+});
+
 test("errors become system messages", () => {
   const cases = [
     [":shout:`much too loud`\n", 2, /^Too loud\.$/],

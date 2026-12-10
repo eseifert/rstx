@@ -170,6 +170,8 @@ struct Parts {
     options: Vec<(String, String)>,
     content: String,
     text: String,
+    /// The bytes of text and attribute values the document can still store.
+    remaining_bytes: usize,
 }
 
 /// What a directive or role function runs with: its parts and the means
@@ -224,6 +226,17 @@ impl Context {
     #[wasm_bindgen(getter)]
     pub fn text(&self) -> String {
         self.parts.text.clone()
+    }
+
+    /// How many more bytes of text and attribute values the document can
+    /// store before it reaches the node limit (`maxNodes` and
+    /// `maxNodesPerInputByte`; 0 once it was reached): a function that
+    /// builds large text can stop once it outgrows this, as placing it would
+    /// fail anyway. What the function builds is stored once it returns, so
+    /// this stays the same during the call.
+    #[wasm_bindgen(getter, js_name = remainingBytes)]
+    pub fn remaining_bytes(&self) -> usize {
+        self.parts.remaining_bytes
     }
 
     /// A directive's option `name` (empty for an option without a value),
@@ -520,6 +533,7 @@ impl Directive for JsDirective {
                 .collect(),
             content: cx.content().join("\n"),
             text: String::new(),
+            remaining_bytes: cx.document().remaining_bytes(),
         };
         let (ops, returned) = call(self.function, parts)
             .map_err(|(level, message)| DirectiveError::new(level, message))?;
@@ -541,6 +555,7 @@ impl Role for JsRole {
             options: Vec::new(),
             content: String::new(),
             text: cx.text().to_owned(),
+            remaining_bytes: cx.document().remaining_bytes(),
         };
         let (ops, returned) = call(self.function, parts)
             .map_err(|(level, message)| RoleError::new(level, message))?;
