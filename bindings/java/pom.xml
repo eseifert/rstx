@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 
   <groupId>de.erichseifert.rstx</groupId>
   <artifactId>rstx</artifactId>
-  <version>0.3.4</version>
+  <version>0.3.5</version>
   <packaging>jar</packaging>
 
   <name>rstx</name>

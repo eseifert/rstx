@@ -7,7 +7,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "rstx"
-version = "0.3.4"
+version = "0.3.5"
 description = "Fast, safe reStructuredText parsing and conversion (docutils-compatible)"
 readme = "README.md"
 # The wheels contain the library, with code under BSD-2-Clause,

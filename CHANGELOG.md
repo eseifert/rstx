@@ -4,6 +4,12 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-10
+
+Highlights the Sphinx subset's code as Sphinx writes it: with `syntax_highlight` `long` or `short`, code blocks and code roles with a language get the markup of Sphinx's HTML with Pygments, and all HTML bodies of the Sphinx corpus match Sphinx 9.2's. Extensions in every language can see how many more bytes the document can store, and long `emphasize-lines` and `literalinclude` `lines` specs no longer take time and memory of their items times the lines.
+
+The Rust API only gained items (cargo-semver-checks finds no change that needs a new version) and the C API one function (`RSTX_ABI_VERSION` is still 1, the SONAME still `librstx.so.0.3`), so programs written for 0.3.4 need neither changes nor linking again. The C++ header and the Python, Go, Java and JavaScript packages only gained a method each; the packages of 0.3.5 need the library of 0.3.5, and the Python package now says so when it loads an older one.
+
 ### Added
 
 - With `syntax_highlight` `long` or `short`, the HTML of the Sphinx subset's code blocks (`code-block`, `sourcecode`, Sphinx's `code`, literal blocks) is highlighted as Sphinx writes it, with Pygments' short classes, line numbers and emphasised lines; the tree stays as Sphinx's.
@@ -215,7 +221,8 @@ The first release. rstx is licensed under MIT OR Apache-2.0; code ported from do
 - The Python package `rstx` for Python 3.11 and later, pure Python over `librstx` with `ctypes`.
 - The language server `rstx-lsp`: diagnostics, the outline, folding, go to definition, find references, hover and document links (see `docs/editors.md`).
 
-[Unreleased]: https://github.com/eseifert/rstx/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/eseifert/rstx/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/eseifert/rstx/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/eseifert/rstx/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/eseifert/rstx/compare/v0.3.1...v0.3.3
 [0.3.2]: https://github.com/eseifert/rstx/compare/v0.3.1...v0.3.2
