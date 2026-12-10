@@ -18,7 +18,7 @@ use rstx_core::extension::{
 };
 use rstx_core::{AttrValue, Level, NodeId, NodeKind};
 
-use crate::code::{container_wrapper, dedent, parse_line_num_spec, prefix};
+use crate::code::{container_wrapper, dedent, emphasize_lines, parse_line_num_spec, prefix};
 use crate::{difflib, pycode};
 
 /// Registers the directive.
@@ -264,23 +264,16 @@ fn emphasized(cx: &mut DirectiveContext<'_>, count: usize) -> Result<Option<Vec<
     let Some(spec) = text(cx, "emphasize-lines") else {
         return Ok(None);
     };
-    let numbers = parse_line_num_spec(&spec, count)
+    let (numbers, beyond) = emphasize_lines(&spec, count)
         .ok_or_else(|| format!("invalid line number spec: {}", repr(&spec)))?;
-    let total = i64::try_from(count).unwrap_or(i64::MAX);
-    if numbers.iter().any(|&n| n >= total) {
+    if beyond {
         let message = format!(
             "line number spec is out of range(1-{count}): {}",
             repr(&spec)
         );
         cx.diagnostic(Level::Warning, &message);
     }
-    Ok(Some(
-        numbers
-            .into_iter()
-            .filter(|&n| n < total)
-            .map(|n| (n + 1).to_string())
-            .collect(),
-    ))
+    Ok(Some(numbers.iter().map(i64::to_string).collect()))
 }
 
 /// `LiteralIncludeReader`: the lines of the file, with their line ends,
@@ -381,8 +374,11 @@ impl Reader {
             return Ok(());
         };
         let total = self.lines.len();
-        let numbers = parse_line_num_spec(&spec, total)
-            .ok_or_else(|| format!("invalid line number spec: {}", repr(&spec)))?;
+        let numbers: Vec<i64> = parse_line_num_spec(&spec, total)
+            .ok_or_else(|| format!("invalid line number spec: {}", repr(&spec)))?
+            .into_iter()
+            .flatten()
+            .collect();
         let len = i64::try_from(total).unwrap_or(i64::MAX);
         if numbers.iter().any(|&n| n >= len) {
             let message = format!(

@@ -416,6 +416,32 @@ fn highlighted_sphinx_code_is_linear() {
 }
 
 #[test]
+fn many_emphasized_ranges_are_linear() {
+    // As many ranges over the whole block as it has lines: Sphinx lists
+    // every line once per range, quadratic in the input.
+    let time = |n: usize| {
+        // Lines of 1000 ranges, below docutils' line length limit.
+        let spec = vec![vec!["1-"; 1000].join(","); n / 1000].join(",\n      ");
+        let mut src = format!(".. code-block:: text\n   :emphasize-lines: {spec}\n\n");
+        src.push_str(&"   x\n".repeat(n));
+        let mut opts = ParseOptions::default();
+        opts.dialect = rstx::Dialect::SphinxSubset;
+        let mut html_opts = rstx::html::HtmlOptions::default();
+        html_opts.flavor = rstx::html::HtmlFlavor::Sphinx;
+        let start = std::time::Instant::now();
+        let doc = parse(&src, &opts).unwrap();
+        let html = rstx::html::parts(&doc, &html_opts).body;
+        assert_eq!(html.matches("<span class=\"hll\">").count(), n);
+        start.elapsed()
+    };
+    let small = time(2_000);
+    let large = time(16_000);
+    // Eight times the input; quadratic time would be 64 times.
+    let bound = small * 20 + std::time::Duration::from_millis(100);
+    assert!(large < bound, "{small:?} for 2000, {large:?} for 16000");
+}
+
+#[test]
 fn many_footnotes_render_linearly() {
     // The HTML writer groups consecutive footnotes, which needs the
     // previous sibling of each.

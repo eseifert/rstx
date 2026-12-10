@@ -12,6 +12,8 @@
 //! code are reported here (`HighlightWarnings`), as the writers report
 //! nothing.
 
+use std::ops::Range;
+
 use rstx_core::__private::{int, repr, sphinx_highlight, strip};
 use rstx_core::extension::{
     Directive, DirectiveContext, DirectiveError, DirectiveSpec, DocumentTransform, Extensions,
@@ -101,26 +103,20 @@ impl Directive for CodeBlock {
             Some(OptionValue::Str(spec)) => {
                 let spec = spec.clone();
                 let total = lines.len();
-                let Some(numbers) = parse_line_num_spec(&spec, total) else {
+                let Some((numbers, beyond)) = emphasize_lines(&spec, total) else {
                     let message = format!("invalid line number spec: {}", repr(&spec));
                     return Ok(cx
                         .system_message(Level::Warning, &message)
                         .into_iter()
                         .collect());
                 };
-                let total = i64::try_from(total).unwrap_or(i64::MAX);
-                if numbers.iter().any(|&n| n >= total) {
+                if beyond {
                     let message = format!(
                         "line number spec is out of range(1-{total}): {}",
                         repr(&spec)
                     );
                     cx.diagnostic(Level::Warning, &message);
                 }
-                let numbers: Vec<i64> = numbers
-                    .into_iter()
-                    .filter(|&n| n < total)
-                    .map(|n| n + 1)
-                    .collect();
                 Some(numbers)
             }
             _ => None,
@@ -228,19 +224,23 @@ pub(crate) fn dedent(lines: &mut [String]) {
 }
 
 /// Sphinx's `parse_line_num_spec`: the 0-based line numbers of a spec such
-/// as `1,3-5` (`0` and negative numbers give negative ones, which no line
-/// has), or `None` if it is invalid.
-pub(crate) fn parse_line_num_spec(spec: &str, total: usize) -> Option<Vec<i64>> {
+/// as `1,3-5`, as one range per item (`0` gives -1, which no line has), or
+/// `None` if it is invalid. A range longer than the content is cut off, as
+/// the lines beyond it are left out anyway.
+pub(crate) fn parse_line_num_spec(spec: &str, total: usize) -> Option<Vec<Range<i64>>> {
     let number = |s: &str| int(s).and_then(|n| i64::try_from(n).ok());
+    let total = i64::try_from(total).unwrap_or(i64::MAX);
     let mut items = Vec::new();
     for part in spec.split(',') {
         let begend: Vec<&str> = strip(part).split('-').collect();
         match begend.as_slice() {
             ["", ""] => return None,
-            [single] => items.push(number(single)? - 1),
+            [single] => {
+                let n = number(single)? - 1;
+                items.push(n..n + 1);
+            }
             [begin, end] => {
                 let start = if begin.is_empty() { 1 } else { number(begin)? };
-                let total = i64::try_from(total).unwrap_or(i64::MAX);
                 let end = if end.is_empty() {
                     start.max(total)
                 } else {
@@ -249,14 +249,91 @@ pub(crate) fn parse_line_num_spec(spec: &str, total: usize) -> Option<Vec<i64>> 
                 if start > end {
                     return None;
                 }
-                // A range longer than the content is cut off: the lines
-                // beyond it are left out anyway.
-                items.extend((start - 1..end).take(usize::try_from(total).unwrap_or(0) + 1));
+                items.push(start - 1..end.min(start.saturating_add(total)));
             }
             _ => return None,
         }
     }
     Some(items)
+}
+
+/// How many numbers `hl_lines` may list per line of the block and byte of
+/// the `emphasize-lines` spec before each line is listed only once: more
+/// than real specs, whose items rarely overlap, list.
+const HL_LINES_PER_INPUT_BYTE: usize = 4;
+
+/// The numbers (from 1) of the lines that the `emphasize-lines` spec lists
+/// among the `total` lines of a block, Sphinx's `hl_lines`, and whether it
+/// lists lines beyond them; `None` if the spec is invalid. Sphinx lists a
+/// line once for each item that covers it, so a spec such as `1-,1-,…`
+/// lists its items times the lines: past [`HL_LINES_PER_INPUT_BYTE`] numbers
+/// per line and byte of the spec, the list has each number only once, at
+/// its first place.
+pub(crate) fn emphasize_lines(spec: &str, total: usize) -> Option<(Vec<i64>, bool)> {
+    let ranges = parse_line_num_spec(spec, total)?;
+    let len = i64::try_from(total).unwrap_or(i64::MAX);
+    let listed = ranges.iter().fold(0_usize, |sum, range| {
+        let count = range.end.min(len).saturating_sub(range.start);
+        sum.saturating_add(usize::try_from(count).unwrap_or(0))
+    });
+    let bound = total
+        .saturating_add(spec.len())
+        .saturating_mul(HL_LINES_PER_INPUT_BYTE);
+    if listed <= bound {
+        let beyond = ranges.iter().any(|range| range.end > len);
+        let numbers = ranges
+            .into_iter()
+            .flat_map(|range| range.start..range.end.min(len))
+            .map(|n| n + 1)
+            .collect();
+        return Some((numbers, beyond));
+    }
+    // The next line from each one on that is not listed yet (a union-find
+    // with path compression), so that each line is visited once.
+    let mut next: Vec<usize> = (0..=total).collect();
+    let mut negative = Vec::new();
+    let mut beyond = false;
+    let mut numbers = Vec::new();
+    for range in ranges {
+        beyond |= range.end > len;
+        for n in range.start..range.end.min(0) {
+            if !negative.contains(&n) {
+                negative.push(n);
+                numbers.push(n + 1);
+            }
+        }
+        let start = usize::try_from(range.start.max(0)).unwrap_or(usize::MAX);
+        let end = usize::try_from(range.end.min(len)).unwrap_or(0);
+        let mut i = unlisted(&mut next, start);
+        while i < end {
+            numbers.push(i64::try_from(i).unwrap_or(i64::MAX).saturating_add(1));
+            if let Some(slot) = next.get_mut(i) {
+                *slot = i + 1;
+            }
+            i = unlisted(&mut next, i + 1);
+        }
+    }
+    Some((numbers, beyond))
+}
+
+/// The first line from `i` on that is not listed yet, in `next` (see
+/// [`emphasize_lines`]); the lines passed on the way are linked to it.
+fn unlisted(next: &mut [usize], i: usize) -> usize {
+    let mut root = i;
+    while let Some(&n) = next.get(root) {
+        if n == root {
+            break;
+        }
+        root = n;
+    }
+    let mut cur = i;
+    while cur < root {
+        let Some(slot) = next.get_mut(cur) else {
+            break;
+        };
+        cur = std::mem::replace(slot, root);
+    }
+    root
 }
 
 /// Sphinx's `container_wrapper`: a `literal-block-wrapper` container with
@@ -419,20 +496,46 @@ mod tests {
 
     #[test]
     fn line_number_specs() {
-        assert_eq!(parse_line_num_spec("1,3-4", 5), Some(vec![0, 2, 3]));
-        assert_eq!(parse_line_num_spec(" 2 , -2", 5), Some(vec![1, 0, 1]));
-        assert_eq!(parse_line_num_spec("4-", 5), Some(vec![3, 4]));
-        assert_eq!(parse_line_num_spec("7-", 5), Some(vec![6]));
-        assert_eq!(parse_line_num_spec("3-1", 5), None);
-        assert_eq!(parse_line_num_spec("-", 5), None);
-        assert_eq!(parse_line_num_spec("x", 5), None);
-        assert_eq!(parse_line_num_spec("1-2-3", 5), None);
-        assert_eq!(parse_line_num_spec("0", 5), Some(vec![-1]));
+        let numbers = |spec, total| {
+            parse_line_num_spec(spec, total).map(|r| r.into_iter().flatten().collect::<Vec<_>>())
+        };
+        assert_eq!(numbers("1,3-4", 5), Some(vec![0, 2, 3]));
+        assert_eq!(numbers(" 2 , -2", 5), Some(vec![1, 0, 1]));
+        assert_eq!(numbers("4-", 5), Some(vec![3, 4]));
+        assert_eq!(numbers("7-", 5), Some(vec![6]));
+        assert_eq!(numbers("3-1", 5), None);
+        assert_eq!(numbers("-", 5), None);
+        assert_eq!(numbers("x", 5), None);
+        assert_eq!(numbers("1-2-3", 5), None);
+        assert_eq!(numbers("0", 5), Some(vec![-1]));
         // A huge range does not take huge memory.
+        assert_eq!(numbers("1-99999999999", 2).map(|v| v.len()), Some(3));
+    }
+
+    #[test]
+    fn emphasized_lines_are_listed_as_sphinx_lists_them() {
+        assert_eq!(emphasize_lines("3,1-2", 5), Some((vec![3, 1, 2], false)));
+        // Lines that items repeat are listed again, as Sphinx lists them.
         assert_eq!(
-            parse_line_num_spec("1-99999999999", 2).map(|v| v.len()),
-            Some(3)
+            emphasize_lines("2-4,1-,3", 5),
+            Some((vec![2, 3, 4, 1, 2, 3, 4, 5, 3], false))
         );
+        assert_eq!(
+            emphasize_lines("0,0-2, 9", 5),
+            Some((vec![0, 0, 1, 2], true))
+        );
+        assert_eq!(emphasize_lines("1-", 0), Some((vec![], true)));
+        assert_eq!(emphasize_lines("1-x", 5), None);
+        // Past four numbers per line and byte of the spec, each line is
+        // listed once, and the numbers below 1 too.
+        assert_eq!(
+            emphasize_lines(&vec!["0-"; 100].join(","), 100),
+            Some(((0..=100).collect(), false))
+        );
+        let spec = vec!["1-"; 10_000].join(",");
+        let (numbers, beyond) = emphasize_lines(&spec, 10_000).unwrap();
+        assert_eq!(numbers, (1..=10_000).collect::<Vec<_>>());
+        assert!(!beyond);
     }
 
     #[test]

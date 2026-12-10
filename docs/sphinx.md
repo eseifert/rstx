@@ -26,3 +26,4 @@ The fixtures in `tests/corpus/sphinx` are documents that use the subset. For eac
 - autodoc, autosummary and anything that imports Python; Python docstrings are supported separately (see the docstring mode in [design.md](design.md)), with Sphinx's napoleon conversion of the Google and NumPy conventions.
 - Full C and C++ signature parsing: signatures are kept as text.
 - Sphinx's other builders (LaTeX, EPUB, man pages, ...) and themes' templates.
+- Lines that `emphasize-lines` repeats many times: Sphinx lists a line in the tree's `hl_lines` once for each item of the spec that covers it (`1-,1-` lists every line twice), so many items over a long block make the list quadratic. Past four numbers per line and byte of the spec, far more than real specs list, rstx lists each line once. The HTML is the same.

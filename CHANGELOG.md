@@ -14,6 +14,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
+- A Sphinx `emphasize-lines` spec of many items over a long block (`1-,1-,…`) took time and memory of its items times the lines; past a linear bound, rstx lists each line once.
 - In the Sphinx subset, the `role` directive takes `language` for roles based on `code`, as Sphinx's does, instead of reporting an unknown option.
 
 ## [0.3.4] - 2026-12-10
