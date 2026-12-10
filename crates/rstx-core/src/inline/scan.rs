@@ -108,16 +108,27 @@ pub(super) struct Scanner {
     ends: [Option<(usize, Option<EndMatch>)>; EndKind::COUNT],
 }
 
+/// Whether `c` is one of the characters a match of docutils' `initial`
+/// pattern needs (see [`Scanner::initial`]).
+fn is_markup(c: char) -> bool {
+    matches!(c, '*' | '`' | '_' | '|' | '[' | ':')
+}
+
+/// Whether `c` may be part of a name chain (`simplename`): a letter, a
+/// digit or a separator.
+fn is_name_char(c: char) -> bool {
+    is_alnum(c) || matches!(c, '-' | '.' | '_' | '+' | ':')
+}
+
 impl Scanner {
     pub(super) fn new(text: impl Into<String>) -> Self {
         let text = text.into();
         let s = crate::lines::chars(&text);
-        let markup = |c| matches!(c, '*' | '`' | '_' | '|' | '[' | ':');
         // In ASCII text, bytes are characters and are searched faster.
         let last = if text.is_ascii() {
-            text.bytes().rposition(|b| markup(char::from(b)))
+            text.bytes().rposition(|b| is_markup(char::from(b)))
         } else {
-            s.iter().rposition(|&c| markup(c))
+            s.iter().rposition(|&c| is_markup(c))
         };
         let markup_end = last.map_or(0, |i| i + 1);
         Scanner {
@@ -195,10 +206,28 @@ impl Scanner {
     /// Searches docutils' `initial` pattern in the slice starting at `r`.
     ///
     /// Every match has one of the characters `` *`_|[: `` at its start or,
-    /// as a reference, after its name, so the search ends at the last of
-    /// them: most of the text of a paragraph has no inline markup.
+    /// as a reference, after its name, so a match starts at one of them or
+    /// in the run of name characters (letters, digits and the separators
+    /// of names) before it. Only these positions are tried, in order: most
+    /// of the text of a paragraph has no inline markup.
     pub(super) fn initial(&mut self, r: usize) -> Option<Initial> {
-        (r..self.markup_end).find_map(|p| self.initial_at(r, p))
+        let mut p = r;
+        while p < self.markup_end {
+            let t = p + self
+                .s
+                .get(p..self.markup_end)?
+                .iter()
+                .position(|&c| is_markup(c))?;
+            let mut b = t;
+            while b > p && self.at(b - 1).is_some_and(is_name_char) {
+                b -= 1;
+            }
+            if let Some(m) = (b..=t).find_map(|q| self.initial_at(r, q)) {
+                return Some(m);
+            }
+            p = t + 1;
+        }
+        None
     }
 
     /// The `initial` pattern at position `p` of the slice starting at `r`.
