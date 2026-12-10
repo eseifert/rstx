@@ -70,6 +70,22 @@ pub(super) fn format_lines(tokens: &[(Cow<'static, str>, String)]) -> Vec<String
     lines
 }
 
+/// Which of `count` lines the numbers in `hl_lines` (from 1) emphasise,
+/// found in time linear in the lines and the numbers.
+pub(super) fn emphasised(hl_lines: &[i64], count: usize) -> Vec<bool> {
+    let mut emphasis = vec![false; count];
+    for &number in hl_lines {
+        if let Some(flag) = number
+            .checked_sub(1)
+            .and_then(|i| usize::try_from(i).ok())
+            .and_then(|i| emphasis.get_mut(i))
+        {
+            *flag = true;
+        }
+    }
+    emphasis
+}
+
 /// `HtmlFormatter.format` with Sphinx's options: the lines with inline
 /// line numbers from `start` if `linenos` is set (`_wrap_inlinelinenos`),
 /// and the lines numbered in `hl_lines` (from 1) emphasised
@@ -82,17 +98,7 @@ pub(super) fn number_and_emphasise(
 ) -> String {
     let count = i64::try_from(lines.len()).unwrap_or(i64::MAX);
     let width = start.saturating_add(count - 1).to_string().len();
-    // Which lines are emphasised, found in time linear in the lines.
-    let mut emphasis = vec![false; lines.len()];
-    for &number in hl_lines {
-        if let Some(flag) = number
-            .checked_sub(1)
-            .and_then(|i| usize::try_from(i).ok())
-            .and_then(|i| emphasis.get_mut(i))
-        {
-            *flag = true;
-        }
-    }
+    let emphasis = emphasised(hl_lines, lines.len());
     let mut out = String::new();
     for ((number, line), emphasised) in (1_i64..).zip(lines).zip(emphasis) {
         if emphasised {

@@ -2288,7 +2288,8 @@ impl<'a> Translator<'a> {
         let lines: Vec<&str> = code.split('\n').collect();
         let count = i64::try_from(lines.len()).unwrap_or(i64::MAX);
         let width = start.saturating_add(count - 1).to_string().len();
-        for (number, line) in (1_i64..).zip(&lines) {
+        let emphasis = pygments::emphasised(&hl_lines, lines.len());
+        for ((number, line), emphasised) in (1_i64..).zip(&lines).zip(emphasis) {
             let mut html = String::new();
             if linenos {
                 let lineno = start.saturating_add(number - 1);
@@ -2296,7 +2297,7 @@ impl<'a> Translator<'a> {
             }
             push_pygments_escaped(&mut html, line);
             html.push('\n');
-            if hl_lines.contains(&number) {
+            if emphasised {
                 html = format!("<span class=\"hll\">{html}</span>");
             }
             out.push_str(&html);
