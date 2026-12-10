@@ -1117,10 +1117,22 @@ impl<'a> Translator<'a> {
     }
 
     /// The index of `id` among its parent's children.
-    fn index(&self, id: NodeId) -> usize {
-        self.parent(id).map_or(0, |p| {
-            self.doc.children(p).position(|c| c == id).unwrap_or(0)
-        })
+    /// The node's index among its siblings (`parent.index(node)`), up to
+    /// `limit`: counting further back would make writing long sequences of
+    /// siblings quadratic.
+    fn index_up_to(&self, id: NodeId, limit: usize) -> usize {
+        let mut index = 0;
+        let mut node = id;
+        while index < limit {
+            match self.node(node).and_then(rstx_core::Node::prev_sibling) {
+                Some(previous) => {
+                    index += 1;
+                    node = previous;
+                }
+                None => break,
+            }
+        }
+        index
     }
 
     /// docutils' `is_inline`: whether the parent is a text element.
@@ -2832,13 +2844,10 @@ impl<'a> Translator<'a> {
 
     fn visit_paragraph(&mut self, id: NodeId) {
         use NodeKind as K;
-        let index = self.index(id);
+        // 0, 1, or 2 for any later one.
+        let index = self.index_up_to(id, 2);
         let parent = self.parent_kind(id);
-        let previous = self.parent(id).and_then(|p| {
-            index
-                .checked_sub(1)
-                .and_then(|i| self.doc.children(p).nth(i))
-        });
+        let previous = self.node(id).and_then(rstx_core::Node::prev_sibling);
         // No blank line before the first paragraph of a list item,
         // description, compound or container, or after anything but a
         // paragraph in a compound.
@@ -3006,7 +3015,7 @@ impl<'a> Translator<'a> {
         }
         if self.active_table.latex_type == "longtable"
             && self.parent_kind(id) == Some(NodeKind::Section)
-            && self.index(id) == 1
+            && self.index_up_to(id, 2) == 1
             && self
                 .d_class
                 .section(self.section_level)

@@ -137,7 +137,25 @@ fn random_inputs_never_panic() {
         let _ = rstx::text::to_string(&doc);
         let _ = rstx::xml::to_string(&doc, &rstx::xml::XmlOptions::default());
         let _ = rstx::man::to_string(&doc, &rstx::man::ManOptions::default());
+        let _ = rstx::latex::to_string(&doc, &rstx::latex::LatexOptions::default());
     }
+}
+
+#[test]
+fn latex_of_many_paragraphs_is_linear() {
+    let time = |n: usize| {
+        let src = "..\n\n".repeat(n) + &"para\n\n".repeat(n);
+        let doc = rstx::parse(&src, &rstx::ParseOptions::default()).unwrap();
+        let start = std::time::Instant::now();
+        let latex = rstx::latex::to_string(&doc, &rstx::latex::LatexOptions::default());
+        assert!(latex.contains("para"));
+        start.elapsed()
+    };
+    let (small, large) = (time(2_000), time(16_000));
+    assert!(
+        large < small * 40 + std::time::Duration::from_millis(50),
+        "{small:?} {large:?}"
+    );
 }
 
 #[test]
