@@ -156,7 +156,13 @@ impl<'s, 'd> Parser<'s, 'd> {
         let too_long = self
             .bufs
             .first()
-            .and_then(|lines| lines.iter().position(|l| l.text.chars().count() > limit));
+            // A line has at most as many characters as bytes: only longer
+            // ones are counted.
+            .and_then(|lines| {
+                lines
+                    .iter()
+                    .position(|l| l.text.len() > limit && l.text.chars().count() > limit)
+            });
         if let Some(i) = too_long {
             let msg = format!("Line {} exceeds the line-length-limit.", i + 1);
             if let Some(id) = self
