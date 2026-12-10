@@ -180,6 +180,18 @@ public final class ExtensionContext {
     }
 
     /**
+     * Returns how many more bytes of text and attribute values the document can store before it reaches the node
+     * limit ({@link ParseOptions.Builder#maxNodes} and {@link ParseOptions.Builder#maxNodesPerInputByte}; 0 once it
+     * was reached): a function that builds large text can stop once it outgrows this, as appending it would fail
+     * anyway.
+     */
+    public long remainingBytes() {
+        MemorySegment bytes = arena.allocate(JAVA_LONG);
+        Native.check(Native.contextRemainingBytes(live(), bytes));
+        return bytes.get(JAVA_LONG, 0);
+    }
+
+    /**
      * Makes a new element of {@code kind}, not attached to the tree yet.
      *
      * @throws IllegalArgumentException for {@link NodeKind#TEXT} and {@link NodeKind#UNKNOWN}, which are no elements

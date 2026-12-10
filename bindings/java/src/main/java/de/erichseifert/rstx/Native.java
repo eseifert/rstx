@@ -220,6 +220,8 @@ final class Native {
             function("rstx_context_content", JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
     private static final MethodHandle CONTEXT_TEXT =
             function("rstx_context_text", JAVA_INT, ADDRESS, ADDRESS, ADDRESS);
+    private static final MethodHandle CONTEXT_REMAINING_BYTES =
+            function("rstx_context_remaining_bytes", JAVA_INT, ADDRESS, ADDRESS);
     private static final MethodHandle CONTEXT_NEW_ELEMENT =
             function("rstx_context_new_element", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS);
     private static final MethodHandle CONTEXT_APPEND_TEXT =
@@ -714,6 +716,14 @@ final class Native {
     static int contextText(MemorySegment cx, MemorySegment ptr, MemorySegment len) {
         try {
             return (int) CONTEXT_TEXT.invokeExact(cx, ptr, len);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
+    static int contextRemainingBytes(MemorySegment cx, MemorySegment bytes) {
+        try {
+            return (int) CONTEXT_REMAINING_BYTES.invokeExact(cx, bytes);
         } catch (Throwable t) {
             throw rethrow(t);
         }

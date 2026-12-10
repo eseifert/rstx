@@ -87,6 +87,26 @@ class ExtensionsTest {
     }
 
     @Test
+    void remainingBytes() {
+        List<Long> seen = new ArrayList<>();
+        Extension budget = context -> {
+            seen.add(context.remainingBytes());
+            return List.of();
+        };
+        Extensions extensions = Extensions.newBuilder()
+                .directive("budget", new Directive(0, 0, false, false, budget))
+                .role("budget", budget)
+                .build();
+        ParseOptions options = ParseOptions.newBuilder().extensions(extensions).maxNodes(1000).build();
+        Document.parse(".. budget::\n\n:budget:`x`\n", options).close();
+        // At most 256 bytes for each of the 1000 nodes, less those made.
+        assertEquals(2, seen.size(), seen::toString);
+        for (long remaining : seen) {
+            assertTrue(remaining > 900 * 256 && remaining <= 1000 * 256, () -> Long.toString(remaining));
+        }
+    }
+
+    @Test
     void unexpectedExceptionsAreThrownAgain() {
         IllegalStateException boom = new IllegalStateException("boom");
         Extensions extensions = Extensions.newBuilder().role("boom", context -> {
@@ -117,6 +137,7 @@ class ExtensionsTest {
         Document.parse(":keep:`x`\n", options(extensions)).close();
         assertThrows(IllegalStateException.class, () -> kept.getFirst().newElement(NodeKind.LITERAL));
         assertThrows(IllegalStateException.class, () -> kept.getFirst().text());
+        assertThrows(IllegalStateException.class, () -> kept.getFirst().remainingBytes());
     }
 
     @Test
