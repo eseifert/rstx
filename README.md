@@ -10,10 +10,10 @@
 
 **A fast, embeddable reStructuredText engine with docutils' semantics.**
 
-rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into the same document tree as docutils and writes HTML, Markdown, plain text and JSON. It is a library first, for editors, documentation tools and applications: a Rust core with a stable C ABI, used from Rust, C, C++, Python, Go, Java and JavaScript, plus a command-line tool and a language server.
+rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into the same document tree as docutils and writes HTML, Markdown, plain text, JSON and docutils' XML. It is a library first, for editors, documentation tools and applications: a Rust core with a stable C ABI, used from Rust, C, C++, Python, Go, Java and JavaScript, plus a command-line tool and a language server.
 
 - **docutils-compatible.** The same document tree and HTML as docutils 0.23 on docutils' own parser, directive and functional test cases, checked byte for byte in CI ([Compatibility](#compatibility)).
-- **Fast.** Parsing the Linux kernel's documentation runs about 57 times as fast as docutils, converting it to HTML about 48 times ([Performance](#performance)).
+- **Fast.** Parsing the Linux kernel's documentation runs about 71 times as fast as docutils, converting it to HTML about 66 times ([Performance](#performance)).
 - **Safe defaults for untrusted input.** No file or network access unless the host allows it, `raw` disabled, limits on input size, nesting, nodes and substitutions, no panics on any input, and fuzzing in CI.
 - **Sphinx markup, per document.** Sphinx's common directives and roles and its Python, JavaScript, C, C++ and reStructuredText domains, without `conf.py` or a project model ([docs/sphinx.md](docs/sphinx.md)).
 - **Embeddable everywhere.** A stable C ABI (`librstx`, `rstx.h`), a header-only C++17 API, and packages for Python (`ctypes`, no compiled extension), Go (cgo), Java (the Foreign Function and Memory API) and JavaScript (WebAssembly).
@@ -35,7 +35,7 @@ rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into th
 
 ```sh
 rstx convert README.rst > README.html        # an HTML page with docutils' stylesheets
-rstx convert --to markdown README.rst        # GitHub Flavored Markdown; also commonmark, myst, text, json
+rstx convert --to markdown README.rst        # GitHub Flavored Markdown; also commonmark, myst, text, json, xml
 rstx check docs/index.rst                    # diagnostics; exit status 1 on warnings
 rstx tree --dialect docutils README.rst      # docutils' pseudo-XML tree
 ```
@@ -123,10 +123,10 @@ rstx is checked against docutils and Sphinx themselves: their test cases, with t
 
 | Corpus | Cases | Result |
 |---|---|---|
-| docutils' parser test cases: the parser's tree, the tree after the standard transforms, and the HTML5 writer's body | 498 | all identical to docutils' |
+| docutils' parser test cases: the parser's tree, the tree after the standard transforms, the HTML5 writer's body and the XML writer's output | 498 | all identical to docutils' |
 | docutils' directive test cases, checked the same way | 253 | all identical |
 | docutils' transform test cases | 163 | 162 identical; one uses `expose_internals`, which rstx does not support |
-| docutils' functional tests with an HTML5 or pseudo-XML writer (whole documents) | 7 | all identical |
+| docutils' functional tests with an HTML5, XML or pseudo-XML writer (whole documents) | 8 | all identical |
 | docutils' MathML conversion of LaTeX formulas | 760 | all identical |
 | Sphinx 9.2's document tree and HTML body, for single documents that use the Sphinx subset | 25 | all trees identical; all HTML bodies identical with `syntax_highlight` on (as Sphinx always highlights code) |
 | Sphinx's napoleon conversion of Google and NumPy docstrings, on napoleon's own test cases | 283 | all identical |
@@ -160,7 +160,7 @@ How rstx compares with docutils 0.23 and Sphinx in detail (✓ supported, — no
 | Image sizes read from the files (for `scale`) | ✓ (Pillow) | ✓ | ✓, from the headers of PNG, GIF, JPEG, BMP, WebP, TIFF, portable anymap and ICO files, read through the same resolver |
 | Markdown: GitHub Flavored Markdown, CommonMark, MyST ([docs/markdown.md](docs/markdown.md)) | — | — | ✓ |
 | Plain text | — | ✓ | ✓ |
-| The document tree | XML, pseudo-XML | XML, pseudo-XML | JSON ([docs/json.md](docs/json.md)), pseudo-XML |
+| The document tree | XML, pseudo-XML | XML, pseudo-XML | JSON ([docs/json.md](docs/json.md)), docutils' XML (the same as docutils' on its test cases), pseudo-XML |
 | Other formats | LaTeX, manual pages, ODT, S5 slides | LaTeX, manual pages, EPUB, Texinfo | — |
 
 ### Safety and integration

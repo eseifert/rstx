@@ -1,6 +1,6 @@
 # rstx for Python
 
-Fast, safe reStructuredText parsing and conversion: Python bindings of [rstx](https://github.com/eseifert/rstx), whose Rust core parses reStructuredText into the same document tree as docutils and writes HTML (like docutils' HTML5 writer), Markdown (GitHub Flavored Markdown, CommonMark or MyST), plain text, JSON and pseudo-XML. It also reads a single-document subset of Sphinx and Python docstrings.
+Fast, safe reStructuredText parsing and conversion: Python bindings of [rstx](https://github.com/eseifert/rstx), whose Rust core parses reStructuredText into the same document tree as docutils and writes HTML (like docutils' HTML5 writer), Markdown (GitHub Flavored Markdown, CommonMark or MyST), plain text, JSON, docutils' XML and pseudo-XML. It also reads a single-document subset of Sphinx and Python docstrings.
 
 ```python
 import rstx

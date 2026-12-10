@@ -4,6 +4,11 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- `rstx::xml`: docutils' XML, the same as docutils' on its test cases, with its settings `newlines`, `indents` and the declarations.
+- docutils' XML in `convert` (`Format::Xml`), the CLI (`--to xml`), C (`RSTX_FORMAT_XML`) and the Python, Go, Java and JavaScript packages.
+
 ### Changed
 
 - Parsing is about 15% faster and writing HTML about 8% faster on the Linux kernel's documentation, with the same output.
