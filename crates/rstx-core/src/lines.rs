@@ -497,25 +497,25 @@ fn make_line(
 /// result to `out`.
 fn expand(s: &str, tab_width: usize, out: &mut String) {
     let mut col = 0usize;
-    for c in s.chars() {
-        match c {
-            '\t' => {
-                if tab_width > 0 {
-                    let n = tab_width - col % tab_width;
-                    out.extend(std::iter::repeat_n(' ', n));
-                    col += n;
-                }
+    let mut rest = s;
+    // The text between the characters that change is copied in one piece.
+    while let Some(i) = rest.bytes().position(|b| matches!(b, b'\t' | 0x0b | 0x0c)) {
+        let run = rest.get(..i).unwrap_or_default();
+        out.push_str(run);
+        col += char_len(run);
+        if rest.as_bytes().get(i) == Some(&b'\t') {
+            if tab_width > 0 {
+                let n = tab_width - col % tab_width;
+                out.extend(std::iter::repeat_n(' ', n));
+                col += n;
             }
-            '\u{0b}' | '\u{0c}' => {
-                out.push(' ');
-                col += 1;
-            }
-            _ => {
-                out.push(c);
-                col += 1;
-            }
+        } else {
+            out.push(' ');
+            col += 1;
         }
+        rest = rest.get(i + 1..).unwrap_or_default();
     }
+    out.push_str(rest);
 }
 
 #[cfg(test)]
