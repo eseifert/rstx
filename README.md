@@ -102,9 +102,9 @@ Throughput on the Linux kernel's documentation (the 5,300 `.rst` and `.txt` file
 
 | | docutils 0.23 | rstx |
 |---|---|---|
-| Parsing, with the standard transforms | 0.34 MB/s | 21.8 MB/s (about 64 times docutils) |
-| Writing HTML from the parsed document | | 75.4 MB/s |
-| Converting to HTML: parsing and writing | 0.27 MB/s | 16.4 MB/s (about 61 times docutils) |
+| Parsing, with the standard transforms | 0.34 MB/s | 24.0 MB/s (about 71 times docutils) |
+| Writing HTML from the parsed document | | 79.0 MB/s |
+| Converting to HTML: parsing and writing | 0.27 MB/s | 17.7 MB/s (about 66 times docutils) |
 
 Measured in December 2026 on an AMD Ryzen 7 4800H (Linux), with Rust 1.98.1 and Python 3.14.10; both run on one thread. rstx's figures are criterion's estimates (20 samples), docutils' the best of three runs.
 

@@ -4,6 +4,10 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+
+- Parsing is about 15% faster and writing HTML about 8% faster on the Linux kernel's documentation, with the same output.
+
 ## [0.3.5] - 2026-12-10
 
 Highlights the Sphinx subset's code as Sphinx writes it: with `syntax_highlight` `long` or `short`, code blocks and code roles with a language get the markup of Sphinx's HTML with Pygments, and all HTML bodies of the Sphinx corpus match Sphinx 9.2's. Extensions in every language can see how many more bytes the document can store, and long `emphasize-lines` and `literalinclude` `lines` specs no longer take time and memory of their items times the lines.
