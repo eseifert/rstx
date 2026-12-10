@@ -275,6 +275,10 @@ pub(crate) fn chars(text: &str) -> Vec<char> {
 
 /// Python's `str.isspace()` for a single character.
 pub(crate) const fn py_isspace(c: char) -> bool {
+    // Most characters are printable ASCII.
+    if ' ' < c && c < '\u{85}' {
+        return false;
+    }
     matches!(
         c,
         '\t' | '\n'

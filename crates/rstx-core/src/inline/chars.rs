@@ -428,6 +428,31 @@ pub(super) fn is_end_suffix(c: char) -> bool {
 /// docutils' `punctuation_chars.match_chars`: whether `c1` and `c2` are a
 /// matching pair of opening and closing characters.
 pub(super) fn match_chars(c1: char, c2: char) -> bool {
+    // Most characters before a start-string are ASCII, and few of them
+    // are openers: they are looked up without scanning the string.
+    if c1.is_ascii() {
+        return ascii_closer(c1) == Some(c2);
+    }
+    slow_match_chars(c1, c2)
+}
+
+/// The closer of an ASCII opener of [`OPENERS_STR`] (none of which has
+/// further closing quotes).
+fn ascii_closer(c: char) -> Option<char> {
+    Some(match c {
+        '"' => '"',
+        '\'' => '\'',
+        '(' => ')',
+        '<' => '>',
+        '\\' => '\\',
+        '[' => ']',
+        '{' => '}',
+        _ => return None,
+    })
+}
+
+/// [`match_chars`] by docutils' lookup in its strings.
+fn slow_match_chars(c1: char, c2: char) -> bool {
     let Some(i) = OPENERS_STR.chars().position(|c| c == c1) else {
         return false;
     };
@@ -453,6 +478,19 @@ mod tests {
                 || in_ranges(c, DELIMITERS)
                 || in_ranges(c, CLOSERS);
             assert_eq!(is_end_suffix(c), end, "{c:?}");
+        }
+    }
+
+    #[test]
+    fn ascii_openers_match_the_strings() {
+        for c1 in (0u8..128).map(char::from) {
+            for c2 in (0u8..128).map(char::from).chain(['\u{bb}', '\u{2019}']) {
+                assert_eq!(
+                    match_chars(c1, c2),
+                    slow_match_chars(c1, c2),
+                    "{c1:?} {c2:?}"
+                );
+            }
         }
     }
 
