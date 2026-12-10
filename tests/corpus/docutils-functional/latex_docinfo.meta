@@ -1,0 +1,12 @@
+source functional/input/latex_docinfo.rst
+expected functional/expected/latex_docinfo.tex
+writer latex
+setting _disable_config True
+setting halt_level 5
+setting warning_stream ''
+setting input_encoding 'utf-8'
+setting embed_stylesheet False
+setting syntax_highlight 'none'
+setting use_latex_docinfo 1
+setting legacy_column_widths False
+setting use_latex_citations True

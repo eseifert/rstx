@@ -1,0 +1,14 @@
+source functional/input/latex_literal_block.rst
+expected functional/expected/latex_literal_block_listings.tex
+writer latex
+setting _disable_config True
+setting halt_level 5
+setting warning_stream ''
+setting input_encoding 'utf-8'
+setting embed_stylesheet False
+setting syntax_highlight 'none'
+setting stylesheet 'docutils'
+setting legacy_column_widths True
+setting use_latex_citations False
+setting literal_block_env 'lstlisting'
+setting latex_preamble '\n% PDF Standard Fonts\n\\usepackage{mathptmx} % Times\n\\usepackage[scaled=.90]{helvet}\n\\usepackage{courier}\n% LaTeX syntax highlight with "listings":\n\\lstloadlanguages{[LaTeX]TeX} %  comma separated list of languages\n\\newcommand{\\DUCLASSlatex}{\\lstset{language=[LaTeX]TeX}}\n'

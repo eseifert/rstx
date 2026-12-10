@@ -1,0 +1,4 @@
+writer latex
+setting latex_footnotes True
+setting legacy_column_widths True
+setting use_latex_citations False

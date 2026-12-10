@@ -1,0 +1,6 @@
+writer latex
+setting legacy_column_widths True
+setting sectnum_depth '3'
+setting sectnum_start '42'
+setting sectnum_xform False
+setting use_latex_citations False

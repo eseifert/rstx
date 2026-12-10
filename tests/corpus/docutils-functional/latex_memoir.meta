@@ -1,0 +1,16 @@
+source functional/input/standalone_rst_latex.rst
+expected functional/expected/latex_memoir.tex
+writer latex
+setting _disable_config True
+setting halt_level 5
+setting warning_stream ''
+setting input_encoding 'utf-8'
+setting embed_stylesheet False
+setting syntax_highlight 'none'
+setting use_latex_docinfo 1
+setting documentclass 'memoir'
+setting template 'titlingpage.tex'
+setting legacy_ids True
+setting legacy_class_functions True
+setting legacy_column_widths True
+setting use_latex_citations False

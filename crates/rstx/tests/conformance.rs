@@ -387,9 +387,23 @@ fn docutils_writers() {
         opts.raw_enabled = true;
         opts.file_insertion_enabled = true;
         let input = fs::read(&path).unwrap();
-        let doc = rstx::parse_bytes(&input, &opts).unwrap();
         let (extension, actual) = match writer {
+            "latex" => {
+                let mut latex = rstx::latex::LatexOptions::default();
+                opts.syntax_highlight = rstx::SyntaxHighlight::Long;
+                opts.toc_by_writer = true;
+                opts.trim_footnote_reference_space = true;
+                for &(name, value) in &settings {
+                    assert!(
+                        latex_setting(&mut opts, &mut latex, name, value),
+                        "unknown setting {name} in {group}.meta"
+                    );
+                }
+                let doc = rstx::parse_bytes(&input, &opts).unwrap();
+                ("tex", rstx::latex::to_string(&doc, &latex))
+            }
             "manpage" => {
+                let doc = rstx::parse_bytes(&input, &opts).unwrap();
                 let mut man = rstx::man::ManOptions::default();
                 for &(name, value) in &settings {
                     match (name, value) {
@@ -606,6 +620,14 @@ fn check_outcomes(
         }
         if !ok {
             failing.insert(name.clone());
+            // `RSTX_DUMP_DIR=DIR` writes the outputs of failing fixtures
+            // to DIR, for diffs.
+            if let Some(dump) = std::env::var_os("RSTX_DUMP_DIR") {
+                let base = Path::new(&dump).join(corpus).join(&name);
+                let _ = fs::create_dir_all(base.parent().unwrap());
+                let _ = fs::write(base.with_extension("expected"), &expected);
+                let _ = fs::write(base.with_extension("actual"), &actual);
+            }
         }
         names.insert(name);
     }
@@ -694,7 +716,7 @@ fn docutils_functional() {
         let expected = String::from_utf8(fs::read(test.join(expected)).unwrap()).unwrap();
         let actual = functional_options(writer, &settings).map_or_else(
             |setting| format!("<not supported: setting {setting}>\n"),
-            |(mut opts, html)| {
+            |(mut opts, html, latex)| {
                 source.clone_into(&mut opts.source_name);
                 let mut host = rstx::Host::default();
                 let files = FunctionalFiles { base: test.clone() };
@@ -706,6 +728,9 @@ fn docutils_functional() {
                 }
                 if writer == "manpage" {
                     return rstx::man::to_string(&doc, &rstx::man::ManOptions::default());
+                }
+                if matches!(writer, "latex" | "xetex") {
+                    return rstx::latex::to_string(&doc, &latex);
                 }
                 if writer == "docutils_xml" {
                     let mut xml = rstx::xml::XmlOptions::default();
@@ -728,16 +753,115 @@ fn docutils_functional() {
     check_outcomes("docutils-functional", "", XFAIL_FILE, outcomes);
 }
 
+/// Applies docutils' LaTeX writer setting `name` (a Python literal) to
+/// rstx's options, or returns false for settings it does not know.
+fn latex_setting(
+    opts: &mut rstx::ParseOptions,
+    latex: &mut rstx::latex::LatexOptions,
+    name: &str,
+    value: &str,
+) -> bool {
+    let flag = value == "True";
+    let text = |value: &str| value.trim_matches('\'').to_owned();
+    let list = |value: &str| -> Vec<String> {
+        value
+            .trim_matches(['[', ']'])
+            .split(',')
+            .map(|s| s.trim().trim_matches('\'').to_owned())
+            .filter(|s| !s.is_empty())
+            .collect()
+    };
+    match (name, value) {
+        ("use_latex_toc", _) => {
+            latex.use_latex_toc = flag;
+            opts.toc_by_writer = flag;
+        }
+        ("use_latex_docinfo", _) => latex.use_latex_docinfo = value != "0",
+        ("documentclass", _) => latex.documentclass = text(value),
+        ("documentoptions", _) => latex.documentoptions = text(value),
+        ("template", "'titlingpage.tex'") => {
+            latex.template = rstx::latex::Template::TitlingPage;
+        }
+        ("legacy_class_functions", _) => latex.legacy_class_functions = flag,
+        ("legacy_column_widths", _) => latex.legacy_column_widths = flag,
+        ("use_latex_citations", _) => latex.use_latex_citations = flag,
+        ("latex_footnotes", _) => latex.latex_footnotes = flag,
+        ("font_encoding", _) => latex.font_encoding = text(value),
+        ("stylesheet", _) => {
+            latex.stylesheets = text(value).split(',').map(str::to_owned).collect();
+        }
+        ("literal_block_env", _) => latex.literal_block_env = text(value),
+        ("latex_preamble", _) => {
+            latex.latex_preamble = Some(python_string(value));
+        }
+        ("footnote_references", "'brackets'") => {
+            latex.footnote_references = rstx::html::FootnoteReferences::Brackets;
+            opts.trim_footnote_reference_space = false;
+        }
+        ("table_style", _) => latex.table_style = list(value),
+        ("use_bibtex", _) => {
+            latex.use_bibtex = list(value);
+            opts.citations_by_writer = !latex.use_bibtex.is_empty();
+        }
+        ("sectnum_xform", _) => opts.sectnum_by_writer = !flag,
+        // Ignored by docutils' writer as strings (from configuration
+        // files); the transform sets them.
+        ("sectnum_depth" | "sectnum_start", _) if value.starts_with('\'') => {}
+        ("strict_visitor", _) => {}
+        _ => return false,
+    }
+    true
+}
+
+/// The value of a Python string literal in single quotes, as `repr()`
+/// writes it.
+fn python_string(literal: &str) -> String {
+    let mut out = String::new();
+    let mut chars = literal.trim_matches('\'').chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('n') => out.push('\n'),
+            Some('t') => out.push('\t'),
+            Some(other) => out.push(other),
+            None => out.push('\\'),
+        }
+    }
+    out
+}
+
 /// rstx's options for docutils' `settings` (name and Python literal) of a
 /// functional test with `writer`, or the setting rstx does not support.
+#[allow(clippy::too_many_lines)]
 fn functional_options(
     writer: &str,
     settings: &[(&str, &str)],
-) -> Result<(rstx::ParseOptions, rstx::html::HtmlOptions), String> {
+) -> Result<
+    (
+        rstx::ParseOptions,
+        rstx::html::HtmlOptions,
+        rstx::latex::LatexOptions,
+    ),
+    String,
+> {
     // docutils' defaults.
     let mut opts = rstx::ParseOptions::default();
     opts.file_insertion_enabled = true;
     opts.raw_enabled = true;
+    let is_latex = matches!(writer, "latex" | "xetex");
+    let mut latex = rstx::latex::LatexOptions::for_engine(if writer == "xetex" {
+        rstx::latex::Engine::XeTex
+    } else {
+        rstx::latex::Engine::PdfTex
+    });
+    if is_latex {
+        // The LaTeX writers' defaults for the parser.
+        opts.toc_by_writer = true;
+        opts.trim_footnote_reference_space = true;
+    }
     let mut html = rstx::html::HtmlOptions::default();
     html.safe = false;
     html.math_output = rstx::html::MathOutput::MathMl;
@@ -755,7 +879,9 @@ fn functional_options(
             ("indents" | "validate", _) if writer == "docutils_xml" => {}
             ("legacy_ids", _) => opts.legacy_ids = flag,
             ("report_level", _) => opts.report_level = value.parse().unwrap(),
-            ("smart_quotes", "'yes'") => opts.smart_quotes = rstx::SmartQuotes::On,
+            ("smart_quotes", "'yes'" | "True") => opts.smart_quotes = rstx::SmartQuotes::On,
+            ("language_code", _) => opts.language_code = text(value),
+            _ if is_latex && latex_setting(&mut opts, &mut latex, name, value) => {}
             ("section_self_link", _) => html.section_self_link = flag,
             ("toc_backlinks", "'top'") => opts.toc_backlinks = rstx::TocBacklinks::Top,
             ("image_loading", "'embed'") => html.embed_images = true,
@@ -785,5 +911,5 @@ fn functional_options(
             .map(|s| rstx::html::Stylesheet::Link(format!("{dir}{}", s.trim())))
             .collect();
     }
-    Ok((opts, html))
+    Ok((opts, html, latex))
 }

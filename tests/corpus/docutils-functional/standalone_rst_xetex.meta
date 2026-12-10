@@ -1,0 +1,16 @@
+source functional/input/standalone_rst_xetex.rst
+expected functional/expected/standalone_rst_xetex.tex
+writer xetex
+setting _disable_config True
+setting halt_level 5
+setting warning_stream ''
+setting input_encoding 'utf-8'
+setting embed_stylesheet False
+setting syntax_highlight 'none'
+setting sectsubtitle_xform True
+setting legacy_ids False
+setting smart_quotes True
+setting stylesheet 'docutils'
+setting use_latex_toc False
+setting legacy_column_widths True
+setting use_latex_citations False

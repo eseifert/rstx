@@ -1,0 +1,1 @@
+no sectnum directive and no section -> no requirements

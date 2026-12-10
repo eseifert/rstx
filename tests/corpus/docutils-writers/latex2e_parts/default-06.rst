@@ -1,0 +1,5 @@
+.. contents::
+.. sectnum::
+
+first section
+-------------

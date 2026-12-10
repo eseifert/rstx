@@ -25,9 +25,11 @@ settings that differ from the defaults (Python literals).
 
 The writer tests convert their cases with a writer of rstx and some
 settings (see WRITER_TESTS). Each dictionary of cases of a module becomes a
-group, ``DEST/MODULE/GROUP-NN.rst`` with ``DEST/MODULE/GROUP.meta``: a
-``writer NAME`` line and a ``setting NAME VALUE`` line (a Python literal)
-for each setting that differs from the defaults.
+group, or, in modules that keep pairs of settings and cases in one
+dictionary (``samples[NAME] = ({...}, [cases])``), each entry does:
+``DEST/MODULE/GROUP-NN.rst`` with ``DEST/MODULE/GROUP.meta``, a ``writer
+NAME`` line and a ``setting NAME VALUE`` line (a Python literal) for each
+setting that differs from the defaults.
 
 Only the inputs are imported. Run scripts/gen_expected.py afterwards: it
 produces the expected output with the docutils version CI pins, using
@@ -39,7 +41,7 @@ header does not say so, which then needs its own annotation in REUSE.toml.
 
 docutils' functional tests convert whole documents with a writer and some
 settings and compare the result with a file of expected output. Those whose
-writer rstx has (HTML5 and pseudo-XML) are imported: ``tests/NAME.py``
+writer rstx has (see FUNCTIONAL_WRITERS) are imported: ``tests/NAME.py``
 becomes ``DEST/NAME.meta``, with a ``source``, ``expected`` and ``writer``
 line and one ``setting NAME VALUE`` line (a Python literal) for each of the
 functional tests' default settings and the test's own, and the source, the
@@ -102,7 +104,7 @@ CORPORA = {
 FUNCTIONAL_TESTS_DIR = "test/functional"
 FUNCTIONAL_CORPUS = "tests/corpus/docutils-functional"
 # The writers of functional tests rstx has.
-FUNCTIONAL_WRITERS = {"docutils_xml", "html5", "manpage", "pseudoxml"}
+FUNCTIONAL_WRITERS = {"docutils_xml", "html5", "latex", "manpage", "pseudoxml", "xetex"}
 # The settings docutils' test_functional.py gives every functional test.
 FUNCTIONAL_DEFAULTS = {
     "_disable_config": True,
@@ -116,13 +118,18 @@ FUNCTIONAL_DEFAULTS = {
 WRITERS_TESTS_DIR = "test/test_writers"
 WRITERS_CORPUS = "tests/corpus/docutils-writers"
 # The writer test modules whose writers rstx has: for each dictionary of
-# cases, the writer and the settings its harness uses.
+# cases, the writer and the settings its harness uses. Where the cases are
+# paired with settings, ``({...}, [cases])``, those are added (groups whose
+# settings are not literals are skipped).
+LATEX_SETTINGS = {"use_latex_citations": False, "legacy_column_widths": True}
 WRITER_TESTS = {
     "test_manpage": {
         "totest": ("manpage", {}),
         "totest_refs": ("manpage", {"text_references": False}),
         "totest_system_msgs": ("manpage", {}),
     },
+    "test_latex2e": {"samples": ("latex", LATEX_SETTINGS)},
+    "test_latex2e_parts": {"samples": ("latex", LATEX_SETTINGS)},
 }
 
 TRANSFORMS_TESTS_DIR = "test/test_transforms"
@@ -299,11 +306,20 @@ def import_writer_tests(tests: pathlib.Path, dest: pathlib.Path) -> None:
             ):
                 continue
             writer, settings = dicts[target.value.id]
-            suffix = target.value.id.removeprefix("totest")
-            group = re.sub(r"[^A-Za-z0-9_]+", "_", str(target.slice.value) + suffix)
+            suffix = target.value.id.removeprefix("totest").removeprefix("samples")
+            group = re.sub(r"[^A-Za-z0-9_]+", "_", str(target.slice.value) + suffix).strip("_")
+            value = node.value
+            if isinstance(value, ast.Tuple) and len(value.elts) == 2:
+                try:
+                    settings = settings | ast.literal_eval(value.elts[0])
+                except ValueError:
+                    print(f"skipped {module.name}: {group} (settings are not literals)",
+                          file=sys.stderr)
+                    continue
+                value = value.elts[1]
             meta = [f"writer {writer}"] + [f"setting {k} {v!r}" for k, v in sorted(settings.items())]
             (out / f"{group}.meta").write_text("\n".join(meta) + "\n", encoding="utf-8")
-            for i, case in enumerate(list_items(node.value)):
+            for i, case in enumerate(list_items(value)):
                 # Only the input matters; the expected output may be built
                 # from other strings.
                 if not isinstance(case, (ast.List, ast.Tuple)) or not case.elts:
@@ -385,6 +401,9 @@ def import_functional_tests(src: pathlib.Path, dest: pathlib.Path) -> None:
         finally:
             os.chdir(cwd)
         for path in [source, expected, *dependencies.list]:
+            if os.path.isabs(path):
+                # docutils' standard include files, which rstx has.
+                continue
             # Paths outside the test directory (docs/...) keep their place
             # in the docutils sources.
             relative = os.path.normpath(os.path.join("test", path))

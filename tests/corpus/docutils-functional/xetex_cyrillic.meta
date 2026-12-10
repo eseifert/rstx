@@ -1,0 +1,13 @@
+source functional/input/cyrillic.rst
+expected functional/expected/xetex-cyrillic.tex
+writer xetex
+setting _disable_config True
+setting halt_level 5
+setting warning_stream ''
+setting input_encoding 'utf-8'
+setting embed_stylesheet False
+setting syntax_highlight 'none'
+setting language_code 'ru'
+setting smart_quotes True
+setting legacy_column_widths True
+setting use_latex_citations False

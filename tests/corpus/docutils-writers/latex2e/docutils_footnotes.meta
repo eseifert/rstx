@@ -1,0 +1,3 @@
+writer latex
+setting legacy_column_widths True
+setting use_latex_citations False

@@ -1,0 +1,4 @@
+writer latex
+setting legacy_column_widths True
+setting use_bibtex ['alpha', 'xampl']
+setting use_latex_citations False

@@ -1,0 +1,15 @@
+source functional/input/cyrillic.rst
+expected functional/expected/cyrillic.tex
+writer latex
+setting _disable_config True
+setting halt_level 5
+setting warning_stream ''
+setting input_encoding 'utf-8'
+setting embed_stylesheet False
+setting syntax_highlight 'none'
+setting font_encoding 'T1,T2A'
+setting stylesheet 'cmlgc'
+setting language_code 'ru'
+setting smart_quotes True
+setting legacy_column_widths False
+setting use_latex_citations True

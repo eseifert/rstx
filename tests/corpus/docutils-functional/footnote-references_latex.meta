@@ -1,0 +1,12 @@
+source functional/input/data/footnote-references.rst
+expected functional/expected/footnote-references_latex.tex
+writer latex
+setting _disable_config True
+setting halt_level 5
+setting warning_stream ''
+setting input_encoding 'utf-8'
+setting embed_stylesheet False
+setting syntax_highlight 'none'
+setting latex_footnotes True
+setting legacy_column_widths False
+setting use_latex_citations True

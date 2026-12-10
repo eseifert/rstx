@@ -1,0 +1,12 @@
+source functional/input/latex_leavevmode.rst
+expected functional/expected/latex_leavevmode.tex
+writer latex
+setting _disable_config True
+setting halt_level 5
+setting warning_stream ''
+setting input_encoding 'utf-8'
+setting embed_stylesheet False
+setting syntax_highlight 'none'
+setting smart_quotes True
+setting legacy_column_widths True
+setting use_latex_citations False

@@ -1,0 +1,13 @@
+source functional/input/length_units.rst
+expected functional/expected/length_units_latex.tex
+writer latex
+setting _disable_config True
+setting halt_level 5
+setting warning_stream ''
+setting input_encoding 'utf-8'
+setting embed_stylesheet False
+setting syntax_highlight 'none'
+setting legacy_column_widths False
+setting use_latex_citations True
+setting stylesheet 'docutils,geometry,nohyperref'
+setting documentoptions 'a4paper,landscape'

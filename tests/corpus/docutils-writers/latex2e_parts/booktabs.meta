@@ -1,0 +1,4 @@
+writer latex
+setting legacy_column_widths True
+setting table_style ['booktabs']
+setting use_latex_citations False

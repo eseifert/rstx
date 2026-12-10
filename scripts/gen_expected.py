@@ -205,7 +205,7 @@ def with_transforms(path: pathlib.Path) -> bytes:
 # The corpora whose fixtures also get the full publisher's output, and
 # whether with the secure settings.
 # The extension of each writer's output.
-WRITER_EXTENSIONS = {"manpage": ".man"}
+WRITER_EXTENSIONS = {"latex": ".tex", "manpage": ".man"}
 
 
 def with_writer(path: pathlib.Path) -> tuple[str, bytes]:
