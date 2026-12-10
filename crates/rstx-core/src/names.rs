@@ -448,6 +448,11 @@ impl Document {
         self.names().nameids.get(name).cloned().flatten()
     }
 
+    /// docutils' `nametypes[name]`: whether `name` is an explicit target's.
+    pub(crate) fn is_explicit_name(&self, name: &str) -> bool {
+        self.names().nametypes.get(name) == Some(&true)
+    }
+
     /// Whether docutils' `nameids` has `name`.
     pub(crate) fn has_nameid(&self, name: &str) -> bool {
         self.names().nameids.contains_key(name)

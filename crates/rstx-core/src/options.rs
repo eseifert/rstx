@@ -213,6 +213,14 @@ pub struct ParseOptions {
     /// docutils' `toc_backlinks`: where section titles link back to from a
     /// table of contents (default: its entries).
     pub toc_backlinks: TocBacklinks,
+    /// Leave tables of contents to the writer (docutils' `use_latex_toc`,
+    /// which its LaTeX writer sets; default off): a `contents` topic keeps
+    /// its `pending` node with the directive's options instead of the list
+    /// of sections. The LaTeX writer ([`rstx::latex`]) then writes
+    /// `\tableofcontents`.
+    ///
+    /// [`rstx::latex`]: https://docs.rs/rstx/latest/rstx/latex/
+    pub toc_by_writer: bool,
     /// docutils' `trim_footnote_reference_space` (default off): the
     /// whitespace before footnote references is removed, as docutils' LaTeX
     /// writer and superscript footnote references want.
@@ -282,6 +290,7 @@ impl Default for ParseOptions {
             syntax_highlight: SyntaxHighlight::default(),
             smart_quotes: SmartQuotes::default(),
             toc_backlinks: TocBacklinks::default(),
+            toc_by_writer: false,
             smartquotes_locales: Vec::new(),
             apply_transforms: true,
         }

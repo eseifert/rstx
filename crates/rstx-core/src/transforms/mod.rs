@@ -220,7 +220,7 @@ fn run_pending(
             let sections = lookups
                 .sections
                 .get_or_insert_with(|| parts::Sections::new(doc));
-            parts::contents(doc, node, sections, opts.toc_backlinks);
+            parts::contents(doc, node, sections, opts.toc_backlinks, opts.toc_by_writer);
         }
         Transform::TargetNotes => references::target_notes(doc, node),
     }

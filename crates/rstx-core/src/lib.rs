@@ -197,6 +197,34 @@ pub mod __private {
             .then(|| crate::block::roman_numeral(n))
     }
 
+    /// docutils' `document.nameids[name]`: the id of the element named
+    /// `name`, if one element has the name.
+    pub fn nameid(doc: &crate::Document, name: &str) -> Option<String> {
+        doc.nameid(name)
+    }
+
+    /// docutils' `document.nametypes[name]`: whether `name` is the name of
+    /// an explicit target.
+    pub fn is_explicit_name(doc: &crate::Document, name: &str) -> bool {
+        doc.is_explicit_name(name)
+    }
+
+    /// Whether elements refer to `name` (docutils' `document.refnames`).
+    pub fn is_referenced_name(doc: &crate::Document, name: &str) -> bool {
+        doc.notes()
+            .refnames
+            .get(name)
+            .is_some_and(|r| !r.is_empty())
+    }
+
+    /// The `author_separators` of docutils' language module for the
+    /// document's language (English if there is none).
+    pub fn author_separators(doc: &crate::Document) -> &'static [&'static str] {
+        crate::languages::get_language(doc.language_code())
+            .0
+            .author_separators
+    }
+
     /// Python's `repr()` of a string.
     pub fn repr(s: &str) -> String {
         crate::py::repr(s)

@@ -133,12 +133,17 @@ pub(super) fn contents(
     pending: NodeId,
     sections: &Sections,
     toc_backlinks: crate::TocBacklinks,
+    toc_by_writer: bool,
 ) {
     let Some(topic) = doc.get(pending).and_then(Node::parent) else {
         return;
     };
     let line = doc.source_line_of(topic);
     let toc_id = doc.set_id(topic, None, line);
+    // The writer makes the table of contents.
+    if toc_by_writer {
+        return;
+    }
     let details = doc.pending(pending).cloned();
     let detail = |name: &str| details.as_ref().and_then(|p| p.detail(name)).cloned();
     let start = if detail("local").is_some() {
