@@ -18,6 +18,11 @@ use super::Source;
 use crate::lines::line_end;
 use crate::tree::Span;
 
+/// The lines of a [`SourceMap`], kept from one text block to the next so
+/// that their memory is used again.
+#[derive(Debug, Default)]
+pub(crate) struct Buffer(Vec<MappedLine>);
+
 /// Character offsets of a text block to byte offsets of the source.
 #[derive(Debug)]
 pub(super) struct SourceMap {
@@ -44,9 +49,10 @@ struct MappedLine {
 }
 
 impl SourceMap {
-    pub(super) fn new(text: &str, src: Source<'_>, source: &str) -> Self {
+    pub(super) fn new(buffer: Buffer, text: &str, src: Source<'_>, source: &str) -> Self {
         let block = src.block;
-        let mut lines = Vec::new();
+        let Buffer(mut lines) = buffer;
+        lines.clear();
         let mut char_start = 0;
         let mut pos = block.start;
         // Whether a line was found by a search of the block yet.
@@ -81,6 +87,11 @@ impl SourceMap {
             char_start += chars.unwrap_or(line.len()) + 1;
         }
         SourceMap { lines, block }
+    }
+
+    /// The map's lines, for the next map.
+    pub(super) fn into_buffer(self) -> Buffer {
+        Buffer(self.lines)
     }
 
     /// The source offset of character `i` and its width in bytes, if its
@@ -210,7 +221,12 @@ mod tests {
             block: span,
             lines: &[],
         };
-        let map = SourceMap::new(text, block(Span::new(2, source.len() - 1)), source);
+        let map = SourceMap::new(
+            Buffer::default(),
+            text,
+            block(Span::new(2, source.len() - 1)),
+            source,
+        );
         let span = |a, b| {
             let s = map.span(source, a, b);
             source.get(s.start..s.end).unwrap()
@@ -219,7 +235,12 @@ mod tests {
         assert_eq!(span(5, 15), "*emphasis*");
         assert_eq!(span(20, 23), "ünï");
         assert_eq!(span(6, 23), "emphasis* and\n  ünï");
-        let missing = SourceMap::new("tab\texpanded", block(Span::new(0, 3)), "abc");
+        let missing = SourceMap::new(
+            Buffer::default(),
+            "tab\texpanded",
+            block(Span::new(0, 3)),
+            "abc",
+        );
         assert_eq!(missing.span("abc", 0, 3), Span::new(0, 3));
     }
 
@@ -269,7 +290,7 @@ mod tests {
             block: Span::new(0, source.len() - 1),
             lines: &sources,
         };
-        let map = SourceMap::new(text, src, source);
+        let map = SourceMap::new(Buffer::default(), text, src, source);
         let span = |a, b| {
             let s = map.span(source, a, b);
             source.get(s.start..s.end).unwrap()

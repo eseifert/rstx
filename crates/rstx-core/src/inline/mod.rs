@@ -17,7 +17,7 @@
 mod chars;
 mod roles;
 mod scan;
-mod source_map;
+pub(crate) mod source_map;
 mod uri;
 
 use crate::diagnostics::Level;
@@ -53,6 +53,8 @@ pub(crate) struct Context {
     /// nodes between inline elements, as docutils' `Text` nodes do, for a
     /// caller that processes them further.
     pub(crate) keep_escapes: bool,
+    /// The memory of the last text block's source map.
+    pub(crate) map_buffer: source_map::Buffer,
 }
 
 /// The roles the host registered, and its extensions' data.
@@ -108,7 +110,8 @@ pub(crate) fn parse(
     lines: Lines,
 ) -> Vec<NodeId> {
     let span = source.block;
-    let map = source_map::SourceMap::new(text, source, doc.source());
+    let buffer = std::mem::take(&mut ctx.map_buffer);
+    let map = source_map::SourceMap::new(buffer, text, source, doc.source());
     if is_plain(text) {
         // What `implicit_inline` makes of text without markup.
         if !text.is_empty()
@@ -118,6 +121,7 @@ pub(crate) fn parse(
             doc.set_span_deep(id, map.span(doc.source(), 0, len));
             doc.append_child(target.node, id);
         }
+        ctx.map_buffer = map.into_buffer();
         return Vec::new();
     }
     let mut inliner = Inliner {
@@ -136,6 +140,7 @@ pub(crate) fn parse(
     for id in nodes {
         inliner.doc.append_child(target.node, id);
     }
+    inliner.ctx.map_buffer = inliner.map.into_buffer();
     messages
 }
 
