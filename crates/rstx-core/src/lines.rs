@@ -12,13 +12,15 @@
 //! Every line remembers where it came from in the source, so later stages can
 //! report precise spans.
 
-use std::borrow::Cow;
+use std::fmt;
+use std::ops::Deref;
+use std::rc::Rc;
 
 /// One normalised line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Line<'a> {
     /// The normalised text (tabs expanded, trailing whitespace removed).
-    pub(crate) text: Cow<'a, str>,
+    pub(crate) text: LineText<'a>,
     /// Byte offset of the line's first character in the source. After
     /// [`Line::skip_chars`] on a line whose whitespace was normalised, this
     /// is the start of the original line (an approximation).
@@ -38,13 +40,10 @@ impl<'a> Line<'a> {
     /// The line without its first `n` characters (Python `line[n:]`).
     pub(crate) fn skip_chars(&self, n: usize) -> Line<'a> {
         let cut = char_offset(&self.text, n);
-        let text = match &self.text {
-            Cow::Borrowed(s) => Cow::Borrowed(s.get(cut..).unwrap_or_default()),
-            Cow::Owned(s) => Cow::Owned(s.get(cut..).unwrap_or_default().to_owned()),
-        };
+        let text = self.text.skip(cut);
         let start = match self.text {
-            Cow::Borrowed(_) => (self.start + cut).min(self.end),
-            Cow::Owned(_) => self.start,
+            LineText::Source(_) => (self.start + cut).min(self.end),
+            LineText::Made { .. } => self.start,
         };
         Line {
             text,
@@ -52,6 +51,86 @@ impl<'a> Line<'a> {
             end: self.end,
             offset: self.offset,
         }
+    }
+}
+
+/// The text of a [`Line`]: a slice of the source, or of text made for it
+/// (with its tabs expanded, for example), which the line's copies share.
+#[derive(Clone)]
+pub(crate) enum LineText<'a> {
+    Source(&'a str),
+    /// Bytes `start..end` of `text`.
+    Made {
+        text: Rc<str>,
+        start: usize,
+        end: usize,
+    },
+}
+
+impl LineText<'_> {
+    /// The text from byte `cut` (a character boundary) on.
+    fn skip(&self, cut: usize) -> Self {
+        match self {
+            LineText::Source(s) => LineText::Source(s.get(cut..).unwrap_or_default()),
+            LineText::Made { text, start, end } => LineText::Made {
+                text: Rc::clone(text),
+                start: (start + cut).min(*end),
+                end: *end,
+            },
+        }
+    }
+
+    /// A copy of the text.
+    pub(crate) fn into_owned(self) -> String {
+        String::from(&*self)
+    }
+}
+
+impl Deref for LineText<'_> {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        match self {
+            LineText::Source(s) => s,
+            LineText::Made { text, start, end } => text.get(*start..*end).unwrap_or_default(),
+        }
+    }
+}
+
+impl<'a> From<&'a str> for LineText<'a> {
+    fn from(text: &'a str) -> Self {
+        LineText::Source(text)
+    }
+}
+
+impl From<String> for LineText<'_> {
+    fn from(text: String) -> Self {
+        let end = text.len();
+        LineText::Made {
+            text: Rc::from(text),
+            start: 0,
+            end,
+        }
+    }
+}
+
+impl PartialEq for LineText<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        **self == **other
+    }
+}
+
+impl Eq for LineText<'_> {}
+
+impl fmt::Display for LineText<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self)
+    }
+}
+
+impl fmt::Debug for LineText<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(&**self, f)
     }
 }
 
@@ -304,6 +383,11 @@ const NORMALISED: u8 = 2;
 pub(crate) fn split_lines(src: &str, start: usize, tab_width: u32) -> Vec<Line<'_>> {
     let bytes = src.as_bytes();
     let mut lines = Vec::new();
+    // The lines whose whitespace is normalised are written one after the
+    // other into one string, which they share; until it is complete, their
+    // ranges in it are kept apart.
+    let mut made = String::new();
+    let mut ranges = Vec::new();
     let mut start = start.min(bytes.len());
     while start < bytes.len() {
         let mut normalised = false;
@@ -334,15 +418,26 @@ pub(crate) fn split_lines(src: &str, start: usize, tab_width: u32) -> Vec<Line<'
                 _ => i += 1,
             }
         };
-        lines.push(make_line(
-            src,
-            start,
-            end,
-            normalised,
-            tab_width,
-            lines.len(),
-        ));
+        let (line, expanded) = make_line(src, start, end, normalised, lines.len());
+        if expanded {
+            let from = made.len();
+            expand(&line.text, tab_width as usize, &mut made);
+            ranges.push((lines.len(), from, made.len()));
+        }
+        lines.push(line);
         start = next;
+    }
+    if !ranges.is_empty() {
+        let made: Rc<str> = Rc::from(made);
+        for (i, start, end) in ranges {
+            if let Some(line) = lines.get_mut(i) {
+                line.text = LineText::Made {
+                    text: Rc::clone(&made),
+                    start,
+                    end,
+                };
+            }
+        }
     }
     lines
 }
@@ -357,14 +452,15 @@ const fn is_printable_ascii(word: u64) -> bool {
     (word | word.wrapping_sub(LOW * 0x20)) & HIGH == 0
 }
 
+/// The line `start..end` of `src`, and whether its whitespace has to be
+/// normalised (then its text is still the source's).
 fn make_line(
     src: &str,
     start: usize,
     end: usize,
     normalised: bool,
-    tab_width: u32,
     offset: usize,
-) -> Line<'_> {
+) -> (Line<'_>, bool) {
     // `start` and `end` are always on character boundaries: they are either the
     // ends of the string or next to an ASCII byte / a complete terminator.
     let raw = src.get(start..end).unwrap_or_default();
@@ -377,23 +473,20 @@ fn make_line(
     };
     let end = start + trimmed.len();
     // The whitespace that is normalised may have been stripped.
-    let text = if normalised && trimmed.contains(['\t', '\u{0b}', '\u{0c}']) {
-        Cow::Owned(expand(trimmed, tab_width as usize))
-    } else {
-        Cow::Borrowed(trimmed)
-    };
-    Line {
-        text,
+    let expanded = normalised && trimmed.contains(['\t', '\u{0b}', '\u{0c}']);
+    let line = Line {
+        text: LineText::Source(trimmed),
         start,
         end,
         offset,
-    }
+    };
+    (line, expanded)
 }
 
 /// Converts vertical tabs and form feeds to spaces and expands tabs, counting
-/// one column per character like Python's `str.expandtabs()`.
-fn expand(s: &str, tab_width: usize) -> String {
-    let mut out = String::with_capacity(s.len() + 8);
+/// one column per character like Python's `str.expandtabs()`, appending the
+/// result to `out`.
+fn expand(s: &str, tab_width: usize, out: &mut String) {
     let mut col = 0usize;
     for c in s.chars() {
         match c {
@@ -414,7 +507,6 @@ fn expand(s: &str, tab_width: usize) -> String {
             }
         }
     }
-    out
 }
 
 #[cfg(test)]

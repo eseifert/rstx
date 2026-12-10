@@ -51,7 +51,7 @@ pub(crate) fn parse_fragment(
     let lines: Vec<Line<'_>> = crate::lines::split_lines(text, 0, opts.tab_width)
         .into_iter()
         .map(|l| Line {
-            text: std::borrow::Cow::Owned(l.text.into_owned()),
+            text: l.text.into_owned().into(),
             ..l
         })
         .collect();

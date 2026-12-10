@@ -6,7 +6,7 @@
 //! comma-separated values, and `list-table`, whose content is a two-level
 //! bullet list.
 
-use std::borrow::Cow;
+use crate::lines::LineText;
 
 use super::{CLASS, Call, Conv, NAME, OptValue, Run, Spec};
 use crate::block::explicit::After;
@@ -263,7 +263,7 @@ impl<'s> Parser<'s, '_> {
         let lines = (call.option("file").is_none() && call.option("url").is_none()).then(|| {
             self.lines(call.content)
                 .iter()
-                .map(|l| (l.start, l.end, matches!(l.text, Cow::Borrowed(_))))
+                .map(|l| (l.start, l.end, matches!(l.text, LineText::Source(_))))
                 .collect()
         });
         // The header cells are looked for after the option's name.
@@ -392,7 +392,7 @@ impl<'s> Parser<'s, '_> {
                         .map(|(i, text)| {
                             let (start, end) = source.range(self.doc.source(), &cell, i, text);
                             Line {
-                                text: Cow::Owned(text.to_owned()),
+                                text: text.to_owned().into(),
                                 start,
                                 end,
                                 // The cell's lines are numbered from its start.

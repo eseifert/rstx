@@ -8,8 +8,6 @@
 //! `SubstitutionDef`, which runs an embedded directive (or nothing); the
 //! inline nodes it produces become the definition's content.
 
-use std::borrow::Cow;
-
 use super::explicit::{After, Construct, Ctx};
 use super::{Indented, Machine, Outcome, Parser, State, join_lines, lines_span};
 use crate::diagnostics::Level;
@@ -68,7 +66,7 @@ impl<'s> Parser<'s, '_> {
             let from_end = escaped.len() - match_end;
             let start = stripped.len().saturating_sub(from_end);
             let rest: String = stripped.get(start..).unwrap_or_default().iter().collect();
-            first.text = Cow::Owned(rest);
+            first.text = rest.into();
         }
         if block.first().is_some_and(|l| l.text.is_empty()) {
             block.remove(0);
@@ -83,7 +81,7 @@ impl<'s> Parser<'s, '_> {
             let error = self.message_with_text(Level::Warning, &msg, srcline, span, &blocktext);
             return Some(Construct::Done(error.into_iter().collect(), blank_finish));
         };
-        first.text = Cow::Owned(py_strip(&first.text).to_owned());
+        first.text = py_strip(&first.text).to_owned().into();
         let node = self.doc.new_node(NodeKind::SubstitutionDefinition, span)?;
         self.doc.set_line(node, srcline);
         self.doc.set_rawsource(node, blocktext.clone());

@@ -11,7 +11,6 @@ use crate::escape::{escape2null, unescape};
 use crate::extension::{DirectiveSpec, OptionKind, OptionValue};
 use crate::highlight::CodeClass;
 use crate::inline::{CustomRole, Role, RoleOptions};
-use std::borrow::Cow;
 
 use crate::lines::Line;
 use crate::pending::{Detail, Pending, Transform};
@@ -582,7 +581,7 @@ impl<'s> Parser<'s, '_> {
             .into_iter()
             .enumerate()
             .map(|(i, l)| Line {
-                text: Cow::Owned(l.text.into_owned()),
+                text: l.text.into_owned().into(),
                 start: span.start,
                 end: span.end,
                 offset: first + i,
@@ -682,7 +681,7 @@ impl<'s> Parser<'s, '_> {
             span,
         );
         let line = |text: String, offset: usize| Line {
-            text: Cow::Owned(text),
+            text: text.into(),
             start: span.start,
             end: span.end,
             offset,

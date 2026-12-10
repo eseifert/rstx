@@ -5,7 +5,7 @@
 //! `simple_table_top`, `table`, `isolate_*_table`, `malformed_table` and
 //! `build_table`.
 
-use std::borrow::Cow;
+use crate::lines::LineText;
 
 use super::explicit::{After, Ctx};
 use super::tableparser::{self, PAD, Row, TableData};
@@ -97,7 +97,7 @@ impl ColumnMap {
     /// The map of `chars`, which is the text of `line` padded with
     /// [`PAD`]s and stripped of whitespace at the start or not.
     fn new(line: &Line<'_>, chars: &[char]) -> Self {
-        if matches!(line.text, Cow::Owned(_)) {
+        if matches!(line.text, LineText::Made { .. }) {
             return ColumnMap::Unknown;
         }
         let leading = line.text.chars().take_while(|&c| py_isspace(c)).count();
@@ -511,14 +511,14 @@ impl<'s> Parser<'s, '_> {
                 // The text is the source's unless it had wide characters
                 // (padded) or its whitespace was normalised.
                 let text = match &orig.text {
-                    Cow::Borrowed(s) => s
+                    LineText::Source(s) => s
                         .get(start.saturating_sub(orig.start)..end.saturating_sub(orig.start))
                         .filter(|s| *s == l.text)
-                        .map(Cow::Borrowed),
-                    Cow::Owned(_) => None,
+                        .map(LineText::Source),
+                    LineText::Made { .. } => None,
                 };
                 lines.push(Line {
-                    text: text.unwrap_or_else(|| Cow::Owned(l.text.clone())),
+                    text: text.unwrap_or_else(|| l.text.clone().into()),
                     start,
                     end,
                     offset: orig.offset,
