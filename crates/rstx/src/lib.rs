@@ -60,7 +60,7 @@ pub use rstx_core::extension;
 pub use rstx_core::extension::Extensions;
 pub use rstx_core::hash;
 
-pub use rstx_render::{html, json, man, markdown, pseudoxml, text, xml};
+pub use rstx_render::{html, json, latex, man, markdown, pseudoxml, text, xml};
 
 #[doc(hidden)]
 pub use rstx_core::__testing;

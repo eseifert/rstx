@@ -5,7 +5,7 @@ allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
-doc-valid-idents = ["CommonMark", "MyST", "NumPy", "reStructuredText", "docutils", ".."]
+doc-valid-idents = ["CommonMark", "MyST", "NumPy", "reStructuredText", "docutils", "LaTeX", "XeTeX", "LuaTeX", "pdfTeX", "pdfLaTeX", "BibTeX", ".."]
 # Hash maps keyed by the document's names need seeds attackers cannot
 # predict, which std's do not have on wasm32-unknown-unknown (see
 # rstx_core::hash).
