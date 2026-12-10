@@ -173,6 +173,7 @@ FUNCTIONS: dict[str, tuple[str, list[str]]] = {
     ),
     "rstx_context_content": ("rstx_status", ["rstx_extension_context *", "const char **", "size_t *"]),
     "rstx_context_text": ("rstx_status", ["rstx_extension_context *", "const char **", "size_t *"]),
+    "rstx_context_remaining_bytes": ("rstx_status", ["rstx_extension_context *", "size_t *"]),
     "rstx_context_new_element": ("rstx_status", ["rstx_extension_context *", "int32_t", "uint32_t *"]),
     "rstx_context_append_text": ("rstx_status", ["rstx_extension_context *", "uint32_t", "const char *", "size_t"]),
     "rstx_context_append_child": ("rstx_status", ["rstx_extension_context *", "uint32_t", "uint32_t"]),

@@ -12,6 +12,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - `Role::options` and `RoleContext::option`: roles of the host can take options of the `role` directive besides `class`.
 - `Document::syntax_highlight`: the `syntax_highlight` the document was parsed with.
 - `Document::remaining_bytes`: how many more bytes of text and attribute values fit into the node limit, for extensions that build large text.
+- The same for C and C++ callbacks: `rstx_context_remaining_bytes` and `ExtensionContext::remaining_bytes`.
 
 ### Fixed
 

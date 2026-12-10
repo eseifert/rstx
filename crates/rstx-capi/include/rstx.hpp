@@ -176,6 +176,15 @@ public:
     /// A role's text, backslash escapes resolved.
     std::string_view text() const { return str(rstx_context_text); }
 
+    /// How many more bytes of text and attribute values the document can
+    /// store before it reaches the node limit (0 once it was reached): a
+    /// function that builds large text can stop once it outgrows this.
+    std::size_t remaining_bytes() const {
+        std::size_t bytes = 0;
+        detail::check(rstx_context_remaining_bytes(cx_, &bytes));
+        return bytes;
+    }
+
     /// A new element of `kind` (RSTX_NODE_*), not attached yet.
     std::uint32_t new_element(std::int32_t kind) {
         std::uint32_t id = 0;

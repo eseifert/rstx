@@ -457,6 +457,38 @@ pub unsafe extern "C" fn rstx_context_text(
     })
 }
 
+/// Stores in `*bytes` how many more bytes of text and attribute values the
+/// document can store before it reaches the node limit (`RSTX_OPT_MAX_NODES`
+/// and `RSTX_OPT_MAX_NODES_PER_INPUT_BYTE`), if it gets no more nodes; 0 once
+/// the limit was reached. A callback that builds large text, such as one
+/// that repeats the lines of a file, can stop once it outgrows this:
+/// appending it would fail anyway.
+///
+/// # Safety
+///
+/// `cx` must be the context of the running callback and `bytes` valid for
+/// writing.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rstx_context_remaining_bytes(
+    cx: *mut rstx_extension_context,
+    bytes: *mut usize,
+) -> rstx_status {
+    guard(|| {
+        // SAFETY: guaranteed by the caller.
+        let cx = unsafe { context(cx) }?;
+        let n = match cx.kind {
+            Context::Directive(_) => directive(cx, |d| d.document().remaining_bytes())?,
+            Context::Role(_) => role(cx, |r| r.document().remaining_bytes())?,
+        };
+        if bytes.is_null() {
+            return Err(Error::NullPointer);
+        }
+        // SAFETY: non-NULL and guaranteed writable.
+        unsafe { bytes.write(n) };
+        Ok(())
+    })
+}
+
 /// Makes a new element of `kind` (an `RSTX_NODE_*` value), not attached to
 /// the tree yet, and stores its id in `*id`.
 ///
@@ -807,6 +839,89 @@ mod tests {
             rstx_context_append_text(cx, id, text.as_ptr().cast(), text.len());
             rstx_context_emit(cx, id)
         }
+    }
+
+    /// Stores the remaining bytes in the `usize` of `user_data`.
+    unsafe extern "C" fn budget(data: *mut c_void, cx: *mut rstx_extension_context) -> rstx_status {
+        // SAFETY: the test passes a live `usize` and the library a live
+        // context.
+        unsafe { rstx_context_remaining_bytes(cx, data.cast()) }
+    }
+
+    /// The bytes a directive's and a role's callbacks are told remain in a
+    /// small document, with at most `max_nodes` nodes if given.
+    fn remaining_bytes(max_nodes: Option<i64>) -> (usize, usize) {
+        let src = ".. budget::\n\n:budget:`x`\n";
+        let (mut in_directive, mut in_role) = (0_usize, 0_usize);
+        let (mut ext, mut options, mut doc) = (ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+        // SAFETY: valid arguments; every handle is freed once, and the
+        // counts outlive the parse.
+        unsafe {
+            assert_eq!(rstx_extensions_new(&raw mut ext), RSTX_OK);
+            let name = "budget";
+            assert_eq!(
+                rstx_extensions_add_directive(
+                    ext,
+                    name.as_ptr().cast(),
+                    name.len(),
+                    0,
+                    0,
+                    0,
+                    Some(budget),
+                    (&raw mut in_directive).cast()
+                ),
+                RSTX_OK
+            );
+            assert_eq!(
+                rstx_extensions_add_role(
+                    ext,
+                    name.as_ptr().cast(),
+                    name.len(),
+                    Some(budget),
+                    (&raw mut in_role).cast()
+                ),
+                RSTX_OK
+            );
+            assert_eq!(rstx_options_new(&raw mut options), RSTX_OK);
+            assert_eq!(rstx_options_set_extensions(options, ext), RSTX_OK);
+            rstx_extensions_free(ext);
+            if let Some(max) = max_nodes {
+                assert_eq!(
+                    crate::rstx_options_set_int(options, crate::RSTX_OPT_MAX_NODES, max),
+                    RSTX_OK
+                );
+            }
+            assert_eq!(
+                rstx_parse(src.as_ptr().cast(), src.len(), options, &raw mut doc),
+                RSTX_OK
+            );
+            rstx_document_free(doc);
+            rstx_options_free(options);
+        }
+        (in_directive, in_role)
+    }
+
+    #[test]
+    fn callbacks_see_the_remaining_bytes() {
+        // A small document may have 100,000 nodes of 256 bytes.
+        let (directive, role) = remaining_bytes(None);
+        assert!(
+            directive > 99_000 * 256 && directive <= 100_000 * 256,
+            "{directive}"
+        );
+        assert!(role > 99_000 * 256 && role <= 100_000 * 256, "{role}");
+        let (directive, role) = remaining_bytes(Some(1_000));
+        assert!(
+            directive > 900 * 256 && directive <= 1_000 * 256,
+            "{directive}"
+        );
+        assert!(role > 900 * 256 && role <= 1_000 * 256, "{role}");
+        // NULL is refused.
+        assert_eq!(
+            // SAFETY: NULL is checked.
+            unsafe { rstx_context_remaining_bytes(ptr::null_mut(), ptr::null_mut()) },
+            crate::RSTX_ERROR_NULL_POINTER
+        );
     }
 
     #[test]

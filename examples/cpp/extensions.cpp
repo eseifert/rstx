@@ -17,6 +17,9 @@ int main() {
     rstx::Extensions ext;
     // `.. aside:: TITLE`: a container with the title and the content.
     ext.add_directive("aside", {1, 0, true, true}, [](rstx::ExtensionContext &cx) {
+        // The bytes of text the document can still store, before the node
+        // limit; a directive that builds large text would check them.
+        assert(cx.remaining_bytes() > 0);
         std::uint32_t box = cx.new_element(RSTX_NODE_CONTAINER);
         cx.add_class(box, "aside");
         cx.parse_inline(box, cx.arguments().at(0));

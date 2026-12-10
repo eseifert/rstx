@@ -1318,6 +1318,19 @@ rstx_status rstx_context_content(rstx_extension_context *cx, const char **ptr, s
 // must be valid for writing.
 rstx_status rstx_context_text(rstx_extension_context *cx, const char **ptr, size_t *len);
 
+// Stores in `*bytes` how many more bytes of text and attribute values the
+// document can store before it reaches the node limit (`RSTX_OPT_MAX_NODES`
+// and `RSTX_OPT_MAX_NODES_PER_INPUT_BYTE`), if it gets no more nodes; 0 once
+// the limit was reached. A callback that builds large text, such as one
+// that repeats the lines of a file, can stop once it outgrows this:
+// appending it would fail anyway.
+//
+// # Safety
+//
+// `cx` must be the context of the running callback and `bytes` valid for
+// writing.
+rstx_status rstx_context_remaining_bytes(rstx_extension_context *cx, size_t *bytes);
+
 // Makes a new element of `kind` (an `RSTX_NODE_*` value), not attached to
 // the tree yet, and stores its id in `*id`.
 //
