@@ -693,23 +693,48 @@ impl Document {
         } else {
             Vec::new()
         };
+        self.walk(id, |_| true, &mut out);
+        out
+    }
+
+    /// Appends the descendants of `id` for which `keep` holds to `out`, in
+    /// document order.
+    fn walk(&self, id: NodeId, keep: impl Fn(&Node) -> bool, out: &mut Vec<NodeId>) {
         // Pre-order through the links: down to the first child, else to
         // the next sibling of the node or of its closest ancestor below
-        // `id` that has one.
-        let mut cur = self.get(id).and_then(Node::first_child);
-        while let Some(node) = cur {
-            out.push(node);
-            cur = self.get(node).and_then(Node::first_child);
-            let mut up = node;
-            while cur.is_none() && up != id {
-                cur = self.get(up).and_then(Node::next_sibling);
-                match self.get(up).and_then(Node::parent) {
-                    Some(parent) if cur.is_none() => up = parent,
-                    _ => break,
-                }
+        // `id` that has one. Each node is looked up once on the way down.
+        let Some(mut next) = self.get(id).and_then(Node::first_child) else {
+            return;
+        };
+        loop {
+            let Some(node) = self.get(next) else {
+                return;
+            };
+            if keep(node) {
+                out.push(next);
             }
+            if let Some(child) = node.first_child() {
+                next = child;
+                continue;
+            }
+            let (mut up, mut up_id) = (node, next);
+            next = loop {
+                if up_id == id {
+                    return;
+                }
+                if let Some(sibling) = up.next_sibling() {
+                    break sibling;
+                }
+                let Some(parent) = up.parent() else {
+                    return;
+                };
+                up_id = parent;
+                let Some(n) = self.get(parent) else {
+                    return;
+                };
+                up = n;
+            };
         }
-        out
     }
 
     /// Limits the number of nodes to `n` per byte of input as well (0: no
@@ -804,8 +829,8 @@ impl Document {
         if !kinds.iter().any(|&k| self.made(k)) {
             return Vec::new();
         }
-        let mut nodes = self.descendants(id);
-        nodes.retain(|&n| self.get(n).is_some_and(|n| kinds.contains(&n.kind)));
+        let mut nodes = Vec::new();
+        self.walk(id, |n| kinds.contains(&n.kind), &mut nodes);
         nodes
     }
 
