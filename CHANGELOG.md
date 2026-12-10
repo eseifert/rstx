@@ -13,6 +13,8 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - `rstx::latex`: LaTeX as docutils' `latex` and `xetex` writers write it, the same on their test cases and functional tests, with their settings and templates.
 - LaTeX in `convert` (`Format::Latex`, `Format::XeTex`), the CLI (`--to latex`, `xetex`), C (`RSTX_FORMAT_LATEX`, `_XETEX`) and the Python, Go, Java and JavaScript packages.
 - `ParseOptions::toc_by_writer`, `sectnum_by_writer` and `citations_by_writer` leave tables of contents, section numbers and BibTeX citations to the LaTeX writer.
+- `rstx::odt`: OpenDocument text as docutils' `odf_odt` writer writes it, the same `content.xml` on its test cases, with its settings.
+- ODT in `Parser::to_odt`, the CLI (`--to odt`), C (`RSTX_FORMAT_ODT`) and the Python, Go, Java and JavaScript packages, as bytes.
 
 ### Changed
 
