@@ -47,7 +47,7 @@ def main(argv: list[str]) -> int:
         "",
         "/// docutils' `uni2tex_table`: LaTeX for Unicode characters in math,",
         "/// sorted by character.",
-        "pub(super) const UNI2TEX: &[(char, &str)] = &[",
+        "pub(crate) const UNI2TEX: &[(char, &str)] = &[",
     ]
     for cp, tex in sorted(table.items()):
         lines.append(f"    ('\\u{{{cp:x}}}', {rust_str(tex)}),")

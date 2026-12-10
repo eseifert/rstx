@@ -7,7 +7,7 @@
 
 /// docutils' `uni2tex_table`: LaTeX for Unicode characters in math,
 /// sorted by character.
-pub(super) const UNI2TEX: &[(char, &str)] = &[
+pub(crate) const UNI2TEX: &[(char, &str)] = &[
     ('\u{a0}', "~"),
     ('\u{a3}', "\\pounds "),
     ('\u{a5}', "\\yen "),

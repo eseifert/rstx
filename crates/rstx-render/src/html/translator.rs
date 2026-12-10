@@ -24,6 +24,7 @@ use super::svg::Prepare;
 use super::{
     Attribution, HtmlFlavor, HtmlOptions, MathOutput, Parts, SAFE_URL_SCHEMES, Stylesheet,
 };
+use crate::math::{translate_uni2tex, wrap_math_code};
 
 /// What happens after a node is visited (docutils' `SkipNode` and
 /// `SkipChildren` exceptions).
@@ -407,7 +408,7 @@ fn find_special(bytes: &[u8]) -> Option<usize> {
 }
 
 /// Python's `'{:g}'.format(value)`.
-fn format_g(value: f64) -> String {
+pub(crate) fn format_g(value: f64) -> String {
     if value == 0.0 {
         return if value.is_sign_negative() { "-0" } else { "0" }.to_owned();
     }
@@ -3417,36 +3418,6 @@ impl<'a> Translator<'a> {
             _ => 1.0,
         }
     }
-}
-
-/// `code.translate(uni2tex_table)`: Unicode symbols become LaTeX.
-fn translate_uni2tex(code: &str) -> String {
-    let table = super::uni2tex::UNI2TEX;
-    let mut out = String::with_capacity(code.len());
-    for c in code.chars() {
-        match table.binary_search_by_key(&c, |&(k, _)| k) {
-            Ok(i) => out.push_str(table.get(i).map_or("", |&(_, tex)| tex)),
-            Err(_) => out.push(c),
-        }
-    }
-    out
-}
-
-/// docutils' `wrap_math_code(code, as_block=True)`: displayed math in an
-/// `align*` environment if it has line breaks outside environments, else
-/// in `equation*`.
-fn wrap_math_code(code: &str) -> String {
-    // `toplevel_code`: the code without environments.
-    let toplevel: Vec<&str> = code
-        .split("\\begin{")
-        .map(|chunk| chunk.rsplit("\\end{").next().unwrap_or_default())
-        .collect();
-    let env = if toplevel.join("\\begin{").contains("\\\\") {
-        "align*"
-    } else {
-        "equation*"
-    };
-    format!("\\begin{{{env}}}\n{code}\n\\end{{{env}}}")
 }
 
 /// Python's `round()` of a float to an integer (half to even).

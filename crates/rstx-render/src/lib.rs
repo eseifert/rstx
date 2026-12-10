@@ -16,6 +16,7 @@ pub mod html;
 pub mod json;
 pub mod man;
 pub mod markdown;
+mod math;
 pub mod pseudoxml;
 pub mod text;
 pub mod xml;

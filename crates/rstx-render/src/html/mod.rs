@@ -28,7 +28,7 @@ mod pygments;
 mod qt;
 mod svg;
 mod translator;
-mod uni2tex;
+pub(crate) mod uni2tex;
 
 pub use qt::QT_CSS;
 
