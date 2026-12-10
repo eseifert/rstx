@@ -19,7 +19,9 @@
 //! and
 //! [`ParseOptions::trim_footnote_reference_space`](rstx_core::ParseOptions::trim_footnote_reference_space),
 //! as `rstx::convert` does. Documents parsed without the first get a plain
-//! `\tableofcontents`.
+//! `\tableofcontents`. With
+//! [`ParseOptions::sectnum_by_writer`](rstx_core::ParseOptions::sectnum_by_writer),
+//! LaTeX numbers the sections instead of the `sectnum` directive.
 
 mod tables;
 mod translator;
@@ -120,7 +122,10 @@ pub struct LatexOptions {
     /// The command for internal references, such as `ref` or `pageref`,
     /// instead of their text (`reference_label`).
     pub reference_label: String,
-    /// The BibTeX style and databases (`use_bibtex`).
+    /// The BibTeX style and databases (`use_bibtex`). Citation references
+    /// without a citation are cited from the databases when the document
+    /// is parsed with
+    /// [`ParseOptions::citations_by_writer`](rstx_core::ParseOptions::citations_by_writer).
     pub use_bibtex: Vec<String>,
     /// docutils' older functions with class values for titles and
     /// admonitions (`legacy_class_functions`; default off).

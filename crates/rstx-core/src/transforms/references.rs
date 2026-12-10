@@ -1005,6 +1005,26 @@ pub(super) fn internal_targets(doc: &mut Document) {
 /// `DanglingReferences`: references that are still unresolved refer to the
 /// element of their name, or become problematic nodes with an error; then
 /// unreferenced targets get an info message.
+/// `CitationReferences`: citation references without a citation are left
+/// for the writer (`use_bibtex`), which makes them BibTeX keys.
+pub(super) fn citation_references(doc: &mut Document) {
+    for node in all_of(doc, NodeKind::CitationReference) {
+        if is_resolved(doc, node) {
+            continue;
+        }
+        // Those with a matching target are resolved by
+        // `DanglingReferences`.
+        let refname = str_attr(doc, node, "refname");
+        if refname.is_some_and(|name| doc.nameid(&name).is_some()) {
+            continue;
+        }
+        if !doc.astext(node).is_empty() {
+            doc.remove_attr(node, "refname");
+            doc.notes_mut().resolved.insert(node);
+        }
+    }
+}
+
 pub(super) fn dangling_references(doc: &mut Document) {
     let root = doc.root();
     let kinds = [

@@ -2934,10 +2934,23 @@ impl<'a> Translator<'a> {
         if self.requirements.contains_key("sectnum") {
             return;
         }
-        // Sections are numbered by docutils (`sectnum_xform`, docutils'
-        // default and rstx's way), so LaTeX numbers none.
-        let depth = self.d_class.latex_section_depth(0);
-        self.require("sectnum", format!("\\setcounter{{secnumdepth}}{{{depth}}}"));
+        // Sections are numbered by docutils (`sectnum_xform`), so LaTeX
+        // numbers none, unless the numbers are left to the writer.
+        let mut depth = Some(0);
+        if let Some((sectnum_depth, start)) = rstx_core::__private::sectnum_by_writer(self.doc) {
+            depth = sectnum_depth;
+            if start != 1 {
+                let first = self.d_class.sections.first().copied().unwrap_or("section");
+                self.require(
+                    "sectnum_start",
+                    format!("\\setcounter{{{first}}}{{{}}}", start - 1),
+                );
+            }
+        }
+        if let Some(depth) = depth {
+            let depth = self.d_class.latex_section_depth(depth);
+            self.require("sectnum", format!("\\setcounter{{secnumdepth}}{{{depth}}}"));
+        }
     }
 
     fn visit_system_message(&mut self, id: NodeId) {

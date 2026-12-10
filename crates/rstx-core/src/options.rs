@@ -221,6 +221,20 @@ pub struct ParseOptions {
     ///
     /// [`rstx::latex`]: https://docs.rs/rstx/latest/rstx/latex/
     pub toc_by_writer: bool,
+    /// Leave section numbers to the writer (docutils' `sectnum_xform` off;
+    /// default off): the `sectnum` directive numbers no titles, and the
+    /// LaTeX writer ([`rstx::latex`]) has LaTeX number the sections instead,
+    /// with the directive's `depth` and `start`.
+    ///
+    /// [`rstx::latex`]: https://docs.rs/rstx/latest/rstx/latex/
+    pub sectnum_by_writer: bool,
+    /// Leave citation references without a citation to the writer (docutils'
+    /// `use_bibtex`, which its LaTeX writer reads; default off): they are
+    /// not reported as unknown, and the LaTeX writer ([`rstx::latex`])
+    /// cites them from a BibTeX database.
+    ///
+    /// [`rstx::latex`]: https://docs.rs/rstx/latest/rstx/latex/
+    pub citations_by_writer: bool,
     /// docutils' `trim_footnote_reference_space` (default off): the
     /// whitespace before footnote references is removed, as docutils' LaTeX
     /// writer and superscript footnote references want.
@@ -291,6 +305,8 @@ impl Default for ParseOptions {
             smart_quotes: SmartQuotes::default(),
             toc_backlinks: TocBacklinks::default(),
             toc_by_writer: false,
+            sectnum_by_writer: false,
+            citations_by_writer: false,
             smartquotes_locales: Vec::new(),
             apply_transforms: true,
         }

@@ -217,6 +217,14 @@ pub mod __private {
             .is_some_and(|r| !r.is_empty())
     }
 
+    /// The depth (none for all levels) and the first number of the section
+    /// numbers left to the writer
+    /// ([`ParseOptions::sectnum_by_writer`](crate::ParseOptions::sectnum_by_writer)),
+    /// if a `sectnum` directive asked for them.
+    pub fn sectnum_by_writer(doc: &crate::Document) -> Option<(Option<i64>, i64)> {
+        doc.notes().sectnum_by_writer
+    }
+
     /// The `author_separators` of docutils' language module for the
     /// document's language (English if there is none).
     pub fn author_separators(doc: &crate::Document) -> &'static [&'static str] {

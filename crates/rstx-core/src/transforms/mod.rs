@@ -40,6 +40,7 @@ pub(crate) enum Step {
     ExternalTargets,
     InternalTargets,
     DanglingReferences,
+    CitationReferences,
     Transitions,
     Decorations,
     ExposeInternals,
@@ -92,6 +93,7 @@ impl Step {
         (Step::ExternalTargets, "references.ExternalTargets"),
         (Step::InternalTargets, "references.InternalTargets"),
         (Step::DanglingReferences, "references.DanglingReferences"),
+        (Step::CitationReferences, "references.CitationReferences"),
         (Step::Transitions, "misc.Transitions"),
         (Step::Decorations, "universal.Decorations"),
         (Step::ExposeInternals, "universal.ExposeInternals"),
@@ -129,6 +131,7 @@ impl Step {
             Step::ExternalTargets => 640,
             Step::InternalTargets => 660,
             Step::StripComments => 740,
+            Step::CitationReferences => 770,
             Step::Decorations => 820,
             Step::Transitions => 830,
             Step::ExposeInternals => 840,
@@ -153,6 +156,11 @@ impl Step {
             Step::ExternalTargets => references::external_targets(doc),
             Step::InternalTargets => references::internal_targets(doc),
             Step::DanglingReferences => references::dangling_references(doc),
+            Step::CitationReferences => {
+                if opts.citations_by_writer {
+                    references::citation_references(doc);
+                }
+            }
             Step::DocTitle => frontmatter::doc_title(doc, opts),
             Step::SectionSubTitle => frontmatter::section_sub_title(doc, opts),
             Step::DocInfo => frontmatter::doc_info(doc, opts),
@@ -214,7 +222,7 @@ fn run_pending(
             let sections = lookups
                 .sections
                 .get_or_insert_with(|| parts::Sections::new(doc));
-            parts::sect_num(doc, node, sections);
+            parts::sect_num(doc, node, sections, opts.sectnum_by_writer);
         }
         Transform::Contents => {
             let sections = lookups
@@ -314,6 +322,11 @@ pub(crate) fn apply(
     let extensions = host.extensions;
     let mut transformer = Transformer::new(doc);
     for &step in STANDARD {
+        transformer.add(step.priority(), Job::Step(step));
+    }
+    if opts.citations_by_writer {
+        // A transform of docutils' LaTeX writer.
+        let step = Step::CitationReferences;
         transformer.add(step.priority(), Job::Step(step));
     }
     for transform in extensions.into_iter().flat_map(Extensions::transforms) {

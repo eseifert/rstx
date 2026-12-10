@@ -236,6 +236,10 @@ pub(crate) struct Notes {
     pub(crate) symbol_footnote_start: usize,
     /// Elements docutils marks as `resolved`.
     pub(crate) resolved: HashSet<NodeId>,
+    /// The depth (none for all levels) and the first number of the
+    /// section numbers the writer makes, which docutils keeps in the
+    /// settings `sectnum_depth` and `sectnum_start`.
+    pub(crate) sectnum_by_writer: Option<(Option<i64>, i64)>,
 }
 
 impl Default for Notes {
@@ -257,6 +261,7 @@ impl Default for Notes {
             autofootnote_start: 1,
             symbol_footnote_start: 0,
             resolved: HashSet::default(),
+            sectnum_by_writer: None,
         }
     }
 }

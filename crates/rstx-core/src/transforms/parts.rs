@@ -37,8 +37,9 @@ impl Sections {
 }
 
 /// `SectNum`: numbers the section titles, below `depth` levels, from
-/// `start`, with `prefix` and `suffix`; the pending node goes away.
-pub(super) fn sect_num(doc: &mut Document, pending: NodeId, sections: &Sections) {
+/// `start`, with `prefix` and `suffix`, or, `by_writer`, keeps the depth and
+/// start for the writer; the pending node goes away.
+pub(super) fn sect_num(doc: &mut Document, pending: NodeId, sections: &Sections, by_writer: bool) {
     let detail =
         |doc: &Document, name: &str| doc.pending(pending).and_then(|p| p.detail(name)).cloned();
     let depth = match detail(doc, "depth") {
@@ -55,6 +56,11 @@ pub(super) fn sect_num(doc: &mut Document, pending: NodeId, sections: &Sections)
     };
     let (prefix, suffix) = (text("prefix"), text("suffix"));
     doc.detach(pending);
+    if by_writer {
+        let depth = (depth != i64::MAX).then_some(depth);
+        doc.notes_mut().sectnum_by_writer = Some((depth, start));
+        return;
+    }
     let numbering = Numbering {
         depth,
         start,
