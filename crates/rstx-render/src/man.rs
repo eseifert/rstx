@@ -241,10 +241,10 @@ struct Translator<'a> {
     list_chars: Vec<EnumChar>,
     /// The bibliographic fields, in `docinfo` order, with repeats.
     docinfo_keys: Vec<String>,
-    docinfo: Vec<(String, String)>,
+    docinfo: rstx_core::hash::HashMap<String, String>,
     authors: Vec<String>,
     /// The field names of other bibliographic fields, by normalised name.
-    docinfo_names: Vec<(String, String)>,
+    docinfo_names: rstx_core::hash::HashMap<String, String>,
     in_docinfo: bool,
     field_name: String,
     tables: Vec<Table>,
@@ -269,9 +269,9 @@ impl<'a> Translator<'a> {
             context: Vec::new(),
             list_chars: Vec::new(),
             docinfo_keys: Vec::new(),
-            docinfo: Vec::new(),
+            docinfo: rstx_core::hash::HashMap::default(),
             authors: Vec::new(),
-            docinfo_names: Vec::new(),
+            docinfo_names: rstx_core::hash::HashMap::default(),
             in_docinfo: false,
             field_name: String::new(),
             tables: Vec::new(),
@@ -326,17 +326,11 @@ impl<'a> Translator<'a> {
     }
 
     fn docinfo_value(&self, name: &str) -> &str {
-        self.docinfo
-            .iter()
-            .find(|(n, _)| n == name)
-            .map_or("", |(_, v)| v)
+        self.docinfo.get(name).map_or("", String::as_str)
     }
 
     fn set_docinfo(&mut self, name: &str, value: String) {
-        match self.docinfo.iter_mut().find(|(n, _)| n == name) {
-            Some((_, v)) => *v = value,
-            None => self.docinfo.push((name.to_owned(), value)),
-        }
+        self.docinfo.insert(name.to_owned(), value);
     }
 
     // ---- output ----
@@ -512,10 +506,7 @@ impl<'a> Translator<'a> {
             K::FieldBody if self.in_docinfo => {
                 let name = self.field_name.to_lowercase().replace(' ', "_");
                 let field_name = self.field_name.clone();
-                match self.docinfo_names.iter_mut().find(|(n, _)| *n == name) {
-                    Some((_, v)) => *v = field_name,
-                    None => self.docinfo_names.push((name.clone(), field_name)),
-                }
+                self.docinfo_names.insert(name.clone(), field_name);
                 return self.docinfo_item(id, &name);
             }
             K::FieldList => self.indent(FIELD_LIST_INDENT),
@@ -1018,8 +1009,8 @@ impl<'a> Translator<'a> {
                     "\n{label}:\n.INDENT 0.0\n.INDENT 3.5\n.nf\n{value}\n.fi\n.UNINDENT\n.UNINDENT\n"
                 ));
             } else if !skip.contains(&name.as_str()) {
-                let label = match self.docinfo_names.iter().find(|(n, _)| *n == name) {
-                    Some((_, label)) => label.clone(),
+                let label = match self.docinfo_names.get(&name) {
+                    Some(label) => label.clone(),
                     None => self.label(&name),
                 };
                 self.push(format!("\n{label}: {value}\n"));
