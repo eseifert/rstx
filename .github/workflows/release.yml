@@ -48,6 +48,8 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           python3 -I scripts/release_check.py "$version"
+          # The README's comparison with pandoc is of this version.
+          python3 -I scripts/bench_pandoc.py --check
           echo "version=$version" >> "$GITHUB_OUTPUT"
           case "$version" in *-*) echo "prerelease=true" ;; *) echo "prerelease=false" ;; esac >> "$GITHUB_OUTPUT"
       - name: The tag is signed by a maintainer

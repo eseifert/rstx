@@ -94,6 +94,7 @@ rstx/
 ## Performance plan
 - Target at least 50–100× docutils throughput on real corpora. On the Linux kernel's `Documentation/` (version 5.15: 5,300 `.rst` and `.txt` files, 27.9 MB), parsing with the standard transforms runs at 24.0 MB/s, about 71× docutils 0.23 on the same files (0.34 MB/s), the HTML writer at 79.0 MB/s, and conversion to HTML (parsing and writing) at 17.7 MB/s, about 66× docutils (0.27 MB/s); measured on an AMD Ryzen 7 4800H with Rust 1.98.1 and Python 3.14.10, on one thread (see the README).
 - Long-term goal: 100 MiB/s for parsing and 200 MiB/s for writing HTML on one thread, on the same corpus.
+- At least 30× pandoc's conversion throughput for every output format both have; `scripts/bench_pandoc.py` measures it on large documents, without the start of the processes, for the README, and the release workflow fails when the README's figures are of another version than the release's.
 - Techniques: `memchr` scanning for line splits and markup characters, an arena with no per-node `Box`, small-string or span text, interned names (labels, ids), no intermediate string building during block parsing, and writers that stream into a `fmt::Write`/`io::Write` sink.
 - Benchmarks: `criterion` plus a corpus of CPython `Doc/`, Linux `Documentation/`, and the docutils and Sphinx docs. The release workflow measures each release against docutils and publishes the numbers with it.
 
