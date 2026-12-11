@@ -432,7 +432,7 @@ fn add_header_footer(t: &mut translator::Translator<'_>, root: El, opts: &OdtOpt
         }
         let el = t
             .styles
-            .sub(page, &format!("style:{name}"), STYLES_NAMESPACES);
+            .sub(page, format!("style:{name}"), STYLES_NAMESPACES);
         for p in content {
             let copy = copy_into(&t.tree, p, &mut t.styles);
             t.styles.set(copy, "text:style-name", &rststyle(opts, name));
@@ -446,7 +446,10 @@ fn add_header_footer(t: &mut translator::Translator<'_>, root: El, opts: &OdtOpt
 
 /// A copy of `el` of `from` in `to`.
 fn copy_into(from: &Tree, el: El, to: &mut Tree) -> El {
-    let copy = to.element(from.tag(el), &from.attrs(el));
+    let copy = to.element(from.tag(el).to_owned(), &[]);
+    for (key, value) in from.attrs(el) {
+        to.set(copy, key, value);
+    }
     to.set_text(copy, from.text(el).map(str::to_owned));
     to.set_tail(copy, from.tail(el).map(str::to_owned));
     for &child in from.children(el) {
@@ -535,8 +538,9 @@ fn make_field_element(
     opts: &OdtOptions,
 ) -> Option<El> {
     let style = rststyle(opts, style_name);
-    let simple =
-        |styles: &mut Tree, tag: &str, attrs: &[(&str, &str)]| Some(styles.sub(parent, tag, attrs));
+    let simple = |styles: &mut Tree, tag: &'static str, attrs: &[(&'static str, &str)]| {
+        Some(styles.sub(parent, tag, attrs))
+    };
     match field {
         "p" => simple(
             &mut t.styles,
@@ -678,7 +682,7 @@ fn make_field_element(
                 attrs.push(("text:fixed", "true"));
             }
             attrs.push(("style:data-style-name", data_style.as_str()));
-            let el = t.styles.sub(parent, &format!("text:{kind}"), &attrs);
+            let el = t.styles.sub(parent, format!("text:{kind}"), &attrs);
             let number = "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0";
             let mut style_attrs = vec![("style:name", data_style.as_str())];
             if automatic_order {
@@ -689,7 +693,7 @@ fn make_field_element(
             if let Some(automatic) = automatic {
                 let data = t
                     .styles
-                    .sub(automatic, &format!("number:{kind}-style"), &style_attrs);
+                    .sub(automatic, format!("number:{kind}-style"), &style_attrs);
                 for (tag, attrs, text) in parts {
                     let part = t.styles.sub(data, tag, attrs);
                     if let Some(text) = text {
@@ -719,7 +723,7 @@ fn meta_xml(t: &translator::Translator<'_>, doc: &Document, opts: &OdtOptions) -
         ],
     );
     let meta = tree.sub(root, "office:meta", &[]);
-    let field = |tree: &mut Tree, tag: &str, attrs: &[(&str, &str)], text: &str| {
+    let field = |tree: &mut Tree, tag: &'static str, attrs: &[(&'static str, &str)], text: &str| {
         let el = tree.sub(meta, tag, attrs);
         if !text.is_empty() {
             tree.set_text(el, Some(text.to_owned()));

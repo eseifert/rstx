@@ -21,10 +21,6 @@ use super::etree::{El, Tree};
 use super::template::{STYLES_XML, TABLE_STYLES};
 use crate::classes::{astext, is_text_element};
 
-/// The namespace of ODF's text elements, which the elements docutils
-/// parses from markup are in.
-const TEXT_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:text:1.0";
-
 /// The namespace declarations of `content.xml`'s root
 /// (`CONTENT_NAMESPACE_ATTRIB`), which raw ODT content is parsed with.
 pub(super) const CONTENT_NAMESPACES: &[(&str, &str)] = &[
@@ -95,6 +91,14 @@ pub(super) const CONTENT_NAMESPACES: &[(&str, &str)] = &[
     ("xmlns:xsd", "http://www.w3.org/2001/XMLSchema"),
     ("xmlns:xsi", "http://www.w3.org/2001/XMLSchema-instance"),
 ];
+
+// The names of the elements literal blocks are made of, which docutils
+// parses from markup, so that they are in the text namespace.
+const TEXT_P: &str = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}p";
+const TEXT_STYLE_NAME: &str = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}style-name";
+const TEXT_LINE_BREAK: &str = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}line-break";
+const TEXT_S: &str = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}s";
+const TEXT_C: &str = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}c";
 
 const TABLE_STYLE_PREFIX: &str = "rststyle-table-";
 const TABLE_NAME_DEFAULT: &str = "rststyle-table-0";
@@ -395,7 +399,7 @@ impl<'a> Translator<'a> {
 
     // ---- building ----
 
-    fn append_child(&mut self, tag: &str, attrs: &[(&str, &str)]) -> El {
+    fn append_child(&mut self, tag: &'static str, attrs: &[(&'static str, &str)]) -> El {
         self.tree.sub(self.current, tag, attrs)
     }
 
@@ -1704,14 +1708,12 @@ impl<'a> Translator<'a> {
         if lines.last() == Some(&"") {
             lines.pop();
         }
-        let tag = |name: &str| format!("{{{TEXT_NS}}}{name}");
-        let p = self
-            .tree
-            .sub(self.current, &tag("p"), &[(&tag("style-name"), &style)]);
+        let p = self.tree.sub(self.current, TEXT_P, &[]);
+        self.tree.set(p, TEXT_STYLE_NAME, &style);
         let mut first = true;
         for line in lines {
             if !first {
-                self.tree.sub(p, &tag("line-break"), &[]);
+                self.tree.sub(p, TEXT_LINE_BREAK, &[]);
             }
             first = false;
             self.fill_line(p, line);
@@ -1721,15 +1723,13 @@ impl<'a> Translator<'a> {
     /// `fill_line`: `line` added to `p`, its leading spaces and other runs
     /// of spaces (after the first) as `text:s`.
     fn fill_line(&mut self, p: El, line: &str) {
-        let tag = format!("{{{TEXT_NS}}}s");
-        let count = format!("{{{TEXT_NS}}}c");
         let add = |tree: &mut Tree, text: &str| match tree.last_child(p) {
             Some(last) => tree.push_tail(last, text),
             None => tree.push_text(p, text),
         };
         let leading = line.len() - line.trim_start_matches(' ').len();
         if leading > 0 {
-            self.tree.sub(p, &tag, &[(&count, &leading.to_string())]);
+            self.tree.sub(p, TEXT_S, &[(TEXT_C, &leading.to_string())]);
         }
         let mut rest = line.get(leading..).unwrap_or_default();
         while let Some(start) = rest.find("  ") {
@@ -1737,7 +1737,7 @@ impl<'a> Translator<'a> {
             let spaces = run.len() - run.trim_start_matches(' ').len();
             add(&mut self.tree, rest.get(..=start).unwrap_or_default());
             self.tree
-                .sub(p, &tag, &[(&count, &(spaces - 1).to_string())]);
+                .sub(p, TEXT_S, &[(TEXT_C, &(spaces - 1).to_string())]);
             rest = rest.get(start + spaces..).unwrap_or_default();
         }
         if !rest.is_empty() {

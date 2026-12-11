@@ -6,7 +6,11 @@
 //! expanded to `{uri}local`) and `tostring`, which gives namespaces the
 //! prefixes `ElementTree` gives them.
 
+use std::borrow::Cow;
 use std::fmt::Write as _;
+
+/// A tag or attribute name: borrowed for the writer's literal names.
+type Name = Cow<'static, str>;
 
 /// An element of a [`Tree`].
 pub(super) type El = usize;
@@ -15,8 +19,8 @@ pub(super) type El = usize;
 /// children, as `ElementTree`'s.
 #[derive(Debug, Clone, Default)]
 struct Element {
-    tag: String,
-    attrs: Vec<(String, String)>,
+    tag: Name,
+    attrs: Vec<(Name, String)>,
     text: Option<String>,
     tail: Option<String>,
     children: Vec<El>,
@@ -46,12 +50,12 @@ pub(super) const REGISTERED: &[(&str, &str)] = &[
 
 impl Tree {
     /// A new element without a parent (`Element`).
-    pub(super) fn element(&mut self, tag: &str, attrs: &[(&str, &str)]) -> El {
+    pub(super) fn element(&mut self, tag: impl Into<Name>, attrs: &[(&'static str, &str)]) -> El {
         self.elements.push(Element {
-            tag: tag.to_owned(),
+            tag: tag.into(),
             attrs: attrs
                 .iter()
-                .map(|&(k, v)| (k.to_owned(), v.to_owned()))
+                .map(|&(k, v)| (Cow::Borrowed(k), v.to_owned()))
                 .collect(),
             ..Element::default()
         });
@@ -59,7 +63,12 @@ impl Tree {
     }
 
     /// A new last child of `parent` (`SubElement`).
-    pub(super) fn sub(&mut self, parent: El, tag: &str, attrs: &[(&str, &str)]) -> El {
+    pub(super) fn sub(
+        &mut self,
+        parent: El,
+        tag: impl Into<Name>,
+        attrs: &[(&'static str, &str)],
+    ) -> El {
         let el = self.element(tag, attrs);
         self.append(parent, el);
         el
@@ -116,12 +125,12 @@ impl Tree {
     }
 
     pub(super) fn tag(&self, el: El) -> &str {
-        self.get(el).map_or("", |e| e.tag.as_str())
+        self.get(el).map_or("", |e| e.tag.as_ref())
     }
 
     pub(super) fn set_tag(&mut self, el: El, tag: &str) {
         if let Some(e) = self.get_mut(el) {
-            tag.clone_into(&mut e.tag);
+            e.tag = Cow::Owned(tag.to_owned());
         }
     }
 
@@ -129,7 +138,7 @@ impl Tree {
         self.get(el).map_or_else(Vec::new, |e| {
             e.attrs
                 .iter()
-                .map(|(k, v)| (k.as_str(), v.as_str()))
+                .map(|(k, v)| (k.as_ref(), v.as_str()))
                 .collect()
         })
     }
@@ -143,7 +152,7 @@ impl Tree {
         self.get(el)?
             .attrs
             .iter()
-            .find(|(k, _)| k == key)
+            .find(|(k, _)| k.as_ref() == key)
             .map(|(_, v)| v.as_str())
     }
 
@@ -152,9 +161,9 @@ impl Tree {
         let Some(e) = self.get_mut(el) else {
             return;
         };
-        match e.attrs.iter_mut().find(|(k, _)| k == key) {
+        match e.attrs.iter_mut().find(|(k, _)| k.as_ref() == key) {
             Some((_, v)) => value.clone_into(v),
-            None => e.attrs.push((key.to_owned(), value.to_owned())),
+            None => e.attrs.push((Cow::Owned(key.to_owned()), value.to_owned())),
         }
     }
 
@@ -288,9 +297,8 @@ impl Tree {
         let Some(element) = self.get(el) else {
             return;
         };
-        let tag = qname(&element.tag, namespaces);
         out.push('<');
-        out.push_str(&tag);
+        push_qname(out, &element.tag, namespaces);
         if root {
             let mut declarations: Vec<&(String, String)> = namespaces
                 .iter()
@@ -298,34 +306,37 @@ impl Tree {
                 .collect();
             declarations.sort_by(|a, b| a.1.cmp(&b.1));
             for (uri, prefix) in declarations {
-                let _ = write!(out, " xmlns:{prefix}=\"{}\"", escape_attrib(uri));
+                out.push_str(" xmlns:");
+                out.push_str(prefix);
+                out.push_str("=\"");
+                push_escaped(out, uri, true);
+                out.push('"');
             }
         }
         for (key, value) in &element.attrs {
-            let _ = write!(
-                out,
-                " {}=\"{}\"",
-                qname(key, namespaces),
-                escape_attrib(value)
-            );
+            out.push(' ');
+            push_qname(out, key, namespaces);
+            out.push_str("=\"");
+            push_escaped(out, value, true);
+            out.push('"');
         }
         let text = element.text.as_deref().filter(|t| !t.is_empty());
         if text.is_some() || !element.children.is_empty() {
             out.push('>');
             if let Some(text) = text {
-                out.push_str(&escape_cdata(text));
+                push_escaped(out, text, false);
             }
             for &child in &element.children {
                 self.write(child, namespaces, false, out);
             }
             out.push_str("</");
-            out.push_str(&tag);
+            push_qname(out, &element.tag, namespaces);
             out.push('>');
         } else {
             out.push_str(" />");
         }
         if let Some(tail) = element.tail.as_deref().filter(|t| !t.is_empty()) {
-            out.push_str(&escape_cdata(tail));
+            push_escaped(out, tail, false);
         }
     }
 
@@ -342,47 +353,48 @@ impl Tree {
     }
 }
 
-/// `name` with its `{uri}` replaced by the namespace's prefix.
-fn qname(name: &str, namespaces: &[(String, String)]) -> String {
+/// Appends `name` with its `{uri}` replaced by the namespace's prefix.
+fn push_qname(out: &mut String, name: &str, namespaces: &[(String, String)]) {
     if let Some(rest) = name.strip_prefix('{')
         && let Some((uri, local)) = rest.split_once('}')
         && let Some((_, prefix)) = namespaces.iter().find(|(u, _)| u == uri)
     {
-        return format!("{prefix}:{local}");
+        out.push_str(prefix);
+        out.push(':');
+        out.push_str(local);
+        return;
     }
-    name.to_owned()
+    out.push_str(name);
 }
 
 /// `ElementTree._escape_cdata`.
 pub(super) fn escape_cdata(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            _ => out.push(c),
-        }
-    }
+    push_escaped(&mut out, text, false);
     out
 }
 
-/// `ElementTree._escape_attrib`.
-fn escape_attrib(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\r' => out.push_str("&#13;"),
-            '\n' => out.push_str("&#10;"),
-            '\t' => out.push_str("&#09;"),
-            _ => out.push(c),
-        }
+/// Appends `text` escaped as `ElementTree._escape_cdata` or, for
+/// `attribute`s, `_escape_attrib` escapes it: runs without special bytes
+/// are copied at once.
+fn push_escaped(out: &mut String, text: &str, attribute: bool) {
+    let mut start = 0;
+    for (i, b) in text.bytes().enumerate() {
+        let replacement = match b {
+            b'&' => "&amp;",
+            b'<' => "&lt;",
+            b'>' => "&gt;",
+            b'"' if attribute => "&quot;",
+            b'\r' if attribute => "&#13;",
+            b'\n' if attribute => "&#10;",
+            b'\t' if attribute => "&#09;",
+            _ => continue,
+        };
+        out.push_str(text.get(start..i).unwrap_or_default());
+        out.push_str(replacement);
+        start = i + 1;
     }
-    out
+    out.push_str(text.get(start..).unwrap_or_default());
 }
 
 /// A parser of well-formed XML without a DTD, as expat reads it for
@@ -544,12 +556,12 @@ impl Parser<'_, '_> {
         let mut attrs = Vec::new();
         for (name, value) in raw_attrs {
             let name = self.expand(&name, true)?;
-            if attrs.iter().any(|(n, _): &(String, String)| *n == name) {
+            if attrs.iter().any(|(n, _): &(Name, String)| *n == name) {
                 return Err(self.error("duplicate attribute"));
             }
-            attrs.push((name, value));
+            attrs.push((Cow::Owned(name), value));
         }
-        let el = self.tree.element(&tag, &[]);
+        let el = self.tree.element(tag, &[]);
         if let Some(e) = self.tree.get_mut(el) {
             e.attrs = attrs;
         }
