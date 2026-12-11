@@ -29,9 +29,10 @@ pub enum Dialect {
 /// as docutils does with Pygments: each token becomes an `inline` element
 /// with the classes of its Pygments token type. Code in a language that
 /// Pygments does not know is reported, as docutils reports it; code in a
-/// language that Pygments knows but rubricator has no lexer for stays plain
-/// text. rstx's default is `None`, which leaves code plain (docutils' is
-/// `Long`).
+/// language that Pygments knows but rubricator has no lexer for, or that
+/// the build leaves out (all are built in with the feature `all-lexers`),
+/// stays plain text. rstx's default is `None`, which leaves code plain
+/// (docutils' is `Long`).
 ///
 /// In [`Dialect::SphinxSubset`], Sphinx's code blocks (`code-block`,
 /// `sourcecode`, Sphinx's `code` and literal blocks, in the language of

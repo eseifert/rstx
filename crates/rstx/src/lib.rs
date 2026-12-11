@@ -43,6 +43,13 @@
 //! docstrings, also in the Google and NumPy conventions. [`catalog`] lists
 //! the directives and roles a document can use, for editors.
 //!
+//! # Syntax highlighting
+//!
+//! With [`ParseOptions::syntax_highlight`], code is highlighted with the
+//! lexers of rubricator, which give Pygments' tokens: by default for the 47
+//! most used of Pygments' languages, with the feature `all-lexers` for all
+//! of rubricator's (about 250; it adds about 4 MB to a binary).
+//!
 //! # Security
 //!
 //! Defaults are safe for untrusted input: no file access, `raw` disabled, and

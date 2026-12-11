@@ -21,7 +21,8 @@ path = "src/main.rs"
 doc = false
 
 [dependencies]
-rstx.workspace = true
+# Native builds highlight code in every language rubricator knows.
+rstx = { workspace = true, features = ["all-lexers"] }
 
 [lints]
 workspace = true

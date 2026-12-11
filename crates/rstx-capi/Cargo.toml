@@ -19,7 +19,8 @@ categories.workspace = true
 capi = []
 
 [dependencies]
-rstx.workspace = true
+# Native builds highlight code in every language rubricator knows.
+rstx = { workspace = true, features = ["all-lexers"] }
 
 # Build and install with: cargo cinstall -p rstx-capi --profile release-capi
 [package.metadata.capi]
