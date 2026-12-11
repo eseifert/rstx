@@ -142,6 +142,7 @@ test("LaTeX", () => {
 test("Typst", () => {
   assert.equal(parse("Hi *there*\n").render("typst", { typstPreamble: false }), "Hi #emph[there]\n");
   assert.ok(convert("Hi\n", "typst").startsWith("// The functions"));
+  assert.ok(convert("Hi\n", "docbook").includes("<para>Hi</para>"));
 });
 
 test("ODT", () => {

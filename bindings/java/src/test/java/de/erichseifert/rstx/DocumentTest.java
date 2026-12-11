@@ -242,6 +242,7 @@ class DocumentTest {
         try (Document doc = Document.parse("Hi *there*\n")) {
             var options = RenderOptions.newBuilder().typstPreamble(false).build();
             assertEquals("Hi #emph[there]\n", doc.render(Format.TYPST, options));
+            assertTrue(doc.render(Format.DOCBOOK).contains("<para>Hi <emphasis>there</emphasis></para>"));
         }
     }
 

@@ -50,7 +50,9 @@ public enum Format {
      * Typst markup, by default with a preamble that defines the functions it calls
      * ({@link RenderOptions.Builder#typstPreamble}).
      */
-    TYPST(14);
+    TYPST(14),
+    /** A DocBook 5 article. */
+    DOCBOOK(15);
 
     final int code;
 

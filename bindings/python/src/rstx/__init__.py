@@ -78,6 +78,7 @@ TextFormat: TypeAlias = Literal[
     "latex",
     "xetex",
     "typst",
+    "docbook",
 ]
 """An output format of :meth:`Document.render` and :func:`convert` that is
 text."""
@@ -103,6 +104,7 @@ _FORMATS: dict[str, int] = {
     "xetex": 12,
     "odt": 13,
     "typst": 14,
+    "docbook": 15,
 }
 
 
@@ -1251,7 +1253,7 @@ class Document:
         XML), ``"man"`` (a manual page), ``"latex"`` (LaTeX for pdfTeX) or
         ``"xetex"`` (LaTeX for XeTeX and LuaTeX; parse with
         ``toc_by_writer`` and ``trim_footnote_reference_space`` for
-        docutils' LaTeX, as :func:`convert` does), ``"typst"``, or ``"odt"``
+        docutils' LaTeX, as :func:`convert` does), ``"typst"``, ``"docbook"`` (DocBook 5), or ``"odt"``
         (OpenDocument text, as ``bytes``). Keyword arguments set the options
         of the writers (:class:`RenderOptions`). ``files`` and ``file_root``
         let the HTML writer read the images it embeds, and the sizes of

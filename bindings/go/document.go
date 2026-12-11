@@ -244,6 +244,8 @@ const (
 	// FormatTypst is Typst markup, by default with a preamble that defines
 	// the functions it calls ([TypstPreamble]).
 	FormatTypst Format = C.RSTX_FORMAT_TYPST
+	// FormatDocBook is a DocBook 5 article.
+	FormatDocBook Format = C.RSTX_FORMAT_DOCBOOK
 )
 
 // Render writes the document in format with the options given; without

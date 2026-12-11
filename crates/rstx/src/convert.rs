@@ -11,7 +11,7 @@ use rstx_core::{
     Diagnostic, Dialect, Document, FileResolver, Host, InputError, Limits, ParseOptions,
     SmartQuotes,
 };
-use rstx_render::{html, json, latex, man, markdown, odt, pseudoxml, text, typst, xml};
+use rstx_render::{docbook, html, json, latex, man, markdown, odt, pseudoxml, text, typst, xml};
 
 /// An output format of [`convert`]. `OpenDocument` text, which is binary,
 /// is written by [`Parser::to_odt`].
@@ -51,6 +51,9 @@ pub enum Format {
     /// functions it calls. What Typst cannot show is reported in
     /// [`Converted::diagnostics`].
     Typst,
+    /// A DocBook 5 article ([`crate::docbook`]). What DocBook cannot show is
+    /// reported in [`Converted::diagnostics`].
+    DocBook,
 }
 
 /// The result of [`convert`]: the output and the problems found.
@@ -329,6 +332,11 @@ impl<'h> Parser<'h> {
                 let page = man::convert(&doc, &man::ManOptions::default());
                 diagnostics.extend(page.diagnostics);
                 page.text
+            }
+            Format::DocBook => {
+                let docbook = docbook::convert(&doc, &docbook::DocBookOptions::default());
+                diagnostics.extend(docbook.diagnostics);
+                docbook.text
             }
             Format::Typst => {
                 let typst = typst::convert(&doc, &typst::TypstOptions::default());

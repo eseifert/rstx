@@ -272,6 +272,10 @@ func TestConvert(t *testing.T) {
 	if err != nil || typst != "Hi #emph[there]\n" {
 		t.Errorf("Typst = %q, %v", typst, err)
 	}
+	docbook, err := rstx.Convert("Hi\n", rstx.FormatDocBook)
+	if err != nil || !strings.Contains(docbook, "<para>Hi</para>") {
+		t.Errorf("DocBook = %q, %v", docbook, err)
+	}
 	pkg, err := rstx.ConvertBytes("Hi\n", rstx.FormatODT)
 	if err != nil || !bytes.HasPrefix(pkg, []byte("PK\x03\x04")) {
 		t.Errorf("ODT = %q, %v", pkg, err)

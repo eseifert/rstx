@@ -28,7 +28,7 @@ use wasm_bindgen::prelude::*;
 #[wasm_bindgen(typescript_custom_section)]
 const TYPES: &'static str = r##"
 /** An output format of `render` and `convert`. */
-export type Format = "html" | "html-page" | "json" | "markdown" | "commonmark" | "myst" | "text" | "pseudoxml" | "xml" | "man" | "latex" | "xetex" | "typst";
+export type Format = "html" | "html-page" | "json" | "markdown" | "commonmark" | "myst" | "text" | "pseudoxml" | "xml" | "man" | "latex" | "xetex" | "typst" | "docbook";
 
 /** A binary output format of `renderBytes` and `convertBytes`:
  * OpenDocument text. */
@@ -512,6 +512,7 @@ fn render(
         "xml" => rstx::xml::to_string(doc, &writers.xml),
         "man" => rstx::man::to_string(doc, &writers.man),
         "typst" => rstx::typst::to_string(doc, &writers.typst),
+        "docbook" => rstx::docbook::to_string(doc, &rstx::docbook::DocBookOptions::default()),
         "odt" => {
             return Err(js_sys::RangeError::new(
                 "\"odt\" is a binary format; use renderBytes or convertBytes",
@@ -531,7 +532,7 @@ fn render(
             return Err(js_sys::RangeError::new(&format!(
                 "unknown format \"{format}\"; expected one of \"html\", \"html-page\", \"json\", \
                  \"markdown\", \"commonmark\", \"myst\", \"text\", \"pseudoxml\", \"xml\", \"man\", \
-                 \"latex\", \"xetex\", \"typst\""
+                 \"latex\", \"xetex\", \"typst\", \"docbook\""
             ))
             .into());
         }

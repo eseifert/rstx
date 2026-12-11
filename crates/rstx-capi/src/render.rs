@@ -72,6 +72,8 @@ pub const RSTX_FORMAT_ODT: rstx_format = 13;
 /// Typst markup, by default with a preamble that defines the functions it
 /// calls (see `RSTX_RENDER_TYPST_PREAMBLE`).
 pub const RSTX_FORMAT_TYPST: rstx_format = 14;
+/// A DocBook 5 article.
+pub const RSTX_FORMAT_DOCBOOK: rstx_format = 15;
 
 /// Options of the writers. Create them with `rstx_render_options_new`
 /// (the defaults, safe for untrusted input), free them with
@@ -260,6 +262,9 @@ fn render(
         RSTX_FORMAT_XML => rstx::xml::to_string(doc, &writers.xml),
         RSTX_FORMAT_MAN => rstx::man::to_string(doc, &writers.man),
         RSTX_FORMAT_TYPST => rstx::typst::to_string(doc, &writers.typst),
+        RSTX_FORMAT_DOCBOOK => {
+            rstx::docbook::to_string(doc, &rstx::docbook::DocBookOptions::default())
+        }
         RSTX_FORMAT_LATEX | RSTX_FORMAT_XETEX => {
             let mut latex = writers.latex.clone();
             latex.engine = if format == RSTX_FORMAT_LATEX {
@@ -876,6 +881,15 @@ mod tests {
                 RSTX_OK
             );
             assert_eq!(take(buffer), "Hi #emph[there]\n");
+            assert_eq!(
+                rstx_render(doc, RSTX_FORMAT_DOCBOOK, ptr::null(), &raw mut buffer),
+                RSTX_OK
+            );
+            let docbook = take(buffer);
+            assert!(
+                docbook.contains("<para>Hi <emphasis>there</emphasis></para>"),
+                "{docbook}"
+            );
             rstx_render_options_free(options);
             rstx_document_free(doc);
         }

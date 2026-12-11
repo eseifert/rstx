@@ -53,6 +53,7 @@ class ConvertTest(unittest.TestCase):
         self.assertIn("\\bibliographystyle{alpha}\n\\bibliography{refs}", latex)
         self.assertTrue(rstx.convert("Hi *there*\n", "typst").endswith("\nHi #emph[there]\n"))
         self.assertEqual(rstx.parse("Hi\n").render("typst", typst_preamble=False), "Hi\n")
+        self.assertIn("<para>Hi</para>", rstx.convert("Hi\n", "docbook"))
         package = rstx.convert("Hi\n", "odt")
         self.assertIsInstance(package, bytes)
         self.assertTrue(package.startswith(b"PK\x03\x04"))

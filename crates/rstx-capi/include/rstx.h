@@ -931,6 +931,9 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // calls (see `RSTX_RENDER_TYPST_PREAMBLE`).
 #define RSTX_FORMAT_TYPST 14
 
+// A DocBook 5 article.
+#define RSTX_FORMAT_DOCBOOK 15
+
 // HTML: only harmless URLs, no `<meta http-equiv>` (0 or 1; default 1).
 #define RSTX_RENDER_SAFE 1
 
