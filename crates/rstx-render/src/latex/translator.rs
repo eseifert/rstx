@@ -1223,9 +1223,13 @@ impl<'a> Translator<'a> {
             return text.to_owned();
         }
         let ot1 = !self.xetex && matches!(self.opts.font_encoding.as_str(), "OT1" | "");
-        if !self.xetex {
+        let plain = text.bytes().all(|b| b.is_ascii() && !self.special(b, ot1));
+        if !self.xetex && !plain {
             // Characters that need a package or a definition.
-            for c in text.chars() {
+            for c in text
+                .chars()
+                .filter(|&c| !c.is_ascii() || ascii_special(c as u8))
+            {
                 if char_map(tables::TEXTCOMP, c).is_some() && !self.fallback_stylesheet {
                     self.require("textcomp", preamble("textcomp"));
                 } else if char_map(tables::PIFONT, c).is_some() {
@@ -1242,25 +1246,42 @@ impl<'a> Translator<'a> {
             let graphicx = self.graphicx_package.clone();
             self.require("graphicx", graphicx);
         }
-        let mut out = String::with_capacity(text.len() + 8);
-        for c in text.chars() {
-            match self.map_char(c, ot1) {
-                Some(s) => out.push_str(&s),
-                None => out.push(c),
+        let mut text = if plain {
+            text.to_owned()
+        } else {
+            let mut out = String::with_capacity(text.len() + 8);
+            for c in text.chars() {
+                if c.is_ascii() && !self.special(c as u8, ot1) {
+                    out.push(c);
+                    continue;
+                }
+                match self.map_char(c, ot1) {
+                    Some(s) => out.push_str(&s),
+                    None => out.push(c),
+                }
             }
-        }
-        let mut text = out;
+            out
+        };
         // Break up input ligatures, such as `--`.
         if !self.xetex {
-            let mut separate = String::from("-");
-            if self.literal {
-                separate.push_str(",`'\"<>");
-            }
+            const PAIRS: [(&str, &str); 7] = [
+                ("--", "-{}-"),
+                (",,", ",{},"),
+                ("``", "`{}`"),
+                ("''", "'{}'"),
+                ("\"\"", "\"{}\""),
+                ("<<", "<{}<"),
+                (">>", ">{}>"),
+            ];
+            let pairs = if self.literal {
+                &PAIRS[..]
+            } else {
+                &PAIRS[..1]
+            };
             for _ in 0..2 {
-                for c in separate.chars() {
-                    let pair: String = [c, c].iter().collect();
-                    if text.contains(&pair) {
-                        text = text.replace(&pair, &format!("{c}{{}}{c}"));
+                for (pair, separated) in pairs {
+                    if text.contains(pair) {
+                        text = text.replace(pair, separated);
                     }
                 }
             }
@@ -1279,6 +1300,18 @@ impl<'a> Translator<'a> {
             text = text.replace("  ", " ~");
         }
         text
+    }
+
+    /// Whether `encode` may replace the ASCII byte `b` in the current
+    /// setting.
+    fn special(&self, b: u8, ot1: bool) -> bool {
+        ascii_special(b)
+            || match b {
+                b' ' | b'\t' => self.insert_non_breaking_blanks,
+                b'_' | b'\\' => ot1 && self.literal,
+                b'|' | b'<' | b'>' => ot1 && !self.literal,
+                _ => false,
+            }
     }
 
     /// The replacement of `c` in `encode`'s table, if any.
@@ -3627,6 +3660,29 @@ fn py_splitlines(s: &str) -> Vec<&str> {
         rest = rest.get(next..).unwrap_or_default();
     }
     lines
+}
+
+/// Whether the ASCII byte `b` is replaced or needs a package in `encode`
+/// by the character tables (computed once; see `Translator::special`).
+fn ascii_special(b: u8) -> bool {
+    static SPECIAL: std::sync::OnceLock<[bool; 128]> = std::sync::OnceLock::new();
+    let table = SPECIAL.get_or_init(|| {
+        let mut table = [false; 128];
+        for (i, entry) in table.iter_mut().enumerate() {
+            let c = char::from(u8::try_from(i).unwrap_or(0));
+            *entry = [
+                tables::TEXTCOMP,
+                tables::PIFONT,
+                tables::UNSUPPORTED_UNICODE,
+                tables::SPECIAL,
+                tables::ALLTT,
+            ]
+            .iter()
+            .any(|t| char_map(t, c).is_some());
+        }
+        table
+    });
+    table.get(usize::from(b)).copied().unwrap_or(true)
 }
 
 /// TeX's commands that read or write files, run programs or define
