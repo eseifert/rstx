@@ -20,6 +20,7 @@ pub mod latex;
 pub mod man;
 pub mod markdown;
 mod math;
+mod nodeset;
 pub mod odt;
 pub mod pseudoxml;
 pub mod text;

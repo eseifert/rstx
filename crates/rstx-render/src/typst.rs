@@ -30,6 +30,7 @@ use rstx_core::hash::{HashMap, HashSet};
 use rstx_core::{AttrValue, Diagnostic, Document, Level, Node, NodeId, NodeKind};
 
 use crate::classes::{astext, is_text_element};
+use crate::nodeset::NodeSet;
 
 /// The options of the Typst writer.
 #[derive(Debug, Clone)]
@@ -127,7 +128,7 @@ struct Writer<'a> {
     /// The section depth of each section.
     depth: HashMap<NodeId, usize>,
     /// The ids written as labels of headings, footnotes and figures.
-    labelled: HashSet<NodeId>,
+    labelled: NodeSet,
     /// Decorations: the header and the footer.
     page: Vec<String>,
     /// Whether the bodies of footnotes are being written, whose references
@@ -146,7 +147,7 @@ impl<'a> Writer<'a> {
             footnote_aliases: HashMap::default(),
             footnotes_written: HashSet::default(),
             depth: HashMap::default(),
-            labelled: HashSet::default(),
+            labelled: NodeSet::new(doc),
             page: Vec::new(),
             preparing: false,
         }
@@ -1430,31 +1431,79 @@ fn indent_all(block: &str, indent: &str) -> String {
         .join("\n")
 }
 
-/// `text` escaped for Typst markup, its line breaks as spaces.
-pub(crate) fn escape(text: &str) -> String {
-    let chars: Vec<char> = text.chars().collect();
-    let mut out = String::with_capacity(text.len());
-    for (i, &c) in chars.iter().enumerate() {
-        let next = chars.get(i + 1).copied();
-        let next2 = chars.get(i + 2).copied();
-        match c {
-            '\\' | '*' | '_' | '`' | '$' | '#' | '[' | ']' | '~' | '@' | '<' => {
-                out.push('\\');
-                out.push(c);
-            }
-            // The shorthands `--`, `---` and `-?`.
-            '-' if matches!(next, Some('-' | '?')) => out.push_str("\\-"),
-            // The ellipsis `...`.
-            '.' if next == Some('.') && next2 == Some('.') => out.push_str("\\."),
-            // Comments.
-            '/' if matches!(next, Some('/' | '*')) => out.push_str("\\/"),
-            // Automatic links (`https://`).
-            ':' if next == Some('/') && next2 == Some('/') => out.push_str("\\:"),
-            // Line breaks, which Typst sees in all of these.
-            c if is_newline(c) => out.push(' '),
-            _ => out.push(c),
+/// The bytes that start a character `escape` may replace: ASCII markup
+/// and line breaks, and the first bytes of U+0085, U+2028 and U+2029.
+const MARKUP_BYTES: [bool; 256] = byte_set(b"\\*_`$#[]~@<-./:\n\r\x0b\x0c\xc2\xe2", false);
+
+/// The bytes that start a character `string` may replace: quotes,
+/// backslashes, control characters (U+0080 to U+009F start with `0xC2`)
+/// and U+2028 and U+2029.
+const STRING_BYTES: [bool; 256] = byte_set(b"\"\\\x7f\xc2\xe2", true);
+
+/// A table of `bytes`, and of the ASCII control bytes if `controls`.
+// Bytes and the loop's indexes are below 256; const functions cannot use
+// `get_mut`.
+#[allow(clippy::indexing_slicing)]
+const fn byte_set(bytes: &[u8], controls: bool) -> [bool; 256] {
+    let mut table = [false; 256];
+    let mut i = 0;
+    while i < bytes.len() {
+        table[bytes[i] as usize] = true;
+        i += 1;
+    }
+    if controls {
+        let mut c = 0;
+        while c < 0x20 {
+            table[c] = true;
+            c += 1;
         }
     }
+    table
+}
+
+/// `text` escaped for Typst markup, its line breaks as spaces.
+pub(crate) fn escape(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = String::with_capacity(text.len() + 8);
+    let mut start = 0;
+    for (i, &byte) in bytes.iter().enumerate() {
+        if !MARKUP_BYTES.get(usize::from(byte)).copied().unwrap_or(true) || i < start {
+            continue;
+        }
+        let Some(c) = text.get(i..).and_then(|t| t.chars().next()) else {
+            continue;
+        };
+        let next = bytes.get(i + 1).copied();
+        let next2 = bytes.get(i + 2).copied();
+        let replacement = match c {
+            '\\' => "\\\\",
+            '*' => "\\*",
+            '_' => "\\_",
+            '`' => "\\`",
+            '$' => "\\$",
+            '#' => "\\#",
+            '[' => "\\[",
+            ']' => "\\]",
+            '~' => "\\~",
+            '@' => "\\@",
+            '<' => "\\<",
+            // The shorthands `--`, `---` and `-?`.
+            '-' if matches!(next, Some(b'-' | b'?')) => "\\-",
+            // The ellipsis `...`.
+            '.' if next == Some(b'.') && next2 == Some(b'.') => "\\.",
+            // Comments.
+            '/' if matches!(next, Some(b'/' | b'*')) => "\\/",
+            // Automatic links (`https://`).
+            ':' if next == Some(b'/') && next2 == Some(b'/') => "\\:",
+            // Line breaks, which Typst sees in all of these.
+            c if is_newline(c) => " ",
+            _ => continue,
+        };
+        out.push_str(text.get(start..i).unwrap_or_default());
+        out.push_str(replacement);
+        start = i + c.len_utf8();
+    }
+    out.push_str(text.get(start..).unwrap_or_default());
     out
 }
 
@@ -1514,19 +1563,33 @@ fn keep_spaces(line: &str) -> String {
 pub(crate) fn string(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
     out.push('"');
-    for c in text.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if c.is_control() || is_newline(c) => {
-                let _ = write!(out, "\\u{{{:x}}}", u32::from(c));
-            }
-            c => out.push(c),
+    let mut start = 0;
+    for (i, &byte) in text.as_bytes().iter().enumerate() {
+        if !STRING_BYTES.get(usize::from(byte)).copied().unwrap_or(true) || i < start {
+            continue;
         }
+        let Some(c) = text.get(i..).and_then(|t| t.chars().next()) else {
+            continue;
+        };
+        let replacement = match c {
+            '"' => "\\\"",
+            '\\' => "\\\\",
+            '\n' => "\\n",
+            '\r' => "\\r",
+            '\t' => "\\t",
+            c if c.is_control() || is_newline(c) => {
+                out.push_str(text.get(start..i).unwrap_or_default());
+                let _ = write!(out, "\\u{{{:x}}}", u32::from(c));
+                start = i + c.len_utf8();
+                continue;
+            }
+            _ => continue,
+        };
+        out.push_str(text.get(start..i).unwrap_or_default());
+        out.push_str(replacement);
+        start = i + c.len_utf8();
     }
+    out.push_str(text.get(start..).unwrap_or_default());
     out.push('"');
     out
 }

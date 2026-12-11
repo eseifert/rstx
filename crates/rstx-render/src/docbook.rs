@@ -27,6 +27,7 @@ use rstx_core::hash::{HashMap, HashSet};
 use rstx_core::{AttrValue, Diagnostic, Document, Level, Node, NodeId, NodeKind};
 
 use crate::classes::{astext, is_text_element};
+use crate::nodeset::NodeSet;
 
 /// The options of the DocBook writer.
 #[derive(Debug, Clone, Default)]
@@ -80,7 +81,7 @@ struct Writer<'a> {
     footnote_ids: HashMap<String, String>,
     footnotes_written: HashSet<String>,
     /// Nodes whose ids are written.
-    labelled: HashSet<NodeId>,
+    labelled: NodeSet,
     /// Whether the bodies of footnotes are being written, whose references
     /// refer to footnotes written elsewhere.
     preparing: bool,
@@ -94,7 +95,7 @@ impl<'a> Writer<'a> {
             footnotes: HashMap::default(),
             footnote_ids: HashMap::default(),
             footnotes_written: HashSet::default(),
-            labelled: HashSet::default(),
+            labelled: NodeSet::new(doc),
             preparing: false,
         }
     }
@@ -949,7 +950,7 @@ impl<'a> Writer<'a> {
 
     /// A footnote no reference writes: a paragraph with its label.
     fn footnote(&mut self, id: NodeId) -> Out {
-        if self.labelled.contains(&id) {
+        if self.labelled.contains(id) {
             return Out::None;
         }
         let label = self
