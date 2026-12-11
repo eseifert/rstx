@@ -377,6 +377,10 @@ fn identifier(text: &str, variant: Option<&str>) -> String {
 fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
+        if crate::typst::is_newline(c) {
+            out.push(' ');
+            continue;
+        }
         if matches!(
             c,
             '\\' | '/'

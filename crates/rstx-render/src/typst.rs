@@ -580,7 +580,7 @@ impl<'a> Writer<'a> {
             K::Comment => {
                 let lines: Vec<String> = self
                     .astext(id)
-                    .lines()
+                    .split(is_newline)
                     .map(|l| format!("// {l}").trim_end().to_owned())
                     .collect();
                 Out::Blocks(vec![lines.join("\n")])
@@ -1450,11 +1450,20 @@ pub(crate) fn escape(text: &str) -> String {
             '/' if matches!(next, Some('/' | '*')) => out.push_str("\\/"),
             // Automatic links (`https://`).
             ':' if next == Some('/') && next2 == Some('/') => out.push_str("\\:"),
-            '\n' | '\r' => out.push(' '),
+            // Line breaks, which Typst sees in all of these.
+            c if is_newline(c) => out.push(' '),
             _ => out.push(c),
         }
     }
     out
+}
+
+/// The characters Typst ends lines (and comments) at.
+pub(crate) fn is_newline(c: char) -> bool {
+    matches!(
+        c,
+        '\n' | '\r' | '\u{0b}' | '\u{0c}' | '\u{85}' | '\u{2028}' | '\u{2029}'
+    )
 }
 
 /// `text` with the markup Typst would see at the start of a line (a
@@ -1512,7 +1521,7 @@ pub(crate) fn string(text: &str) -> String {
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
-            c if c.is_control() => {
+            c if c.is_control() || is_newline(c) => {
                 let _ = write!(out, "\\u{{{:x}}}", u32::from(c));
             }
             c => out.push(c),
@@ -1622,6 +1631,8 @@ mod tests {
             escape("a--b -? ... // http://x"),
             "a\\--b \\-? \\... \\// http\\:\\//x"
         );
+        assert_eq!(escape("a\u{2028}= b"), "a = b");
+        assert_eq!(string("a\u{2028}b"), "\"a\\u{2028}b\"");
         assert_eq!(line_start("- x"), "\\- x");
         assert_eq!(line_start("12. x"), "12\\. x");
         assert_eq!(line_start("12 x"), "12 x");
