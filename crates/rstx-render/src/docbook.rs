@@ -1429,33 +1429,49 @@ fn xml_chars(s: &str) -> String {
 
 /// `s` as XML text.
 fn text(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in xml_chars(s).chars() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            _ => out.push(c),
-        }
-    }
-    out
+    escape(s, false)
 }
 
 /// `s` as an XML attribute value.
 fn attr(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in xml_chars(s).chars() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\n' => out.push_str("&#10;"),
-            '\t' => out.push_str("&#9;"),
-            '\r' => out.push_str("&#13;"),
-            _ => out.push(c),
-        }
+    escape(s, true)
+}
+
+/// `s` escaped as XML text or, for an `attribute`, an attribute value,
+/// without the characters XML does not allow; runs of bytes that need
+/// nothing are copied at once.
+fn escape(s: &str, attribute: bool) -> String {
+    let bytes = s.as_bytes();
+    let mut out = String::with_capacity(s.len() + 8);
+    let mut start = 0;
+    for (i, &b) in bytes.iter().enumerate() {
+        let replacement = match b {
+            b'&' => "&amp;",
+            b'<' => "&lt;",
+            b'>' => "&gt;",
+            b'"' if attribute => "&quot;",
+            b'\n' if attribute => "&#10;",
+            b'\t' if attribute => "&#9;",
+            b'\r' if attribute => "&#13;",
+            b'\t' | b'\n' | b'\r' => continue,
+            // Other control characters, which XML does not allow.
+            0..0x20 => "",
+            // U+FFFE and U+FFFF (EF BF BE, EF BF BF), which it does not
+            // allow either.
+            0xEF if bytes.get(i + 1) == Some(&0xBF)
+                && matches!(bytes.get(i + 2), Some(0xBE | 0xBF)) =>
+            {
+                out.push_str(s.get(start..i).unwrap_or_default());
+                start = i + 3;
+                continue;
+            }
+            _ => continue,
+        };
+        out.push_str(s.get(start..i).unwrap_or_default());
+        out.push_str(replacement);
+        start = i + 1;
     }
+    out.push_str(s.get(start..).unwrap_or_default());
     out
 }
 
