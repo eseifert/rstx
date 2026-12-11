@@ -427,7 +427,7 @@ impl<'a> Translator<'a> {
         match kind {
             K::Text => {
                 let text = node.text().unwrap_or_default();
-                let mut text = deunicode(&encode_special_chars(&text.replace('\\', "\\e")));
+                let mut text = escape_text(text);
                 // A dot at the start of a line would start a request.
                 if text.starts_with('.') {
                     text.insert_str(0, "\\&");
@@ -1040,18 +1040,43 @@ fn comment(text: &str) -> String {
     comment_begin(text) + ".\n"
 }
 
+/// The text of a text node as docutils' writer escapes it: backslashes,
+/// then its `encode_special_chars`, then `deunicode`, in one pass (no
+/// replacement holds a character a later one replaces).
+fn escape_text(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 8);
+    let mut start = 0;
+    for (i, &byte) in text.as_bytes().iter().enumerate() {
+        // The first bytes of the characters replaced (´ and the no-break
+        // space start with 0xC2, † with 0xE2).
+        if !matches!(byte, b'\\' | b'-' | b'\'' | b'`' | b'"' | 0xC2 | 0xE2) {
+            continue;
+        }
+        let Some(c) = text.get(i..).and_then(|t| t.chars().next()) else {
+            continue;
+        };
+        let replacement = match c {
+            '\\' => "\\e",
+            '-' => "\\-",
+            '\'' => "\\(aq",
+            '\u{b4}' => "\\'",
+            '`' => "\\(ga",
+            '"' => "\\(dq",
+            '\u{a0}' => "\\ ",
+            '\u{2020}' => "\\(dg",
+            _ => continue,
+        };
+        out.push_str(text.get(start..i).unwrap_or_default());
+        out.push_str(replacement);
+        start = i + c.len_utf8();
+    }
+    out.push_str(text.get(start..).unwrap_or_default());
+    out
+}
+
 /// docutils' `deunicode`: characters with roff escapes.
 fn deunicode(text: &str) -> String {
     text.replace('\u{a0}', "\\ ").replace('\u{2020}', "\\(dg")
-}
-
-/// docutils' `encode_special_chars`.
-fn encode_special_chars(text: &str) -> String {
-    text.replace('-', "\\-")
-        .replace('\'', "\\(aq")
-        .replace('\u{b4}', "\\'")
-        .replace('`', "\\(ga")
-        .replace('"', "\\(dq")
 }
 
 /// docutils' `insert_URI_breakpoints`: non-printing break points (`\:`)
