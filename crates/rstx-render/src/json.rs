@@ -171,25 +171,27 @@ fn write_list(items: &[String], out: &mut impl Write) -> fmt::Result {
 pub(crate) fn write_str(s: &str, out: &mut impl Write) -> fmt::Result {
     out.write_char('"')?;
     let mut start = 0;
-    for (i, c) in s.char_indices() {
-        let escape = match c {
-            '"' => "\\\"",
-            '\\' => "\\\\",
-            '\u{8}' => "\\b",
-            '\t' => "\\t",
-            '\n' => "\\n",
-            '\u{c}' => "\\f",
-            '\r' => "\\r",
-            c if c < ' ' => "",
+    // Everything escaped is ASCII, so the bytes of other characters are
+    // copied in runs.
+    for (i, &b) in s.as_bytes().iter().enumerate() {
+        let escape = match b {
+            b'"' => "\\\"",
+            b'\\' => "\\\\",
+            0x08 => "\\b",
+            b'\t' => "\\t",
+            b'\n' => "\\n",
+            0x0c => "\\f",
+            b'\r' => "\\r",
+            0..0x20 => "",
             _ => continue,
         };
         out.write_str(s.get(start..i).unwrap_or_default())?;
         if escape.is_empty() {
-            write!(out, "\\u{:04x}", u32::from(c))?;
+            write!(out, "\\u{:04x}", u32::from(b))?;
         } else {
             out.write_str(escape)?;
         }
-        start = i + c.len_utf8();
+        start = i + 1;
     }
     out.write_str(s.get(start..).unwrap_or_default())?;
     out.write_char('"')
