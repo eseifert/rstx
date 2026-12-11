@@ -13,6 +13,7 @@
 //! reStructuredText writer.
 
 mod classes;
+pub mod docbook;
 pub mod html;
 pub mod json;
 pub mod latex;

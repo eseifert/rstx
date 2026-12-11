@@ -28,7 +28,7 @@ mod pygments;
 mod qt;
 mod svg;
 mod translator;
-pub(crate) use mathml::tex2typst;
+pub(crate) use mathml::{tex2mathml, tex2typst};
 pub(crate) use translator::format_g;
 pub(crate) mod uni2tex;
 
