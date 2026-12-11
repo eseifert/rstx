@@ -199,20 +199,25 @@ fn alert(kind: NodeKind) -> Option<(&'static str, &'static str)> {
 /// Escapes text for inline Markdown: ASCII punctuation that could start
 /// markup gets a backslash. In table cells, `|` too.
 fn escape(text: &str, flavor: Flavor, table: bool) -> String {
-    let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
-        let special = match c {
-            '\\' | '`' | '*' | '_' | '[' | ']' | '<' | '>' | '&' | '#' => true,
-            '~' | '$' => flavor != Flavor::CommonMark,
-            '{' | '%' => flavor == Flavor::Myst,
-            '|' => table,
+    let mut out = String::with_capacity(text.len() + 8);
+    let mut start = 0;
+    // Everything escaped is ASCII, so the bytes of other characters are
+    // copied in runs.
+    for (i, &b) in text.as_bytes().iter().enumerate() {
+        let special = match b {
+            b'\\' | b'`' | b'*' | b'_' | b'[' | b']' | b'<' | b'>' | b'&' | b'#' => true,
+            b'~' | b'$' => flavor != Flavor::CommonMark,
+            b'{' | b'%' => flavor == Flavor::Myst,
+            b'|' => table,
             _ => false,
         };
         if special {
+            out.push_str(text.get(start..i).unwrap_or_default());
             out.push('\\');
+            start = i;
         }
-        out.push(c);
     }
+    out.push_str(text.get(start..).unwrap_or_default());
     out
 }
 
@@ -324,16 +329,18 @@ fn destination(url: &str) -> String {
 /// Prefixes the lines of `blocks`, joined with blank lines (or not, if
 /// `tight`): `first` for the first line, `rest` for the others.
 fn prefix(blocks: &[Block], first: &str, rest: &str, tight: bool) -> Vec<String> {
-    let joined = join(blocks, tight);
-    let mut out = Vec::with_capacity(joined.len());
-    for (i, line) in joined.into_iter().enumerate() {
-        let p = if i == 0 { first } else { rest };
+    let mut out = Vec::new();
+    joined_lines(blocks, tight, |line| {
+        let p = if out.is_empty() { first } else { rest };
         if line.is_empty() {
             out.push(p.trim_end().to_owned());
         } else {
-            out.push(format!("{p}{line}"));
+            let mut prefixed = String::with_capacity(p.len() + line.len());
+            prefixed.push_str(p);
+            prefixed.push_str(line);
+            out.push(prefixed);
         }
-    }
+    });
     if out.is_empty() {
         out.push(first.trim_end().to_owned());
     }
@@ -345,21 +352,28 @@ fn prefix(blocks: &[Block], first: &str, rest: &str, tight: bool) -> Vec<String>
 /// Markdown would otherwise join them.
 fn join(blocks: &[Block], tight: bool) -> Vec<String> {
     let mut lines = Vec::new();
+    joined_lines(blocks, tight, |line| lines.push(line.to_owned()));
+    lines
+}
+
+/// Calls `f` with each line of `blocks` as [`join`] joins them.
+fn joined_lines(blocks: &[Block], tight: bool, mut f: impl FnMut(&str)) {
     let mut previous: Option<Kind> = None;
     for block in blocks {
         if let Some(prev) = previous {
             if matches!(prev, Kind::List(_)) && prev == block.kind {
-                lines.push(String::new());
-                lines.push("<!-- -->".to_owned());
-                lines.push(String::new());
+                f("");
+                f("<!-- -->");
+                f("");
             } else if !tight {
-                lines.push(String::new());
+                f("");
             }
         }
-        lines.extend(block.lines.iter().cloned());
+        for line in &block.lines {
+            f(line);
+        }
         previous = Some(block.kind);
     }
-    lines
 }
 
 /// A paragraph of inline Markdown.
