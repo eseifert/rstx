@@ -130,6 +130,9 @@ struct Writer<'a> {
     labelled: HashSet<NodeId>,
     /// Decorations: the header and the footer.
     page: Vec<String>,
+    /// Whether the bodies of footnotes are being written, whose references
+    /// refer to footnotes written elsewhere.
+    preparing: bool,
 }
 
 impl<'a> Writer<'a> {
@@ -145,6 +148,7 @@ impl<'a> Writer<'a> {
             depth: HashMap::default(),
             labelled: HashSet::default(),
             page: Vec::new(),
+            preparing: false,
         }
     }
 
@@ -181,10 +185,10 @@ impl<'a> Writer<'a> {
 
     /// Section depths, and the bodies of footnotes that are referred to.
     fn prepare(&mut self, root: NodeId) {
-        let mut stack = vec![(root, 0)];
+        let mut stack = vec![(root, 0, false)];
         let mut referred = HashSet::default();
         let mut footnotes = Vec::new();
-        while let Some((id, depth)) = stack.pop() {
+        while let Some((id, depth, in_footnote)) = stack.pop() {
             let kind = self.kind(id);
             let depth = if kind == Some(NodeKind::Section) {
                 self.depth.insert(id, depth + 1);
@@ -193,7 +197,8 @@ impl<'a> Writer<'a> {
                 depth
             };
             match kind {
-                Some(NodeKind::FootnoteReference) => {
+                // References in footnotes do not write footnotes.
+                Some(NodeKind::FootnoteReference) if !in_footnote => {
                     if let Some(refid) = self.str_attr(id, "refid") {
                         referred.insert(refid.to_owned());
                     }
@@ -201,19 +206,31 @@ impl<'a> Writer<'a> {
                 Some(NodeKind::Footnote) => footnotes.push(id),
                 _ => {}
             }
-            stack.extend(self.doc.children(id).map(|c| (c, depth)));
+            let in_footnote = in_footnote || kind == Some(NodeKind::Footnote);
+            stack.extend(self.doc.children(id).map(|c| (c, depth, in_footnote)));
         }
+        let footnotes: Vec<NodeId> = footnotes
+            .into_iter()
+            .filter(|&f| {
+                self.list_attr(f, "ids")
+                    .iter()
+                    .any(|i| referred.contains(i))
+            })
+            .collect();
+        for &footnote in &footnotes {
+            let ids = self.list_attr(footnote, "ids");
+            if let Some(first) = ids.first() {
+                for other in ids {
+                    self.footnote_ids.insert(other.clone(), first.clone());
+                }
+            }
+        }
+        self.preparing = true;
         for footnote in footnotes {
             let ids = self.list_attr(footnote, "ids");
-            if !ids.iter().any(|i| referred.contains(i)) {
-                continue;
-            }
             let Some(id) = ids.first().cloned() else {
                 continue;
             };
-            for other in ids {
-                self.footnote_ids.insert(other.clone(), id.clone());
-            }
             self.footnote_aliases
                 .insert(id.clone(), ids.iter().skip(1).cloned().collect());
             // Its ids are labels of the footnote where it is written.
@@ -230,6 +247,7 @@ impl<'a> Writer<'a> {
             }
             self.footnotes.insert(id, blocks.join("\n\n"));
         }
+        self.preparing = false;
     }
 
     /// `#set document(...)` and the header and footer.
@@ -701,7 +719,7 @@ impl<'a> Writer<'a> {
         else {
             return Out::Inline(format!("#super[{}]", escape(&self.astext(id))));
         };
-        if self.footnotes_written.contains(&refid) {
+        if self.preparing || self.footnotes_written.contains(&refid) {
             return Out::Inline(format!("#footnote({})", label(&refid)));
         }
         let Some(body) = self.footnotes.get(&refid) else {
