@@ -19,10 +19,12 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - Typst in `convert` (`Format::Typst`), the CLI (`--to typst`), C (`RSTX_FORMAT_TYPST`) and the Python, Go, Java and JavaScript packages.
 - `rstx::docbook`: DocBook 5 articles, valid against DocBook 5.2's schema, with math as MathML.
 - DocBook in `convert` (`Format::DocBook`), the CLI (`--to docbook`), C (`RSTX_FORMAT_DOCBOOK`) and the Python, Go, Java and JavaScript packages.
+- `LatexOptions::safe` (on, and set by the render option `safe`): math that uses TeX's file or definition commands is written as text; unsafe image paths are left out.
 
 ### Changed
 
 - Parsing is about 15% faster and writing HTML about 8% faster on the Linux kernel's documentation, with the same output.
+- Writing Markdown is about 10% faster and JSON about 12% faster, with the same output.
 
 ### Fixed
 
