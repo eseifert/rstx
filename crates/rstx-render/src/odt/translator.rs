@@ -1303,7 +1303,27 @@ impl<'a> Translator<'a> {
                 return;
             };
             self.image_count += 1;
-            let filename = source.rsplit('/').next().unwrap_or_default();
+            // The file name in the archive, without characters that an
+            // extracting program could read as a path (docutils keeps
+            // them).
+            let filename: String = source
+                .rsplit('/')
+                .next()
+                .unwrap_or_default()
+                .chars()
+                .map(|c| {
+                    if c.is_alphanumeric() || matches!(c, '.' | '-' | '_' | ' ') {
+                        c
+                    } else {
+                        '_'
+                    }
+                })
+                .collect();
+            let filename = if filename.starts_with('.') {
+                format!("_{filename}")
+            } else {
+                filename
+            };
             let destination = format!("Pictures/1{:08x}{filename}", self.image_count);
             self.embedded.push((destination.clone(), data));
             self.image_dict.insert(source.clone(), destination.clone());
