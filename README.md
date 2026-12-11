@@ -10,7 +10,7 @@
 
 **A fast, embeddable reStructuredText engine with docutils' semantics.**
 
-rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into the same document tree as docutils and writes HTML, Markdown, LaTeX, Typst, OpenDocument text, manual pages, plain text, JSON and docutils' XML. It is a library first, for editors, documentation tools and applications: a Rust core with a stable C ABI, used from Rust, C, C++, Python, Go, Java and JavaScript, plus a command-line tool and a language server.
+rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into the same document tree as docutils and writes HTML, Markdown, LaTeX, Typst, DocBook, OpenDocument text, manual pages, plain text, JSON and docutils' XML. It is a library first, for editors, documentation tools and applications: a Rust core with a stable C ABI, used from Rust, C, C++, Python, Go, Java and JavaScript, plus a command-line tool and a language server.
 
 - **docutils-compatible.** The same document tree and HTML as docutils 0.23 on docutils' own parser, directive and functional test cases, checked byte for byte in CI ([Compatibility](#compatibility)).
 - **Fast.** Parsing the Linux kernel's documentation runs about 71 times as fast as docutils, converting it to HTML about 66 times ([Performance](#performance)).
@@ -35,7 +35,7 @@ rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into th
 
 ```sh
 rstx convert README.rst > README.html        # an HTML page with docutils' stylesheets
-rstx convert --to markdown README.rst        # GitHub Flavored Markdown; also commonmark, myst, latex, xetex, typst, odt, man, text, json, xml
+rstx convert --to markdown README.rst        # GitHub Flavored Markdown; also commonmark, myst, latex, xetex, typst, docbook, odt, man, text, json, xml
 rstx check docs/index.rst                    # diagnostics; exit status 1 on warnings
 rstx tree --dialect docutils README.rst      # docutils' pseudo-XML tree
 ```
@@ -166,6 +166,7 @@ How rstx compares with docutils 0.23 and Sphinx in detail (✓ supported, — no
 | LaTeX | ✓ (pdfTeX, XeTeX and LuaTeX) | ✓ (its own writer) | ✓, the same as docutils' `latex` and `xetex` writers on their test cases and functional tests, with docutils' settings: document class, preamble, templates, stylesheets, table styles, tables of contents and section numbers by LaTeX, BibTeX |
 | OpenDocument text (ODT) | ✓ | — | ✓, the same `content.xml` as docutils' `odf_odt` writer on its test cases, with its default stylesheet compiled in and its settings: another stylesheet, links, sections, endnotes, custom headers and footers |
 | Typst | — | — | ✓, a document that compiles with Typst's built-in functions alone (every fixture of the docutils corpora compiles); math converted from LaTeX to Typst math; a preamble of `rst-*` functions that templates can redefine |
+| DocBook | — | — | ✓, DocBook 5 articles, valid against DocBook 5.2's schema on every fixture of the docutils corpora; math as MathML |
 | Other formats | S5 slides | EPUB, Texinfo | — |
 
 ### Safety and integration

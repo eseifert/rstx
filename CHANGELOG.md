@@ -17,6 +17,8 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - ODT in `Parser::to_odt`, the CLI (`--to odt`), C (`RSTX_FORMAT_ODT`) and the Python, Go, Java and JavaScript packages, as bytes.
 - `rstx::typst`: Typst that compiles with Typst's built-in functions alone, with math converted from LaTeX and a preamble templates can replace.
 - Typst in `convert` (`Format::Typst`), the CLI (`--to typst`), C (`RSTX_FORMAT_TYPST`) and the Python, Go, Java and JavaScript packages.
+- `rstx::docbook`: DocBook 5 articles, valid against DocBook 5.2's schema, with math as MathML.
+- DocBook in `convert` (`Format::DocBook`), the CLI (`--to docbook`), C (`RSTX_FORMAT_DOCBOOK`) and the Python, Go, Java and JavaScript packages.
 
 ### Changed
 
