@@ -430,7 +430,9 @@ func (o *renderOptions) apply(cfg *renderConfig) error {
 }
 
 // Safe makes HTML link only to harmless URLs and leaves out
-// <meta http-equiv> (default true). Turn it off only for trusted input.
+// <meta http-equiv>, and LaTeX write math that uses TeX's commands for files
+// or definitions as text (default true). Turn it off only for trusted
+// input.
 func Safe(enabled bool) RenderOption { return renderBool(C.RSTX_RENDER_SAFE, enabled) }
 
 // InitialHeaderLevel sets the HTML heading level of top-level sections,

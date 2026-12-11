@@ -99,7 +99,9 @@ struct Writers {
 /// `rstx_render_options_set_str`.
 pub type rstx_render_option = i32;
 
-/// HTML: only harmless URLs, no `<meta http-equiv>` (0 or 1; default 1).
+/// Safe for untrusted input (0 or 1; default 1): HTML links only to
+/// harmless URLs and has no `<meta http-equiv>`, and LaTeX writes math that
+/// uses TeX's commands for files or definitions as text.
 pub const RSTX_RENDER_SAFE: rstx_render_option = 1;
 /// HTML: the heading level of top-level sections, 1 to 6 (default 2).
 pub const RSTX_RENDER_INITIAL_HEADER_LEVEL: rstx_render_option = 2;
@@ -460,7 +462,10 @@ pub unsafe extern "C" fn rstx_render_options_set_int(
             _ => Err(invalid()),
         };
         match option {
-            RSTX_RENDER_SAFE => html.safe = flag()?,
+            RSTX_RENDER_SAFE => {
+                html.safe = flag()?;
+                writers.latex.safe = html.safe;
+            }
             RSTX_RENDER_INITIAL_HEADER_LEVEL => {
                 html.initial_header_level = u8::try_from(value)
                     .ok()

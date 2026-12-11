@@ -345,6 +345,7 @@ pub(crate) struct Writers {
 
 /// The writer options of a `RenderOptions` object, and its files
 /// function.
+#[allow(clippy::too_many_lines)]
 pub(crate) fn render_options(options: &JsValue) -> Result<(Writers, Option<Function>), JsValue> {
     let mut writers = Writers::default();
     let html = &mut writers.html;
@@ -355,7 +356,10 @@ pub(crate) fn render_options(options: &JsValue) -> Result<(Writers, Option<Funct
         }
         let k = key.as_str();
         match k {
-            "safe" => html.safe = boolean(k, &value)?,
+            "safe" => {
+                html.safe = boolean(k, &value)?;
+                writers.latex.safe = html.safe;
+            }
             "embedImages" => html.embed_images = boolean(k, &value)?,
             "files" => files = Some(function(k, &value)?),
             "initialHeaderLevel" => html.initial_header_level = number(k, &value, 1, 6)? as u8,

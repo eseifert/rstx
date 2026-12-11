@@ -139,8 +139,9 @@ public final class RenderOptions {
         }
 
         /**
-         * Lets HTML link only to relative URLs and harmless schemes, and leaves out {@code <meta http-equiv>} (default
-         * true). Turned off, the output is docutils'.
+         * Lets HTML link only to relative URLs and harmless schemes, and leaves out {@code <meta http-equiv>}, and
+         * LaTeX write math that uses TeX's commands for files or definitions as text (default true). Turned off, the
+         * output is docutils'.
          */
         public Builder safe(boolean enabled) {
             settings.put(SAFE, enabled);

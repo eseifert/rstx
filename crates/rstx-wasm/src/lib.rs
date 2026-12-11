@@ -210,7 +210,9 @@ export interface DocstringOptions extends ParseOptions {
 
 /** The writers' options; the defaults are safe for untrusted input. */
 export interface RenderOptions {
-  /** Only harmless URLs, no `<meta http-equiv>` (default true). */
+  /** Safe for untrusted input (default true): HTML with only harmless
+   * URLs and no `<meta http-equiv>`, LaTeX without math that uses TeX's
+   * commands for files or definitions. */
   safe?: boolean;
   /** Embed images in HTML: raster images as `data:` URLs, SVG images as
    * `<svg>` elements (with `safe`, as `data:` URLs too), read with `files`. */

@@ -83,3 +83,42 @@ fn leaves_numbers_and_citations_to_latex() {
         converted.diagnostics
     );
 }
+
+#[test]
+fn refuses_what_could_make_latex_read_files() {
+    let src = ":math:`x \\input{/etc/passwd}`\n\n.. math:: \\def\\x{y} ^^5cinput\n\n.. image:: a}\\\\input{b}.png\n";
+    let converted = convert(src, Format::Latex, &ParseOptions::default()).unwrap();
+    let latex = converted.output;
+    assert!(!latex.contains("\\input{"), "{latex}");
+    assert!(!latex.contains("\\def\\x"), "{latex}");
+    assert!(
+        latex.contains("\\texttt{x \\textbackslash{}input"),
+        "{latex}"
+    );
+    let messages: Vec<&str> = converted
+        .diagnostics
+        .iter()
+        .map(|d| d.message.as_str())
+        .collect();
+    assert!(
+        messages.iter().any(|m| m.contains("\"input\"")),
+        "{messages:?}"
+    );
+    assert!(
+        messages.iter().any(|m| m.contains("\"^^\"")),
+        "{messages:?}"
+    );
+    assert!(
+        messages.iter().any(|m| m.contains("image path")),
+        "{messages:?}"
+    );
+    // Without `safe`, math is written as docutils writes it.
+    let mut opts = LatexOptions::default();
+    opts.safe = false;
+    let latex = Parser::new()
+        .latex_options(opts)
+        .convert(":math:`\\def\\x{y}`\n", Format::Latex)
+        .unwrap()
+        .output;
+    assert!(latex.contains("$\\def\\x{y}$"), "{latex}");
+}

@@ -192,7 +192,9 @@ class RenderOptions(TypedDict, total=False):
     those of the LaTeX writer (``latex_*``)."""
 
     safe: bool
-    """Only harmless URLs, no ``<meta http-equiv>`` (default ``True``)."""
+    """Safe for untrusted input (default ``True``): HTML with only harmless
+    URLs and no ``<meta http-equiv>``, LaTeX without math that uses TeX's
+    commands for files or definitions."""
     initial_header_level: int
     compact_lists: bool
     compact_field_lists: bool

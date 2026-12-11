@@ -135,6 +135,13 @@ pub struct LatexOptions {
     pub legacy_column_widths: bool,
     /// Footnotes with LaTeX's `\footnote` (`latex_footnotes`; default off).
     pub latex_footnotes: bool,
+    /// Safe for untrusted input (default on): math that uses a command of
+    /// TeX that reads or writes files, runs programs or defines commands
+    /// (`\input`, `\write`, `\def`, `\csname`, ... or `^^`) is written as
+    /// text. docutils writes math as it is, so that a document could make
+    /// LaTeX read files into its output. Image paths with characters LaTeX
+    /// reads as markup are always left out.
+    pub safe: bool,
 }
 
 impl Default for LatexOptions {
@@ -167,6 +174,7 @@ impl Default for LatexOptions {
             legacy_class_functions: false,
             legacy_column_widths: true,
             latex_footnotes: false,
+            safe: true,
         }
     }
 }

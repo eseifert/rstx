@@ -1826,6 +1826,12 @@ impl<'a> Translator<'a> {
                 self.pdfinfo.push(entry);
             }
             K::Math => {
+                if self.refuse_math(id) {
+                    let text = self.astext(id);
+                    let text = self.encode(&text);
+                    self.push(format!("\\texttt{{{text}}}"));
+                    return Flow::SkipNode;
+                }
                 self.require("amsmath", "\\usepackage{amsmath}");
                 self.visit_inline(id);
                 let code = translate_uni2tex(&self.astext(id));
@@ -2658,6 +2664,17 @@ impl<'a> Translator<'a> {
         self.require("graphicx", graphicx);
         let uri = self.attr(id, "uri").unwrap_or_default();
         let path = uri_to_path(&uri);
+        if let Some(c) = path.chars().find(|&c| {
+            matches!(c, '\\' | '{' | '}' | '%' | '#' | '$' | '&' | '^' | '~') || c.is_control()
+        }) {
+            // docutils writes the path as it is, which lets an image
+            // run LaTeX commands.
+            let message = format!(
+                "The image path {path:?} is left out, as LaTeX would read its {c:?} as markup."
+            );
+            self.warn(Some(id), Level::Warning, &message);
+            return;
+        }
         if !self.has_attr(id, "align") {
             let parent = self.parent_kind(id);
             let grandparent = self.kind(self.parent(id).and_then(|p| self.parent(p)));
@@ -2818,7 +2835,33 @@ impl<'a> Translator<'a> {
         self.duclass_close(id);
     }
 
+    /// Whether the math of `id` is left out, as it uses a command of TeX
+    /// that reads or writes files or defines commands (with
+    /// [`LatexOptions::safe`]); with a warning.
+    fn refuse_math(&mut self, id: NodeId) -> bool {
+        if !self.opts.safe {
+            return false;
+        }
+        let tex = self.astext(id);
+        let Some(command) = unsafe_tex(&tex) else {
+            return false;
+        };
+        let message = format!(
+            "Math with \"{command}\" is written as text, as LaTeX could read or write files with it."
+        );
+        self.warn(Some(id), Level::Warning, &message);
+        true
+    }
+
     fn visit_math_block(&mut self, id: NodeId) {
+        if self.refuse_math(id) {
+            let text = self.astext(id);
+            let text = self.encode(&text);
+            self.push(format!(
+                "\n\\begin{{quote}}\\ttfamily\n{text}\n\\end{{quote}}\n"
+            ));
+            return;
+        }
         self.require("amsmath", "\\usepackage{amsmath}");
         let text = self.astext(id);
         let env = pick_math_environment(&text);
@@ -3584,6 +3627,90 @@ fn py_splitlines(s: &str) -> Vec<&str> {
         rest = rest.get(next..).unwrap_or_default();
     }
     lines
+}
+
+/// TeX's commands that read or write files, run programs or define
+/// commands, which math has no use for.
+const UNSAFE_TEX: &[&str] = &[
+    "input",
+    "include",
+    "InputIfFileExists",
+    "IfFileExists",
+    "openin",
+    "openout",
+    "read",
+    "readline",
+    "write",
+    "immediate",
+    "newread",
+    "newwrite",
+    "closein",
+    "closeout",
+    "catcode",
+    "csname",
+    "def",
+    "edef",
+    "gdef",
+    "xdef",
+    "let",
+    "futurelet",
+    "expandafter",
+    "special",
+    "directlua",
+    "luaexec",
+    "latelua",
+    "ShellEscape",
+    "usepackage",
+    "RequirePackage",
+    "documentclass",
+    "lstinputlisting",
+    "verbatiminput",
+    "includegraphics",
+    "includesvg",
+    "newcommand",
+    "renewcommand",
+    "providecommand",
+    "DeclareRobustCommand",
+    "scantokens",
+    "endinput",
+    "pdffiledump",
+    "pdfmdfivesum",
+    "filesize",
+    "pdffilesize",
+    "message",
+    "everyjob",
+    "everypar",
+    "everymath",
+    "everydisplay",
+    "afterassignment",
+    "uppercase",
+    "lowercase",
+    "string",
+    "detokenize",
+    "unexpanded",
+    "noexpand",
+    "jobname",
+    "url",
+    "href",
+];
+
+/// The first command of [`UNSAFE_TEX`] in `tex`, or `^^` (with which TeX
+/// writes any character, a backslash too).
+fn unsafe_tex(tex: &str) -> Option<&'static str> {
+    if tex.contains("^^") {
+        return Some("^^");
+    }
+    let mut rest = tex;
+    while let Some(i) = rest.find('\\') {
+        let after = rest.get(i + 1..).unwrap_or_default();
+        let name_len = after.bytes().take_while(u8::is_ascii_alphabetic).count();
+        let name = after.get(..name_len).unwrap_or_default();
+        if let Some(command) = UNSAFE_TEX.iter().find(|c| **c == name) {
+            return Some(command);
+        }
+        rest = after.get(name_len.max(1)..).unwrap_or_default();
+    }
+    None
 }
 
 #[cfg(test)]
