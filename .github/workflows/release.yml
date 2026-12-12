@@ -610,7 +610,7 @@ jobs:
         # exchanges the job's token for a short-lived RubyGems API key.
         run: |
           for gem in dist/ruby/*.gem; do
-            read -r version platform < <(ruby -e 'spec = Gem::Package.new(ARGV[0]).spec; puts "#{spec.version} #{spec.platform}"' "$gem")
+            read -r version platform < <(ruby -rrubygems/package -e 'spec = Gem::Package.new(ARGV[0]).spec; puts "#{spec.version} #{spec.platform}"' "$gem")
             # Skip what an earlier attempt of this job published.
             if curl -sSf "https://rubygems.org/api/v2/rubygems/rstx/versions/$version.json?platform=$platform" > /dev/null 2>&1; then
               echo "rstx $version ($platform) is already on RubyGems"
