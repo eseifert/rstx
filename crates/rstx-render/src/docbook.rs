@@ -816,11 +816,12 @@ impl<'a> Writer<'a> {
             )]),
             K::Table => self.table(id),
             K::Raw => self.raw(id),
-            K::Comment => {
-                let comment = self.astext(id).replace("--", "- -");
-                let comment = comment.trim_end_matches('-');
-                Out::Blocks(vec![format!("<!-- {} -->", xml_chars(comment))])
-            }
+            // Characters XML does not allow are left out first, as dashes
+            // around them would meet.
+            K::Comment => Out::Blocks(vec![format!(
+                "<!-- {} -->",
+                comment_text(&xml_chars(&self.astext(id)))
+            )]),
             K::Decoration => {
                 if self.doc.children(id).next().is_some() {
                     self.lose(
@@ -1432,6 +1433,22 @@ fn text(s: &str) -> String {
     escape(s, false)
 }
 
+/// `text` as the text of an XML comment, which may neither contain `--`
+/// nor end with `-`: the dashes of a run are spaced (`---` would hold `--`
+/// again after a single replacement, and end the comment with `--->`).
+fn comment_text(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if c == '-' && out.ends_with('-') {
+            out.push(' ');
+        }
+        out.push(c);
+    }
+    let kept = out.trim_end_matches('-').len();
+    out.truncate(kept);
+    out
+}
+
 /// `s` as an XML attribute value.
 fn attr(s: &str) -> String {
     escape(s, true)
@@ -1504,6 +1521,13 @@ mod tests {
         assert!(text.contains("<info>\n<title>Title</title>\n<author><personname>Me</personname></author>\n</info>"), "{text}");
         assert!(text.contains("<para>Some <emphasis>emphasis</emphasis> and <literal>code</literal> <footnote xml:id=\"footnote-1\"><para>A note.</para></footnote>.</para>"), "{text}");
         assert!(text.contains("<section xml:id=\"section\">\n<title>Section</title>\n<itemizedlist>\n<listitem>\n<para>one</para>\n</listitem>\n</itemizedlist>\n</section>"), "{text}");
+    }
+
+    #[test]
+    fn comments_cannot_end_early() {
+        assert_eq!(comment_text("a --- b --> c -"), "a - - - b - -> c ");
+        assert!(!comment_text("----->").contains("--"));
+        assert_eq!(comment_text(&xml_chars("a-\u{1}-b")), "a- -b");
     }
 
     #[test]
