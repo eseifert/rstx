@@ -49,6 +49,12 @@ pub(super) const REGISTERED: &[(&str, &str)] = &[
 ];
 
 impl Tree {
+    /// Gives back the arena's spare capacity, once no element is added any
+    /// more: up to half of it, as it grows by doubling.
+    pub(super) fn shrink_to_fit(&mut self) {
+        self.elements.shrink_to_fit();
+    }
+
     /// A new element without a parent (`Element`).
     pub(super) fn element(&mut self, tag: impl Into<Name>, attrs: &[(&'static str, &str)]) -> El {
         self.elements.push(Element {

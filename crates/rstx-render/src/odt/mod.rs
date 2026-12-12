@@ -178,6 +178,9 @@ pub fn convert(doc: &Document, opts: &OdtOptions, files: Option<&dyn FileResolve
 pub fn parts(doc: &Document, opts: &OdtOptions, files: Option<&dyn FileResolver>) -> OdtParts {
     let mut t = translator::Translator::new(doc, opts, files);
     t.run();
+    // The arena would otherwise be up to twice its size while the content
+    // is written.
+    t.tree.shrink_to_fit();
     let content = t.tree.to_string(t.root, REGISTERED, false);
     let styles = styles_xml(&mut t, doc, opts);
     let meta = meta_xml(&t, doc, opts);
