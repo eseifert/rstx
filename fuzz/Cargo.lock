@@ -92,7 +92,7 @@ dependencies = [
 
 [[package]]
 name = "rstx"
-version = "0.3.6"
+version = "0.3.7"
 dependencies = [
  "rstx-core",
  "rstx-docstring",
@@ -102,14 +102,14 @@ dependencies = [
 
 [[package]]
 name = "rstx-core"
-version = "0.3.6"
+version = "0.3.7"
 dependencies = [
  "rubricator",
 ]
 
 [[package]]
 name = "rstx-docstring"
-version = "0.3.6"
+version = "0.3.7"
 dependencies = [
  "rstx-core",
 ]
@@ -125,14 +125,14 @@ dependencies = [
 
 [[package]]
 name = "rstx-render"
-version = "0.3.6"
+version = "0.3.7"
 dependencies = [
  "rstx-core",
 ]
 
 [[package]]
 name = "rstx-sphinx"
-version = "0.3.6"
+version = "0.3.7"
 dependencies = [
  "rstx-core",
 ]
