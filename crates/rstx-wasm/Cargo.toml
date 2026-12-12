@@ -20,7 +20,7 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-rstx.workspace = true
+rstx = { workspace = true, features = ["default"] }
 wasm-bindgen = "0.2"
 # Without the default features, which add futures-util and code that
 # needs eval (refused by strict content security policies).

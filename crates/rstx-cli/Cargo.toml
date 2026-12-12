@@ -22,7 +22,7 @@ doc = false
 
 [dependencies]
 # Native builds highlight code in every language rubricator knows.
-rstx = { workspace = true, features = ["all-lexers"] }
+rstx = { workspace = true, features = ["default", "all-lexers"] }
 
 [lints]
 workspace = true
