@@ -1290,7 +1290,7 @@ impl<'a> Writer<'a> {
                         n.attrs()
                             .iter()
                             .filter_map(|a| {
-                                let option = a.name.strip_prefix("option:")?;
+                                let option = a.name.strip_prefix("option-")?;
                                 Some((option.to_owned(), self.attr(id, &a.name)?))
                             })
                             .collect()

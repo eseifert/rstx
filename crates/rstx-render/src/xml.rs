@@ -231,7 +231,7 @@ impl<W: Write> Translator<'_, W> {
         for attr in attrs {
             // Names that are not XML names come from documents, such as the
             // options of the Sphinx subset's unknown directives
-            // (`option:NAME`), or from extensions; written as they are, they
+            // (`option-NAME`), or from extensions; written as they are, they
             // could end the tag and add elements.
             let name = xml_name(&attr.name);
             if written.contains(&name) {
@@ -272,19 +272,34 @@ impl<W: Write> Translator<'_, W> {
     }
 }
 
-/// `name` as an XML name: unchanged if it is one, otherwise with the
-/// characters XML does not allow in names as `_` (and a `_` before a first
-/// character that cannot start one).
+/// `name` as an XML name that namespace-aware parsers accept: unchanged if
+/// it is one, otherwise with the characters XML does not allow in names as
+/// `_` (and a `_` before a first character that cannot start one). Colons
+/// are kept only after the prefix `xml` (`xml:space`), as the document
+/// declares no other namespace.
 fn xml_name(name: &str) -> Cow<'_, str> {
-    let mut chars = name.chars();
-    if chars.next().is_some_and(is_name_start_char) && chars.all(is_name_char) {
+    let allowed = |c: char| is_name_char(c) && c != ':';
+    let local = name.strip_prefix("xml:").unwrap_or(name);
+    let mut chars = local.chars();
+    if chars
+        .next()
+        .is_some_and(|c| is_name_start_char(c) && c != ':')
+        && chars.all(allowed)
+    {
         return Cow::Borrowed(name);
     }
     let mut out = String::with_capacity(name.len() + 1);
-    if !name.chars().next().is_some_and(is_name_start_char) {
+    if local.len() < name.len() {
+        out.push_str("xml:");
+    }
+    if !local
+        .chars()
+        .next()
+        .is_some_and(|c| is_name_start_char(c) && c != ':')
+    {
         out.push('_');
     }
-    out.extend(name.chars().map(|c| if is_name_char(c) { c } else { '_' }));
+    out.extend(local.chars().map(|c| if allowed(c) { c } else { '_' }));
     Cow::Owned(out)
 }
 
@@ -457,10 +472,13 @@ mod tests {
     fn attribute_names_are_xml_names() {
         assert_eq!(xml_name("xml:space"), "xml:space");
         assert_eq!(
-            xml_name("option:a><script>x</script><y"),
-            "option:a__script_x__script__y"
+            xml_name("option-a><script>x</script><y"),
+            "option-a__script_x__script__y"
         );
         assert_eq!(xml_name("1a b"), "_1a_b");
+        assert_eq!(xml_name("option-a:b"), "option-a_b");
+        assert_eq!(xml_name("xml:a:b"), "xml:a_b");
+        assert_eq!(xml_name(":a"), "__a");
         assert_eq!(xml_name(""), "_");
     }
 

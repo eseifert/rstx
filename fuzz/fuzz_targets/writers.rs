@@ -115,10 +115,7 @@ fn well_formed(writer: &str, text: &str, docutils: bool) {
     let allowed;
     let text = if docutils {
         let not_xml = |c: char| matches!(c, '\0'..='\u{8}' | '\u{b}' | '\u{c}' | '\u{e}'..='\u{1f}' | '\u{fffe}' | '\u{ffff}');
-        // The Sphinx subset's unknown directives keep their options as
-        // attributes `option:NAME`, whose prefix no namespace declares (and
-        // NAME may hold colons too).
-        allowed = without_namespaces(&text.replace(not_xml, ""));
+        allowed = text.replace(not_xml, "");
         &allowed
     } else {
         text
@@ -283,35 +280,4 @@ fn check_latex(name: &str, part: &str, own: &[&str], doc: &Document) {
         // An escaped backslash (`\\`) is no command.
         rest = after.get(len.max(1)..).unwrap_or_default();
     }
-}
-
-/// `xml` with the colons of attribute names other than `xml:` and `xmlns:`
-/// ones as `_`, for a namespace-aware parser.
-fn without_namespaces(xml: &str) -> String {
-    let mut out = String::with_capacity(xml.len());
-    let (mut in_tag, mut quote, mut name_start) = (false, None, None::<usize>);
-    for c in xml.chars() {
-        match (in_tag, quote, c) {
-            (false, _, '<') => {
-                in_tag = true;
-                name_start = None;
-            }
-            (true, None, '>') => in_tag = false,
-            (true, None, '"' | '\'') => quote = Some(c),
-            (true, Some(q), _) if c == q => quote = None,
-            (true, None, ' ' | '\t' | '\n') => name_start = Some(out.len() + 1),
-            (true, None, ':') => {
-                let name = name_start
-                    .and_then(|start| out.get(start..))
-                    .unwrap_or_default();
-                if !name.is_empty() && name != "xml" && name != "xmlns" {
-                    out.push('_');
-                    continue;
-                }
-            }
-            _ => {}
-        }
-        out.push(c);
-    }
-    out
 }

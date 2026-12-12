@@ -26,6 +26,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Changed
 
+- The Sphinx subset keeps the options of unknown directives as attributes `option-NAME`, not `option:NAME`, whose prefix XML parsers refuse.
 - Parsing is about 15% faster and writing HTML about 8% faster on the Linux kernel's documentation, with the same output.
 - Writing Markdown is about 10% faster and JSON about 12% faster, with the same output.
 - The language server leaves out the lexers, as it never highlights code: its binary is 5.7 MB instead of 14.

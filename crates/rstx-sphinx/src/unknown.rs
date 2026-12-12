@@ -18,7 +18,8 @@ pub(crate) fn register(extensions: &mut Extensions) {
 }
 
 /// An unknown directive: a `generic` element with the directive's name
-/// (`directive`), its argument (`arguments`) and options (`option:NAME`),
+/// (`directive`), its argument (`arguments`) and options (`option-NAME`,
+/// as a colon would make `option` an XML namespace prefix),
 /// and its content, unparsed, in a literal block in the language `none`;
 /// with an info diagnostic.
 struct Unknown;
@@ -56,7 +57,7 @@ impl Directive for Unknown {
             })
             .collect();
         for (name, value) in options {
-            cx.set_attr(node, &format!("option:{name}"), AttrValue::Str(value));
+            cx.set_attr(node, &format!("option-{name}"), AttrValue::Str(value));
         }
         if !cx.content().is_empty() {
             let content = cx.content().join("\n");

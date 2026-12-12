@@ -134,7 +134,7 @@ Text.
         rstx::pseudoxml::to_string(&doc),
         "\
 <document source=\"<string>\">
-    <generic arguments=\"graph TD\" directive=\"mermaid\" option:caption=\"A graph\" option:zoom=\"\">
+    <generic arguments=\"graph TD\" directive=\"mermaid\" option-caption=\"A graph\" option-zoom=\"\">
         <literal_block language=\"none\" linenos=\"0\" xml:space=\"preserve\">
             A --> B
     <paragraph>
