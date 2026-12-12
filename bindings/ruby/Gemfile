@@ -1,0 +1,14 @@
+# frozen_string_literal: true
+
+# SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+source "https://rubygems.org"
+
+gemspec
+
+group :development do
+  gem "minitest", "~> 5.25"
+  gem "rake", "~> 13.0"
+  gem "rubocop", "~> 1.70", require: false
+end

@@ -8,6 +8,7 @@ Usage: python3 -I scripts/release_check.py VERSION [--notes]
 VERSION is the tag without its ``v`` (``X.Y.Z`` or ``X.Y.Z-rc.N``). Checks
 that the workspace version in Cargo.toml is VERSION, that the Python
 package's version is the same in PEP 440 form (``X.Y.ZrcN``), that the
+Ruby gem's is the same in RubyGems' form (``X.Y.Z.rc.N``), that the
 JavaScript package's and the Java package's are VERSION, and that CHANGELOG.md has a section
 ``## [VERSION]``. With ``--notes``, prints that
 section's text instead (the release notes).
@@ -30,6 +31,10 @@ def changelog_section(version: str) -> str | None:
 
 def pep440(version: str) -> str:
     return re.sub(r"-rc\.(\d+)$", r"rc\1", version)
+
+
+def rubygems(version: str) -> str:
+    return re.sub(r"-rc\.(\d+)$", r".rc.\1", version)
 
 
 def main(argv: list[str]) -> int:
@@ -55,6 +60,10 @@ def main(argv: list[str]) -> int:
     python = tomllib.loads(pathlib.Path("bindings/python/pyproject.toml").read_text(encoding="utf-8"))
     if python["project"]["version"] != pep440(version):
         problems.append(f"bindings/python/pyproject.toml has version {python['project']['version']}, not {pep440(version)}")
+    ruby = re.search(r'VERSION = "([^"]+)"', pathlib.Path("bindings/ruby/lib/rstx/version.rb").read_text(encoding="utf-8"))
+    if ruby is None or ruby.group(1) != rubygems(version):
+        found = ruby.group(1) if ruby else "none"
+        problems.append(f"bindings/ruby/lib/rstx/version.rb has version {found}, not {rubygems(version)}")
     js = json.loads(pathlib.Path("bindings/js/package.json").read_text(encoding="utf-8"))
     if js["version"] != version:
         problems.append(f"bindings/js/package.json has version {js['version']}")

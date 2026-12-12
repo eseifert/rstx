@@ -11,3 +11,9 @@ __pycache__/
 /bindings/python/dist/
 /bindings/java/target/
 /bindings/java/natives/
+/bindings/ruby/Gemfile.lock
+/bindings/ruby/pkg/
+/bindings/ruby/lib/rstx/native/
+/bindings/ruby/LICENSE-*
+/bindings/ruby/COPYRIGHT.md
+/bindings/ruby/LICENSES/

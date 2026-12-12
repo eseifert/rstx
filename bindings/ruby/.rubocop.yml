@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+AllCops:
+  TargetRubyVersion: 3.3
+  NewCops: enable
+  SuggestExtensions: false
+  Exclude:
+    - "pkg/**/*"
+    - "vendor/**/*"
+
+Layout/LineLength:
+  Max: 120
+
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+
+# The tables of rstx.h's functions and options are long by nature, as are
+# tests that run the C ABI end to end.
+Metrics/ModuleLength:
+  Exclude:
+    - "lib/rstx/abi.rb"
+    - "lib/rstx/options.rb"
+Metrics/ClassLength:
+  Max: 200
+  Exclude:
+    - "test/**/*"
+
+# The functions that call the library check every status and free every
+# handle they make, which makes them longer than RuboCop's defaults allow.
+Metrics/MethodLength:
+  Max: 35
+  Exclude:
+    - "test/**/*"
+Metrics/AbcSize:
+  Max: 40
+  Exclude:
+    - "test/**/*"
+Metrics/CyclomaticComplexity:
+  Max: 12
+Metrics/PerceivedComplexity:
+  Max: 12
+Metrics/BlockLength:
+  Exclude:
+    - "rstx.gemspec"
+# The library's callbacks take as many parameters as rstx.h gives them.
+Metrics/ParameterLists:
+  CountKeywordArgs: false
+  Exclude:
+    - "lib/rstx/options.rb"
+
+# The gem is published from the release workflow through RubyGems' trusted
+# publishing, without a one-time password.
+Gemspec/RequireMFA:
+  Enabled: false

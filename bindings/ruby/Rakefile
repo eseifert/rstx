@@ -1,0 +1,35 @@
+# frozen_string_literal: true
+
+# SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+require "bundler/gem_tasks"
+require "fileutils"
+require "rake/testtask"
+
+# The tests load the library RSTX_LIBRARY names, the copy in lib/rstx/native,
+# or the system's.
+Rake::TestTask.new do |t|
+  t.libs << "lib"
+  t.test_files = FileList["test/**/*_test.rb"]
+  t.warning = true
+end
+
+# The license texts of the repository, which the gem ships: COPYRIGHT.md
+# lists the licenses of the code in the library.
+LICENSE_FILES = %w[LICENSE-MIT LICENSE-APACHE COPYRIGHT.md LICENSES].freeze
+
+desc "Copy the repository's license texts into the gem's directory"
+task :licenses do
+  root = File.expand_path("../..", __dir__)
+  LICENSE_FILES.each do |name|
+    FileUtils.rm_rf(name)
+    FileUtils.cp_r(File.join(root, name), name)
+  end
+end
+
+# rake build builds pkg/rstx-VERSION.gem, or with RSTX_GEM_PLATFORM the gem
+# of that platform with the files of lib/rstx/native.
+task build: :licenses
+
+task default: :test

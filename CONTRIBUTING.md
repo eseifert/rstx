@@ -20,7 +20,7 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo test --workspace --all-features
 ```
 
-CI also runs on macOS and Windows, checks the MSRV (1.94), builds the C library and runs the C and C++ examples with sanitizers, runs the C ABI's tests under Miri, tests the Python package (also built from the checkout on Windows and macOS), the Go, Java and JavaScript packages, runs `cargo-deny` and `reuse lint`, audits the workflows with [zizmor](https://docs.zizmor.sh/) (`zizmor .github` locally), and fuzzes briefly.
+CI also runs on macOS and Windows, checks the MSRV (1.94), builds the C library and runs the C and C++ examples with sanitizers, runs the C ABI's tests under Miri, tests the Python package (also built from the checkout on Windows and macOS), the Go, Java, Ruby and JavaScript packages (the Ruby gem also on Windows and macOS), runs `cargo-deny` and `reuse lint`, audits the workflows with [zizmor](https://docs.zizmor.sh/) (`zizmor .github` locally), and fuzzes briefly.
 
 User-visible changes get an entry in the "Unreleased" section of [CHANGELOG.md](CHANGELOG.md).
 
@@ -38,6 +38,7 @@ User-visible changes get an entry in the "Unreleased" section of [CHANGELOG.md](
 | `bindings/python` | The Python package `rstx`: pure Python over `librstx` with `ctypes` |
 | `bindings/go` | The Go package `rstx`: Go over `librstx` with cgo |
 | `bindings/java` | The Java package `de.erichseifert.rstx`: Java over `librstx` with the Foreign Function and Memory API (Maven) |
+| `bindings/ruby` | The Ruby gem `rstx`: Ruby over `librstx` with the ffi gem |
 | `crates/rstx-wasm`, `bindings/js` | The JavaScript package `@rstx/rstx`: rstx compiled to WebAssembly, with bindings made by wasm-bindgen |
 | `crates/rstx-lsp` | `rstx-lsp` language server (see [docs/editors.md](docs/editors.md)) |
 | `tests/corpus/docutils` | Conformance fixtures; expected output comes from docutils |
@@ -87,6 +88,10 @@ RSTX_LIBRARY=/usr/local/lib/librstx.so python3 -m build --wheel bindings/python
 # Java package (Java 22+): tests against the library
 (cd bindings/java && RSTX_LIBRARY=/usr/local/lib/librstx.so mvn test)
 
+# Ruby gem (Ruby 3.3+, with bundler): tests against the library, RuboCop, and a gem that bundles it (with RSTX_GEM_PLATFORM and lib/rstx/native)
+(cd bindings/ruby && bundle install && RSTX_LIBRARY=/usr/local/lib/librstx.so bundle exec rake test && bundle exec rubocop)
+(cd bindings/ruby && bundle exec rake build)
+
 # JavaScript package (needs the target wasm32-unknown-unknown and wasm-bindgen-cli of the version in Cargo.lock)
 (cd bindings/js && npm run build && npm test)
 ```
@@ -99,7 +104,7 @@ The minimum supported Rust version is 1.94. The JavaScript package needs rustup'
 - **Hash maps come from `rstx_core::hash`** (`rstx::hash` outside the core crates), not `std::collections`, so that their seeds are random on every target, WebAssembly included; clippy refuses `std`'s.
 - **No panics on any input.** Library code must not `unwrap`, `expect`, index out of bounds or recurse without a bound. Report problems as diagnostics.
 - **No I/O in `rstx-core`.** File access goes through host-supplied resolvers.
-- **The C ABI is append-only** once released: no removed or changed functions, no reordered enum values, no structs passed by value. After changing it, regenerate the committed header with `cbindgen --config crates/rstx-capi/cbindgen.toml --crate rstx-capi --output crates/rstx-capi/include/rstx.h`, update `include/rstx.hpp` if the C++ API should offer the change, and declare new functions in `bindings/python/src/rstx/_ffi.py` (`python3 -I scripts/check_python_ffi.py` checks it). `python3 -I scripts/check_java_ffi.py` checks the functions the Java package calls. New node kinds need `python3 -I scripts/gen_go_kinds.py` and `python3 -I scripts/gen_java_kinds.py`, which regenerate the Go package's constants and the Java package's `NodeKind` (CI checks them).
+- **The C ABI is append-only** once released: no removed or changed functions, no reordered enum values, no structs passed by value. After changing it, regenerate the committed header with `cbindgen --config crates/rstx-capi/cbindgen.toml --crate rstx-capi --output crates/rstx-capi/include/rstx.h`, update `include/rstx.hpp` if the C++ API should offer the change, and declare new functions in `bindings/python/src/rstx/_ffi.py` (`python3 -I scripts/check_python_ffi.py` checks it). `python3 -I scripts/check_java_ffi.py` checks the functions the Java package calls; declare them in `bindings/ruby/lib/rstx/abi.rb` too (`python3 -I scripts/check_ruby_ffi.py`). New node kinds need `python3 -I scripts/gen_go_kinds.py` and `python3 -I scripts/gen_java_kinds.py`, which regenerate the Go package's constants and the Java package's `NodeKind` (CI checks them).
 <!-- REUSE-IgnoreStart -->
 - **Every file carries SPDX headers** (`SPDX-FileCopyrightText` and `SPDX-License-Identifier: MIT OR Apache-2.0`), or is covered by `REUSE.toml`.
 <!-- REUSE-IgnoreEnd -->
