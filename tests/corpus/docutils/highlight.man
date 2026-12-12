@@ -4832,6 +4832,484 @@ www      IN A   192.0.2.1 ; a comment
 .EE
 .UNINDENT
 .UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+grammar Expr;
+options { language = ObjC; }
+expr : INT { NSLog(@\(dq%d\(dq, 1); } ; // a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+void setup() { pinMode(13, OUTPUT); } // a comment
+void loop() { digitalWrite(13, HIGH); delay(1000); }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+public aspect Logging { // a comment
+    pointcut calls(): call(* *\&.greet(..));
+    before(): calls() { System\&.out\&.println(\(dqHi\(dq); }
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+size(100); // a comment
+draw(unitcircle, red);
+label(\(dq$x$\(dq, (1, 0), E);
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+CC = gcc # a comment
+all: main\&.o
+        $(CC) \-o main main.o
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mainmodule hello { // a comment
+  mainchare Main { entry Main(CkArgMsg *m); };
+};
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+(defun square (x) (* x x)) ; a comment
+(format t \(dq~a~%\(dq (square 4))
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+square : [8] \-> [8] // a comment
+square x = x * x
+property squareThree = square 3 == 9
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+body { color: [$color]; } /* a comment */
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+body { color: <%= @color %>; } /* a comment */
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+__global__ void add(int *a) { a[threadIdx\&.x] += 1; } // a comment
+add<<<1, 32>>>(d_a);
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+define method square (x :: <integer>) => (y :: <integer>) // a comment
+  x * x
+end method;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+class Hello : Application { void Main() { PrintLn(\(dqHello\(dq); } } // a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+defmodule Greeter do # a comment
+  def greet(name), do: \(dqHello #{name}\(dq
+end
+IO\&.puts Greeter\&.greet(:world)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+(defun greet (name) ; a comment
+  (message \(dqHello %s\(dq name))
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<% if @user %>Hello <%= @user\&.name %><% end %> <%# a comment %>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+$begin{greeting}Hello ${name}!$end{greeting} #[ a comment ]#
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+mesh Th = square(10, 10); // a comment
+fespace Vh(Th, P1);
+Vh u = x * y;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<p>Hello ${name}</p> $if{admin}<b>admin</b>$fi <!\-\- a comment \-\->
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<p>[ \(aqHello \(aq + $name ]</p> <!\-\- a comment \-\->
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+[ Main; print \(dqHello, world!^\(dq; ]; ! a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+var count = [ $count ]; // a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+var count = <%= @count %>; // a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+local(name = \(aqWorld\(aq) // a comment
+\(aqHello, \(aq + #name
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\erelative c\(aq { c4 d e f | g1 } % a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+%hook SpringBoard // a comment
+\- (void)applicationDidFinishLaunching:(id)app { %orig; }
+%end
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+local function square(x: number): number \-\- a comment
+  return x * x
+end
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+function y = square(x) % a comment
+  y = x \&.^ 2;
+end
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+MODULE Hello; (* a comment *)
+FROM InOut IMPORT WriteString;
+BEGIN WriteString(\(dqHello\(dq) END Hello\&.
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+square = (x) \-> x * x \-\- a comment
+print square 4
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+int OnInit() { Print(\(dqHello\(dq); return INIT_SUCCEEDED; } // a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+module BlinkC { uses interface Leds; } // a comment
+implementation { event void Boot\&.booted() { call Leds\&.led0On(); } }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+import numpy as np # a comment
+a = np\&.arange(10)\&.reshape(2, 5)
+print(a\&.sum())
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+#import <Foundation/Foundation.h>
+@interface Greeter : NSObject // a comment
+\- (void)greet:(NSString *)name;
+@end
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+@implementation Greeter // a comment
+\- (void)greet { std::cout << \(dqHello\(dq; }
+@end
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+module Example { // a comment
+  interface Greeter { string greet(in string name); };
+};
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+sub square(Int $x \-\-> Int) { $x * $x } # a comment
+say square(4);
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+int main() { write(\(dqHello\en\(dq); return 0; } // a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+active proctype main() { int x = 0; /* a comment */
+  do :: x < 3 \-> x++ :: else \-> break od }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+%%{ machine hello; main := \(aqhello\(aq @{ NSLog(@\(dqhi\(dq); }; }%%
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<p><%= @name %></p> <% if true %>yes<% end %> <!\-\- a comment \-\->
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+(define (square x) (* x x)) ; a comment
+(display (square 4))
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+(define square X \-> (* X X)) \e* a comment *\e
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+#!/bin/bash
+#SBATCH \-\-job\-name=test
+#SBATCH \-\-ntasks=4
+srun hostname # a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+public void OnPluginStart() { PrintToServer(\(dqHello\(dq); } // a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+%module example // a comment
+%{
+#include \(dqexample.h\(dq
+%}
+extern int square(int x);
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+#include <adv3.h>
+hello: Thing \(aqhello\(aq \(aqHello\(aq \(dqA greeting. \(dq // a comment
+;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\(dq a comment
+let g:name = \(aqWorld\(aq
+function! Greet()
+  echo \(aqHello \(aq . g:name
+endfunction
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<greeting name=\(dq${name}\(dq>$if{loud}!$fi</greeting>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<greeting>[ $name ]</greeting> <!\-\- a comment \-\->
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<greeting><%= @name %></greeting> <!\-\- a comment \-\->
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<xsl:stylesheet version=\(dq1.0\(dq xmlns:xsl=\(dqhttp://www.w3.org/1999/XSL/Transform\(dq>
+  <xsl:template match=\(dq/\(dq><xsl:value\-of select=\(dqname\(dq/></xsl:template> <!\-\- a comment \-\->
+</xsl:stylesheet>
+.EE
+.UNINDENT
+.UNINDENT
 .sp
 Inline code in a language: \fBplain\fP, and with a role:
 .sp

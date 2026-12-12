@@ -2920,6 +2920,276 @@ docutils highlights it with Pygments.
    @   3600 IN SOA ns1 admin 1 7200 3600 1209600 3600
    www      IN A   192.0.2.1 ; a comment
 
+.. code:: antlr-objc
+
+   grammar Expr;
+   options { language = ObjC; }
+   expr : INT { NSLog(@"%d", 1); } ; // a comment
+
+.. code:: arduino
+
+   void setup() { pinMode(13, OUTPUT); } // a comment
+   void loop() { digitalWrite(13, HIGH); delay(1000); }
+
+.. code:: aspectj
+
+   public aspect Logging { // a comment
+       pointcut calls(): call(* *.greet(..));
+       before(): calls() { System.out.println("Hi"); }
+   }
+
+.. code:: asymptote
+
+   size(100); // a comment
+   draw(unitcircle, red);
+   label("$x$", (1, 0), E);
+
+.. code:: basemake
+
+   CC = gcc # a comment
+   all: main.o
+           $(CC) -o main main.o
+
+.. code:: charmci
+
+   mainmodule hello { // a comment
+     mainchare Main { entry Main(CkArgMsg *m); };
+   };
+
+.. code:: common-lisp
+
+   (defun square (x) (* x x)) ; a comment
+   (format t "~a~%" (square 4))
+
+.. code:: cryptol
+
+   square : [8] -> [8] // a comment
+   square x = x * x
+   property squareThree = square 3 == 9
+
+.. code:: css+lasso
+
+   body { color: [$color]; } /* a comment */
+
+.. code:: css+ruby
+
+   body { color: <%= @color %>; } /* a comment */
+
+.. code:: cuda
+
+   __global__ void add(int *a) { a[threadIdx.x] += 1; } // a comment
+   add<<<1, 32>>>(d_a);
+
+.. code:: dylan
+
+   define method square (x :: <integer>) => (y :: <integer>) // a comment
+     x * x
+   end method;
+
+.. code:: ec
+
+   class Hello : Application { void Main() { PrintLn("Hello"); } } // a comment
+
+.. code:: elixir
+
+   defmodule Greeter do # a comment
+     def greet(name), do: "Hello #{name}"
+   end
+   IO.puts Greeter.greet(:world)
+
+.. code:: emacs-lisp
+
+   (defun greet (name) ; a comment
+     (message "Hello %s" name))
+
+.. code:: erb
+
+   <% if @user %>Hello <%= @user.name %><% end %> <%# a comment %>
+
+.. code:: evoque
+
+   $begin{greeting}Hello ${name}!$end{greeting} #[ a comment ]#
+
+.. code:: freefem
+
+   mesh Th = square(10, 10); // a comment
+   fespace Vh(Th, P1);
+   Vh u = x * y;
+
+.. code:: html+evoque
+
+   <p>Hello ${name}</p> $if{admin}<b>admin</b>$fi <!-- a comment -->
+
+.. code:: html+lasso
+
+   <p>[ 'Hello ' + $name ]</p> <!-- a comment -->
+
+.. code:: inform6
+
+   [ Main; print "Hello, world!^"; ]; ! a comment
+
+.. code:: javascript+lasso
+
+   var count = [ $count ]; // a comment
+
+.. code:: javascript+ruby
+
+   var count = <%= @count %>; // a comment
+
+.. code:: lasso
+
+   local(name = 'World') // a comment
+   'Hello, ' + #name
+
+.. code:: lilypond
+
+   \relative c' { c4 d e f | g1 } % a comment
+
+.. code:: logos
+
+   %hook SpringBoard // a comment
+   - (void)applicationDidFinishLaunching:(id)app { %orig; }
+   %end
+
+.. code:: luau
+
+   local function square(x: number): number -- a comment
+     return x * x
+   end
+
+.. code:: matlab
+
+   function y = square(x) % a comment
+     y = x .^ 2;
+   end
+
+.. code:: modula2
+
+   MODULE Hello; (* a comment *)
+   FROM InOut IMPORT WriteString;
+   BEGIN WriteString("Hello") END Hello.
+
+.. code:: moonscript
+
+   square = (x) -> x * x -- a comment
+   print square 4
+
+.. code:: mql
+
+   int OnInit() { Print("Hello"); return INIT_SUCCEEDED; } // a comment
+
+.. code:: nesc
+
+   module BlinkC { uses interface Leds; } // a comment
+   implementation { event void Boot.booted() { call Leds.led0On(); } }
+
+.. code:: numpy
+
+   import numpy as np # a comment
+   a = np.arange(10).reshape(2, 5)
+   print(a.sum())
+
+.. code:: objective-c
+
+   #import <Foundation/Foundation.h>
+   @interface Greeter : NSObject // a comment
+   - (void)greet:(NSString *)name;
+   @end
+
+.. code:: objective-c++
+
+   @implementation Greeter // a comment
+   - (void)greet { std::cout << "Hello"; }
+   @end
+
+.. code:: omg-idl
+
+   module Example { // a comment
+     interface Greeter { string greet(in string name); };
+   };
+
+.. code:: perl6
+
+   sub square(Int $x --> Int) { $x * $x } # a comment
+   say square(4);
+
+.. code:: pike
+
+   int main() { write("Hello\n"); return 0; } // a comment
+
+.. code:: promela
+
+   active proctype main() { int x = 0; /* a comment */
+     do :: x < 3 -> x++ :: else -> break od }
+
+.. code:: ragel-objc
+
+   %%{ machine hello; main := 'hello' @{ NSLog(@"hi"); }; }%%
+
+.. code:: rhtml
+
+   <p><%= @name %></p> <% if true %>yes<% end %> <!-- a comment -->
+
+.. code:: scheme
+
+   (define (square x) (* x x)) ; a comment
+   (display (square 4))
+
+.. code:: shen
+
+   (define square X -> (* X X)) \* a comment *\
+
+.. code:: slurm
+
+   #!/bin/bash
+   #SBATCH --job-name=test
+   #SBATCH --ntasks=4
+   srun hostname # a comment
+
+.. code:: sp
+
+   public void OnPluginStart() { PrintToServer("Hello"); } // a comment
+
+.. code:: swig
+
+   %module example // a comment
+   %{
+   #include "example.h"
+   %}
+   extern int square(int x);
+
+.. code:: tads3
+
+   #include <adv3.h>
+   hello: Thing 'hello' 'Hello' "A greeting. " // a comment
+   ;
+
+.. code:: vim
+
+   " a comment
+   let g:name = 'World'
+   function! Greet()
+     echo 'Hello ' . g:name
+   endfunction
+
+.. code:: xml+evoque
+
+   <greeting name="${name}">$if{loud}!$fi</greeting>
+
+.. code:: xml+lasso
+
+   <greeting>[ $name ]</greeting> <!-- a comment -->
+
+.. code:: xml+ruby
+
+   <greeting><%= @name %></greeting> <!-- a comment -->
+
+.. code:: xslt
+
+   <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+     <xsl:template match="/"><xsl:value-of select="name"/></xsl:template> <!-- a comment -->
+   </xsl:stylesheet>
+
 Inline code in a language: :code:`plain`, and with a role:
 
 .. role:: py(code)
