@@ -6,7 +6,7 @@
 # The guard is the tag's signature, which GitHub must have verified with a
 # key of a maintainer's account; publishing runs in the `release`
 # environment, which only `v*` tags may deploy to and which crates.io's,
-# PyPI's and npm's trusted publishing are bound to. Maven Central has no
+# PyPI's, npm's and RubyGems' trusted publishing are bound to. Maven Central has no
 # trusted publishing: its token and the key that signs the Java package are
 # secrets of that environment.
 
@@ -391,6 +391,82 @@ jobs:
         working-directory: bindings/java
         run: mvn --batch-mode --no-transfer-progress --errors -P release -Dgpg.skip -DskipTests verify
 
+  ruby:
+    name: Ruby gem (${{ matrix.platform }})
+    needs: [verify, wheels]
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every platform gem, with the library of the wheel of its
+        # platform (named as java_natives.py names it); Alpine for musl.
+        # The gem without a platform is built with linux-x86_64's.
+        include:
+          - { platform: x86_64-linux-gnu, natives: linux-x86_64, runner: ubuntu-latest, plain: true }
+          - { platform: aarch64-linux-gnu, natives: linux-aarch64, runner: ubuntu-24.04-arm }
+          - { platform: x86_64-linux-musl, natives: linux-x86_64-musl, runner: ubuntu-latest, alpine: true }
+          - { platform: aarch64-linux-musl, natives: linux-aarch64-musl, runner: ubuntu-24.04-arm, alpine: true }
+          - { platform: arm64-darwin, natives: macos-aarch64, runner: macos-latest }
+          - { platform: x86_64-darwin, natives: macos-x86_64, runner: macos-15-intel }
+          - { platform: x64-mingw-ucrt, natives: windows-x86_64, runner: windows-latest }
+    defaults:
+      run:
+        shell: bash
+        working-directory: bindings/ruby
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: wheels-*
+          path: wheels
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: ruby
+          working-directory: bindings/ruby
+      - name: Build the gems
+        env:
+          NATIVES: ${{ matrix.natives }}
+          PLATFORM: ${{ matrix.platform }}
+          PLAIN: ${{ matrix.plain }}
+        run: |
+          bundle install
+          if [ "$PLAIN" = true ]; then
+            bundle exec rake build
+          fi
+          python -I "$GITHUB_WORKSPACE/scripts/java_natives.py" "$GITHUB_WORKSPACE/wheels" "$RUNNER_TEMP/natives"
+          mkdir -p lib/rstx/native
+          cp -R "$RUNNER_TEMP/natives/$NATIVES/." lib/rstx/native/
+          RSTX_GEM_PLATFORM="$PLATFORM" bundle exec rake build
+          rm -r lib/rstx/native
+          gem unpack "pkg/rstx-"*"-$PLATFORM.gem" --target "$RUNNER_TEMP/unpacked"
+      - name: Test the platform gem with its bundled library
+        if: ${{ !matrix.alpine }}
+        run: |
+          export UNPACKED=$(echo "$RUNNER_TEMP"/unpacked/rstx-*)
+          bundle exec ruby -w -I "$UNPACKED/lib" -e 'require "rstx"' \
+            -e 'abort Rstx::Native.library_path unless Rstx::Native.library_path.start_with?(ENV.fetch("UNPACKED"))' \
+            -e 'require File.expand_path("test/rstx_test")'
+      - name: Test the platform gem with its bundled library on Alpine Linux
+        if: ${{ matrix.alpine }}
+        # JavaScript actions do not run in Alpine containers, so this one
+        # runs by hand.
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/src" -v "$RUNNER_TEMP/unpacked:/unpacked" -w /src/bindings/ruby \
+            ruby:3.4-alpine sh -c 'bundle install && export UNPACKED=$(echo /unpacked/rstx-*) &&
+              bundle exec ruby -w -I "$UNPACKED/lib" -e "require %q(rstx)" \
+                -e "abort Rstx::Native.library_path unless Rstx::Native.library_path.start_with?(ENV.fetch(%q(UNPACKED)))" \
+                -e "require File.expand_path(%q(test/rstx_test))"'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gems-${{ matrix.platform }}
+          path: bindings/ruby/pkg/*.gem
+          if-no-files-found: error
+
   benchmark:
     name: Benchmark against docutils
     needs: verify
@@ -431,12 +507,12 @@ jobs:
 
   publish:
     name: Publish
-    needs: [verify, compatibility, c-library, wheels, sources, npm, java, benchmark]
+    needs: [verify, compatibility, c-library, wheels, sources, npm, java, ruby, benchmark]
     runs-on: ubuntu-latest
     environment: release
     permissions:
       contents: write # the Go module's tag and the GitHub release
-      id-token: write # trusted publishing (crates.io, PyPI, npm) and the attestations' signatures
+      id-token: write # trusted publishing (crates.io, PyPI, npm, RubyGems) and the attestations' signatures
       attestations: write # the build provenance of the release's files
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -454,6 +530,9 @@ jobs:
           mv dist/python/rstx-*-sbom.tar.gz release/
           find artifacts/c-* -type f -exec mv {} release/ \;
           mv artifacts/npm/*.tgz release/
+          mkdir -p dist/ruby
+          mv artifacts/gems-*/*.gem dist/ruby/
+          cp dist/ruby/* release/
           cp dist/python/* release/
           (cd release && sha256sum * > SHA256SUMS)
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -502,6 +581,28 @@ jobs:
             # repository.
             npm publish "./release/rstx-rstx-$VERSION.tgz" --access public --tag "$tag"
           fi
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          ruby-version: ruby
+      - uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
+        with:
+          # The first release creates the gem through a pending trusted
+          # publisher, which needs the id of the account that will own it
+          # (a variable of the release environment, needless afterwards).
+          owner: ${{ vars.RUBYGEMS_OWNER_ID }}
+      - name: Publish the Ruby gems
+        # Trusted publishing (OIDC, no token): the credentials action
+        # exchanges the job's token for a short-lived RubyGems API key.
+        run: |
+          for gem in dist/ruby/*.gem; do
+            read -r version platform < <(ruby -e 'spec = Gem::Package.new(ARGV[0]).spec; puts "#{spec.version} #{spec.platform}"' "$gem")
+            # Skip what an earlier attempt of this job published.
+            if curl -sSf "https://rubygems.org/api/v2/rubygems/rstx/versions/$version.json?platform=$platform" > /dev/null 2>&1; then
+              echo "rstx $version ($platform) is already on RubyGems"
+            else
+              gem push "$gem"
+            fi
+          done
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
