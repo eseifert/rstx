@@ -10,5 +10,10 @@ gemspec
 group :development do
   gem "minitest", "~> 5.25"
   gem "rake", "~> 13.0"
+end
+
+# RuboCop needs a C compiler for its dependencies on some platforms, so the
+# tests leave it out there (BUNDLE_WITHOUT=lint).
+group :lint do
   gem "rubocop", "~> 1.70", require: false
 end

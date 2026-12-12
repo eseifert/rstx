@@ -464,7 +464,7 @@ jobs:
         run: |
           export UNPACKED=$(echo "$RUNNER_TEMP"/unpacked/rstx-*)
           bundle exec ruby -w -I "$UNPACKED/lib" -e 'require "rstx"' \
-            -e 'abort Rstx::Native.library_path unless Rstx::Native.library_path.start_with?(ENV.fetch("UNPACKED"))' \
+            -e 'abort Rstx::Native.library_path unless File.expand_path(Rstx::Native.library_path).start_with?(File.expand_path(ENV.fetch("UNPACKED")))' \
             -e 'require File.expand_path("test/rstx_test")'
       - name: Test the platform gem with its bundled library on Alpine Linux
         if: ${{ matrix.alpine }}
@@ -472,7 +472,7 @@ jobs:
         # runs by hand.
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/src" -v "$RUNNER_TEMP/unpacked:/unpacked" -w /src/bindings/ruby \
-            ruby:3.4-alpine sh -c 'bundle install && export UNPACKED=$(echo /unpacked/rstx-*) &&
+            -e BUNDLE_WITHOUT=lint ruby:3.4-alpine sh -c 'bundle install && export UNPACKED=$(echo /unpacked/rstx-*) &&
               bundle exec ruby -w -I "$UNPACKED/lib" -e "require %q(rstx)" \
                 -e "abort Rstx::Native.library_path unless Rstx::Native.library_path.start_with?(ENV.fetch(%q(UNPACKED)))" \
                 -e "require File.expand_path(%q(test/rstx_test))"'
