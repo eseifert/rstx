@@ -23,7 +23,7 @@ sphinx = ["dep:rstx-sphinx"]
 # Python docstrings (`rstx::docstring`): Google and NumPy conventions.
 docstring = ["dep:rstx-docstring"]
 # Code highlighting in every language rubricator has a lexer for, not only
-# the most used ones; adds about 4 MB to a binary.
+# the most used ones; adds about 7 MB to a binary.
 all-lexers = ["rstx-core/all-lexers"]
 
 [dependencies]
