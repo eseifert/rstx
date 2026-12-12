@@ -27,8 +27,9 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 - Parsing is about 15% faster and writing HTML about 8% faster on the Linux kernel's documentation, with the same output.
 - Writing Markdown is about 10% faster and JSON about 12% faster, with the same output.
+- The language server leaves out the lexers, as it never highlights code: its binary is 5.7 MB instead of 14.
 - Builds of `rstx` without its default features no longer highlight code unless they turn on `highlighting`.
-- Highlights code with rubricator 0.3, which lexes faster and in linear time, and in 423 more languages in the CLI, the language server, the C library and the Python, Go and Java packages.
+- Highlights code with rubricator 0.3, which lexes faster and in linear time, and in 423 more languages in the CLI, the C library and the Python, Go and Java packages.
 
 ### Fixed
 

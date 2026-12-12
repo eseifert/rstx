@@ -200,7 +200,10 @@ jobs:
             install_name_tool -id "@rpath/$(basename "$(otool -D "$lib" | tail -n 1)")" "$lib"
             codesign --force --sign - "$lib"
           fi
-          cargo build --release --target "$BUILD_TARGET" -p rstx-cli -p rstx-lsp
+          # Built separately, so that the server, which does not highlight
+          # code, does not get the CLI's lexers through Cargo's features.
+          cargo build --release --target "$BUILD_TARGET" -p rstx-cli
+          cargo build --release --target "$BUILD_TARGET" -p rstx-lsp
           mkdir -p "$stage/bin"
           for bin in rstx rstx-lsp; do
             cp "target/$BUILD_TARGET/release/$bin"* "$stage/bin/" 2>/dev/null || true
