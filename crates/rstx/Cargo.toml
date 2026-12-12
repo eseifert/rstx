@@ -15,16 +15,21 @@ keywords.workspace = true
 categories.workspace = true
 
 [features]
-default = ["sphinx", "docstring"]
+default = ["sphinx", "docstring", "highlighting"]
 # `Serialize` for documents and diagnostics, in the JSON writer's format.
 serde = ["rstx-core/serde"]
 # The single-document Sphinx subset, used with `Dialect::SphinxSubset`.
 sphinx = ["dep:rstx-sphinx"]
 # Python docstrings (`rstx::docstring`): Google and NumPy conventions.
 docstring = ["dep:rstx-docstring"]
+# Code highlighting (`ParseOptions::syntax_highlight`) with the lexers of
+# rubricator for the 47 most used of Pygments' languages; adds about 1.6 MB
+# to a binary. Without it, code in a language is reported as docutils
+# reports it without Pygments.
+highlighting = ["rstx-core/highlighting"]
 # Code highlighting in every language rubricator has a lexer for, not only
-# the most used ones; adds about 7 MB to a binary.
-all-lexers = ["rstx-core/all-lexers"]
+# the most used ones; adds about 7 MB more to a binary.
+all-lexers = ["highlighting", "rstx-core/all-lexers"]
 
 [dependencies]
 rstx-core.workspace = true

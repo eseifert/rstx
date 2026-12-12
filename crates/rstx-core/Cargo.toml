@@ -19,12 +19,16 @@ categories.workspace = true
 [features]
 # `Serialize` for documents and diagnostics, in the JSON writer's format.
 serde = ["dep:serde"]
+# Code highlighting with the lexers of rubricator, by default for the 47
+# most used of Pygments' languages. Without it, code in a language is
+# reported as docutils reports it without Pygments.
+highlighting = ["dep:rubricator"]
 # Every lexer of rubricator (about 470 languages) instead of its default,
 # the 47 most used; adds about 7 MB to a binary.
-all-lexers = ["rubricator/all"]
+all-lexers = ["highlighting", "rubricator/all"]
 
 [dependencies]
-rubricator.workspace = true
+rubricator = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 
 [lints]

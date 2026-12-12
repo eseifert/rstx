@@ -6,11 +6,18 @@
 //! Code as Sphinx highlights it (`highlighting.PygmentsBridge`): the
 //! lexer it picks for a language, the tokens of rubricator's lexers with
 //! the classes Pygments' HTML formatter gives them, and the warnings Sphinx
-//! logs about the language and lexing errors.
+//! logs about the language and lexing errors. Without the feature
+//! `highlighting` all code stays plain, without warnings.
 
 use std::borrow::Cow;
 
+#[cfg(feature = "highlighting")]
 use rubricator::{Lexer, Token};
+
+/// A token type of a lexer: none without lexers.
+#[cfg(not(feature = "highlighting"))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Token {}
 
 /// The languages Sphinx lexes with lexers of its own, which keep the line
 /// ends at the start and the end of the code (`lexer_classes`, with
@@ -31,6 +38,7 @@ pub(crate) struct Highlighted {
 /// How code in a language is lexed.
 enum Lexing {
     /// With a lexer of rubricator.
+    #[cfg(feature = "highlighting")]
     Lexer(Lexer),
     /// Not at all: Pygments' `TextLexer`, or a lexer that rubricator does
     /// not have.
@@ -45,13 +53,16 @@ enum Lexing {
 /// guesses, it stays plain without a warning).
 ///
 /// Unlike Pygments, rubricator has no lexer for some languages; their code
-/// stays plain, without a warning. Sphinx's `guess` stays plain too.
+/// stays plain, without a warning. Sphinx's `guess` stays plain too, and so
+/// does all code without the feature `highlighting`.
 pub(crate) fn highlight_block(source: &str, language: &str, force: bool) -> Highlighted {
     let mut warnings = Vec::new();
     let (lexing, keep_newlines) = lexer(source, language, &mut warnings);
     let mut tokens = lex(source, &lexing, keep_newlines);
     let error = tokens.iter().find_map(|(token, text)| {
-        (*token == Some(Token::Error)).then(|| text.chars().next().unwrap_or_default())
+        token
+            .is_some_and(is_error)
+            .then(|| text.chars().next().unwrap_or_default())
     });
     if let Some(error) = error.filter(|_| !force) {
         if language == "default" {
@@ -89,6 +100,14 @@ fn lexer(source: &str, language: &str, warnings: &mut Vec<String>) -> (Lexing, b
     if language == "none" || language == "guess" {
         return (Lexing::Plain, own);
     }
+    // Without lexers, code in any language stays plain, as in a language
+    // that Pygments knows but rubricator has no lexer for.
+    #[cfg(not(feature = "highlighting"))]
+    return {
+        let _ = warnings;
+        (Lexing::Plain, own)
+    };
+    #[cfg(feature = "highlighting")]
     match Lexer::by_name(language) {
         Some(lexer) => (Lexing::Lexer(lexer), own),
         None if own || rubricator::is_pygments_name(language) => (Lexing::Plain, own),
@@ -119,9 +138,16 @@ fn lex(source: &str, lexing: &Lexing, keep_newlines: bool) -> Vec<(Option<Token>
     if !text.ends_with('\n') {
         text.push('\n');
     }
-    let Lexing::Lexer(lexer) = lexing else {
-        return vec![(None, text)];
-    };
+    match lexing {
+        #[cfg(feature = "highlighting")]
+        Lexing::Lexer(lexer) => lexer_tokens(*lexer, &text),
+        Lexing::Plain => vec![(None, text)],
+    }
+}
+
+/// The tokens of `text`, prepared for the lexer, as `lexer` gives them.
+#[cfg(feature = "highlighting")]
+fn lexer_tokens(lexer: Lexer, text: &str) -> Vec<(Option<Token>, String)> {
     // rubricator removes the line ends at the start and the end, which
     // become plain text: Pygments' HTML formatter writes empty lines the
     // same, whatever their token.
@@ -144,10 +170,23 @@ fn lex(source: &str, lexing: &Lexing, keep_newlines: bool) -> Vec<(Option<Token>
     tokens
 }
 
+/// Whether the token is Pygments' `Error`.
+#[cfg(feature = "highlighting")]
+fn is_error(token: Token) -> bool {
+    token == Token::Error
+}
+
+/// Whether the token is Pygments' `Error`: there are no tokens.
+#[cfg(not(feature = "highlighting"))]
+fn is_error(token: Token) -> bool {
+    match token {}
+}
+
 /// Pygments' `HtmlFormatter._get_css_classes`: the short class names of
 /// the token's type and, for a type that is not one of Pygments' standard
 /// types (`s-Multiline`), those of its parents up to a standard one
 /// (`s s-Multiline`).
+#[cfg(feature = "highlighting")]
 fn css_classes(token: Token) -> Cow<'static, str> {
     let name = token.short_name();
     if !name.contains('-') {
@@ -162,7 +201,13 @@ fn css_classes(token: Token) -> Cow<'static, str> {
     Cow::Owned(classes)
 }
 
-#[cfg(test)]
+/// Pygments' `HtmlFormatter._get_css_classes`: there are no tokens.
+#[cfg(not(feature = "highlighting"))]
+fn css_classes(token: Token) -> Cow<'static, str> {
+    match token {}
+}
+
+#[cfg(all(test, feature = "highlighting"))]
 mod tests {
     use super::*;
 
@@ -245,5 +290,25 @@ mod tests {
         let guessed = highlight_block("$ ls", "default", false);
         assert_eq!(guessed.tokens, [(Cow::Borrowed(""), "$ ls\n".to_owned())]);
         assert_eq!(guessed.warnings, Vec::<String>::new());
+    }
+}
+
+#[cfg(all(test, not(feature = "highlighting")))]
+mod tests_without_lexers {
+    use super::*;
+
+    #[test]
+    fn code_stays_plain_without_warnings() {
+        // Sphinx's own lexers keep the line ends at the start and the end,
+        // Pygments' others do not.
+        for (language, text) in [
+            ("python", "\nx = $y\n\n"),
+            ("rust", "x = $y\n"),
+            ("nolang", "x = $y\n"),
+        ] {
+            let highlighted = highlight_block("\nx = $y\n\n", language, false);
+            assert_eq!(highlighted.tokens, [(Cow::Borrowed(""), text.to_owned())]);
+            assert_eq!(highlighted.warnings, Vec::<String>::new());
+        }
     }
 }

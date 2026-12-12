@@ -19,6 +19,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - Typst in `convert` (`Format::Typst`), the CLI (`--to typst`), C (`RSTX_FORMAT_TYPST`) and the Python, Go, Java and JavaScript packages.
 - `rstx::docbook`: DocBook 5 articles, valid against DocBook 5.2's schema, with math as MathML.
 - DocBook in `convert` (`Format::DocBook`), the CLI (`--to docbook`), C (`RSTX_FORMAT_DOCBOOK`) and the Python, Go, Java and JavaScript packages.
+- The feature `highlighting` of `rstx` (on by default) builds in rubricator's lexers; without it, code in a language is reported as docutils reports it without Pygments.
 - The Rust crates' feature `all-lexers` builds in rubricator's lexers for all its 471 languages, not only the 47 most used (about 7 MB more).
 - `LatexOptions::safe` (on, and set by the render option `safe`): math that uses TeX's file or definition commands is written as text; unsafe image paths are left out.
 
@@ -26,6 +27,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 - Parsing is about 15% faster and writing HTML about 8% faster on the Linux kernel's documentation, with the same output.
 - Writing Markdown is about 10% faster and JSON about 12% faster, with the same output.
+- Builds of `rstx` without its default features no longer highlight code unless they turn on `highlighting`.
 - Highlights code with rubricator 0.3, which lexes faster and in linear time, and in 423 more languages in the CLI, the language server, the C library and the Python, Go and Java packages.
 
 ### Fixed

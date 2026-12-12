@@ -22,7 +22,7 @@ Key decisions:
 ### Naming scheme (used everywhere below)
 | Artifact | Name |
 |---|---|
-| Facade crate (what Rust users depend on) | `rstx` (re-exports core, render, sphinx and docstring behind features, plus the convenience API) |
+| Facade crate (what Rust users depend on) | `rstx` (re-exports core, render, sphinx and docstring behind features, plus the convenience API; code highlighting with rubricator's lexers behind the feature `highlighting`) |
 | Internal crates | `rstx-core`, `rstx-render`, `rstx-sphinx`, `rstx-docstring`, `rstx-capi`, `rstx-cli`, `rstx-lsp` |
 | Binaries | `rstx` (CLI), `rstx-lsp` (language server) |
 | C library | `librstx.so.<soversion>` / `librstx.a` / `rstx.dll`, header `rstx.h`, pkg-config `rstx.pc` |

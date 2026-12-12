@@ -31,8 +31,11 @@ pub enum Dialect {
 /// Pygments does not know is reported, as docutils reports it; code in a
 /// language that Pygments knows but rubricator has no lexer for, or that
 /// the build leaves out (all are built in with the feature `all-lexers`),
-/// stays plain text. rstx's default is `None`, which leaves code plain
-/// (docutils' is `Long`).
+/// stays plain text. Without the feature `highlighting` (on by default in
+/// the `rstx` crate), there are no lexers: code in a language is reported
+/// as docutils reports it without Pygments, and the Sphinx subset's code
+/// stays plain without warnings. rstx's default is `None`, which leaves code
+/// plain (docutils' is `Long`).
 ///
 /// In [`Dialect::SphinxSubset`], Sphinx's code blocks (`code-block`,
 /// `sourcecode`, Sphinx's `code` and literal blocks, in the language of

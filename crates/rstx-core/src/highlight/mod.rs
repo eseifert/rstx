@@ -4,7 +4,8 @@
 //! Code analysis as docutils does it with Pygments (`utils.code_analyzer`):
 //! the tokens of rubricator's lexers (Pygments' lexers compiled to Rust)
 //! with the classes docutils gives them, and its line numbers; and code as
-//! Sphinx highlights it (`sphinx`).
+//! Sphinx highlights it (`sphinx`). Without the feature `highlighting`
+//! there are no lexers, as for docutils without Pygments.
 
 pub(crate) mod sphinx;
 
@@ -17,15 +18,21 @@ pub(crate) enum CodeClass {
     /// A line number of `NumberLines` (the class `ln`).
     LineNumber,
     /// A token of a lexer.
+    #[cfg(feature = "highlighting")]
     Token(rubricator::Token),
 }
 
 impl CodeClass {
     /// The classes docutils gives the token's element; none for text.
+    #[cfg_attr(
+        not(feature = "highlighting"),
+        expect(unused_variables, reason = "only tokens have names")
+    )]
     pub(crate) fn classes(self, names: crate::options::SyntaxHighlight) -> Vec<String> {
         match self {
             CodeClass::Plain => Vec::new(),
             CodeClass::LineNumber => vec!["ln".to_owned()],
+            #[cfg(feature = "highlighting")]
             CodeClass::Token(token) => match names {
                 crate::options::SyntaxHighlight::Short => Some(token.short_name())
                     .filter(|name| !name.is_empty())
@@ -41,7 +48,8 @@ impl CodeClass {
 /// docutils' `Lexer(code, language, tokennames)`: the tokens of `code`, or
 /// the message of its `LexerError` for a language Pygments has no lexer
 /// for. Code in a language that Pygments knows but rstx has no lexer for
-/// is not analysed, without a message.
+/// is not analysed, without a message. Without the feature `highlighting`,
+/// code in a language is an error, as without Pygments.
 pub(crate) fn analyze(
     code: &str,
     language: &str,
@@ -51,6 +59,9 @@ pub(crate) fn analyze(
     if language.is_empty() || language == "text" || names == crate::options::SyntaxHighlight::None {
         return plain();
     }
+    #[cfg(not(feature = "highlighting"))]
+    return Err("Cannot analyze code. Pygments package not found.".to_owned());
+    #[cfg(feature = "highlighting")]
     match rubricator::Lexer::by_name(language) {
         Some(lexer) => Ok(lexer
             .highlight(code)
@@ -88,4 +99,60 @@ pub(crate) fn number_lines(
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::options::{ParseOptions, SyntaxHighlight};
+
+    #[test]
+    fn code_without_a_language_or_highlighting_stays_plain() {
+        for (language, names) in [
+            ("", SyntaxHighlight::Long),
+            ("text", SyntaxHighlight::Short),
+            ("python", SyntaxHighlight::None),
+        ] {
+            assert_eq!(
+                analyze("x = 1", language, names),
+                Ok(vec![(CodeClass::Plain, "x = 1".to_owned())])
+            );
+        }
+    }
+
+    /// The warnings of `src` parsed with `syntax_highlight` `long`.
+    fn warnings(src: &str) -> Vec<String> {
+        let opts = ParseOptions {
+            syntax_highlight: SyntaxHighlight::Long,
+            ..ParseOptions::default()
+        };
+        let doc = crate::parse(src, &opts).unwrap();
+        doc.diagnostics()
+            .iter()
+            .map(|d| d.message.clone())
+            .collect()
+    }
+
+    const CODE: &str = ".. code:: python\n\n   x = 1\n\n\
+                        .. role:: py(code)\n   :language: python\n\n:py:`x`\n";
+
+    #[cfg(feature = "highlighting")]
+    #[test]
+    fn code_in_a_language_is_highlighted() {
+        let tokens = analyze("x = 1", "python", SyntaxHighlight::Long).unwrap();
+        assert!(tokens.iter().any(|(class, _)| *class != CodeClass::Plain));
+        assert_eq!(warnings(CODE), Vec::<String>::new());
+    }
+
+    #[cfg(not(feature = "highlighting"))]
+    #[test]
+    fn without_lexers_code_in_a_language_is_reported_as_without_pygments() {
+        let message = "Cannot analyze code. Pygments package not found.";
+        assert_eq!(
+            analyze("x = 1", "python", SyntaxHighlight::Long),
+            Err(message.to_owned())
+        );
+        // The directive and the role both report it.
+        assert_eq!(warnings(CODE), [message, message]);
+    }
 }
