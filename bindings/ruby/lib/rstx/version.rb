@@ -6,5 +6,5 @@
 module Rstx
   # The version of the gem, which is that of the library it was released
   # with (see Rstx.library_version for the library loaded).
-  VERSION = "0.3.7"
+  VERSION = "0.3.8"
 end
