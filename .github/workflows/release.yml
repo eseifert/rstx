@@ -441,7 +441,7 @@ jobs:
           python -I "$GITHUB_WORKSPACE/scripts/java_natives.py" "$GITHUB_WORKSPACE/wheels" "$RUNNER_TEMP/natives"
           mkdir -p lib/rstx/native
           cp -R "$RUNNER_TEMP/natives/$NATIVES/." lib/rstx/native/
-          RSTX_GEM_PLATFORM="$PLATFORM" bundle exec rake build
+          bundle exec rake "platform_gem[$PLATFORM]"
           rm -r lib/rstx/native
           gem unpack "pkg/rstx-"*"-$PLATFORM.gem" --target "$RUNNER_TEMP/unpacked"
       - name: Test the platform gem with its bundled library

@@ -88,9 +88,9 @@ RSTX_LIBRARY=/usr/local/lib/librstx.so python3 -m build --wheel bindings/python
 # Java package (Java 22+): tests against the library
 (cd bindings/java && RSTX_LIBRARY=/usr/local/lib/librstx.so mvn test)
 
-# Ruby gem (Ruby 3.3+, with bundler): tests against the library, RuboCop, and a gem that bundles it (with RSTX_GEM_PLATFORM and lib/rstx/native)
+# Ruby gem (Ruby 3.3+, with bundler): tests against the library, RuboCop, and the gem, or one for a platform that bundles lib/rstx/native
 (cd bindings/ruby && bundle install && RSTX_LIBRARY=/usr/local/lib/librstx.so bundle exec rake test && bundle exec rubocop)
-(cd bindings/ruby && bundle exec rake build)
+(cd bindings/ruby && bundle exec rake build && bundle exec rake "platform_gem[x86_64-linux-gnu]")
 
 # JavaScript package (needs the target wasm32-unknown-unknown and wasm-bindgen-cli of the version in Cargo.lock)
 (cd bindings/js && npm run build && npm test)

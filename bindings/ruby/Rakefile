@@ -28,8 +28,20 @@ task :licenses do
   end
 end
 
-# rake build builds pkg/rstx-VERSION.gem, or with RSTX_GEM_PLATFORM the gem
-# of that platform with the files of lib/rstx/native.
+# rake build builds pkg/rstx-VERSION.gem.
 task build: :licenses
+
+desc "Build pkg/rstx-VERSION-PLATFORM.gem with the files of lib/rstx/native"
+task :platform_gem, [:platform] => :licenses do |_, args|
+  platform = args.fetch(:platform)
+  require_relative "lib/rstx/version"
+  FileUtils.mkdir_p("pkg")
+  # Outside the bundle: Bundler would read the gemspec for the platform
+  # and find no gem for the others.
+  Bundler.with_unbundled_env do
+    sh({ "RSTX_GEM_PLATFORM" => platform }, "gem", "build", "rstx.gemspec",
+       "--output", "pkg/rstx-#{Rstx::VERSION}-#{platform}.gem")
+  end
+end
 
 task default: :test

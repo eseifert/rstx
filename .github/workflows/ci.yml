@@ -344,7 +344,7 @@ jobs:
           mkdir -p lib/rstx/native
           cp -L "$GITHUB_WORKSPACE/prefix/lib/librstx.so" lib/rstx/native/
           echo librstx.so > lib/rstx/native/index
-          RSTX_GEM_PLATFORM=x86_64-linux-gnu bundle exec rake build
+          bundle exec rake "platform_gem[x86_64-linux-gnu]"
           rm -r lib/rstx/native
           gem unpack pkg/rstx-*-x86_64-linux-gnu.gem --target "$RUNNER_TEMP"
           export UNPACKED=$(echo "$RUNNER_TEMP"/rstx-*-x86_64-linux-gnu)
@@ -385,7 +385,7 @@ jobs:
         working-directory: bindings/ruby
         run: |
           # macOS may version the name (librstx.0.3.5.dylib).
-          library=$(ls "$GITHUB_WORKSPACE"/target/*/release-capi/librstx*.dylib "$GITHUB_WORKSPACE"/target/*/release-capi/rstx.dll 2>/dev/null | head -n 1)
+          library=$(find "$GITHUB_WORKSPACE"/target/*/release-capi -maxdepth 1 \( -name 'librstx*.dylib' -o -name rstx.dll \) | head -n 1)
           mkdir -p lib/rstx/native
           cp "$library" lib/rstx/native/
           basename "$library" > lib/rstx/native/index

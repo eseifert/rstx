@@ -6,9 +6,9 @@
 require_relative "lib/rstx/version"
 
 # The gem without a platform loads the library RSTX_LIBRARY names or the
-# system's librstx. With RSTX_GEM_PLATFORM set (such as x86_64-linux-gnu),
-# the gem is for that platform and bundles the files of lib/rstx/native,
-# which lists them in its index, the library first.
+# system's librstx. With RSTX_GEM_PLATFORM set (such as x86_64-linux-gnu; rake
+# platform_gem[PLATFORM] sets it), the gem is for that platform and bundles the
+# files of lib/rstx/native, which lists them in its index, the library first.
 Gem::Specification.new do |spec|
   spec.name = "rstx"
   spec.version = Rstx::VERSION
