@@ -434,6 +434,19 @@ class ExtensionTest(unittest.TestCase):
         self.assertIn("No aside.", messages)
         self.assertIn("ValueError: oops", messages)
 
+    def test_contexts_are_valid_only_during_their_call(self) -> None:
+        ext = rstx.Extensions()
+        kept: list[rstx.ExtensionContext] = []
+
+        @ext.role("keep")
+        def keep(cx: rstx.ExtensionContext) -> list[int]:
+            kept.append(cx)
+            return []
+
+        rstx.parse(":keep:`x`\n", extensions=ext)
+        with self.assertRaisesRegex(RuntimeError, "after its call"):
+            _ = kept[0].text
+
     def test_remaining_bytes(self) -> None:
         ext = rstx.Extensions()
         seen: list[int] = []

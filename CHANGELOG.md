@@ -33,6 +33,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ### Fixed
 
+- The Python package's extension contexts raise `RuntimeError` once their call is over, instead of using the library's freed context.
 - The footnote references of `target-notes` get no space before them when `trim_footnote_reference_space` is on, as in docutils.
 
 ## [0.3.5] - 2026-12-10

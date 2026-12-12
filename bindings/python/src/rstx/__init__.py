@@ -666,10 +666,17 @@ def _kind_number(name: str) -> int:
 class ExtensionContext:
     """What a directive or role function runs with: its parts and the means
     to build its nodes. Node ids are integers; it is valid only during the
-    call."""
+    call, and raises ``RuntimeError`` afterwards."""
 
     def __init__(self, handle: int) -> None:
-        self._handle = handle
+        self._context: int | None = handle
+
+    @property
+    def _handle(self) -> int:
+        # The library frees the context when the call returns.
+        if self._context is None:
+            raise RuntimeError("the extension context is used after its call")
+        return self._context
 
     def _str(self, function: Any, *args: Any) -> str:
         ptr = ctypes.c_void_p()
@@ -799,6 +806,8 @@ class Extensions:
                 level, message = error.level, error.message
             except BaseException as error:
                 level, message = 3, f"{type(error).__name__}: {error}"
+            finally:
+                context._context = None
             data = _encode(message)
             lib.rstx_context_set_error(cx, level if 0 <= level <= 4 else 3, data, len(data))
             return _ffi.ERROR_INVALID_ARGUMENT
