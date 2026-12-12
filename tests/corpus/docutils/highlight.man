@@ -528,9 +528,73 @@ end Hello;
 .INDENT 3.5
 .sp
 .EX
+archetype (adl_version=2.0.5; rm_release=1.0.2)
+    openEHR\-EHR\-OBSERVATION.example.v1.0.0
+
+language
+    original_language = <[ISO_639\-1::en]>
+
+definition
+    OBSERVATION[id1] matches {    \-\- a comment
+        data matches {*}
+    }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 data Nat : Set where
   zero : Nat
   suc  : Nat \-> Nat \-\- a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+밯망희
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+sig Person { friends: set Person } \-\- a comment
+fact { no p: Person | p in p\&.friends }
+run {} for 3
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+def greet(name) { system\&.println(\(dqHello \(dq + name) } // a comment
+def x := 42;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+s_load_dwordx2 s[0:1], s[4:5], 0x0 ; a comment
+v_add_f32 v0, v1, v2
+s_endpgm
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+param n := 3; # a comment
+var x{1\&..n} >= 0;
+maximize obj: sum{i in 1\&..n} x[i];
 .EE
 .UNINDENT
 .UNINDENT
@@ -546,9 +610,31 @@ data Nat : Set where
 .INDENT 3.5
 .sp
 .EX
+/PREP7 ! a comment
+K,1,0,0,0
+*DO,I,1,10
+*ENDDO
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 grammar Expr;
 expr : expr (\(aq*\(aq|\(aq/\(aq) expr | INT ;
 INT  : [0\-9]+ ; // a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+grammar T;
+options { language = ActionScript; }
+r : ID { trace($ID\&.text); } ;
+ID : \(aqa\(aq\&..\(aqz\(aq+ ;
 .EE
 .UNINDENT
 .UNINDENT
@@ -587,8 +673,30 @@ start : ID { System\&.out\&.println($ID\&.text); } ;
 .sp
 .EX
 grammar T;
+options { language = Perl5; }
+r : ID { print $ID\&.text; } ;
+ID : \(aqa\(aq\&..\(aqz\(aq+ ;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+grammar T;
 options { language = Python3; }
 start : ID { print($ID\&.text) } ;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+grammar T;
+options { language = Ruby; }
+r : ID { puts $ID\&.text } ;
+ID : \(aqa\(aq\&..\(aqz\(aq+ ;
 .EE
 .UNINDENT
 .UNINDENT
@@ -607,9 +715,32 @@ start : ID { print($ID\&.text) } ;
 .INDENT 3.5
 .sp
 .EX
+⍝ a comment
+avg ← {(+/⍵)÷≢⍵}
+avg 1 2 3 4
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 tell application \(dqFinder\(dq
     set n to count of windows \-\- a comment
 end tell
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+function
+/\-\-> int twice(int x)
+|  int y = x * 2
+|  print y, \(dqa\(dq
+\e\-\-< y
+main
 .EE
 .UNINDENT
 .UNINDENT
@@ -633,6 +764,17 @@ Message ::= SEQUENCE {
     id      INTEGER (0\&..255),
     name    UTF8String OPTIONAL \-\- a comment
 }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+module Example =
+  (* a comment *)
+  let eol = Util\&.eol
+  let entry = [ key /[a\-z]+/ \&. del \(dq=\(dq \(dq=\(dq \&. store /[^\en]*/ \&. eol ]
 .EE
 .UNINDENT
 .UNINDENT
@@ -668,6 +810,18 @@ $3 > 1000 { print $1, NR } # a comment
 .INDENT 3.5
 .sp
 .EX
+type Person {
+  name: string # a comment
+  age: optional<u8>
+}
+enum Color { RED = 1 GREEN }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 @echo off
 set COUNT=42
 if \(dq%1\(dq==\(dq\(dq (echo Hello %COUNT%) else goto :end
@@ -679,7 +833,58 @@ rem a comment
 .INDENT 3.5
 .sp
 .EX
+10 PRINT \(dqHello\(dq : REM a comment
+20 A% = 42
+30 GOTO 10
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 [b]Bold[/b] and [url=https://example.org]a link[/url]
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+define f(x) { return (x * 2); } /* a comment */
+scale = 4
+f(3.5)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+Feature: Greeting
+  Scenario: Say hello # a comment
+    Given a user named \(dqAnn\(dq
+    When she logs in
+    Then she sees \(dqHello\(dq
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+>25*\(dq!olleH\(dq,,,,,,@
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+def greet(name) # a comment
+    print(\(dqHello \(dq + name)
+end
+var x = 0x2A
 .EE
 .UNINDENT
 .UNINDENT
@@ -699,7 +904,109 @@ do_install() {
 .INDENT 3.5
 .sp
 .EX
+; a comment
+Global count% = 42
+Print \(dqHello\(dq
+Function Twice(x) : Return x * 2 : End Function
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\(aq a comment
+Local count:Int = 42
+Print \(dqHello\(dq
+Function Twice:Int(x:Int) Return x * 2 End Function
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+using Gtk 4.0;
+Label greeting { // a comment
+  label: _(\(dqHello\(dq);
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 <expr> ::= <term> | <expr> \(dq+\(dq <term>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+p: Project = input; # a comment
+counts: output sum of int;
+visit(p, visitor { before node: CodeRepository \-> counts << 1; });
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+def twice(x as int) as int: # a comment
+    return x * 2
+print \(dqHello ${twice(21)}\(dq
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+procedure Twice(x: int) returns (y: int) // a comment
+  ensures y == 2 * x;
+{ y := x + x; }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+Avg ← +\'÷≠
+Avg 1‿2‿3‿4
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+++++++++[>++++[>++>+++<<\-]>\-]>\&.>+\&. a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+ENTRY { author title year } {} { label }
+FUNCTION {article} { output.bibitem \(dqa comment\(dq write$ }
+READ
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+model { # a comment
+  for (i in 1:N) { y[i] ~ dnorm(mu, tau) }
+  mu ~ dnorm(0, 0.001)
+}
 .EE
 .UNINDENT
 .UNINDENT
@@ -717,9 +1024,42 @@ do_install() {
 .INDENT 3.5
 .sp
 .EX
+\&.segment \(dqCODE\(dq ; a comment
+start:  lda #$2A
+        sta $0200
+        rts
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 example.org {
         reverse_proxy localhost:8080
         encode gzip # a comment
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+DEFINITION
+    OBSERVATION[at0000] matches { \-\- a comment
+        data matches { *}
+    }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+component Hello { /* a comment */
+    control;
+    provides Greet g;
 }
 .EE
 .UNINDENT
@@ -740,6 +1080,67 @@ struct Person {
 .INDENT 3.5
 .sp
 .EX
+arch ia32 \-\- a comment
+objects {
+  frame_a = frame (4k)
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+package Example api; // a comment
+fn Twice(x: i32) \-> i32 { return x * 2; }
+var s: String = \(dqHello\(dq;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+10 PRINT \(dqHELLO\(dq: REM A COMMENT
+20 A = 42: GOTO 10
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+person = { ; a comment
+  name: tstr,
+  ? age: uint \&.le 150,
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+request\&.auth\&.claims\&.email\&.endsWith(\(dq@example.org\(dq) && size(list) > 2
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+shared void run() { // a comment
+    value x = 42;
+    print(\(dqHello, \(ga\(gax\(ga\(ga!\(dq);
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 bundle agent main
 {
   reports:
@@ -752,8 +1153,61 @@ bundle agent main
 .INDENT 3.5
 .sp
 .EX
+<cfscript>
+// a comment
+x = 42;
+writeOutput(\(dqHello #x#\(dq);
+</cfscript>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+def twice(x) { return x * 2; } // a comment
+var s = \(dqHello ${twice(21)}\(dq
+print(s)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 proc twice(x: int): int { return x * 2; }
 writeln(\(dqHello \(dq, twice(21)); // a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+defn main () ; a comment
+  println \(dq|Hello\(dq 42
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+main() { // a comment
+    var x = 42;
+    println(\(dqHello \(dq, x);
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+module example // a comment
+import StdEnv
+Start :: Int
+Start = twice 21 where twice x = x * 2
 .EE
 .UNINDENT
 .UNINDENT
@@ -823,9 +1277,90 @@ console\&.log \(dqHello #{square 4}\(dq
 .INDENT 3.5
 .sp
 .EX
+PROC greet(name$) // a comment
+  PRINT \(dqHello, \(dq;name$
+ENDPROC greet
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+MODULE Example; (* a comment *)
+  IMPORT Log;
+  PROCEDURE Do*; BEGIN Log\&.String(\(dqHello\(dq); Log\&.Int(42) END Do;
+END Example\&.
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+heads(Coin):1/2; tails(Coin):1/2 :\- toss(Coin). % a comment
+toss(coin).
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 0000000000001149 <_Z5twicei>:
     1149:       f3 0f 1e fa             endbr64
     114d:       8d 04 3f                lea    (%rdi,%rdi,1),%eax
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+(defprotocol ns basic ; a comment
+  (defrole init (vars (a b name) (n1 n2 text))
+    (trace (send (enc n1 a (pubk b))) (recv (enc n1 n2 (pubk a))))))
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+node node1 # a comment
+primitive vip ocf:heartbeat:IPaddr2 params ip=192.0.2.10 op monitor interval=10s
+property stonith\-enabled=false
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+local function twice(x) = x * 2 // a comment
+writeln(\(dqHello \(dq, twice(21))
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+; a comment
+f 1 0 16384 10 1
+i 1 0 2 0.5 440
+e
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+## a comment
+#if dark
+body { color: ${fg}; background: #000; }
+#end
 .EE
 .UNINDENT
 .UNINDENT
@@ -841,7 +1376,36 @@ p { color: ${color}; margin: 0 1.5em; }
 .INDENT 3.5
 .sp
 .EX
+%ifdef XP_WIN
+a:hover { color: #f00; } /* a comment */
+%endif
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+a { color: <% color %>; } /* a comment */
+% if bold:
+b { font\-weight: bold; }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 p { color: <?php echo $color; ?>; }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+a { color: <?print color?>; } /* a comment */
+<?if bold?>b { font\-weight: bold; }<?end if?>
 .EE
 .UNINDENT
 .UNINDENT
@@ -870,6 +1434,29 @@ def main(): print(twice(21))
 .EX
 import std\&.stdio;
 void main() { writeln(\(dqHello \(dq, 0x2A); } // a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+0000000000000000 <_D4main4mainFZv>:
+   0:   55                      push   %rbp
+   1:   48 89 e5                mov    %rsp,%rbp
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+[Fix the greeting
+author@example.org**20240101120000] {
+hunk ./main.c 3
+\-  puts(\(dqHelo\(dq);
++  puts(\(dqHello\(dq);
+}
 .EE
 .UNINDENT
 .UNINDENT
@@ -950,6 +1537,15 @@ Terminal=false
 .INDENT 3.5
 .sp
 .EX
+twice = x \-> x * 2  # a comment
+print $ twice 21
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 <!ELEMENT note (to, body)>
 <!ATTLIST note id ID #REQUIRED>
 <!\-\- a comment \-\->
@@ -960,8 +1556,62 @@ Terminal=false
 .INDENT 3.5
 .sp
 .EX
+<script type=\(dqtext/x\-duel\(dq>
+// a comment
+[\(dqdiv\(dq, { \(dqclass\(dq: \(dqgreeting\(dq }, data\&.name]
+</script>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+library: example
+executable: example
+files: library
+  example
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+twice(x) = x * 2 ;; a comment
+print \(dqHello {twice(21)}\(dq
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+* a comment
+FILE PERSNL FB(150 1800)
+  NAME 17 20 A
+JOB INPUT PERSNL
+  PRINT REPORT1
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 digit = \(dq0\(dq | \(dq1\(dq | \(dq2\(dq ;
 number = digit, { digit } ; (* a comment *)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+Person := RECORD STRING20 name; UNSIGNED1 age; END;
+people := DATASET([{\(aqAnn\(aq, 42}], Person);
+OUTPUT(people(age > 18));
 .EE
 .UNINDENT
 .UNINDENT
@@ -988,9 +1638,49 @@ main = text (\(dqHello \(dq ++ String\&.fromInt 42) \-\- a comment
 .INDENT 3.5
 .sp
 .EX
+% a comment
+pred twice i:int, o:int\&.
+twice X Y :\- Y is X * 2\&.
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+machine hello; # a comment
+action greet { puts(\(dqhi\(dq); }
+main := ( \(aqhello\(aq | \(aqhi\(aq ) @greet;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 \-module(hello).
 \-export([greet/1]).
 greet(Name) \-> io:format(\(dqHello, ~s~n\(dq, [Name]). % a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+#!/bin/execlineb \-P
+foreground { echo \(dqHello\(dq }
+exit 0
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+பதிப்பி \(dqவணக்கம்\(dq
+எ = 42
 .EE
 .UNINDENT
 .UNINDENT
@@ -1016,8 +1706,48 @@ USING: io math ;
 .INDENT 3.5
 .sp
 .EX
+def twice: x { x * 2 } # a comment
+\(dqHello\(dq println
+[1, 2, 3] each: |x| { x println }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+class Example { // a comment
+  static Void main() { echo(\(dqHello ${42}\(dq) }
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+fun twice (x: int) => x * 2;
+println$ \(dqHello \(dq + str (twice 21);
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 (fn greet [name] (print (\&.. \(dqHello, \(dq name))) ; a comment
 (greet :world)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\(dqAsm.fif\(dq include // a comment
+<{ 42 PUSHINT }>s 1 runvmx
+\&.\(dqHello\(dq cr
 .EE
 .UNINDENT
 .UNINDENT
@@ -1028,6 +1758,27 @@ USING: io math ;
 function greet \-\-argument name
     echo \(dqHello, $name\(dq # a comment
 end
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+; a comment
+(if (> (f \(dqage\(dq) 18) \(dqadult\(dq \(dqminor\(dq)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+house main
+  framer greet be active
+    frame start
+      do log \(dqHello\(dq
 .EE
 .UNINDENT
 .UNINDENT
@@ -1065,9 +1816,49 @@ lnCount = 42 && a comment
 .INDENT 3.5
 .sp
 .EX
+module Example (* a comment *)
+let twice (x: int) : int = x * 2
+let s = \(dqHello\(dq
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+;; a comment
+int twice(int x) inline { return x * 2; }
+() recv_internal(slice in_msg) impure { throw(42); }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\-\- a comment
+def twice (x: i32) = x * 2
+def main (xs: []i32) = map twice xs
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 G21 ; millimetres
 G1 X10.5 Y20 F1500
 M104 S200
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+twice := x \-> x * 2;;
+Print(\(dqHello \(dq, twice(21), \(dq\en\(dq);
 .EE
 .UNINDENT
 .UNINDENT
@@ -1090,6 +1881,18 @@ extends Node
 var speed := 42.0 # a comment
 func _ready() \-> void:
         print(\(dqHello\(dq)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+## a comment
+Dear ${name},
+#for item in items
+  * $item
+#end
 .EE
 .UNINDENT
 .UNINDENT
@@ -1138,8 +1941,41 @@ plot sin(x) title \(dqsine\(dq with lines # a comment
 .INDENT 3.5
 .sp
 .EX
+module Example # a comment
+function main = |args| {
+  let x = 42
+  println(\(dqHello \(dq + x)
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+OpenProject(id=\(dqabc123\(dq);
+UseCsv(csvDataFile=\(dqdata.csv\(dq, hasHeader=\(dqtrue\(dq);
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 SELECT name, COUNT(*) AS n FROM \(gaproject.dataset.table\(ga
 WHERE id > 42 GROUP BY name; \-\- a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+var x = 42
+print(\(dqHello ${x}\(dq)
+function twice(n: int): int { return n * 2 }
 .EE
 .UNINDENT
 .UNINDENT
@@ -1178,6 +2014,27 @@ hello \e\- say \efBhello\efR
 .INDENT 3.5
 .sp
 .EX
+CREATE QUERY hello(VERTEX<Person> p) FOR GRAPH Social { // a comment
+  Start = {p};
+  PRINT Start;
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+use fmt;
+export fn main() void = { fmt::println(\(dqHello\(dq)!; };
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 module Main where
 main :: IO ()
 main = putStrLn (\(dqHello \(dq ++ show (42 :: Int)) \-\- a comment
@@ -1207,6 +2064,28 @@ float4 main(float4 pos : SV_POSITION) : SV_TARGET {
 .INDENT 3.5
 .sp
 .EX
+// a comment
+prog kernel &example(kernarg_u64 %out) {
+  ld_kernarg_u64 $d0, [%out];
+  ret;
+};
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+describe \(dqtwice\(dq $ do \-\- a comment
+  it \(dqdoubles\(dq $ do
+    twice 21 \(gashouldBe\(ga 42
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 <ul><li *ngFor=\(dqlet i of items\(dq>{{ i | uppercase }}</li></ul>
 .EE
 .UNINDENT
@@ -1219,6 +2098,19 @@ float4 main(float4 pos : SV_POSITION) : SV_TARGET {
 <li>${i}</li>
 % endfor
 </ul>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<%args>
+  name = \(aqWorld\(aq
+</%args>
+<p>Hello, <% name %>!</p>
+% if name:
+<em>hi</em>
 .EE
 .UNINDENT
 .UNINDENT
@@ -1242,7 +2134,27 @@ float4 main(float4 pos : SV_POSITION) : SV_TARGET {
 .INDENT 3.5
 .sp
 .EX
+<?note a comment?>
+<ul><?for item in items?><li><?print item?></li><?end for?></ul>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 <ul>#foreach( $i in $items )<li>$i</li>#end</ul>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+\-cp src
+\-main Main
+\-\-js out.js
 .EE
 .UNINDENT
 .UNINDENT
@@ -1258,9 +2170,75 @@ float4 main(float4 pos : SV_POSITION) : SV_TARGET {
 .INDENT 3.5
 .sp
 .EX
+// a comment
+function twice(x) { return x * 2; }
+println(\(dqHello \(dq + twice(21));
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+procedure main() # a comment
+  write(\(dqHello \(dq, 42)
+  every write(1 to 3)
+end
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+; a comment
+pro hello, name
+  print, \(aqHello \(aq + name
+  x = findgen(10) * 2.5
+end
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 module Main
 main : IO ()
 main = putStrLn \(dqHello\(dq \-\- a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+Function Twice(x)
+  Variable x
+  return x * 2
+End
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+twice := method(x, x * 2)
+\(dqHello\(dq println
+twice(21) println
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+; a comment
+twice = method(x, x * 2)
+\(dqHello #{twice(21)}\(dq println
 .EE
 .UNINDENT
 .UNINDENT
@@ -1287,7 +2265,52 @@ end
 .INDENT 3.5
 .sp
 .EX
+NB. a comment
+avg =: +/ % #
+avg 1 2 3 4
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+model { # a comment
+  for (i in 1:N) { y[i] ~ dnorm(mu, 1 / sigma^2) }
+  mu ~ dnorm(0, 0.001)
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 (defn greet [name] (print \(dqHello, \(dq name)) # a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\&.class public Hello ; a comment
+\&.super java/lang/Object
+\&.method public static main([Ljava/lang/String;)V
+  getstatic java/lang/System/out Ljava/io/PrintStream;
+  ldc \(dqHello\(dq
+  return
+\&.end method
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+#if debug
+var name = \(dq${name}\(dq; // a comment
+#end
 .EE
 .UNINDENT
 .UNINDENT
@@ -1303,6 +2326,26 @@ var items = ${items | h};
 .INDENT 3.5
 .sp
 .EX
+#ifdef DEBUG
+var level = 42; // a comment
+#endif
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+var name = \(dq<% name %>\(dq; // a comment
+% if debug:
+console\&.log(name);
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 var name = \(dq<?php echo $name; ?>\(dq;
 .EE
 .UNINDENT
@@ -1311,7 +2354,47 @@ var name = \(dq<?php echo $name; ?>\(dq;
 .INDENT 3.5
 .sp
 .EX
+var items = <?print asjson(items)?>; // a comment
+<?if debug?>console\&.log(items);<?end if?>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+//HELLO    JOB (ACCT),\(aqNAME\(aq,CLASS=A
+//* a comment
+//STEP1    EXEC PGM=IEFBR14
+//DD1      DD DSN=MY\&.DATA,DISP=SHR
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 locations[?state == \(aqWA\(aq].name | sort(@) | {names: join(\(aq, \(aq, @)}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+#JSGF V1.0; // a comment
+grammar example;
+public <greet> = (hello | hi) [there] <name>;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+def twice(x) $x * 2
+{ \(dqname\(dq: \&.name, \(dqdoubled\(dq: twice(\&.count) }
 .EE
 .UNINDENT
 .UNINDENT
@@ -1350,8 +2433,28 @@ println(\(dqHello $(twice(21))\(dq)
 .INDENT 3.5
 .sp
 .EX
+// a comment
+emit \-limit 3 | put x = count() * 2 | view table
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 f:{x*2} / a comment
 f 1 2 3
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+task greet(name)
+  print \(dqHello #{name}\(dq
+greet \(aqWorld\(aq
 .EE
 .UNINDENT
 .UNINDENT
@@ -1380,9 +2483,44 @@ config EXAMPLE
 .INDENT 3.5
 .sp
 .EX
+// a comment
+fun twice(x : int) : int
+  x * 2
+fun main() println(\(dqHello \(dq ++ show(twice(21)))
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+; a comment
+func main()
+  var x: int :: 42
+  do cui@print(\(dqHello \e{x}\en\(dq)
+end func
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 StormEvents
 | where State == \(dqTEXAS\(dq and DamageProperty > 0
 | summarize count() by EventType // a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+URI ldap://ldap.example.org
+BASE dc=example,dc=org
+SIZELIMIT 12
+REFERRALS on
 .EE
 .UNINDENT
 .UNINDENT
@@ -1435,6 +2573,16 @@ server.document\-root = \(dq/var/www\(dq # a comment
 .INDENT 3.5
 .sp
 .EX
+implement Hello; # a comment
+include \(dqsys.m\(dq;
+init(nil: ref Draw\->Context, nil: list of string) { sys\->print(\(dqHello %d\en\(dq, 42); }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 {% for item in items %}{{ item\&.name | upcase }}{% endfor %}
 .EE
 .UNINDENT
@@ -1463,10 +2611,104 @@ define i32 @twice(i32 %x) {
 .INDENT 3.5
 .sp
 .EX
+\-\-\- |
+  define i32 @twice(i32 %x) { ret i32 %x }
+\&...
+\-\-\-
+name: twice
+body: |
+  bb.0.entry:
+    %0:gpr32 = COPY $w0
+    RET_ReallyLR implicit $w0
+\&...
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+bb.0.entry:
+  liveins: $w0
+  %0:gpr32 = COPY $w0 ; a comment
+  RET_ReallyLR implicit $w0
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+:\- object(example). % a comment
+  :\- public(twice/2).
+  twice(X, Y) :\- Y is X * 2.
+:\- end_object\&.
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+default { // a comment
+    state_entry() { llSay(0, \(dqHello\(dq); integer x = 42; }
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\-\- a comment
+R = QQ[x, y];
+f = x^2 + 3*y
+factor f
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 <%inherit file=\(dqbase.html\(dq/>
 % for i in items:
 ${i}
 % endfor
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+CREATE DATASET {dataset.users} VISUAL(TITLE \(dqUsers\(dq);
+CREATE ATTRIBUTE {attr.users.id} VISUAL(TITLE \(dqId\(dq) AS KEYS {d_users.id} FULLSET;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+div\&.greeting > h1 > \(aqHello ~[name]\(aq
+button x\-tap=\(aqonClick\(aq { \(aqClick\(aq }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<%args>
+$name => \(aqWorld\(aq
+</%args>
+Hello, <% $name %>!
+% if ($name) {
+<p>Hi</p>
+% }
 .EE
 .UNINDENT
 .UNINDENT
@@ -1502,8 +2744,43 @@ execute as @a at @s run summon minecraft:pig ~ ~1 ~
 .INDENT 3.5
 .sp
 .EX
+{
+  // a comment
+  \(dq$schema\(dq: \(dqhttp://json\-schema.org/draft\-07/schema\(dq,
+  \(dqtype\(dq: \(dqobject\(dq,
+  \(dqproperties\(dq: { \(dqname\(dq: { \(dqtype\(dq: \(dqstring\(dq } }
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 project(\(aqhello\(aq, \(aqc\(aq, version : \(aq1.0\(aq)
 executable(\(aqhello\(aq, \(aqmain.c\(aq) # a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+local function twice(x) = x * 2
+writefln(\(dqHello \(dq, twice(21))
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+twice = function(x)
+  return x * 2
+end function
+print \(dqHello \(dq + twice(21)
 .EE
 .UNINDENT
 .UNINDENT
@@ -1551,10 +2828,114 @@ fn twice(x: Int) \-> Int:
 .INDENT 3.5
 .sp
 .EX
+\(aq a comment
+Function Main()
+  Local x:Int = 42
+  Print \(dqHello \(dq + x
+End
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+def twice(x :Int) :Int { return x * 2 }
+traceln(\(gaHello ${twice(21)}\(ga)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\(dqa comment\(dq;
+x = 42;
+player:tell(\(dqHello \(dq, x);
+if (x > 1) return x * 2; endif
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+model Example ! a comment
+  uses \(dqmmxprs\(dq
+  declarations x: mpvar end\-declarations
+  maximize(2 * x)
+end\-model
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+#filter substitution
+#define NAME value
+#ifdef DEBUG
+@NAME@
+#endif
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+%filter substitution
+%define NAME value
+%ifdef DEBUG
+@NAME@
+%endif
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+msc { # a comment
+  a, b;
+  a \-> b [label = \(dqhello\(dq];
+  b => a [label = \(dqreply\(dq];
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+twice := x \-> x * 2:
+print(\(dqHello\(dq, twice(21));
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 <?xml version=\(dq1.0\(dq?>
 <s:Application xmlns:s=\(dqlibrary://ns.adobe.com/flex/spark\(dq>
   <fx:Script><![CDATA[ var n:int = 42; ]]></fx:Script>
 </s:Application>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<%args>
+  name = \(aqWorld\(aq
+</%args>
+Hello, <% name %>!
+% if name:
+%   pass
 .EE
 .UNINDENT
 .UNINDENT
@@ -1582,6 +2963,63 @@ _start: mov eax, 42 ; a comment
 .INDENT 3.5
 .sp
 .EX
+; a comment
+begin
+  x = (/1, 2, 3/) * 2.5
+  print(\(dqHello \(dq + dimsizes(x))
+end
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+def twice(x : int) : int { x * 2 }
+System\&.Console\&.WriteLine($\(dqHello $(twice(21))\(dq);
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+name: Ann
+languages:
+  \- Python
+  \- Rust
+notes:
+  > a multiline
+  > string
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+; a comment
+(define (twice x) (* x 2))
+(println \(dqHello \(dq (twice 21))
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+class Hello = ( \(dqa comment\(dq ) (
+  public greet = ( ^\(aqHello\(aq, 42 printString )
+)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 server {
     listen 80;
     location / { proxy_pass http://127.0.0.1:8080; } # a comment
@@ -1595,6 +3033,16 @@ server {
 .EX
 proc twice(x: int): int = x * 2 # a comment
 echo \(dqHello \(dq, twice(21)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+fun twice(x: Int): Int do return x * 2
+print \(dqHello {twice(21)}\(dq
 .EE
 .UNINDENT
 .UNINDENT
@@ -1622,6 +3070,29 @@ SectionEnd
 .INDENT 3.5
 .sp
 .EX
+label 0:
+    a = arg(0, name=a)                       [\(aqa\(aq]
+    $const4.1 = const(int, 2)                [\(aq$const4.1\(aq]
+    $8return_value.3 = a * $const4.1         [\(aq$8return_value.3\(aq, \(aqa\(aq]
+    return $8return_value.3                  [\(aq$8return_value.3\(aq]
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+MODULE main \-\- a comment
+VAR state : {idle, busy};
+ASSIGN init(state) := idle;
+SPEC AG (state = busy \-> AF state = idle)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 0000000000001139 <main>:
     1139:       55                      push   %rbp
     113a:       c3                      ret
@@ -1641,6 +3112,16 @@ SectionEnd
 .INDENT 3.5
 .sp
 .EX
+@implementation Hello : CPObject // a comment
+\- (void)greet { CPLog(@\(dqHello %d\(dq, 42); }
+@end
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 let twice x = x * 2 (* a comment *)
 let () = Printf\&.printf \(dqHello %d\en\(dq (twice 21)
 .EE
@@ -1653,6 +3134,38 @@ let () = Printf\&.printf \(dqHello %d\en\(dq (twice 21)
 function y = twice(x)
   y = x * 2; % a comment
 end
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\-\- a comment
+file_1 = <\(dqexample.adl\(dq>
+items = <
+  [\(dqa\(dq] = <1, 2.5>
+>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+twice: func (x: Int) \-> Int { x * 2 }
+\(dqHello %d\(dq printfln(twice(21))
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+function twice(x) { x * 2 }
+Server\&.start(Server\&.http, { title: \(dqHello\(dq, page: function() { <h1>Hello</h1> } })
 .EE
 .UNINDENT
 .UNINDENT
@@ -1704,6 +3217,51 @@ Include = /etc/pacman.d/mirrorlist
 .INDENT 3.5
 .sp
 .EX
+# a comment
+object template example;
+\(dq/system/name\(dq = \(dqnode01\(dq;
+variable X = 42;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+func Twice(X : Univ_Integer) \-> Univ_Integer is
+   return X * 2;
+end func Twice;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+main() {
+    new x = 42;
+    printf(\(dqHello %d\en\(dq, x);
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+(define (domain example) ; a comment
+  (:predicates (at ?x ?y))
+  (:action move :parameters (?x ?from ?to)
+    :precondition (at ?x ?from) :effect (and (at ?x ?to) (not (at ?x ?from)))))
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 Expr <\- Term (\(aq+\(aq Term)*
 Term <\- [0\-9]+  # a comment
 .EE
@@ -1723,10 +3281,62 @@ print \(dqHello, $names[0]\en\(dq if $#names > 0; # a comment
 .INDENT 3.5
 .sp
 .EX
+\-\- a comment
+function twice(integer x) return x * 2 end function
+printf(1, \(dqHello %d\en\(dq, twice(21))
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\-\- a comment
+users = LOAD \(aqusers.csv\(aq USING PigStorage(\(aq,\(aq) AS (name:chararray, age:int);
+adults = FILTER users BY age > 18;
+DUMP adults;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 prefix=/usr
 libdir=${prefix}/lib
 Name: rstx
 Libs: \-L${libdir} \-lrstx
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\-\- a comment
+twice(x) = x * 2
+output = println(\(dqHello \(dq ++ toString(twice(21)))
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+actor Main // a comment
+  new create(env: Env) =>
+    env\&.out\&.print(\(dqHello \(dq + (21 * 2).string())
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+Seq Scan on users  (cost=0.00\&..35.50 rows=2550 width=4) (actual time=0.010\&..0.012 rows=3 loops=1)
+  Filter: (id > 1)
+Planning Time: 0.050 ms
+Execution Time: 0.030 ms
 .EE
 .UNINDENT
 .UNINDENT
@@ -1744,8 +3354,28 @@ Libs: \-L${libdir} \-lrstx
 .INDENT 3.5
 .sp
 .EX
+// a comment
+#declare R = 2.5;
+sphere { <0, 1, 0>, R pigment { color rgb <1, 0, 0> } }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 $count = 42 # a comment
 Get\-ChildItem \-Path \&. | Where\-Object { $_\&.Length \-gt $count }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+sound = Create Sound from formula: \(dqtone\(dq, 1, 0, 1, 44100, \(dqsin(2*pi*440*x)\(dq
+writeInfoLine: \(dqHello \(dq, 42
 .EE
 .UNINDENT
 .UNINDENT
@@ -1841,6 +3471,18 @@ main = log (\(dqHello \(dq <> show 42) \-\- a comment
 .INDENT 3.5
 .sp
 .EX
+[2f1dd6c3b8b2] {jit\-log\-opt\-loop
+# Loop 0 : loop with 19 ops
+[p0, p1]
++50: i2 = int_add(i1, 1)
+[2f1dd6c3c9f4] jit\-log\-opt\-loop}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 print \(dqHello\(dq, 42L  # a comment
 exec \(dqx = 1\(dq
 .EE
@@ -1854,6 +3496,17 @@ Traceback (most recent call last):
   File \(dqexample.py\(dq, line 1, in <module>
     print 1/0
 ZeroDivisionError: integer division or modulo by zero
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+## a comment
+<?for i in range(3)?>
+print(<?print i?>)
+<?end for?>
 .EE
 .UNINDENT
 .UNINDENT
@@ -1880,9 +3533,110 @@ PRINT \(dqHello\(dq; count
 .INDENT 3.5
 .sp
 .EX
+// a comment
+LET vToday = Today();
+Sales: LOAD Region, Sum(Amount) AS Total FROM [sales.qvd] (qvd) GROUP BY Region;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+import QtQuick 2.0 // a comment
+Rectangle {
+    width: 200; color: \(dqred\(dq
+    Text { text: \(dqHello \(dq + 42 }
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+modeltype UML uses \(aqhttp://www.eclipse.org/uml2/2.0.0/UML\(aq; \-\- a comment
+transformation Example(in src : UML, out dst : UML);
+main() { src\&.rootObjects()[UML::Model]\->map toModel(); }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 #lang racket
 (define (twice x) (* x 2)) ; a comment
 (displayln (twice 21))
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+action dgt { printf(\(dqDGT: %c\en\(dq, fc); } # a comment
+main := ( digit+ @dgt | space )*;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+%%{
+  machine hello; # a comment
+  main := \(aqhello\(aq @{ puts(\(dqhi\(dq); };
+}%%
+int main(void) { %% write exec; return 0; }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+%%{
+  machine hello; # a comment
+  main := \(aqhello\(aq @{ std::cout << \(dqhi\(dq; };
+}%%
+int main() { %% write exec; return 0; }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+%%{
+  machine hello; # a comment
+  main := \(aqhello\(aq @{ writeln(\(dqhi\(dq); };
+}%%
+void main() { %% write exec; }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+%%{
+  machine hello; # a comment
+  main := \(aqhello\(aq @{ System\&.out\&.println(\(dqhi\(dq); };
+}%%
+class Hello { void run() { %% write exec; } }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+%%{
+  machine hello; # a comment
+  main := \(aqhello\(aq @{ puts \(dqhi\(dq };
+}%%
+def run(data) %% write exec; end
 .EE
 .UNINDENT
 .UNINDENT
@@ -1909,6 +3663,17 @@ Js\&.log(\(dqHello \(dq ++ string_of_int(twice(21)));
 .INDENT 3.5
 .sp
 .EX
+;name Imp
+;author A. K. Dewdney
+        MOV 0, 1
+        DAT #0, #0
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 Windows Registry Editor Version 5.00
 
 [HKEY_CURRENT_USER\eSoftware\eExample]
@@ -1923,6 +3688,95 @@ Windows Registry Editor Version 5.00
 package example
 default allow := false
 allow if input\&.user == \(dqadmin\(dq # a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+element person {
+  attribute age { xsd:integer }?,
+  element name { text }
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+entity user { name: text; age: integer = 42; }
+query get_users() = user @* { \&.age > 18 } ( \&.name );
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+root:table { // a comment
+    greeting:string { \(dqHello\(dq }
+    count:int { 42 }
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+/* a comment */
+say \(dqHello\(dq 42
+do i = 1 to 3
+  say i * 2
+end
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+{\-# STDLIB_VERSION 6 #\-}
+let x = 42
+sigVerify(tx\&.bodyBytes, tx\&.proofs[0], tx\&.senderPublicKey)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+{WORD(\(dqHello\(dq), NUM?}\->MARK(\(dqGREETING\(dq)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+VM {
+  installer: target;
+  children: Tomcat;
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+instance of VM {
+  name: vm1;
+  instance of Tomcat { name: tomcat1; }
+}
 .EE
 .UNINDENT
 .UNINDENT
@@ -1952,8 +3806,38 @@ make %{?_smp_mflags}
 .INDENT 3.5
 .sp
 .EX
+Any X WHERE X is Person, X name \(dqAnn\(dq, X age > 18 ORDERBY X
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+scheme EXAMPLE = class
+  value twice : Int \-> Int
+  twice(x) is x * 2
+end
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 twice <\- function(x) x * 2 # a comment
 print(twice(c(1, 2, 3)))
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+agent Hello { // a comment
+  uses Logging
+  on Initialize { info(\(dqHello \(dq + 42) }
+}
 .EE
 .UNINDENT
 .UNINDENT
@@ -1972,10 +3856,34 @@ run;
 .INDENT 3.5
 .sp
 .EX
+:actor Main // a comment
+  :new (env Env)
+    env\&.out\&.print(\(dqHello \e(42)\(dq)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 object Main extends App {
   val names = List(\(dqa\(dq, \(dqb\(dq)
   println(s\(dqHello ${names\&.size}\(dq) // a comment
 }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+example(1)
+
+; a comment
+
+# NAME
+
+example \- say *hello* to _the world_
 .EE
 .UNINDENT
 .UNINDENT
@@ -2011,8 +3919,45 @@ s/foo/bar/g
 .INDENT 3.5
 .sp
 .EX
+PREFIX ex: <http://example.org/> # a comment
+ex:Person {
+  ex:name xsd:string ;
+  ex:age xsd:integer ?
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 require \(dqfileinto\(dq;
 if header :contains \(dqsubject\(dq \(dqrstx\(dq { fileinto \(dqrstx\(dq; } # a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+method twice(x: Int) returns (y: Int)
+  ensures y == 2 * x
+{ y := x + x }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+Bootstrap: docker
+From: debian:stable
+%post
+    apt\-get update
+%runscript
+    echo \(dqHello\(dq
 .EE
 .UNINDENT
 .UNINDENT
@@ -2042,8 +3987,37 @@ Transcript show: \(aqHello \(aq, n printString\&. \(dqa comment\(dq
 .INDENT 3.5
 .sp
 .EX
+(;GM[1]FF[4]SZ[19]PB[Black]PW[White]
+;B[pd];W[dp];B[qp]C[a comment])
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 namespace example.weather
 service Weather { version: \(dq2006\-03\-01\(dq } // a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+{name: \(dqSteve\(dq, health: 20.0f, level: 42, items: [B; 1b, 2b], flags: {sneaking: 0b}}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+* a comment
+        OUTPUT = \(aqHello\(aq
+        X = 42
+LOOP    X = X \- 1    :S(LOOP)
+END
 .EE
 .UNINDENT
 .UNINDENT
@@ -2060,8 +4034,41 @@ contract Counter { uint256 public count = 42; } // a comment
 .INDENT 3.5
 .sp
 .EX
+cc_library {
+    name: \(dqlibexample\(dq, // a comment
+    srcs: [\(dqexample.c\(dq],
+    shared_libs: [\(dqliblog\(dq],
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+contract Example =
+  entrypoint twice(x : int) : int = x * 2
+  entrypoint hello() = \(dqHello\(dq
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 PREFIX foaf: <http://xmlns.com/foaf/0.1/>
 SELECT ?name WHERE { ?p foaf:name ?name } LIMIT 10 # a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+f<int> twice(int x) { return x * 2; }
+f<int> main() { printf(\(dqHello %d\en\(dq, twice(21)); }
 .EE
 .UNINDENT
 .UNINDENT
@@ -2147,6 +4154,29 @@ def ADD : Inst<\(dqadd $dst, $src\(dq>; // a comment
 .INDENT 3.5
 .sp
 .EX
+// a comment
+contract Counter {
+    val: Int = 42;
+    receive(\(dqincrement\(dq) { self\&.val += 1; }
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+( a comment )
+|0100 #2a #18 DEO
+@hello \(dqHello 0a $1
+BRK
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 TAP version 13
 1..2
 ok 1 \- parses
@@ -2187,6 +4217,57 @@ if ($count > 0) echo \(dqHello $count\(dq # a comment
 .INDENT 3.5
 .sp
 .EX
+\-\- a comment
+local function twice(x: integer): integer return x * 2 end
+print(\(dqHello \(dq .. twice(21))
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+; a comment
+connect \(aqhost.example.org:22 /ssh\(aq
+wait \(aqlogin:\(aq
+sendln \(aquser\(aq
+x = 42
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+vt100|dec vt100:\e
+    :co#80:li#24:cl=\eE[H\eE[J:am:
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+vt100|dec vt100,
+    am, cols#80, lines#24,
+    clear=\eE[H\eE[J,
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+\&.users = [{name: \(aqAnn\(aq, age: 42}];
+\&.users\&.filter(|u| u\&.age > 18)\&.map(|u| u\&.name);
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 namespace py example
 struct Person { 1: required string name, 2: optional i32 age = 42 } // a comment
 .EE
@@ -2196,8 +4277,40 @@ struct Person { 1: required string name, 2: optional i32 age = 42 } // a comment
 .INDENT 3.5
 .sp
 .EX
+// a comment
+bool_false$0 = Bool;
+bool_true$1 = Bool;
+message#_ {X:Type} info:CommonMsgInfo init:(Maybe Bool) body:X = Message X;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+struct { // a comment
+    uint16 length;
+    opaque data<0\&..2^16\-1>;
+} Example;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 (A) 2026\-12\-11 Release rstx +rstx @work due:2026\-12\-12
 x 2026\-12\-10 Release rubricator +rubricator
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+$path = http.getPath();
+if (string.startsWith($path, \(dq/admin\(dq)) { http.redirect(\(dq/login\(dq); }
 .EE
 .UNINDENT
 .UNINDENT
@@ -2222,7 +4335,88 @@ const App = ({ name }: { name: string }) => <p>Hello, {name}</p>; // a comment
 .INDENT 3.5
 .sp
 .EX
+@prefix ex: <http://example.org/> \&. # a comment
+ex:ann a ex:Person ;
+    ex:name \(dqAnn\(dq@en ;
+    ex:age 42 \&.
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 {% for item in items %}{{ item.name|upper }}{% endfor %}{# a comment #}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+page = PAGE
+page\&.10 = TEXT
+page\&.10\&.value = Hello
+page\&.10\&.wrap = <h1>|</h1>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+/* a comment */
+a { color: {$styles.color}; }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<div class=\(dqtitle\(dq>{$title}</div>
+<!\-\- a comment \-\->
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+= Introduction
+// a comment
+#let twice(x) = x * 2
+Hello *world*, $x^2$ is #twice(21)\&.
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+{% let x = 42; %}
+Hello {{ x }}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<?note a comment?>
+<?for i in range(3)?><?print i + 1?><?end for?>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+procedure main() # a comment
+  local x := 42
+  write(\(dqHello \(dq, x * 2)
+end
 .EE
 .UNINDENT
 .UNINDENT
@@ -2289,7 +4483,51 @@ MsgBox \(dqHello \(dq & count
 .INDENT 3.5
 .sp
 .EX
+vcl 4.0;
+sub vcl_recv { # a comment
+    if (req.url ~ \(dq^/admin\(dq) { return (pass); }
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+if (req.url ~ \(dq^/static\(dq) { # a comment
+    unset req.http.Cookie;
+    return (hash);
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+M       src/main.c
+?       notes.txt
+A  +    lib/new.c
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 #foreach( $i in $items )$i\&.name#end ## a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+attacker[active]
+principal Alice[ knows private a; ga = G^a ]
+Alice \-> Bob: ga
+queries[ confidentiality? a ]
 .EE
 .UNINDENT
 .UNINDENT
@@ -2307,9 +4545,46 @@ endmodule
 .INDENT 3.5
 .sp
 .EX
+; a comment
+proc twice(x)
+  return x * 2
+endproc
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 entity counter is
   port (clk : in std_logic; q : out unsigned(7 downto 0)); \-\- a comment
 end entity;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+% a comment
+implement main
+clauses
+    run() :\- stdio::write(\(dqHello \(dq, 42), stdio::nl\&.
+end implement main
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+% a comment
+grammar example
+nonterminals
+    greeting
+rules
+    greeting ==> [hello].
+end grammar example
 .EE
 .UNINDENT
 .UNINDENT
@@ -2372,7 +4647,93 @@ fn main() \-> @location(0) vec4<f32> { return vec4<f32>(1.0, 0.5, 0.0, 1.0); } /
 .INDENT 3.5
 .sp
 .EX
+// a comment
+function twice(int x) \-> (int y)
+ensures y == 2 * x:
+    return x * 2
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+## Interface: 100200
+## Title: Example
+# a comment
+Example.lua
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+class Greeter {
+  static greet(name) { System\&.print(\(dqHello %(name)\(dq) }
+}
+Greeter\&.greet(\(dqWorld\(dq)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+public class Hello {
+  public static def main(args: Rail[String]) { Console.OUT.println(\(dqHello \(dq + 42); }
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+## a comment
+<items>
+% for x in items:
+  <item name=\(dq${x\&.name}\(dq/>
+% endfor
+</items>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<items>
+% for x in items:
+  <item name=\(dq<% x %>\(dq/>
+</items>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
 <items><?php foreach ($items as $i) { echo \(dq<item>$i</item>\(dq; } ?></items>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<items><?for x in items?><item name=\(dq<?print x?>\(dq/><?end for?></items>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+## a comment
+<items>#foreach($x in $items)<item name=\(dq$x\&.name\(dq/>#end</items>
 .EE
 .UNINDENT
 .UNINDENT
@@ -2384,6 +4745,37 @@ Section \(dqDevice\(dq
     Identifier \(dqCard0\(dq
     Driver     \(dqamdgpu\(dq # a comment
 EndSection
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+class Hello {
+  def static void main(String[] args) { println(\(aq\(aq\(aqHello «42»\(aq\(aq\(aq) }
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+(bind\-func twice:[i64,i64]* ; a comment
+  (lambda (x) (* x 2)))
+(println \(dqHello\(dq (twice 21))
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+#ifdef XP_WIN
+<window id=\(dqmain\(dq title=\(dqHello\(dq/>
+#endif
 .EE
 .UNINDENT
 .UNINDENT
@@ -2415,6 +4807,17 @@ rule example {
 .EX
 event zeek_init() {
     print \(dqHello\(dq; # a comment
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+namespace Example; // a comment
+class Greeter {
+    public function greet(string name) \-> string { return \(dqHello \(dq \&. name; }
 }
 .EE
 .UNINDENT
