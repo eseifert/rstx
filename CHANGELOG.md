@@ -21,7 +21,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - DocBook in `convert` (`Format::DocBook`), the CLI (`--to docbook`), C (`RSTX_FORMAT_DOCBOOK`) and the Python, Go, Java and JavaScript packages.
 - The feature `highlighting` of `rstx` (on by default) builds in rubricator's lexers; without it, code in a language is reported as docutils reports it without Pygments.
 - The Rust crates' feature `all-lexers` builds in rubricator's lexers for all its 471 languages, not only the 47 most used (about 7 MB more).
-- `LatexOptions::safe` (on, and set by the render option `safe`): math that uses TeX's file or definition commands is written as text; unsafe image paths are left out.
+- `LatexOptions::safe` (on; the render option `safe`): no math, link or literal block can make TeX read or write files or define commands; such math is written as text.
 
 ### Changed
 

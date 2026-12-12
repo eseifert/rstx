@@ -1286,6 +1286,15 @@ impl<'a> Translator<'a> {
                 }
             }
         }
+        // alltt keeps `^` as it is, but where TeX has read the text before
+        // (a literal block in a table in a footnote is in a command's
+        // argument), `^^5c` is a backslash: with `safe`, the pairs are
+        // broken up as ligatures are.
+        if self.alltt && self.opts.safe {
+            while text.contains("^^") {
+                text = text.replace("^^", "^{}^");
+            }
+        }
         if self.insert_newline {
             let mut lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
             let last = lines.len().saturating_sub(1);
@@ -2824,7 +2833,14 @@ impl<'a> Translator<'a> {
         } else {
             self.context.push(Ctx::Str("\n".to_owned()));
         }
-        if !env.is_empty() && use_env && (!autowidth_table || use_listings) {
+        // Verbatim environments end at their `\end{ENV}`, wherever it is,
+        // and what follows it is LaTeX again, and in a command's argument
+        // `^^5c` is a backslash: with `safe`, a block that contains either
+        // is written escaped instead.
+        let ends_env = !env.is_empty()
+            && self.opts.safe
+            && (ends_environment(&self.astext(id), &env) || self.astext(id).contains("^^"));
+        if !env.is_empty() && use_env && !ends_env && (!autowidth_table || use_listings) {
             let package = match env.as_str() {
                 "lstlisting" => Some("\\usepackage{listings}\n\\lstset{xleftmargin=\\leftmargin}"),
                 "listing" | "verbatimtab" => Some("\\usepackage{moreverb}"),
@@ -2981,10 +2997,23 @@ impl<'a> Translator<'a> {
                 }
             }
             if href.contains("^^") || unbalanced || level != 0 {
-                let msg = format!(
-                    "External link \"{href}\" not supported by LaTeX.\n (Must not contain \"^^\" or unbalanced braces.)"
-                );
-                self.warn(None, Level::Error, &msg);
+                if self.opts.safe {
+                    // Outside the link's argument, or once TeX has read it
+                    // (in a title or a footnote), `^^5c` is a backslash and
+                    // a brace ends the argument, so that the rest of the
+                    // URI becomes commands (`x}{a}^^5cinput{FILE}` reads a
+                    // file). Encoded, as URIs may not hold `^`, `{` and `}`
+                    // anyway, the link leads to the same place.
+                    href = href
+                        .replace('^', "\\%5E")
+                        .replace('{', "\\%7B")
+                        .replace('}', "\\%7D");
+                } else {
+                    let msg = format!(
+                        "External link \"{href}\" not supported by LaTeX.\n (Must not contain \"^^\" or unbalanced braces.)"
+                    );
+                    self.warn(None, Level::Error, &msg);
+                }
             }
             if refuri == self.astext(id) {
                 self.push(format!("\\url{{{href}}}"));
@@ -3748,23 +3777,116 @@ const UNSAFE_TEX: &[&str] = &[
     "jobname",
     "url",
     "href",
+    // Catcode changes, after which names the check does not see (such as
+    // `\@@input` or `\file_input:n`) become commands.
+    "makeatletter",
+    "makeatother",
+    "ExplSyntaxOn",
+    "ExplSyntaxOff",
+    "dospecials",
+    // Commands that build other commands' names: `\ifcsname input\endcsname
+    // \lastnamedcs` is `\input`.
+    "ifcsname",
+    "lastnamedcs",
+    "begincsname",
+    "scantextokens",
+    // Definitions, as `\def` (recursion, or redefining what the document
+    // uses later).
+    "newenvironment",
+    "renewenvironment",
+    "NewDocumentCommand",
+    "RenewDocumentCommand",
+    "ProvideDocumentCommand",
+    "DeclareDocumentCommand",
+    "NewExpandableDocumentCommand",
+    "RenewExpandableDocumentCommand",
+    "ProvideExpandableDocumentCommand",
+    "DeclareExpandableDocumentCommand",
+    "NewDocumentEnvironment",
+    "RenewDocumentEnvironment",
+    "ProvideDocumentEnvironment",
+    "DeclareDocumentEnvironment",
+    "NewCommandCopy",
+    "RenewCommandCopy",
+    "DeclareCommandCopy",
+    "NewEnvironmentCopy",
+    "RenewEnvironmentCopy",
+    "DeclareEnvironmentCopy",
+    "chardef",
+    "mathchardef",
+    "countdef",
+    "dimendef",
+    "skipdef",
+    "muskipdef",
+    "toksdef",
+    "Umathchardef",
+    "Umathcharnumdef",
+    "letcharcode",
+    "font",
+    "loop",
+    // Writes to the auxiliary files, which LaTeX reads in the next run.
+    "addtocontents",
+    "addcontentsline",
+    "bibliography",
+    "bibliographystyle",
+    // LuaTeX's file primitives without a prefix.
+    "filemoddate",
+    "filedump",
+    "mdfivesum",
+    // hyperref's forms and menu actions, which can carry JavaScript.
+    "Acrobatmenu",
+    "TextField",
+    "CheckBox",
+    "ChoiceMenu",
+    "PushButton",
+    "Submit",
+    "Reset",
+    "Form",
 ];
 
-/// The first command of [`UNSAFE_TEX`] in `tex`, or `^^` (with which TeX
-/// writes any character, a backslash too).
-fn unsafe_tex(tex: &str) -> Option<&'static str> {
+/// The prefixes of the primitives of pdfTeX (`\pdfobj file`, `\pdfximage`
+/// embed any file in the PDF, `\pdfliteral` writes raw PDF), XeTeX
+/// (`\XeTeXpicfile`) and LuaTeX, which math has no use for.
+const UNSAFE_TEX_PREFIXES: &[&str] = &["pdf", "XeTeX", "lua", "Lua"];
+
+/// Environments that write files.
+const UNSAFE_ENVIRONMENTS: &[&str] = &["filecontents", "filecontents*"];
+
+/// Whether `text` has `\end{env}` (with spaces too), which ends a verbatim
+/// environment `env`.
+fn ends_environment(text: &str, env: &str) -> bool {
+    text.match_indices("\\end").any(|(i, end)| {
+        let rest = text.get(i + end.len()..).unwrap_or_default().trim_start();
+        rest.strip_prefix('{')
+            .is_some_and(|rest| rest.trim_start().starts_with(env))
+    })
+}
+
+/// The first command of [`UNSAFE_TEX`] in `tex`, or one with a prefix of
+/// [`UNSAFE_TEX_PREFIXES`], or an environment of [`UNSAFE_ENVIRONMENTS`],
+/// or `^^` (with which TeX writes any character, a backslash too).
+fn unsafe_tex(tex: &str) -> Option<String> {
     if tex.contains("^^") {
-        return Some("^^");
+        return Some("^^".to_owned());
     }
     let mut rest = tex;
     while let Some(i) = rest.find('\\') {
         let after = rest.get(i + 1..).unwrap_or_default();
         let name_len = after.bytes().take_while(u8::is_ascii_alphabetic).count();
         let name = after.get(..name_len).unwrap_or_default();
-        if let Some(command) = UNSAFE_TEX.iter().find(|c| **c == name) {
-            return Some(command);
+        if UNSAFE_TEX.contains(&name) || UNSAFE_TEX_PREFIXES.iter().any(|p| name.starts_with(p)) {
+            return Some(name.to_owned());
         }
         rest = after.get(name_len.max(1)..).unwrap_or_default();
+        if name == "begin" || name == "end" {
+            let argument = rest.trim_start();
+            if let Some(braced) = argument.strip_prefix('{') {
+                let environment = braced.split('}').next().unwrap_or_default().trim();
+                if UNSAFE_ENVIRONMENTS.contains(&environment) {
+                    return Some(format!("{name}{{{environment}}}"));
+                }
+            }
+        }
     }
     None
 }

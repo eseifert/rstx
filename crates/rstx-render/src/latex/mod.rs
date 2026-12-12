@@ -135,12 +135,22 @@ pub struct LatexOptions {
     pub legacy_column_widths: bool,
     /// Footnotes with LaTeX's `\footnote` (`latex_footnotes`; default off).
     pub latex_footnotes: bool,
-    /// Safe for untrusted input (default on): math that uses a command of
-    /// TeX that reads or writes files, runs programs or defines commands
-    /// (`\input`, `\write`, `\def`, `\csname`, ... or `^^`) is written as
-    /// text. docutils writes math as it is, so that a document could make
-    /// LaTeX read files into its output. Image paths with characters LaTeX
-    /// reads as markup are always left out.
+    /// Safe for untrusted input (default on): the document's text cannot
+    /// become TeX's commands that read or write files, run programs or
+    /// define commands. Math that uses one (`\input`, `\write`, `\def`,
+    /// `\csname`, catcode changes such as `\makeatletter`, the primitives of
+    /// pdfTeX, XeTeX and LuaTeX, ... or `^^`) is written as text; link
+    /// targets with `^^` or unbalanced braces, which would end the link's
+    /// argument, get `^`, `{` and `}` percent-encoded; `^^` in literal
+    /// blocks is broken up (`^{}^`), as TeX reads `^^5c` as a backslash
+    /// where a block is in a command's argument; and literal blocks in a
+    /// verbatim `literal_block_env` that contain its `\end` or `^^` are
+    /// written escaped. docutils writes all of them as they are, so that a document
+    /// can make LaTeX read files into its output. Image paths with
+    /// characters LaTeX reads as markup are always left out. Images are
+    /// still read from any path the document names: compile untrusted
+    /// documents with TeX Live's `openin_any=p`, which also refuses reading
+    /// files outside the working directory.
     pub safe: bool,
 }
 

@@ -122,3 +122,107 @@ fn refuses_what_could_make_latex_read_files() {
         .output;
     assert!(latex.contains("$\\def\\x{y}$"), "{latex}");
 }
+
+#[test]
+fn refuses_ways_around_the_list_of_commands() {
+    // Ways around a list of names, each of which made pdfTeX read a file:
+    // catcode changes that turn unlisted names into commands, names built
+    // from text, pdfTeX's primitives, definitions and environments that
+    // write files.
+    for (math, command) in [
+        ("\\makeatletter\\@@input secret.txt", "makeatletter"),
+        ("\\ExplSyntaxOn\\file_input:n{secret.txt}", "ExplSyntaxOn"),
+        (
+            "\\ifcsname input\\endcsname\\lastnamedcs secret.txt\\fi",
+            "ifcsname",
+        ),
+        ("\\pdfobj stream file {secret.txt}", "pdfobj"),
+        ("\\XeTeXpicfile secret.txt", "XeTeXpicfile"),
+        ("\\newenvironment{x}{\\begin{x}}{}", "newenvironment"),
+        ("\\NewDocumentCommand\\x{}{\\x}", "NewDocumentCommand"),
+        (
+            "\\begin {filecontents*}{a.tex}x\\end{filecontents*}",
+            "begin{filecontents*}",
+        ),
+    ] {
+        let src = format!(":math:`{math}`\n");
+        let converted = convert(&src, Format::Latex, &ParseOptions::default()).unwrap();
+        assert!(
+            converted.output.contains("\\texttt{"),
+            "{math}: {}",
+            converted.output
+        );
+        assert!(
+            converted
+                .diagnostics
+                .iter()
+                .any(|d| d.message.contains(&format!("\"{command}\""))),
+            "{math}: {:?}",
+            converted.diagnostics
+        );
+    }
+    // Math that only uses math's commands is kept.
+    let converted = convert(
+        ":math:`\\begin{pmatrix} a \\\\ b \\end{pmatrix} \\fontsize \\lbrace`\n",
+        Format::Latex,
+        &ParseOptions::default(),
+    )
+    .unwrap();
+    assert!(
+        converted.diagnostics.is_empty(),
+        "{:?}",
+        converted.diagnostics
+    );
+}
+
+#[test]
+fn encodes_link_targets_that_could_end_their_argument() {
+    // Link targets with `^^` or unbalanced braces are encoded: written as
+    // they are, they made pdfTeX read a file.
+    let converted = convert(
+        "`l <x}{a}^^5cinput{secret.txt}\\iffalse{>`_\n",
+        Format::Latex,
+        &ParseOptions::default(),
+    )
+    .unwrap();
+    assert!(
+        converted.output.contains(
+            "\\href{x\\%7D\\%7Ba\\%7D\\%5E\\%5E5cinput\\%7Bsecret.txt\\%7Diffalse\\%7B}{l}"
+        ),
+        "{}",
+        converted.output
+    );
+}
+
+#[test]
+fn breaks_up_character_codes_in_literal_blocks() {
+    // In a footnote's argument, TeX reads `^^5c` as a backslash, also in
+    // alltt: this made pdfTeX read a file.
+    let src = "Text [#]_.\n\n.. [#] Note\n\n   +----------------------------+\n   | ::                         |\n   |                            |\n   |   z ^^5cinput secret.txt   |\n   +----------------------------+\n";
+    let latex = convert(src, Format::Latex, &ParseOptions::default())
+        .unwrap()
+        .output;
+    assert!(latex.contains("z ^{}^5cinput secret.txt"), "{latex}");
+    assert!(!latex.contains("^^"), "{latex}");
+}
+
+#[test]
+fn escapes_literal_blocks_that_end_their_environment() {
+    // Verbatim environments chosen with `literal_block_env` end at their
+    // `\end`: a literal block that has it is written escaped.
+    for env in ["verbatim", "lstlisting", "Verbatim"] {
+        let mut opts = LatexOptions::default();
+        opts.literal_block_env = env.to_owned();
+        let src = format!("::\n\n  x \\end {{{env}}}\\input{{secret.txt}}\n\n::\n\n  plain\n");
+        let latex = Parser::new()
+            .latex_options(opts)
+            .convert(&src, Format::Latex)
+            .unwrap()
+            .output;
+        assert!(latex.contains("\\textbackslash{}input"), "{latex}");
+        assert!(
+            latex.contains(&format!("\\begin{{{env}}}\nplain")),
+            "{latex}"
+        );
+    }
+}

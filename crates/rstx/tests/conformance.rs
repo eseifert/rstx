@@ -394,6 +394,8 @@ fn docutils_writers() {
         let (extension, actual) = match writer {
             "latex" => {
                 let mut latex = rstx::latex::LatexOptions::default();
+                // docutils writes what `safe` refuses or encodes.
+                latex.safe = false;
                 opts.syntax_highlight = rstx::SyntaxHighlight::Long;
                 opts.toc_by_writer = true;
                 opts.trim_footnote_reference_space = true;
@@ -486,7 +488,9 @@ fn check_latex(corpus: &str, opts: &rstx::ParseOptions) {
     let mut opts = opts.clone();
     opts.toc_by_writer = true;
     opts.trim_footnote_reference_space = true;
-    let latex_opts = rstx::latex::LatexOptions::default();
+    let mut latex_opts = rstx::latex::LatexOptions::default();
+    // docutils writes what `safe` refuses or encodes.
+    latex_opts.safe = false;
     check_corpus_with(corpus, Expect::Tex, |_, input| {
         let mut host = rstx::Host::default();
         host.files = Some(&NoFiles);
@@ -904,6 +908,8 @@ fn functional_options(
     } else {
         rstx::latex::Engine::PdfTex
     });
+    // docutils writes what `safe` refuses or encodes.
+    latex.safe = false;
     if is_latex {
         // The LaTeX writers' defaults for the parser.
         opts.toc_by_writer = true;

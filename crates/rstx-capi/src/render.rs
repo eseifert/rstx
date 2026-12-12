@@ -100,8 +100,8 @@ struct Writers {
 pub type rstx_render_option = i32;
 
 /// Safe for untrusted input (0 or 1; default 1): HTML links only to
-/// harmless URLs and has no `<meta http-equiv>`, and LaTeX writes math that
-/// uses TeX's commands for files or definitions as text.
+/// harmless URLs and has no `<meta http-equiv>`, and LaTeX keeps the
+/// document from making TeX read or write files or define commands.
 pub const RSTX_RENDER_SAFE: rstx_render_option = 1;
 /// HTML: the heading level of top-level sections, 1 to 6 (default 2).
 pub const RSTX_RENDER_INITIAL_HEADER_LEVEL: rstx_render_option = 2;
