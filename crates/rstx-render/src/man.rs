@@ -249,7 +249,6 @@ struct Translator<'a> {
     field_name: String,
     tables: Vec<Table>,
     has_a_table: bool,
-    in_literal: bool,
     header_written: bool,
     line_block: usize,
     indents: Vec<f64>,
@@ -276,7 +275,6 @@ impl<'a> Translator<'a> {
             field_name: String::new(),
             tables: Vec::new(),
             has_a_table: false,
-            in_literal: false,
             header_written: false,
             line_block: 0,
             indents: vec![0.0],
@@ -329,8 +327,8 @@ impl<'a> Translator<'a> {
         self.docinfo.get(name).map_or("", String::as_str)
     }
 
-    fn set_docinfo(&mut self, name: &str, value: String) {
-        self.docinfo.insert(name.to_owned(), value);
+    fn set_docinfo(&mut self, name: &str, value: &str) {
+        self.docinfo.insert(name.to_owned(), roff_text(value));
     }
 
     // ---- output ----
@@ -376,18 +374,25 @@ impl<'a> Translator<'a> {
 
     fn header(&self) -> String {
         let value = |name| self.docinfo_value(name);
+        // The arguments of a request end at the line's end (a quote in
+        // them ends only the argument, as in docutils' page).
+        let argument = |name| one_line(value(name));
         let mut th = format!(
             ".TH \"{}\" \"{}\" \"{}\" \"{}\"",
-            value("title"),
-            value("manual_section"),
-            value("date"),
-            value("version")
+            argument("title"),
+            argument("manual_section"),
+            argument("date"),
+            argument("version")
         );
         if !value("manual_group").is_empty() {
-            th = format!("{th} \"{}\"", value("manual_group"));
+            th = format!("{th} \"{}\"", argument("manual_group"));
         }
         th.push('\n');
-        th + &format!(".SH Name\n{} \\- {}\n", value("title"), value("subtitle"))
+        th + &format!(
+            ".SH Name\n{} \\- {}\n",
+            one_line(value("title")),
+            one_line(value("subtitle"))
+        )
     }
 
     fn append_header(&mut self) {
@@ -432,9 +437,10 @@ impl<'a> Translator<'a> {
                 if text.starts_with('.') {
                     text.insert_str(0, "\\&");
                 }
-                if self.in_literal {
-                    text = text.replace("\n.", "\n\\&.");
-                }
+                // docutils escapes the dots after line ends only in
+                // paragraphs and literal blocks, so that the lines of other
+                // text (a rubric, a term) can be requests such as `.so FILE`.
+                text = text.replace("\n.", "\n\\&.");
                 self.push(text);
             }
             K::Document => {
@@ -491,7 +497,6 @@ impl<'a> Translator<'a> {
             K::Docinfo => self.in_docinfo = true,
             K::DoctestBlock => {
                 self.push(".sp\n.EX\n");
-                self.in_literal = true;
             }
             K::Emphasis | K::TitleReference => self.push("\\fI"),
             K::Entry => {
@@ -631,8 +636,6 @@ impl<'a> Translator<'a> {
                 if !self.first_child(id) {
                     self.push(".sp\n");
                 }
-                // Dots after line ends are escaped.
-                self.in_literal = true;
             }
             K::Problematic => self.push("\n.nf\n"),
             K::Raw => {
@@ -697,12 +700,13 @@ impl<'a> Translator<'a> {
                 Some(K::Admonition) => self.push(".IP \""),
                 _ if self.section_level == 0 => {
                     let text = self.astext(id);
-                    self.set_docinfo("title", text);
+                    self.set_docinfo("title", &text);
                     return Flow::SkipNode;
                 }
                 _ if self.section_level == 1 => {
-                    let text = self.astext(id);
-                    self.push(format!(".SH {}\n", deunicode(&text)));
+                    // An argument, which a dot does not make a request.
+                    let text = self.astext(id).replace('\\', "\\e");
+                    self.push(format!(".SH {}\n", one_line(&deunicode(&text))));
                     return Flow::SkipNode;
                 }
                 _ => self.push(".SS "),
@@ -756,7 +760,6 @@ impl<'a> Translator<'a> {
                 self.append_header();
             }
             K::DoctestBlock => {
-                self.in_literal = false;
                 self.push("\n.EE\n");
             }
             K::Document => self.depart_document(),
@@ -787,7 +790,6 @@ impl<'a> Translator<'a> {
             }
             K::Attribution | K::FieldName | K::Line | K::Rubric => self.push("\n"),
             K::LiteralBlock | K::MathBlock => {
-                self.in_literal = false;
                 self.push("\n.EE\n");
                 self.dedent();
                 self.dedent();
@@ -811,7 +813,6 @@ impl<'a> Translator<'a> {
                 }
             }
             K::Paragraph => {
-                self.in_literal = false;
                 self.push("\n");
             }
             K::Problematic => self.push("\n.fi\n"),
@@ -852,9 +853,9 @@ impl<'a> Translator<'a> {
     fn docinfo_item(&mut self, id: NodeId, name: &str) -> Flow {
         let text = self.astext(id);
         if name == "author" {
-            self.authors.push(text);
+            self.authors.push(roff_text(&text));
         } else {
-            self.set_docinfo(name, text);
+            self.set_docinfo(name, &text);
         }
         self.docinfo_keys.push(name.to_owned());
         Flow::SkipNode
@@ -870,7 +871,6 @@ impl<'a> Translator<'a> {
         self.indent(LITERAL_BLOCK_INDENT);
         self.indent(0.0);
         self.push(".sp\n.EX\n");
-        self.in_literal = true;
     }
 
     fn list_start(&mut self, id: NodeId) {
@@ -1009,8 +1009,9 @@ impl<'a> Translator<'a> {
                     "\n{label}:\n.INDENT 0.0\n.INDENT 3.5\n.nf\n{value}\n.fi\n.UNINDENT\n.UNINDENT\n"
                 ));
             } else if !skip.contains(&name.as_str()) {
+                // A field's name from the document starts the line.
                 let label = match self.docinfo_names.get(&name) {
-                    Some(label) => label.clone(),
+                    Some(label) => roff_text(label),
                     None => self.label(&name),
                 };
                 self.push(format!("\n{label}: {value}\n"));
@@ -1072,6 +1073,32 @@ fn escape_text(text: &str) -> String {
     }
     out.push_str(text.get(start..).unwrap_or_default());
     out
+}
+
+/// Text that docutils writes as it is (titles, bibliographic fields) with
+/// what roff would read as markup escaped: backslashes, which start
+/// escapes (`\\V[NAME]` writes an environment variable), and dots and
+/// apostrophes at the start of a line, which start requests (`.so FILE`
+/// reads a file). docutils' writer leaves them, so that a document can make
+/// roff read files into the page.
+fn roff_text(text: &str) -> String {
+    let text = text.replace('\\', "\\e");
+    let mut out = String::with_capacity(text.len() + 4);
+    for (i, line) in text.split('\n').enumerate() {
+        if i > 0 {
+            out.push('\n');
+        }
+        if line.starts_with(['.', '\'']) {
+            out.push_str("\\&");
+        }
+        out.push_str(line);
+    }
+    out
+}
+
+/// `text` on one line, as the argument of a request.
+fn one_line(text: &str) -> String {
+    text.replace('\n', " ")
 }
 
 /// docutils' `deunicode`: characters with roff escapes.
