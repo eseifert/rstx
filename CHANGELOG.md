@@ -4,6 +4,12 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-12
+
+Writes LaTeX (for pdfTeX, XeTeX and LuaTeX), manual pages, OpenDocument text and docutils' XML as docutils' writers write them, the same on docutils' test cases, and Typst and DocBook 5, which docutils does not write; all of them are in every package and the CLI. Code is highlighted in 522 languages with rubricator 0.4. A Ruby gem joins the packages, with the library bundled for Linux, macOS and Windows. The writers keep untrusted documents from becoming markup of their formats, also where docutils' writers do not: LaTeX's `safe` option, on by default, keeps math, links and literal blocks from making TeX read or write files, and no text becomes a roff request in a manual page.
+
+The Rust API only gained items (cargo-semver-checks finds no change that needs a new version) and the C API only constants (`RSTX_ABI_VERSION` is still 1, the SONAME still `librstx.so.0.3`), so programs written for 0.3.5 need neither changes nor linking again. Two changes of behaviour: builds of `rstx` without its default features no longer highlight code, and the Sphinx subset keeps the options of unknown directives as `option-NAME`. The packages of 0.3.6 load a librstx of 0.3.5, which does not know the new formats.
+
 ### Added
 
 - `rstx::xml`: docutils' XML, the same as docutils' on its test cases, with its settings `newlines`, `indents` and the declarations; attribute names are XML names.
@@ -255,7 +261,8 @@ The first release. rstx is licensed under MIT OR Apache-2.0; code ported from do
 - The Python package `rstx` for Python 3.11 and later, pure Python over `librstx` with `ctypes`.
 - The language server `rstx-lsp`: diagnostics, the outline, folding, go to definition, find references, hover and document links (see `docs/editors.md`).
 
-[Unreleased]: https://github.com/eseifert/rstx/compare/v0.3.5...HEAD
+[Unreleased]: https://github.com/eseifert/rstx/compare/v0.3.6...HEAD
+[0.3.6]: https://github.com/eseifert/rstx/compare/v0.3.5...v0.3.6
 [0.3.5]: https://github.com/eseifert/rstx/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/eseifert/rstx/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/eseifert/rstx/compare/v0.3.1...v0.3.3
