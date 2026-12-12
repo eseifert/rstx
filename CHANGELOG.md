@@ -20,7 +20,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - `rstx::docbook`: DocBook 5 articles, valid against DocBook 5.2's schema, with math as MathML.
 - DocBook in `convert` (`Format::DocBook`), the CLI (`--to docbook`), C (`RSTX_FORMAT_DOCBOOK`) and the Python, Go, Java and JavaScript packages.
 - The feature `highlighting` of `rstx` (on by default) builds in rubricator's lexers; without it, code in a language is reported as docutils reports it without Pygments.
-- The Rust crates' feature `all-lexers` builds in rubricator's lexers for all its 471 languages, not only the 47 most used (about 7 MB more).
+- The Rust crates' feature `all-lexers` builds in rubricator's lexers for all its 522 languages, not only the 47 most used (about 11.5 MB more).
 - `LatexOptions::safe` (on; the render option `safe`): no math, link or literal block can make TeX read or write files or define commands; such math is written as text.
 - A Ruby gem (`bindings/ruby`) over the C library with the ffi gem: parsing, the tree, every format, files, cross-references, docstrings, extensions.
 
@@ -29,9 +29,9 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - The Sphinx subset keeps the options of unknown directives as attributes `option-NAME`, not `option:NAME`, whose prefix XML parsers refuse.
 - Parsing is about 15% faster and writing HTML about 8% faster on the Linux kernel's documentation, with the same output.
 - Writing Markdown is about 10% faster and JSON about 12% faster, with the same output.
-- The language server leaves out the lexers, as it never highlights code: its binary is 5.7 MB instead of 14.
+- The language server leaves out the lexers, as it never highlights code: its binary is 5.7 MB instead of about 19.
 - Builds of `rstx` without its default features no longer highlight code unless they turn on `highlighting`.
-- Highlights code with rubricator 0.3, which lexes faster and in linear time, and in 423 more languages in the CLI, the C library and the Python, Go and Java packages.
+- Highlights code with rubricator 0.4, which lexes in linear time with a third of the memory, in 474 more languages in the CLI, the C library and the Python, Go and Java packages.
 
 ### Fixed
 

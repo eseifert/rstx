@@ -28,7 +28,7 @@ docstring = ["dep:rstx-docstring"]
 # reports it without Pygments.
 highlighting = ["rstx-core/highlighting"]
 # Code highlighting in every language rubricator has a lexer for, not only
-# the most used ones; adds about 7 MB more to a binary.
+# the most used ones; adds about 11.5 MB more to a binary.
 all-lexers = ["highlighting", "rstx-core/all-lexers"]
 
 [dependencies]

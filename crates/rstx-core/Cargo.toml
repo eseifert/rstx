@@ -23,8 +23,8 @@ serde = ["dep:serde"]
 # most used of Pygments' languages. Without it, code in a language is
 # reported as docutils reports it without Pygments.
 highlighting = ["dep:rubricator"]
-# Every lexer of rubricator (about 470 languages) instead of its default,
-# the 47 most used; adds about 7 MB to a binary.
+# Every lexer of rubricator (about 520 languages) instead of its default,
+# the 47 most used; adds about 11.5 MB to a binary.
 all-lexers = ["highlighting", "rubricator/all"]
 
 [dependencies]
