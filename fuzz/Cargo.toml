@@ -13,6 +13,8 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
+# Checks that the XML writers write well-formed XML.
+roxmltree = "0.21"
 rstx = { path = "../crates/rstx" }
 
 [[bin]]
@@ -46,6 +48,13 @@ bench = false
 [[bin]]
 name = "images"
 path = "fuzz_targets/images.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "writers"
+path = "fuzz_targets/writers.rs"
 test = false
 doc = false
 bench = false
