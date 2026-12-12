@@ -10,6 +10,7 @@
 //!
 //! [Docutils Generic DTD]: https://docutils.sourceforge.io/docs/ref/docutils.dtd
 
+use std::borrow::Cow;
 use std::fmt::{self, Write};
 
 use rstx_core::{AttrValue, Document, NodeId, NodeKind};
@@ -226,7 +227,16 @@ impl<W: Write> Translator<'_, W> {
         };
         let mut attrs: Vec<_> = node.attrs().iter().collect();
         attrs.sort_by(|a, b| a.name.cmp(&b.name));
+        let mut written: Vec<Cow<'_, str>> = Vec::new();
         for attr in attrs {
+            // Names that are not XML names come from documents, such as the
+            // options of the Sphinx subset's unknown directives
+            // (`option:NAME`), or from extensions; written as they are, they
+            // could end the tag and add elements.
+            let name = xml_name(&attr.name);
+            if written.contains(&name) {
+                continue;
+            }
             let value = match &attr.value {
                 // docutils leaves out its basic list attributes when they
                 // are empty (`Element.is_not_default`).
@@ -249,15 +259,49 @@ impl<W: Write> Translator<'_, W> {
                 AttrValue::Bool(b) => u8::from(*b).to_string(),
                 // A boolean attribute, written without quoting.
                 AttrValue::None => {
-                    write!(self.out, " {}=\"True\"", attr.name)?;
+                    write!(self.out, " {name}=\"True\"")?;
+                    written.push(name);
                     continue;
                 }
                 _ => continue,
             };
-            write!(self.out, " {}={}", attr.name, quoteattr(&value))?;
+            write!(self.out, " {name}={}", quoteattr(&value))?;
+            written.push(name);
         }
         self.out.write_char('>')
     }
+}
+
+/// `name` as an XML name: unchanged if it is one, otherwise with the
+/// characters XML does not allow in names as `_` (and a `_` before a first
+/// character that cannot start one).
+fn xml_name(name: &str) -> Cow<'_, str> {
+    let mut chars = name.chars();
+    if chars.next().is_some_and(is_name_start_char) && chars.all(is_name_char) {
+        return Cow::Borrowed(name);
+    }
+    let mut out = String::with_capacity(name.len() + 1);
+    if !name.chars().next().is_some_and(is_name_start_char) {
+        out.push('_');
+    }
+    out.extend(name.chars().map(|c| if is_name_char(c) { c } else { '_' }));
+    Cow::Owned(out)
+}
+
+/// XML's `NameStartChar`.
+fn is_name_start_char(c: char) -> bool {
+    matches!(c,
+        ':' | 'A'..='Z' | '_' | 'a'..='z' | '\u{c0}'..='\u{d6}' | '\u{d8}'..='\u{f6}'
+        | '\u{f8}'..='\u{2ff}' | '\u{370}'..='\u{37d}' | '\u{37f}'..='\u{1fff}'
+        | '\u{200c}'..='\u{200d}' | '\u{2070}'..='\u{218f}' | '\u{2c00}'..='\u{2fef}'
+        | '\u{3001}'..='\u{d7ff}' | '\u{f900}'..='\u{fdcf}' | '\u{fdf0}'..='\u{fffd}'
+        | '\u{10000}'..='\u{effff}')
+}
+
+/// XML's `NameChar`.
+fn is_name_char(c: char) -> bool {
+    is_name_start_char(c)
+        || matches!(c, '-' | '.' | '0'..='9' | '\u{b7}' | '\u{300}'..='\u{36f}' | '\u{203f}'..='\u{2040}')
 }
 
 /// Whether a `raw` element's `format` includes `xml`.
@@ -407,6 +451,17 @@ mod tests {
                    xml:space=\"preserve\"><test>inline raw XML</test></raw>.</paragraph>\n\
                    </document>\n"
         );
+    }
+
+    #[test]
+    fn attribute_names_are_xml_names() {
+        assert_eq!(xml_name("xml:space"), "xml:space");
+        assert_eq!(
+            xml_name("option:a><script>x</script><y"),
+            "option:a__script_x__script__y"
+        );
+        assert_eq!(xml_name("1a b"), "_1a_b");
+        assert_eq!(xml_name(""), "_");
     }
 
     #[test]
