@@ -55,13 +55,23 @@ module Rstx
       message
     end
 
+    # The names of the library's status codes (RSTX_ERROR_*).
+    STATUSES = {
+      ABI::ERROR_NULL_POINTER => :null_pointer,
+      ABI::ERROR_INVALID_ARGUMENT => :invalid_argument,
+      ABI::ERROR_INVALID_UTF8 => :invalid_utf8,
+      ABI::ERROR_TOO_LARGE => :too_large,
+      ABI::ERROR_NOT_FOUND => :not_found
+    }.freeze
+
     def check(status)
       return if status == ABI::OK
 
       message = last_error
-      raise InputError.new(message, status: status) if [ABI::ERROR_INVALID_UTF8, ABI::ERROR_TOO_LARGE].include?(status)
+      name = STATUSES.fetch(status, :internal)
+      raise InputError.new(message, status: name) if %i[invalid_utf8 too_large].include?(name)
 
-      raise Error.new(message, status: status)
+      raise Error.new(message, status: name)
     end
 
     # Calls the block with an out-parameter for a handle and returns the

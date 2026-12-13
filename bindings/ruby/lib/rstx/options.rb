@@ -23,6 +23,15 @@ module Rstx
       raise TypeError, "expected an Integer, got #{value.class}"
     end
 
+    # The lowest level of messages kept: a Level number or name, or :none
+    # (or SEVERE + 1).
+    def report_level(value)
+      return Level::SEVERE + 1 if [:none, "none", Level::SEVERE + 1].include?(value)
+      return Level.number(value.to_sym) if value.is_a?(String)
+
+      Level.number(value)
+    end
+
     def text(value)
       return value.to_s if value.is_a?(String) || value.is_a?(Symbol)
 
@@ -67,7 +76,7 @@ module Rstx
       file_insertion_enabled: [2, method(:flag)],
       lossy_utf8: [3, method(:flag)],
       strip_bom: [4, method(:flag)],
-      report_level: [5, method(:number)],
+      report_level: [5, method(:report_level)],
       tab_width: [6, method(:number)],
       date: [7, method(:timestamp)],
       line_length_limit: [8, method(:number)],
@@ -200,7 +209,7 @@ module Rstx
     # that returns the file's content as a String, or an IO (read in pieces,
     # so that the library's size limit stops large files early), or nil if
     # there is no such file. Errno::ENOENT and Errno::EACCES (or
-    # Errno::EPERM) say that it is missing or cannot be read, FileNotAllowed
+    # Errno::EPERM) say that it is missing or cannot be read, FileNotAllowedError
     # that it may not be; other errors become the document's message.
     def file_reader(files)
       raise TypeError, "files: expected a callable, got #{files.class}" unless files.respond_to?(:call)
@@ -234,7 +243,7 @@ module Rstx
       case error
       when Errno::ENOENT then ABI::FILE_NOT_FOUND
       when Errno::EACCES, Errno::EPERM then ABI::FILE_PERMISSION_DENIED
-      when FileNotAllowed then ABI::FILE_NOT_ALLOWED
+      when FileNotAllowedError then ABI::FILE_NOT_ALLOWED
       when StandardError
         message = error.message.empty? ? error.class.name : error.message
         Calls.with_bytes(message) { |pointer, size| Native.rstx_file_sink_set_error(sink, pointer, size) }

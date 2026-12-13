@@ -78,7 +78,14 @@ class ConvertTest < Minitest::Test
   def test_invalid_input
     error = assert_raises(Rstx::InputError) { Rstx.parse("ok\xff".b) }
     assert_kind_of Rstx::Error, error
-    assert_equal 3, error.status
+    assert_equal :invalid_utf8, error.status
+    assert_operator Rstx::InputError, :<, Rstx::Error
+    assert_operator Rstx::FileNotAllowedError, :<, Rstx::Error
+    assert_operator Rstx::ExtensionError, :<, Rstx::Error
+    assert_equal Rstx::Level::WARNING, Rstx::ExtensionError.new("x", level: :warning).level
+    assert_raises(ArgumentError) { Rstx::ExtensionError.new("x", level: :loud) }
+    assert_empty Rstx.parse("*x\n", report_level: :none).root.each_descendant("system_message").to_a
+    assert_equal 1, Rstx.parse("*x\n", report_level: :warning).root.each_descendant("system_message").count
     assert_includes error.message, "UTF-8"
     assert_equal "ok\u{fffd}", Rstx.parse("ok\xff".b, lossy_utf8: true).root.text
     assert_raises(Rstx::InputError) { Rstx.parse("x" * 100, max_input_bytes: 10) }
@@ -299,7 +306,7 @@ class FilesTest < Minitest::Test
       case path
       when "part.rst" then "Included *text*.\n"
       when "stream.rst" then StringIO.new("Streamed *text*.\n")
-      when "secret.rst" then raise Rstx::FileNotAllowed
+      when "secret.rst" then raise Rstx::FileNotAllowedError
       when "locked.rst" then raise Errno::EACCES, path
       when "none.rst" then nil
       else raise Errno::ENOENT, path

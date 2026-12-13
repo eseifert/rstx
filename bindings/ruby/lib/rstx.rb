@@ -36,7 +36,7 @@ module Rstx
   # README). +files+ is a callable <tt>(path, directive)</tt> that returns
   # the content of a file for directives such as +include+ (a String or an
   # IO, or nil if there is none; raise Errno::ENOENT, Errno::EACCES or
-  # FileNotAllowed to refuse it); +file_root+ instead lets the library read
+  # FileNotAllowedError to refuse it); +file_root+ instead lets the library read
   # the files below a directory. +xrefs+ is a callable <tt>(domain, kind,
   # target, title)</tt> that says where a cross-reference the document
   # cannot resolve itself leads (in the :sphinx dialect): a URI, a

@@ -234,7 +234,6 @@ module Rstx
         Calls.defer(error)
         return ABI::ERROR_INTERNAL
       end
-      level = Level::ERROR unless level.is_a?(Integer) && level.between?(Level::DEBUG, Level::SEVERE)
       Calls.with_bytes(message) { |data, size| Native.rstx_context_set_error(pointer, level, data, size) }
       ABI::ERROR_INVALID_ARGUMENT
     end
