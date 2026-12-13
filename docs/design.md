@@ -246,6 +246,7 @@ RAII wrappers (`rstx::Document`, `rstx::Options`), `std::string_view` text, rang
   The third option lets distros (Gentoo included) package the Python module against the system `librstx`. At load time the module checks `rstx_abi_version()` and refuses a library with another ABI revision, or an older release of the same revision that lacks a function the module declares, naming the function.
 - **Memory and lifetime**:
   - Handles are owned by Python objects and released with `weakref.finalize`. `Document` is also a context manager.
+  - Threads: ctypes releases the GIL during each call, and free-threaded Python has none, so a `Document` counts the calls that use its handle under a lock; `close()` frees it at once if none runs, or else the last of them frees it (without waiting, so a callback may close the document it runs for). Caches shared between threads are filled before they are shared.
   - `Node` objects hold a strong reference to their `Document`, so a borrowed string can never outlive its document.
   - Strings are copied out with `ctypes.string_at(ptr, len).decode()`.
 - **Performance caveat and mitigation**: each ctypes call costs about 0.5–1 µs, so walking a large tree node by node from Python would be slow. The C ABI therefore gets **bulk entry points** that Python prefers:

@@ -15,7 +15,9 @@ import gc
 import json
 import os
 import pathlib
+import sys
 import tempfile
+import threading
 import typing
 import unittest
 import unittest.mock
@@ -113,7 +115,7 @@ class DocumentTest(unittest.TestCase):
             "Text with :py:func:`f` and ``code``.\n"
         )
         doc = rstx.parse(src, dialect="sphinx")
-        handle, lib = doc.handle, _ffi.lib
+        handle, lib = doc._handle, _ffi.lib
         nodes = list(doc.root.iter())
         self.assertGreater(len(nodes), 20)
         kinds = set()
@@ -491,6 +493,96 @@ class DocstringTest(unittest.TestCase):
         self.assertIn("<title_reference>", rest.render("pseudoxml"))
         with self.assertRaises(ValueError):
             rstx.parse_docstring("x", style="markdown")  # type: ignore[arg-type]
+
+
+class ThreadTest(unittest.TestCase):
+    """Parsing, rendering and closing on several threads at once, as
+    free-threaded Python runs them in parallel (and ctypes releases the GIL
+    during calls on other builds)."""
+
+    def setUp(self) -> None:
+        # Switch threads often on builds with a GIL.
+        interval = sys.getswitchinterval()
+        sys.setswitchinterval(1e-6)
+        self.addCleanup(sys.setswitchinterval, interval)
+
+    @staticmethod
+    def run_threads(count: int, target: typing.Callable[[int], None]) -> list[BaseException]:
+        errors: list[BaseException] = []
+        barrier = threading.Barrier(count)
+
+        def run(n: int) -> None:
+            barrier.wait()
+            try:
+                target(n)
+            except BaseException as error:
+                errors.append(error)
+
+        threads = [threading.Thread(target=run, args=(n,)) for n in range(count)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        return errors
+
+    def test_parses_with_shared_extensions(self) -> None:
+        ext = rstx.Extensions()
+
+        @ext.role("shout")
+        def shout(cx: rstx.ExtensionContext) -> list[int]:
+            node = cx.new_element("strong")
+            cx.append_text(node, cx.text.upper())
+            return [node]
+
+        def parse(n: int) -> None:
+            for i in range(50):
+                with rstx.parse(f"Say :shout:`hi {n} {i}`.\n", extensions=ext) as doc:
+                    html = doc.render("html")
+                    self.assertIn(f"<strong>HI {n} {i}</strong>", html)
+                    self.assertEqual(len(list(doc.root.iter("strong"))), 1)
+
+        self.assertEqual(self.run_threads(8, parse), [])
+
+    def test_shared_document(self) -> None:
+        doc = rstx.parse("Title\n=====\n\n" + "A *paragraph*.\n\n" * 200)
+        expected = doc.render("html")
+
+        def render(_: int) -> None:
+            for _ in range(20):
+                self.assertEqual(doc.render("html"), expected)
+                self.assertEqual(len(list(doc.root.iter("emphasis"))), 200)
+                self.assertEqual(doc.diagnostics, [])
+
+        self.assertEqual(self.run_threads(8, render), [])
+
+    def test_close_while_other_threads_render(self) -> None:
+        for _ in range(10):
+            doc = rstx.parse("A *paragraph*.\n\n" * 500)
+            started = threading.Event()
+
+            def render(n: int, doc: rstx.Document = doc, started: threading.Event = started) -> None:
+                if n == 0:
+                    started.wait()
+                    doc.close()
+                    return
+                try:
+                    while True:
+                        started.set()
+                        self.assertTrue(doc.render("html").startswith("<main>"))
+                except ValueError as error:
+                    self.assertEqual(str(error), "the document is closed")
+
+            self.assertEqual(self.run_threads(4, render), [])
+            self.assertTrue(doc.closed)
+
+    def test_node_kinds_looked_up_at_once(self) -> None:
+        doc = rstx.parse("A *paragraph*.\n")
+
+        def look_up(_: int) -> None:
+            self.assertEqual(len(list(doc.root.iter("emphasis"))), 1)
+
+        with unittest.mock.patch.object(rstx, "_KIND_NUMBERS", {}):
+            self.assertEqual(self.run_threads(8, look_up), [])
 
 
 if __name__ == "__main__":

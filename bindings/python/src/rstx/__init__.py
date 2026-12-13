@@ -16,6 +16,7 @@ package calls the C library ``librstx`` through ctypes.
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import dataclasses
 import datetime
@@ -24,6 +25,7 @@ import json
 import math
 import os
 import struct
+import threading
 import weakref
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from typing import Any, Literal, NamedTuple, Self, SupportsIndex, TypeAlias, TypedDict, Unpack, get_args, overload
@@ -650,13 +652,18 @@ _KIND_NUMBERS: dict[str, int] = {}
 
 def _kind_number(name: str) -> int:
     """The ``RSTX_NODE_*`` value of the node kind named ``name``."""
+    global _KIND_NUMBERS
     if not _KIND_NUMBERS:
+        # Filled completely before it is shared, as other threads may read
+        # it meanwhile.
+        numbers = {}
         ptr = ctypes.c_void_p()
         length = ctypes.c_size_t()
         number = 0
         while lib.rstx_node_kind_name(number, ctypes.byref(ptr), ctypes.byref(length)) == _ffi.OK:
-            _KIND_NUMBERS[_string(ptr, length)] = number
+            numbers[_string(ptr, length)] = number
             number += 1
+        _KIND_NUMBERS = numbers
     try:
         return _KIND_NUMBERS[name]
     except KeyError:
@@ -1139,27 +1146,53 @@ class _Tree:
 
 
 class Document:
-    """A parsed document. Use it as a context manager to free it early."""
+    """A parsed document. Use it as a context manager to free it early.
+
+    A document may be used by several threads at once, also while one of
+    them closes it: the library's document is freed once the calls that
+    use it have returned."""
 
     def __init__(self, handle: ctypes.c_void_p) -> None:
         self._handle: ctypes.c_void_p | None = handle
         self._finalizer = weakref.finalize(self, lib.rstx_document_free, handle)
         self._decoded: _Tree | None = None
+        # The calls into the library that use the handle, which ``close``
+        # must not free under them (ctypes releases the GIL during a call,
+        # and free-threaded Python has none).
+        self._lock = threading.Lock()
+        self._calls = 0
+
+    @contextlib.contextmanager
+    def _use(self) -> Iterator[ctypes.c_void_p]:
+        """The handle, kept alive until the block ends."""
+        with self._lock:
+            handle = self._handle
+            if handle is None:
+                raise ValueError("the document is closed")
+            self._calls += 1
+        try:
+            yield handle
+        finally:
+            with self._lock:
+                self._calls -= 1
+                last = self._handle is None and self._calls == 0
+            if last:
+                self._finalizer()
 
     @property
     def _tree(self) -> _Tree:
-        # The tree is read in one call when a node is first used.
-        if self._decoded is None:
+        # The tree is read in one call when a node is first used; threads
+        # that get here at once each read it, and the last one is kept.
+        tree = self._decoded
+        if tree is None:
             buffer = ctypes.c_void_p()
-            _check(lib.rstx_document_serialize(self.handle, _ffi.SERIAL_BINARY, ctypes.byref(buffer)))
-            self._decoded = _Tree(_take_bytes(buffer))
-        return self._decoded
-
-    @property
-    def handle(self) -> ctypes.c_void_p:
-        if self._handle is None:
-            raise ValueError("the document is closed")
-        return self._handle
+            with self._use() as handle:
+                _check(lib.rstx_document_serialize(handle, _ffi.SERIAL_BINARY, ctypes.byref(buffer)))
+            tree = _Tree(_take_bytes(buffer))
+            with self._lock:
+                if self._handle is not None:
+                    self._decoded = tree
+        return tree
 
     @property
     def closed(self) -> bool:
@@ -1168,10 +1201,14 @@ class Document:
 
     def close(self) -> None:
         """Frees the document; its nodes cannot be used any more. Closing
-        it again does nothing."""
-        self._handle = None
-        self._decoded = None
-        self._finalizer()
+        it again does nothing. Calls running on other threads finish first,
+        and the last of them frees it."""
+        with self._lock:
+            self._handle = None
+            self._decoded = None
+            free = self._calls == 0
+        if free:
+            self._finalizer()
 
     def __enter__(self) -> Self:
         return self
@@ -1183,7 +1220,8 @@ class Document:
     def root(self) -> Node:
         """The root node, of kind ``document``."""
         out = ctypes.c_uint32()
-        _check(lib.rstx_document_root(self.handle, ctypes.byref(out)))
+        with self._use() as handle:
+            _check(lib.rstx_document_root(handle, ctypes.byref(out)))
         return Node(self, out.value)
 
     @property
@@ -1191,8 +1229,9 @@ class Document:
         """The source the document was parsed from."""
         ptr = ctypes.c_void_p()
         length = ctypes.c_size_t()
-        _check(lib.rstx_document_source(self.handle, ctypes.byref(ptr), ctypes.byref(length)))
-        return _string(ptr, length)
+        with self._use() as handle:
+            _check(lib.rstx_document_source(handle, ctypes.byref(ptr), ctypes.byref(length)))
+            return _string(ptr, length)
 
     @property
     def target_names(self) -> list[TargetName]:
@@ -1202,8 +1241,12 @@ class Document:
     @property
     def diagnostics(self) -> list[Diagnostic]:
         """Every problem found, also those below the report level."""
+        with self._use() as handle:
+            return self._diagnostics(handle)
+
+    def _diagnostics(self, handle: ctypes.c_void_p) -> list[Diagnostic]:
         count = ctypes.c_size_t()
-        _check(lib.rstx_document_diagnostic_count(self.handle, ctypes.byref(count)))
+        _check(lib.rstx_document_diagnostic_count(handle, ctypes.byref(count)))
         result = []
         for i in range(count.value):
             level = ctypes.c_int32()
@@ -1214,7 +1257,7 @@ class Document:
             line = ctypes.c_size_t()
             _check(
                 lib.rstx_document_diagnostic(
-                    self.handle,
+                    handle,
                     i,
                     ctypes.byref(level),
                     ctypes.byref(ptr),
@@ -1225,7 +1268,7 @@ class Document:
                 )
             )
             message = _string(ptr, length)
-            status = lib.rstx_document_diagnostic_source(self.handle, i, ctypes.byref(ptr), ctypes.byref(length))
+            status = lib.rstx_document_diagnostic_source(handle, i, ctypes.byref(ptr), ctypes.byref(length))
             source = _string(ptr, length) if status == _ffi.OK else None
             result.append(Diagnostic(Level(level.value), message, start.value, end.value, line.value or None, source))
         return result
@@ -1276,7 +1319,8 @@ class Document:
         handle, _reader = _render_options("render", options, files, file_root)
         try:
             buffer = ctypes.c_void_p()
-            _check(lib.rstx_render(self.handle, _format(format), handle, ctypes.byref(buffer)))
+            with self._use() as document:
+                _check(lib.rstx_render(document, _format(format), handle, ctypes.byref(buffer)))
             return _take_bytes(buffer) if format == "odt" else _take(buffer)
         finally:
             if handle is not None:

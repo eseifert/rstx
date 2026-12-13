@@ -65,3 +65,5 @@ Unlike docutils, they keep rstx's secure defaults unless the settings say otherw
 The defaults are safe for untrusted input: no files are read (pass `files=` or `file_root=` to `parse` for `include`, and to `render` for the images it embeds with `embed_images=True` and the sizes of scaled images), `raw` is disabled, resources are limited, and HTML only links to harmless URLs.
 
 The package is pure Python and calls the C library `librstx` through `ctypes`. It loads the library `RSTX_LIBRARY` names, else the copy bundled in the wheel, else the system's `librstx`.
+
+Threads can parse and render at once, also the same document (the library releases the GIL while it works, and free-threaded Python runs them in parallel). `with rstx.parse(text) as doc:` frees a document when the block ends; one that another thread still renders is freed when that call returns. Functions given as `files`, `xrefs` or extensions run on the threads that parse, so a function that several threads use at once must be safe for that.
