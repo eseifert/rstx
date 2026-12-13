@@ -83,9 +83,9 @@ fn named(value: &JsValue, what: &str) -> Result<Vec<(String, JsValue)>, JsValue>
 }
 
 /// The registry of an `Extensions` object: `directives`, an object of
-/// directive descriptions (`run`, `arguments`, `optionalArguments`,
-/// `finalArgumentWhitespace`, `content`), and `roles`, an object of
-/// functions.
+/// directive descriptions (`run`, `requiredArguments`, `optionalArguments`,
+/// `finalArgumentWhitespace`, `hasContent`, docutils' names), and `roles`,
+/// an object of functions.
 pub(crate) fn extensions(value: &JsValue) -> Result<(Extensions, Registered), JsValue> {
     if !value.is_object() {
         return Err(type_error("option extensions must be an object"));
@@ -99,6 +99,18 @@ pub(crate) fn extensions(value: &JsValue) -> Result<(Extensions, Registered), Js
     }
     for (name, d) in named(&get(value, "directives"), "directives")? {
         let what = format!("directive {name}");
+        for (key, _) in named(&d, &what)? {
+            if !matches!(
+                key.as_str(),
+                "run"
+                    | "requiredArguments"
+                    | "optionalArguments"
+                    | "finalArgumentWhitespace"
+                    | "hasContent"
+            ) {
+                return Err(type_error(&format!("unknown key {key} of {what}")));
+            }
+        }
         let run = get(&d, "run")
             .dyn_into::<Function>()
             .map_err(|_| type_error(&format!("{what} needs a run function")))?;
@@ -113,15 +125,26 @@ pub(crate) fn extensions(value: &JsValue) -> Result<(Extensions, Registered), Js
                     #[allow(clippy::cast_sign_loss)]
                     Ok(n as usize)
                 }
-                _ => Err(RangeError::new(&format!("{what}: {key} must be a whole number")).into()),
+                Some(_) => Err(RangeError::new(&format!(
+                    "{what}: {key} must be a whole number from 0 to 100"
+                ))
+                .into()),
+                None => Err(type_error(&format!("{what}: {key} must be a number"))),
             }
         };
-        let flag = |key: &str| get(&d, key).as_bool().unwrap_or(false);
+        let flag = |key: &str| -> Result<bool, JsValue> {
+            let v = get(&d, key);
+            if v.is_undefined() {
+                return Ok(false);
+            }
+            v.as_bool()
+                .ok_or_else(|| type_error(&format!("{what}: {key} must be a boolean")))
+        };
         let spec = DirectiveSpec::new()
-            .arguments(count("arguments")?, count("optionalArguments")?)
-            .final_argument_whitespace(flag("finalArgumentWhitespace"))
+            .arguments(count("requiredArguments")?, count("optionalArguments")?)
+            .final_argument_whitespace(flag("finalArgumentWhitespace")?)
             .any_options(true)
-            .content(flag("content"));
+            .content(flag("hasContent")?);
         ext.add_directive(
             &name,
             JsDirective {

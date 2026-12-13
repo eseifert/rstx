@@ -14,9 +14,9 @@ import (
 func testExtensions() *rstx.Extensions {
 	var ext rstx.Extensions
 	ext.Directive("aside", rstx.Directive{
-		Arguments:               1,
+		RequiredArguments:       1,
 		FinalArgumentWhitespace: true,
-		Content:                 true,
+		HasContent:              true,
 		Run: func(cx *rstx.Context) ([]rstx.NodeID, error) {
 			box := cx.NewElement(rstx.KindContainer)
 			cx.AddClass(box, "aside")
@@ -110,7 +110,7 @@ func TestExtensionArgumentsAndNil(t *testing.T) {
 	var got []string
 	var ext rstx.Extensions
 	ext.Directive("args", rstx.Directive{
-		Arguments:         1,
+		RequiredArguments: 1,
 		OptionalArguments: 1,
 		Run: func(cx *rstx.Context) ([]rstx.NodeID, error) {
 			got = cx.Arguments()

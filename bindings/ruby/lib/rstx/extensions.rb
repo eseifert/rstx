@@ -154,19 +154,20 @@ module Rstx
       @callbacks = []
     end
 
-    # Registers the block as the directive +name+, which takes +arguments+
-    # required and +optional_arguments+ optional arguments (the last of them
-    # with whitespace if +final_argument_whitespace+), any options, and
-    # content if +content+. Returns self.
-    def directive(name, arguments: 0, optional_arguments: 0, final_argument_whitespace: false, content: false,
-                  &block)
+    # Registers the block as the directive +name+, which takes
+    # +required_arguments+ and +optional_arguments+ arguments (the last of
+    # them with whitespace if +final_argument_whitespace+), any options, and
+    # content if +has_content+: the attributes of docutils' +Directive+.
+    # Returns self.
+    def directive(name, required_arguments: 0, optional_arguments: 0, final_argument_whitespace: false,
+                  has_content: false, &block)
       raise ArgumentError, "no block given" unless block
 
       flags = (final_argument_whitespace ? ABI::DIRECTIVE_FINAL_ARGUMENT_WHITESPACE : 0) |
-              (content ? ABI::DIRECTIVE_CONTENT : 0)
+              (has_content ? ABI::DIRECTIVE_CONTENT : 0)
       callback = callback(block)
       Calls.with_bytes(name, "name") do |pointer, size|
-        Calls.check(Native.rstx_extensions_add_directive(@pointer, pointer, size, Options.number(arguments),
+        Calls.check(Native.rstx_extensions_add_directive(@pointer, pointer, size, Options.number(required_arguments),
                                                          Options.number(optional_arguments), flags, callback, nil))
       end
       self

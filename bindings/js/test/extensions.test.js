@@ -9,9 +9,9 @@ import { parse } from "@rstx/rstx";
 const extensions = {
   directives: {
     aside: {
-      arguments: 1,
+      requiredArguments: 1,
       finalArgumentWhitespace: true,
-      content: true,
+      hasContent: true,
       run(cx) {
         const box = cx.newElement("container");
         cx.addClass(box, "aside");
@@ -117,4 +117,13 @@ test("nested parses", () => {
     },
   };
   assert.match(parse(":outer:`x` and :outer:`y`\n", { extensions: outer }).render("text"), /inline and inline/);
+});
+
+test("directive descriptions are checked", () => {
+  const run = () => [];
+  const directive = (description) => ({ extensions: { directives: { d: { run, ...description } } } });
+  assert.throws(() => parse("x", directive({ content: true })), { name: "TypeError", message: /unknown key content/ });
+  assert.throws(() => parse("x", directive({ hasContent: "yes" })), { name: "TypeError", message: /hasContent must be a boolean/ });
+  assert.throws(() => parse("x", directive({ requiredArguments: "1" })), { name: "TypeError", message: /must be a number/ });
+  assert.throws(() => parse("x", directive({ requiredArguments: 1.5 })), RangeError);
 });

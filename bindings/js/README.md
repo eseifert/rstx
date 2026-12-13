@@ -56,8 +56,8 @@ const extensions = {
   },
   directives: {
     aside: {
-      arguments: 1,
-      content: true,
+      requiredArguments: 1,
+      hasContent: true,
       run(cx) {
         const box = cx.newElement("container");
         cx.addClass(box, "aside");

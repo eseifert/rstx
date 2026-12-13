@@ -44,14 +44,15 @@ type ExtensionFunc func(cx *Context) ([]NodeID, error)
 
 // A Directive describes a directive written in Go.
 type Directive struct {
-	// Arguments and OptionalArguments are the numbers of arguments the
-	// directive requires and accepts besides.
-	Arguments, OptionalArguments int
+	// RequiredArguments and OptionalArguments are the numbers of arguments
+	// the directive requires and accepts besides (the names of docutils'
+	// Directive attributes, as are those below).
+	RequiredArguments, OptionalArguments int
 	// FinalArgumentWhitespace lets the final argument contain
 	// whitespace.
 	FinalArgumentWhitespace bool
-	// Content says whether the directive takes content.
-	Content bool
+	// HasContent says whether the directive takes content.
+	HasContent bool
 	// Run builds the directive's nodes. Options are given as text.
 	Run ExtensionFunc
 }
@@ -96,19 +97,19 @@ func setExtensions(opts *options, e *Extensions) error {
 	}
 	defer C.rstx_extensions_free(registry)
 	for _, d := range e.directives {
-		if d.Run == nil || d.Arguments < 0 || d.OptionalArguments < 0 {
+		if d.Run == nil || d.RequiredArguments < 0 || d.OptionalArguments < 0 {
 			return &Error{Code: C.RSTX_ERROR_INVALID_ARGUMENT, Message: fmt.Sprintf("directive %q: invalid description", d.name)}
 		}
 		var flags C.uint32_t
 		if d.FinalArgumentWhitespace {
 			flags |= C.RSTX_DIRECTIVE_FINAL_ARGUMENT_WHITESPACE
 		}
-		if d.Content {
+		if d.HasContent {
 			flags |= C.RSTX_DIRECTIVE_CONTENT
 		}
 		err := call(func() C.rstx_status {
 			ptr, n := cString(d.name)
-			return C.rstx_go_add_directive(registry, ptr, n, C.uint32_t(d.Arguments), C.uint32_t(d.OptionalArguments),
+			return C.rstx_go_add_directive(registry, ptr, n, C.uint32_t(d.RequiredArguments), C.uint32_t(d.OptionalArguments),
 				flags, opts.add(d.Run))
 		})
 		if err != nil {

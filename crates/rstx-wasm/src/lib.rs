@@ -95,13 +95,14 @@ export type ExtensionFunction = (cx: Context) => number[] | undefined;
 
 /** A directive written in JavaScript: the numbers of arguments it requires
  * and accepts besides, whether the last may contain whitespace, and whether
- * it takes content. Options are given as text. */
+ * it takes content, with the names of docutils' `Directive` attributes.
+ * Options are given as text. */
 export interface DirectiveDescription {
   run: ExtensionFunction;
-  arguments?: number;
+  requiredArguments?: number;
   optionalArguments?: number;
   finalArgumentWhitespace?: boolean;
-  content?: boolean;
+  hasContent?: boolean;
 }
 
 /** Directives and roles written in JavaScript, by name. A directive of a

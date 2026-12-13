@@ -24,6 +24,8 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - Highlights code with rubricator 0.5, which builds in PowerShell, Dart, R, Nix, Perl, VB.NET, GDScript and MATLAB by default too (also in the JavaScript package).
 - All lexers add 6.3 MB to a binary instead of 11.4 (the CLI 12.7 MB instead of 18.0), and the WebAssembly module is 5.3 MB instead of 5.5.
 - The HTML writer's `toc_backlinks` is `contents_title_backlink` (C `RSTX_RENDER_CONTENTS_TITLE_BACKLINK`, Python, Ruby; JavaScript `contentsTitleBacklink`), apart from the parser's `toc_backlinks`.
+- Directives written in Python, Ruby, JavaScript, Go and C++ name their arguments and content as docutils does: `required_arguments` and `has_content` (`requiredArguments`, `hasContent`; Go `RequiredArguments`, `HasContent`).
+- JavaScript: unknown keys and values of the wrong type in a directive's description throw `TypeError`s.
 - Python, Ruby and JavaScript refuse `math_output` together with `mathjax_url`, where the one given last decided; in Java, the builder's call made last replaces the other.
 - Python: exceptions of `xrefs`, and `KeyboardInterrupt` or `SystemExit` in any callback, are raised by `parse` and `render` instead of being swallowed.
 

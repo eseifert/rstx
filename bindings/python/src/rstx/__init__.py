@@ -899,24 +899,24 @@ class Extensions:
         self,
         name: str,
         *,
-        arguments: int = 0,
+        required_arguments: int = 0,
         optional_arguments: int = 0,
         final_argument_whitespace: bool = False,
-        content: bool = False,
+        has_content: bool = False,
     ) -> Callable[[ExtensionFunction], ExtensionFunction]:
         """Registers the decorated function as directive ``name``, which
         takes the numbers of arguments, any options, and content if
-        ``content``."""
+        ``has_content``: the attributes of docutils' ``Directive``."""
 
         def register(function: ExtensionFunction) -> ExtensionFunction:
             flags = (_ffi.DIRECTIVE_FINAL_ARGUMENT_WHITESPACE if final_argument_whitespace else 0) | (
-                _ffi.DIRECTIVE_CONTENT if content else 0
+                _ffi.DIRECTIVE_CONTENT if has_content else 0
             )
             data = _encode(name)
             callback = self._callback(function)
             _check(
                 lib.rstx_extensions_add_directive(
-                    self.handle, data, len(data), arguments, optional_arguments, flags, callback, None
+                    self.handle, data, len(data), required_arguments, optional_arguments, flags, callback, None
                 )
             )
             return function

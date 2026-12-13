@@ -244,12 +244,12 @@ private:
 /// with ExtensionContext::emit.
 using ExtensionFunction = std::function<void(ExtensionContext &cx)>;
 
-/// What a directive takes.
+/// What a directive takes, with the names of docutils' Directive attributes.
 struct DirectiveSpec {
     std::uint32_t required_arguments = 0;
     std::uint32_t optional_arguments = 0;
     bool final_argument_whitespace = false;
-    bool content = false;
+    bool has_content = false;
 };
 
 namespace detail {
@@ -343,7 +343,7 @@ public:
     Extensions &add_directive(std::string_view name, DirectiveSpec spec, ExtensionFunction run) {
         ExtensionFunction &stored = state_->functions.emplace_back(std::move(run));
         std::uint32_t flags = (spec.final_argument_whitespace ? RSTX_DIRECTIVE_FINAL_ARGUMENT_WHITESPACE : 0) |
-                              (spec.content ? RSTX_DIRECTIVE_CONTENT : 0);
+                              (spec.has_content ? RSTX_DIRECTIVE_CONTENT : 0);
         detail::check(rstx_extensions_add_directive(
             state_->handle.get(), name.data(), name.size(), spec.required_arguments,
             spec.optional_arguments, flags, detail::run_extension, &stored));

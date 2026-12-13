@@ -422,7 +422,7 @@ class ExtensionTest(unittest.TestCase):
     def test_directives_and_roles(self) -> None:
         ext = rstx.Extensions()
 
-        @ext.directive("aside", optional_arguments=1, final_argument_whitespace=True, content=True)
+        @ext.directive("aside", optional_arguments=1, final_argument_whitespace=True, has_content=True)
         def aside(cx: rstx.ExtensionContext) -> list[int]:
             if cx.arguments == ["fail"]:
                 raise rstx.ExtensionError("No aside.", level=2)

@@ -70,7 +70,7 @@ ext.Role("shout", func(cx *rstx.Context) ([]rstx.NodeID, error) {
 	cx.AppendText(node, strings.ToUpper(cx.Text()))
 	return []rstx.NodeID{node}, nil
 })
-ext.Directive("aside", rstx.Directive{Arguments: 1, Content: true, Run: aside})
+ext.Directive("aside", rstx.Directive{RequiredArguments: 1, HasContent: true, Run: aside})
 doc, err := rstx.ParseString("Say :shout:`hello`.\n", &ext)
 ```
 

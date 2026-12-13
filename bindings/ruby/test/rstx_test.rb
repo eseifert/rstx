@@ -379,7 +379,7 @@ end
 class ExtensionTest < Minitest::Test
   def test_directives_and_roles
     extensions = Rstx::Extensions.new
-    extensions.directive("aside", optional_arguments: 1, final_argument_whitespace: true, content: true) do |cx|
+    extensions.directive("aside", optional_arguments: 1, final_argument_whitespace: true, has_content: true) do |cx|
       raise Rstx::ExtensionError.new("No aside.", level: Rstx::Level::WARNING) if cx.arguments == ["fail"]
 
       box = cx.new_element(:container)
