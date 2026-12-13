@@ -462,3 +462,18 @@ class LoadTest < Minitest::Test
     assert_includes err, "is not librstx"
   end
 end
+
+# CI runs the tests with YJIT and ZJIT (RSTX_EXPECT_JIT names the one);
+# this makes sure that it really ran with it.
+class JitTest < Minitest::Test
+  def test_expected_jit_is_on
+    jit = ENV.fetch("RSTX_EXPECT_JIT", "")
+    skip "RSTX_EXPECT_JIT is not set" if jit.empty?
+
+    case jit
+    when "yjit" then assert defined?(RubyVM::YJIT) && RubyVM::YJIT.enabled?, "YJIT is off"
+    when "zjit" then assert defined?(RubyVM::ZJIT) && RubyVM::ZJIT.enabled?, "ZJIT is off"
+    else flunk "unknown JIT #{jit}"
+    end
+  end
+end

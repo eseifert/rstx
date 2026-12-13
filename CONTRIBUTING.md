@@ -96,6 +96,9 @@ python3 -I scripts/check_python_versions.py
 # Ruby gem (Ruby 3.3+, with bundler): tests against the library, RuboCop, and the gem, or one for a platform that bundles lib/rstx/native
 (cd bindings/ruby && bundle install && RSTX_LIBRARY=/usr/local/lib/librstx.so bundle exec rake test && bundle exec rubocop)
 (cd bindings/ruby && bundle exec rake build && bundle exec rake "platform_gem[x86_64-linux-gnu]")
+# ... with YJIT, and ZJIT from Ruby 4.0 on (the official ruby images have both); CI also tests every maintained Ruby, which this checks
+(cd bindings/ruby && RUBYOPT="--yjit --yjit-call-threshold=1" RSTX_EXPECT_JIT=yjit RSTX_LIBRARY=/usr/local/lib/librstx.so bundle exec rake test)
+python3 -I scripts/check_ruby_versions.py
 
 # JavaScript package (needs the target wasm32-unknown-unknown and wasm-bindgen-cli of the version in Cargo.lock)
 (cd bindings/js && npm run build && npm test)

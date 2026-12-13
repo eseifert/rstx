@@ -310,8 +310,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The oldest Ruby that the gemspec allows, and the newest.
-        ruby: ["3.3", "ruby"]
+        # Every maintained Ruby series, and the newest release, which may be
+        # a series not listed yet (scripts/check_ruby_versions.py checks
+        # this list).
+        ruby: ["3.3", "3.4", "4.0", "ruby"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -329,6 +331,8 @@ jobs:
           working-directory: bindings/ruby
       - name: abi.rb declares the C ABI as rstx.h does
         run: python3 -I scripts/check_ruby_ffi.py
+      - name: CI tests every maintained Ruby
+        run: python3 -I scripts/check_ruby_versions.py
       - name: Build the library
         run: cargo cinstall -p rstx-capi --profile release-capi --prefix "$PWD/prefix" --libdir lib
       - name: RuboCop
@@ -338,6 +342,18 @@ jobs:
       - name: Tests against the built library
         working-directory: bindings/ruby
         run: RSTX_LIBRARY="$GITHUB_WORKSPACE/prefix/lib/librstx.so" bundle exec rake test
+      - name: Tests with YJIT, compiling every method at its first call
+        working-directory: bindings/ruby
+        run: |
+          RUBYOPT="--yjit --yjit-call-threshold=1" RSTX_EXPECT_JIT=yjit \
+            RSTX_LIBRARY="$GITHUB_WORKSPACE/prefix/lib/librstx.so" bundle exec rake test
+      - name: Tests with ZJIT, compiling every method at its first call
+        # ZJIT came with Ruby 4.0.
+        if: matrix.ruby != '3.3' && matrix.ruby != '3.4'
+        working-directory: bindings/ruby
+        run: |
+          RUBYOPT="--zjit --zjit-call-threshold=1" RSTX_EXPECT_JIT=zjit \
+            RSTX_LIBRARY="$GITHUB_WORKSPACE/prefix/lib/librstx.so" bundle exec rake test
       - name: A platform gem with the library, unpacked and tested
         working-directory: bindings/ruby
         run: |
