@@ -44,7 +44,7 @@ __all__ = [
     "ExtensionError",
     "ExtensionFunction",
     "Extensions",
-    "FileNotAllowed",
+    "FileNotAllowedError",
     "FileReader",
     "Format",
     "InputError",
@@ -57,13 +57,13 @@ __all__ = [
     "TextFormat",
     "XrefResolver",
     "convert",
+    "library_version",
     "parse",
     "parse_docstring",
     "to_html",
     "to_json",
     "to_markdown",
     "to_text",
-    "version",
 ]
 
 TextFormat: TypeAlias = Literal[
@@ -75,7 +75,6 @@ TextFormat: TypeAlias = Literal[
     "myst",
     "text",
     "pseudoxml",
-    "html-parts",
     "xml",
     "man",
     "latex",
@@ -91,6 +90,9 @@ Format: TypeAlias = Literal[TextFormat, "odt"]
 ``"odt"`` (OpenDocument text) is binary."""
 
 # Output formats (RSTX_FORMAT_*).
+# RSTX_FORMAT_HTML_PARTS, which Document.html_parts decodes.
+_HTML_PARTS = 8
+
 _FORMATS: dict[str, int] = {
     "html": 0,
     "html-page": 1,
@@ -100,7 +102,6 @@ _FORMATS: dict[str, int] = {
     "myst": 5,
     "text": 6,
     "pseudoxml": 7,
-    "html-parts": 8,
     "xml": 9,
     "man": 10,
     "latex": 11,
@@ -454,8 +455,10 @@ class InputError(Error, ValueError):
     larger than ``max_input_bytes``."""
 
 
-class FileNotAllowed(Exception):
-    """Raise from a file reader to refuse a file."""
+class FileNotAllowedError(PermissionError):
+    """Raise from a file reader to refuse a file that the host does not let
+    documents read, such as one outside the directory it serves (a
+    ``PermissionError`` is the operating system's refusal)."""
 
 
 def _last_error() -> str:
@@ -522,8 +525,9 @@ def _stopped() -> bool:
     return bool(_raised.calls and _raised.calls[-1])
 
 
-def version() -> str:
-    """The version of the C library, such as ``"0.1.0"``."""
+def library_version() -> str:
+    """The version of the C library the package loaded, such as
+    ``"0.4.0"``, as ``sqlite3.sqlite_version`` is SQLite's."""
     v = _lib.rstx_version()
     return f"{v >> 16}.{(v >> 8) & 0xFF}.{v & 0xFF}"
 
@@ -639,10 +643,10 @@ def _file_reader(files: FileReader) -> object:
             )
         except FileNotFoundError:
             return _ffi.FILE_NOT_FOUND
+        except FileNotAllowedError:
+            return _ffi.FILE_NOT_ALLOWED
         except PermissionError:
             return _ffi.FILE_PERMISSION_DENIED
-        except FileNotAllowed:
-            return _ffi.FILE_NOT_ALLOWED
         except Exception as error:
             message = _encode(str(error) or type(error).__name__)
             _lib.rstx_file_sink_set_error(sink, message, len(message))
@@ -675,7 +679,7 @@ def parse(
     Sphinx subset) and the ``max_*`` limits. ``files`` is a function
     ``files(path, directive)`` that returns the text or bytes of a file for
     directives such as ``include`` (raise ``FileNotFoundError``,
-    ``PermissionError`` or ``FileNotAllowed`` to refuse it); ``file_root``
+    ``PermissionError`` or ``FileNotAllowedError`` to refuse it); ``file_root``
     instead lets the library read the files below a directory. ``xrefs``
     is a function ``xrefs(domain, kind, target, title)`` that says where a
     cross-reference the document cannot resolve itself leads (in the
@@ -1389,8 +1393,7 @@ class Document:
         """Renders the document: ``format`` is ``"html"`` (the body of a
         page), ``"html-page"``, ``"json"``, ``"markdown"``,
         ``"commonmark"``, ``"myst"``, ``"text"``, ``"pseudoxml"``,
-        ``"html-parts"`` (see :meth:`html_parts`), ``"xml"`` (docutils'
-        XML), ``"man"`` (a manual page), ``"latex"`` (LaTeX for pdfTeX) or
+        ``"xml"`` (docutils' XML), ``"man"`` (a manual page), ``"latex"`` (LaTeX for pdfTeX) or
         ``"xetex"`` (LaTeX for XeTeX and LuaTeX; parse with
         ``toc_by_writer`` and ``trim_footnote_reference_space`` for
         docutils' LaTeX, as :func:`convert` does), ``"typst"``, ``"docbook"`` (DocBook 5), or ``"odt"``
@@ -1401,17 +1404,29 @@ class Document:
         "image")`` with the path of the image's URI, relative to where the
         page goes; the ODT writer reads the images it stores the same way,
         with their paths relative to the document's source."""
+        data = self._render("render", _format(format), files, file_root, options)
+        return data if format == "odt" else data.decode("utf-8")
+
+    def _render(
+        self,
+        function: str,
+        format: int,
+        files: FileReader | None,
+        file_root: str | os.PathLike[str] | None,
+        options: Mapping[str, object],
+    ) -> bytes:
+        """The output of ``rstx_render`` in ``format``."""
         # The reader's callback stays alive until the call returns.
-        handle, _reader = _render_options("render", options, files, file_root)
+        handle, _reader = _render_options(function, options, files, file_root)
         try:
             buffer = ctypes.c_void_p()
             try:
                 with self._use() as document, _callbacks():
-                    _check(_lib.rstx_render(document, _format(format), handle, ctypes.byref(buffer)))
+                    _check(_lib.rstx_render(document, format, handle, ctypes.byref(buffer)))
             except BaseException:
                 _lib.rstx_buffer_free(buffer)
                 raise
-            return _take_bytes(buffer) if format == "odt" else _take(buffer)
+            return _take_bytes(buffer)
         finally:
             if handle is not None:
                 _lib.rstx_render_options_free(handle)
@@ -1427,7 +1442,8 @@ class Document:
         ``publish_parts`` returns them: ``whole``, ``head``, ``body``,
         ``html_body``, ``title`` and the others. The arguments are those of
         ``render``."""
-        parts: dict[str, str] = json.loads(self.render("html-parts", files=files, file_root=file_root, **options))
+        data = self._render("html_parts", _HTML_PARTS, files, file_root, options)
+        parts: dict[str, str] = json.loads(data)
         return parts
 
 

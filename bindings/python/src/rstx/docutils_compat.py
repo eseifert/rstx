@@ -240,6 +240,7 @@ def _report(doc: Document, overrides: Mapping[str, Any], source: str) -> None:
 def publish_doctree(
     source: str | bytes,
     source_path: str | os.PathLike[str] | None = None,
+    *,
     settings_overrides: Mapping[str, Any] | None = None,
     **options: Any,
 ) -> nodes.document:
@@ -306,6 +307,7 @@ def _html_options(doc: Document, overrides: Mapping[str, Any]) -> dict[str, Any]
 def publish_parts(
     source: str | bytes,
     source_path: str | os.PathLike[str] | None = None,
+    *,
     destination_path: str | os.PathLike[str] | None = None,
     writer: writers.Writer | str | None = None,
     writer_name: str | None = None,

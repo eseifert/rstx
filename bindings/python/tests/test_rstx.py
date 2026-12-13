@@ -32,6 +32,10 @@ class ConvertTest(unittest.TestCase):
         self.assertEqual(rstx.to_html("Hi *there*\n"), "<main>\n<p>Hi <em>there</em></p>\n</main>\n")
         self.assertEqual(rstx.to_markdown("Hi *there*\n"), "Hi *there*\n")
         self.assertEqual(rstx.to_text("Hi *there*\n"), "Hi there\n")
+        self.assertRegex(rstx.library_version(), r"^\d+\.\d+\.\d+$")
+        with self.assertRaisesRegex(ValueError, "unknown format 'html-parts'"):
+            rstx.parse("x\n").render("html-parts")  # type: ignore[call-overload]
+        self.assertTrue(issubclass(rstx.FileNotAllowedError, PermissionError))
         tree = json.loads(rstx.to_json("Hi\n"))
         self.assertEqual(tree["schema_version"], 1)
         self.assertEqual(tree["document"]["children"][0]["type"], "paragraph")
@@ -349,7 +353,7 @@ class FilesTest(unittest.TestCase):
             if path == "part.rst":
                 return "Included *text*.\n"
             if path == "secret.rst":
-                raise rstx.FileNotAllowed()
+                raise rstx.FileNotAllowedError()
             raise FileNotFoundError(path)
 
         src = ".. include:: part.rst\n\n.. include:: missing.rst\n\n.. include:: secret.rst\n"

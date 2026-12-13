@@ -32,6 +32,8 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - Python: `Node.tagname`, docutils' name, replaces `kind` (a number without constants) and `kind_name`, also in `iter(tagname)` and `new_element(tagname)`.
 - Python: `"ids" in node` and `Node.attributes` include an element's five list attributes, as `node["ids"]` and docutils do.
 - Python: `Diagnostic.span` replaces `start` and `end`, as nodes have it.
+- Python: `FileNotAllowedError`, a `PermissionError`, replaces `FileNotAllowed`; `library_version()` replaces `version()`; `render("html-parts")` is gone (`html_parts()` remains).
+- Python: `docutils_compat.publish_parts` and `publish_doctree` take the arguments after `source_path` by keyword only, as docutils' third is `source_class`.
 - Python: exceptions of `xrefs`, and `KeyboardInterrupt` or `SystemExit` in any callback, are raised by `parse` and `render` instead of being swallowed.
 
 ### Removed
