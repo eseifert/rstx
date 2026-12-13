@@ -22,7 +22,7 @@ use rstx_core::{
 use super::pygments;
 use super::svg::Prepare;
 use super::{
-    Attribution, HtmlFlavor, HtmlOptions, MathOutput, Parts, SAFE_URL_SCHEMES, Stylesheet,
+    Attribution, HtmlFlavor, HtmlOptions, HtmlParts, MathOutput, SAFE_URL_SCHEMES, Stylesheet,
 };
 use crate::math::{translate_uni2tex, wrap_math_code};
 
@@ -841,7 +841,7 @@ impl<'a> Translator<'a> {
 
     /// Walks the tree (docutils' `walkabout`, with an explicit stack) and
     /// assembles the parts (`depart_document`).
-    pub(super) fn run(mut self) -> Parts {
+    pub(super) fn run(mut self) -> HtmlParts {
         let root = self.doc.root();
         self.walk(root);
         self.assemble(root)
@@ -880,7 +880,7 @@ impl<'a> Translator<'a> {
     }
 
     /// `depart_document` and the template: the parts of the document.
-    fn assemble(mut self, root: NodeId) -> Parts {
+    fn assemble(mut self, root: NodeId) -> HtmlParts {
         let main = self.starttag(Some(root), "main", "\n", false, Tag::default());
         self.body_prefix.push(main.into());
         self.body_suffix.insert(0, "</main>\n".into());
@@ -958,7 +958,7 @@ impl<'a> Translator<'a> {
                 .unwrap_or_default(),
         ]
         .concat();
-        Parts {
+        HtmlParts {
             whole,
             head_prefix,
             head,

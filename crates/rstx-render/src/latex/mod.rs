@@ -28,7 +28,7 @@ mod translator;
 
 use rstx_core::{Diagnostic, Document};
 
-use crate::html::{Attribution, FootnoteReferences};
+pub use crate::html::{Attribution, FootnoteReferences};
 
 /// The TeX engine the LaTeX is written for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

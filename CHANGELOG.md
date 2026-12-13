@@ -4,8 +4,19 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- `Parser::to_text`, as `rstx::to_text` with the parser's options.
+- `rstx::set_hash_seed`, which seeds the hash maps on `wasm32-unknown-unknown` (was `rstx::hash::set_hash_seed`).
+- `latex::Attribution` and `latex::FootnoteReferences`, which `LatexOptions` uses (the HTML writer's types).
+
 ### Changed
 
+- `Pending`, `Transform` and `Detail` are in `rstx::pending`, no longer at the crate's top, where `Transform` read like a document transform.
+- `html::Parts` is `html::HtmlParts`, as the other writers' `LatexParts` and `OdtParts`.
+- `odt::convert` and `odt::parts` read no images; `odt::convert_with` and `odt::parts_with` take the file resolver, as `html::parts_with` does.
+- `Attr` and `Pending` are `#[non_exhaustive]`.
+- `rstx::hash` is hidden: its maps are for rstx's own crates.
 - Highlights code with rubricator 0.5, which builds in PowerShell, Dart, R, Nix, Perl, VB.NET, GDScript and MATLAB by default too (also in the JavaScript package).
 - All lexers add 6.3 MB to a binary instead of 11.4 (the CLI 12.7 MB instead of 18.0), and the WebAssembly module is 5.3 MB instead of 5.5.
 

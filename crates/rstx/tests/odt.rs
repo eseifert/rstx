@@ -45,7 +45,7 @@ fn image_names_in_the_package_are_not_paths() {
         &rstx::ParseOptions::default(),
     )
     .unwrap();
-    let parts = rstx::odt::parts(&doc, &OdtOptions::default(), Some(&Files));
+    let parts = rstx::odt::parts_with(&doc, &OdtOptions::default(), Some(&Files));
     let names: Vec<&str> = parts.pictures.iter().map(|(n, _)| n.as_str()).collect();
     assert_eq!(names, ["Pictures/100000001_.._.._evil.png"]);
 }

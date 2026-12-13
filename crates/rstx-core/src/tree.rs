@@ -362,6 +362,7 @@ const BYTES_PER_NODE: usize = 256;
 
 /// A named attribute.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Attr {
     /// Attribute name, e.g. `"ids"`.
     pub name: String,

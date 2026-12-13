@@ -77,6 +77,7 @@ impl fmt::Display for Detail {
 
 /// The operation a pending node stands for.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Pending {
     /// The transform that will replace the node.
     pub transform: Transform,

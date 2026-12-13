@@ -58,7 +58,7 @@ fuzz_target!(|data: &[u8]| {
     odt.create_sections = byte(1) & 16 != 0;
     odt.endnotes_end_doc = byte(1) & 32 != 0;
     odt.generate_oowriter_toc = byte(1) & 64 != 0;
-    well_formed("ODT", &rstx::odt::parts(&doc, &odt, None).content, true);
+    well_formed("ODT", &rstx::odt::parts(&doc, &odt).content, true);
 
     let mut typst = rstx::typst::TypstOptions::default();
     typst.preamble = byte(1) & 128 != 0;

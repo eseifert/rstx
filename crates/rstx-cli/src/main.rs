@@ -330,7 +330,7 @@ fn render(
         Format::Odt => {
             let mut odt_opts = rstx::odt::OdtOptions::default();
             odt_opts.date = date;
-            let package = rstx::odt::convert(doc, &odt_opts, files);
+            let package = rstx::odt::convert_with(doc, &odt_opts, files);
             let mut err = io::BufWriter::new(io::stderr().lock());
             for d in &package.diagnostics {
                 let line = d.line.unwrap_or_default();

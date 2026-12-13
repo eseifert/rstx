@@ -27,7 +27,7 @@ fuzz_target!(|data: &[u8]| {
         let _ = rstx::xml::to_string(&doc, &rstx::xml::XmlOptions::default());
         let _ = rstx::man::convert(&doc, &rstx::man::ManOptions::default());
         let _ = rstx::latex::parts(&doc, &rstx::latex::LatexOptions::default());
-        let _ = rstx::odt::parts(&doc, &rstx::odt::OdtOptions::default(), None);
+        let _ = rstx::odt::parts(&doc, &rstx::odt::OdtOptions::default());
         let _ = rstx::typst::convert(&doc, &rstx::typst::TypstOptions::default());
         let _ = rstx::docbook::convert(&doc, &rstx::docbook::DocBookOptions::default());
         for d in doc.diagnostics() {

@@ -18,7 +18,7 @@ use rstx_render::{docbook, html, json, latex, man, markdown, odt, pseudoxml, tex
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Format {
-    /// The body of an HTML page ([`crate::html::Parts::html_body`]): a `<main>`
+    /// The body of an HTML page ([`crate::html::HtmlParts::html_body`]): a `<main>`
     /// element with the document, and the header and footer, if any.
     Html,
     /// A whole HTML page with docutils' stylesheets ([`crate::html::to_string`]).
@@ -380,7 +380,7 @@ impl<'h> Parser<'h> {
     /// [`InputError::TooLarge`] if `src` exceeds the input size limit.
     pub fn to_odt(&self, src: &str) -> Result<odt::Odt, InputError> {
         let doc = self.parse(src)?;
-        let mut package = odt::convert(&doc, &self.odt, self.host.files);
+        let mut package = odt::convert_with(&doc, &self.odt, self.host.files);
         let mut diagnostics = doc.diagnostics().to_vec();
         diagnostics.append(&mut package.diagnostics);
         package.diagnostics = diagnostics;
@@ -394,6 +394,15 @@ impl<'h> Parser<'h> {
     /// [`InputError::TooLarge`] if `src` exceeds the input size limit.
     pub fn to_markdown(&self, src: &str) -> Result<String, InputError> {
         self.convert(src, Format::Markdown).map(|c| c.output)
+    }
+
+    /// Converts `src` to plain text ([`Format::Text`]).
+    ///
+    /// # Errors
+    ///
+    /// [`InputError::TooLarge`] if `src` exceeds the input size limit.
+    pub fn to_text(&self, src: &str) -> Result<String, InputError> {
+        self.convert(src, Format::Text).map(|c| c.output)
     }
 
     /// Converts `src` to JSON ([`Format::Json`]).

@@ -325,7 +325,7 @@ extern "C" {
 /// Seeds the parser's hash maps when the module is instantiated:
 /// WebAssembly has no source of randomness of its own, so hashes would
 /// otherwise be the same in every run, and documents could be crafted to
-/// make them collide (see `rstx::hash`). The seed comes from
+/// make them collide (see `rstx::set_hash_seed`). The seed comes from
 /// `crypto.getRandomValues`, which browsers, Node.js and Deno have; where
 /// it is missing, from `Math.random` and the time, which is weaker.
 #[wasm_bindgen(start)]
@@ -350,7 +350,7 @@ fn seed_hashes() {
                 .unwrap_or(0);
         }
     }
-    rstx::hash::set_hash_seed(seed);
+    rstx::set_hash_seed(seed);
 }
 
 /// The version of rstx, such as `"0.3.0"`.
@@ -485,7 +485,7 @@ fn render_bytes(
     files: Option<&dyn rstx::FileResolver>,
 ) -> Result<Vec<u8>, JsValue> {
     if format == "odt" {
-        return Ok(rstx::odt::convert(doc, &writers.odt, files).bytes);
+        return Ok(rstx::odt::convert_with(doc, &writers.odt, files).bytes);
     }
     render(doc, format, writers, files).map(String::into_bytes)
 }

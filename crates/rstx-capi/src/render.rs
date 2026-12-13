@@ -251,7 +251,7 @@ fn render(
         rstx::markdown::to_string(doc, &o)
     };
     let text = match format {
-        RSTX_FORMAT_ODT => return Ok(rstx::odt::convert(doc, &writers.odt, files).bytes),
+        RSTX_FORMAT_ODT => return Ok(rstx::odt::convert_with(doc, &writers.odt, files).bytes),
         RSTX_FORMAT_HTML => rstx::html::parts_with(doc, opts, files).html_body,
         RSTX_FORMAT_HTML_PAGE => rstx::html::to_string_with(doc, opts, files),
         RSTX_FORMAT_JSON => rstx::json::to_string(doc),

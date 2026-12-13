@@ -249,7 +249,7 @@ impl Default for HtmlOptions {
 /// them for its HTML5 writer.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct Parts {
+pub struct HtmlParts {
     /// The whole page.
     pub whole: String,
     /// The start of the page up to `<head>`.
@@ -292,7 +292,7 @@ pub struct Parts {
     pub meta: String,
 }
 
-impl Parts {
+impl HtmlParts {
     /// The parts as one JSON object, keyed by docutils' names of the parts
     /// (the names of the fields), in the order of the fields.
     pub fn to_json(&self) -> String {
@@ -331,7 +331,7 @@ impl Parts {
 }
 
 /// Renders `doc` as HTML5 and returns its parts.
-pub fn parts(doc: &Document, opts: &HtmlOptions) -> Parts {
+pub fn parts(doc: &Document, opts: &HtmlOptions) -> HtmlParts {
     parts_with(doc, opts, None)
 }
 
@@ -342,7 +342,11 @@ pub fn parts(doc: &Document, opts: &HtmlOptions) -> Parts {
 /// JPEG, BMP, WebP, TIFF, portable anymap and ICO files, as Pillow reads
 /// them for docutils; for an image whose size cannot be read (or without
 /// `files`), a warning follows it in the page, as in docutils.
-pub fn parts_with(doc: &Document, opts: &HtmlOptions, files: Option<&dyn FileResolver>) -> Parts {
+pub fn parts_with(
+    doc: &Document,
+    opts: &HtmlOptions,
+    files: Option<&dyn FileResolver>,
+) -> HtmlParts {
     let translator = |opts| translator::Translator::new(doc, opts).with_files(files);
     match opts.profile {
         HtmlProfile::Browser => translator(opts).run(),
@@ -387,7 +391,7 @@ pub fn node_to_string(doc: &Document, id: rstx_core::NodeId, opts: &HtmlOptions)
     }
 }
 
-/// Renders `doc` as a whole HTML5 page ([`Parts::whole`]).
+/// Renders `doc` as a whole HTML5 page ([`HtmlParts::whole`]).
 pub fn to_string(doc: &Document, opts: &HtmlOptions) -> String {
     parts(doc, opts).whole
 }

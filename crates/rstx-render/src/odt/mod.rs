@@ -159,13 +159,19 @@ pub struct Odt {
 
 /// Writes `doc` as an ODT package.
 pub fn to_bytes(doc: &Document, opts: &OdtOptions) -> Vec<u8> {
-    parts(doc, opts, None).to_bytes()
+    parts(doc, opts).to_bytes()
+}
+
+/// Writes `doc` as an ODT package and returns it with the writer's
+/// warnings. Images are not read (see [`convert_with`]).
+pub fn convert(doc: &Document, opts: &OdtOptions) -> Odt {
+    convert_with(doc, opts, None)
 }
 
 /// Writes `doc` as an ODT package, with the images read through `files`,
 /// and returns it with the writer's warnings.
-pub fn convert(doc: &Document, opts: &OdtOptions, files: Option<&dyn FileResolver>) -> Odt {
-    let mut parts = parts(doc, opts, files);
+pub fn convert_with(doc: &Document, opts: &OdtOptions, files: Option<&dyn FileResolver>) -> Odt {
+    let mut parts = parts_with(doc, opts, files);
     let bytes = parts.to_bytes();
     Odt {
         bytes,
@@ -173,9 +179,15 @@ pub fn convert(doc: &Document, opts: &OdtOptions, files: Option<&dyn FileResolve
     }
 }
 
+/// The files of the ODT package of `doc`. Images are not read (see
+/// [`parts_with`]).
+pub fn parts(doc: &Document, opts: &OdtOptions) -> OdtParts {
+    parts_with(doc, opts, None)
+}
+
 /// The files of the ODT package of `doc`, with the images read through
 /// `files`.
-pub fn parts(doc: &Document, opts: &OdtOptions, files: Option<&dyn FileResolver>) -> OdtParts {
+pub fn parts_with(doc: &Document, opts: &OdtOptions, files: Option<&dyn FileResolver>) -> OdtParts {
     let mut t = translator::Translator::new(doc, opts, files);
     t.run();
     // The arena would otherwise be up to twice its size while the content
@@ -861,7 +873,7 @@ mod tests {
 
     fn content(src: &str, opts: &OdtOptions) -> String {
         let doc = parse(src, &ParseOptions::default()).unwrap();
-        parts(&doc, opts, None).content
+        parts(&doc, opts).content
     }
 
     #[test]
@@ -887,7 +899,7 @@ mod tests {
             creator: "me".to_owned(),
             ..OdtOptions::default()
         };
-        let p = parts(&doc, &opts, None);
+        let p = parts(&doc, &opts);
         assert!(
             p.meta.contains("<meta:creation-date>2026-12-10T"),
             "{}",
@@ -910,7 +922,7 @@ mod tests {
         let mut parse_opts = ParseOptions::default();
         parse_opts.language_code = "de-AT".to_owned();
         let doc = parse("Hi\n", &parse_opts).unwrap();
-        let styles = parts(&doc, &OdtOptions::default(), None).styles;
+        let styles = parts(&doc, &OdtOptions::default()).styles;
         assert!(styles.starts_with(
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<office:document-styles xmlns:draw="
         ));
@@ -928,7 +940,7 @@ mod tests {
             custom_header: "Page %p% of %P% on %d3%".to_owned(),
             ..OdtOptions::default()
         };
-        let styles = parts(&doc, &opts, None).styles;
+        let styles = parts(&doc, &opts).styles;
         assert!(styles.contains("<style:header "), "{styles}");
         assert!(styles.contains(
             "<text:p text:style-name=\"rststyle-header\">Page <text:page-number text:select-page=\"current\" /> of <text:page-count /> on <text:date text:style-name=\"rststyle-header\" style:data-style-name=\"rst-date-style-1\" /></text:p>"

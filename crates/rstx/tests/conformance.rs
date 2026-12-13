@@ -476,7 +476,7 @@ fn check_odt(corpus: &str, opts: &rstx::ParseOptions) {
         host.files = Some(&NoFiles);
         rstx::parse_bytes_with(input, opts, &host).map_or_else(
             |e| format!("<input error: {e}>\n"),
-            |doc| rstx::odt::parts(&doc, &odt_opts, None).content,
+            |doc| rstx::odt::parts(&doc, &odt_opts).content,
         )
     });
 }
@@ -781,7 +781,7 @@ fn docutils_functional() {
                             _ => {}
                         }
                     }
-                    return rstx::odt::parts(&doc, &odt, Some(&files)).content;
+                    return rstx::odt::parts_with(&doc, &odt, Some(&files)).content;
                 }
                 if writer == "docutils_xml" {
                     let mut xml = rstx::xml::XmlOptions::default();

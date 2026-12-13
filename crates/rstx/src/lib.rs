@@ -60,14 +60,19 @@
 //! problems are reported as [`Diagnostic`]s.
 
 pub use rstx_core::{
-    Attr, AttrValue, Children, Detail, Diagnostic, Dialect, Document, FileError, FileRequest,
-    FileResolver, Host, InputError, Level, Limits, Node, NodeId, NodeKind, ParseOptions, Pending,
-    SmartQuotes, Span, SyntaxHighlight, TargetName, TocBacklinks, Transform, Xref, XrefRequest,
-    XrefResolver, column_width,
+    Attr, AttrValue, Children, Diagnostic, Dialect, Document, FileError, FileRequest, FileResolver,
+    Host, InputError, Level, Limits, Node, NodeId, NodeKind, ParseOptions, SmartQuotes, Span,
+    SyntaxHighlight, TargetName, TocBacklinks, Xref, XrefRequest, XrefResolver, column_width,
 };
 
 pub use rstx_core::extension;
 pub use rstx_core::extension::Extensions;
+pub use rstx_core::hash::set_hash_seed;
+pub use rstx_core::pending;
+
+/// The hash maps of rstx's own crates (see [`set_hash_seed`]); not part of
+/// the stable API.
+#[doc(hidden)]
 pub use rstx_core::hash;
 
 pub use rstx_render::{
