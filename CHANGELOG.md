@@ -19,6 +19,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - `rstx::hash` is hidden: its maps are for rstx's own crates.
 - `rstx-core`, `rstx-render`, `rstx-sphinx` and `rstx-docstring` are implementation details of `rstx`, which requires them at exactly its version.
 - The Go, Java and Ruby packages are previews: their APIs may change in minor releases until they have outside users ([docs/design.md](docs/design.md#what-is-stable)).
+- The JSON and binary tree formats stay at version 1 through 1.x; node kinds are only appended, attributes follow docutils and Sphinx ([docs/design.md](docs/design.md#what-is-stable)).
 - Highlights code with rubricator 0.5, which builds in PowerShell, Dart, R, Nix, Perl, VB.NET, GDScript and MATLAB by default too (also in the JavaScript package).
 - All lexers add 6.3 MB to a binary instead of 11.4 (the CLI 12.7 MB instead of 18.0), and the WebAssembly module is 5.3 MB instead of 5.5.
 

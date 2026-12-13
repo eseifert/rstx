@@ -6,7 +6,7 @@ The tree is the one the C API's node functions walk: the nodes below the root, w
 
 ## Versions
 
-The format is versioned. Version 1 is described here. Later versions of the library may append fields to the node and attribute records and add sections after the string data without changing the version: readers step through the records by the sizes given in the header, ignore what follows the fields they know, and take the sections' offsets from the header's counts. A change that breaks readers of version 1 gets a new version, and readers refuse versions they do not know.
+The format is versioned. Version 1 is described here. Later versions of the library may append fields to the node and attribute records and add sections after the string data without changing the version: readers step through the records by the sizes given in the header, ignore what follows the fields they know, and take the sections' offsets from the header's counts. A change that breaks readers of version 1 gets a new version, which only a major release of rstx brings (every 1.x release writes version 1), and readers refuse versions they do not know. The node kinds and attributes inside are docutils' and Sphinx's, and follow them in minor releases ([what is stable](design.md#what-is-stable)).
 
 ## Layout
 

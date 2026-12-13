@@ -2,7 +2,7 @@
 
 rstx writes a document tree as JSON (`rstx::json`, `rstx convert --to json`, and `serde` serialization of `Document` with the crate feature `serde`). The format is meant for programs in languages without bindings: it holds the whole tree that the parser and transforms produced, with the source location of every node, and the problems found.
 
-The format is versioned. Version 1 is described here. A later version may add keys and node types without changing the version; a change that breaks readers of version 1 gets a new version.
+The format is versioned. Version 1 is described here. A later release may add keys and node types without changing the version; a change that breaks readers of version 1 gets a new version, which only a major release of rstx brings: every 1.x release writes version 1. The node types and attributes inside are docutils' and Sphinx's, and follow them in minor releases ([what is stable](design.md#what-is-stable)).
 
 ## The document
 
