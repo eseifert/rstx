@@ -1448,8 +1448,10 @@ class Document:
 
 
 class Span(NamedTuple):
-    """The source of a node: byte offsets (UTF-8) into
-    :attr:`Document.source`."""
+    """The source of a node or diagnostic: offsets of bytes of UTF-8 into
+    :attr:`Document.source`, as the library counts them. They index the
+    string itself only while it is ASCII; in general,
+    ``doc.source.encode()[start:end].decode()`` is the text."""
 
     start: int
     end: int
