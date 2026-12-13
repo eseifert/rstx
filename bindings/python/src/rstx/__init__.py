@@ -479,6 +479,45 @@ def _encode(text: str | bytes) -> bytes:
     return text.encode("utf-8") if isinstance(text, str) else text
 
 
+class _Raised(threading.local):
+    """For each running library call of the thread that runs Python
+    callbacks, the exception one of them raised, if any."""
+
+    def __init__(self) -> None:
+        self.calls: list[list[BaseException]] = []
+
+
+_raised = _Raised()
+
+
+@contextlib.contextmanager
+def _callbacks() -> Iterator[None]:
+    """Runs a library call whose callbacks may raise exceptions that must
+    not be lost: the first one kept (see ``_keep``) is raised once the call
+    returns."""
+    raised: list[BaseException] = []
+    _raised.calls.append(raised)
+    try:
+        yield
+    finally:
+        _raised.calls.pop()
+    if raised:
+        raise raised[0]
+
+
+def _keep(error: BaseException) -> None:
+    """Keeps ``error``, raised in a callback, to be raised once the library
+    call returns; exceptions cannot cross the library."""
+    if _raised.calls and not _raised.calls[-1]:
+        _raised.calls[-1].append(error)
+
+
+def _stopped() -> bool:
+    """Whether a callback of the running library call raised an exception
+    that is kept: the others then fail at once."""
+    return bool(_raised.calls and _raised.calls[-1])
+
+
 def version() -> str:
     """The version of the C library, such as ``"0.1.0"``."""
     v = lib.rstx_version()
@@ -545,7 +584,10 @@ class _Options:
             title_len: int,
             sink: int,
         ) -> int:
-            # No exception may cross into the library: one means "not found".
+            # No exception may cross into the library: the parse raises it
+            # once it returns.
+            if _stopped():
+                return _ffi.XREF_NOT_FOUND
             try:
                 found = xrefs(
                     text(domain, domain_len),
@@ -562,7 +604,8 @@ class _Options:
                     data = _encode(shown)
                     lib.rstx_xref_sink_set_title(sink, data, len(data))
                 return _ffi.XREF_FOUND
-            except BaseException:
+            except BaseException as error:
+                _keep(error)
                 return _ffi.XREF_NOT_FOUND
 
         self._resolver = _ffi.XREF_RESOLVER(trampoline)
@@ -580,7 +623,11 @@ def _file_reader(files: FileReader) -> object:
     def trampoline(
         _user_data: int | None, path: int, path_len: int, directive: int, directive_len: int, sink: int
     ) -> int:
-        # No exception may cross into the library.
+        # No exception may cross into the library: other exceptions become
+        # the document's message, and those that are not ``Exception``\ s
+        # (``KeyboardInterrupt``, ``SystemExit``) are raised once it returns.
+        if _stopped():
+            return _ffi.FILE_ERROR
         try:
             data = files(
                 ctypes.string_at(path, path_len).decode("utf-8"),
@@ -592,9 +639,12 @@ def _file_reader(files: FileReader) -> object:
             return _ffi.FILE_PERMISSION_DENIED
         except FileNotAllowed:
             return _ffi.FILE_NOT_ALLOWED
-        except BaseException as error:
+        except Exception as error:
             message = _encode(str(error) or type(error).__name__)
             lib.rstx_file_sink_set_error(sink, message, len(message))
+            return _ffi.FILE_ERROR
+        except BaseException as error:
+            _keep(error)
             return _ffi.FILE_ERROR
         data = _encode(data)
         if lib.rstx_file_sink_write(sink, data, len(data)) != _ffi.OK:
@@ -628,12 +678,24 @@ def parse(
     ``"sphinx"`` dialect): a URI, a ``(uri, title)`` pair, or ``None``.
     ``extensions`` are directives and roles defined in Python
     (:class:`Extensions`).
+
+    Other exceptions of ``files`` become the document's message about the
+    file, and those of extensions system messages. Exceptions of
+    ``xrefs``, and those that are no :class:`Exception` (such as
+    ``KeyboardInterrupt``) wherever they are raised, are raised by
+    ``parse`` once the library returns; the functions are not called again
+    meanwhile.
     """
     data = _encode(text)
     needed = options or files or file_root is not None or xrefs is not None or extensions is not None
     opts = _Options(options, files, file_root, xrefs, extensions, "parse") if needed else None
     handle = ctypes.c_void_p()
-    _check(lib.rstx_parse(data, len(data), opts.handle if opts else None, ctypes.byref(handle)))
+    try:
+        with _callbacks():
+            _check(lib.rstx_parse(data, len(data), opts.handle if opts else None, ctypes.byref(handle)))
+    except BaseException:
+        lib.rstx_document_free(handle)
+        raise
     return Document(handle)
 
 
@@ -783,7 +845,9 @@ class Extensions:
     """Directives and roles defined in Python, for :func:`parse`. A
     function gets an :class:`ExtensionContext` and returns the ids of the
     nodes that take the place of the directive or role; it may raise
-    :class:`ExtensionError`.
+    :class:`ExtensionError`, or another :class:`Exception`, which becomes a
+    system message too (the others, such as ``KeyboardInterrupt``, are
+    raised by :func:`parse`).
 
     >>> ext = Extensions()
     >>> @ext.role("shout")
@@ -803,7 +867,11 @@ class Extensions:
 
     def _callback(self, function: ExtensionFunction) -> object:
         def trampoline(_user_data: int | None, cx: int) -> int:
-            # No exception may cross into the library.
+            # No exception may cross into the library: ``Exception``\ s
+            # become system messages, and the others (``KeyboardInterrupt``,
+            # ``SystemExit``) are raised once the parse returns.
+            if _stopped():
+                return _ffi.ERROR_INVALID_ARGUMENT
             context = ExtensionContext(cx)
             try:
                 for node in function(context):
@@ -811,8 +879,11 @@ class Extensions:
                 return _ffi.OK
             except ExtensionError as error:
                 level, message = error.level, error.message
-            except BaseException as error:
+            except Exception as error:
                 level, message = 3, f"{type(error).__name__}: {error}"
+            except BaseException as error:
+                _keep(error)
+                return _ffi.ERROR_INVALID_ARGUMENT
             finally:
                 context._context = None
             data = _encode(message)
@@ -961,7 +1032,14 @@ def parse_docstring(
     docstring_options = _DocstringOptions(docstring, type_aliases, custom_sections)
     opts = _Options(parser, files, file_root, xrefs, extensions, "parse_docstring")
     handle = ctypes.c_void_p()
-    _check(lib.rstx_parse_docstring(data, len(data), docstring_options.handle, opts.handle, ctypes.byref(handle)))
+    try:
+        with _callbacks():
+            _check(
+                lib.rstx_parse_docstring(data, len(data), docstring_options.handle, opts.handle, ctypes.byref(handle))
+            )
+    except BaseException:
+        lib.rstx_document_free(handle)
+        raise
     return Document(handle)
 
 
@@ -1319,8 +1397,12 @@ class Document:
         handle, _reader = _render_options("render", options, files, file_root)
         try:
             buffer = ctypes.c_void_p()
-            with self._use() as document:
-                _check(lib.rstx_render(document, _format(format), handle, ctypes.byref(buffer)))
+            try:
+                with self._use() as document, _callbacks():
+                    _check(lib.rstx_render(document, _format(format), handle, ctypes.byref(buffer)))
+            except BaseException:
+                lib.rstx_buffer_free(buffer)
+                raise
             return _take_bytes(buffer) if format == "odt" else _take(buffer)
         finally:
             if handle is not None:

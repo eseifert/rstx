@@ -268,11 +268,9 @@ class DocumentTest(unittest.TestCase):
                 return ("other.html#elsewhere", "Elsewhere")
             if target == "pkg.f":
                 return "api.html#pkg.f"
-            if target == "broken":
-                raise ValueError("not a crash")
             return None
 
-        src = ":ref:`elsewhere`, :ref:`Mine <elsewhere>`, :func:`pkg.f`, :ref:`broken`, :ref:`missing`\n"
+        src = ":ref:`elsewhere`, :ref:`Mine <elsewhere>`, :func:`pkg.f`, :ref:`missing`\n"
         doc = rstx.parse(src, dialect="sphinx", xrefs=xrefs)
         html = doc.render()
         self.assertIn('href="other.html#elsewhere"', html)
@@ -285,14 +283,22 @@ class DocumentTest(unittest.TestCase):
                 ("std", "ref", "elsewhere", None),
                 ("std", "ref", "elsewhere", "Mine"),
                 ("py", "func", "pkg.f", None),
-                ("std", "ref", "broken", None),
                 ("std", "ref", "missing", None),
             ],
         )
-        self.assertEqual(
-            [d.message for d in doc.diagnostics],
-            ["undefined label: 'broken'", "undefined label: 'missing'"],
-        )
+        self.assertEqual([d.message for d in doc.diagnostics], ["undefined label: 'missing'"])
+
+    def test_xref_exceptions_are_raised_by_parse(self) -> None:
+        asked = []
+
+        def xrefs(domain: str, kind: str, target: str, title: "str | None") -> None:
+            asked.append(target)
+            raise LookupError(f"no index for {target}")
+
+        with self.assertRaisesRegex(LookupError, "^no index for one$"):
+            rstx.parse(":ref:`one` and :ref:`two`\n", dialect="sphinx", xrefs=xrefs)
+        # The library's other calls of the resolver failed without it.
+        self.assertEqual(asked, ["one"])
 
     def test_node_limit(self) -> None:
         # A table of contents for each of many sections: far more nodes
@@ -346,6 +352,16 @@ class FilesTest(unittest.TestCase):
 
         tree = rstx.parse(".. include:: x.rst\n", files=files).render("pseudoxml")
         self.assertIn("disk on fire", tree)
+
+    def test_interrupts_in_readers_are_raised(self) -> None:
+        def files(path: str, directive: str) -> str:
+            raise KeyboardInterrupt
+
+        with self.assertRaises(KeyboardInterrupt):
+            rstx.parse(".. include:: x.rst\n", files=files)
+        doc = rstx.parse(".. image:: dot.png\n")
+        with self.assertRaises(KeyboardInterrupt):
+            doc.render(embed_images=True, files=files)
 
     def test_embedded_images(self) -> None:
         requests: list[tuple[str, str]] = []
@@ -436,6 +452,20 @@ class ExtensionTest(unittest.TestCase):
         messages = [d.message for d in doc.diagnostics]
         self.assertIn("No aside.", messages)
         self.assertIn("ValueError: oops", messages)
+
+    def test_exits_in_extensions_are_raised(self) -> None:
+        ext = rstx.Extensions()
+        calls = []
+
+        @ext.role("leave")
+        def leave(cx: rstx.ExtensionContext) -> list[int]:
+            calls.append(cx.text)
+            raise SystemExit(3)
+
+        with self.assertRaises(SystemExit) as raised:
+            rstx.parse(":leave:`a` :leave:`b`\n", extensions=ext)
+        self.assertEqual(raised.exception.code, 3)
+        self.assertEqual(calls, ["a"])
 
     def test_contexts_are_valid_only_during_their_call(self) -> None:
         ext = rstx.Extensions()
