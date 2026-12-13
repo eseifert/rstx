@@ -70,9 +70,10 @@ pub(crate) fn guard(body: impl FnOnce() -> Result<(), Error>) -> rstx_status {
     }
 }
 
-/// Stores the message of the last error on the calling thread in `*ptr`
-/// and `*len` (an empty string if there was none). The message stays valid
-/// until the next call into the library on this thread.
+/// Stores the message of the last call that failed on the calling thread in
+/// `*ptr` and `*len` (an empty string if none failed); calls that succeed
+/// leave it as it is. The message stays valid until the next call into the
+/// library on this thread.
 ///
 /// # Safety
 ///

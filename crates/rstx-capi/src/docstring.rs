@@ -92,7 +92,9 @@ pub unsafe extern "C" fn rstx_docstring_options_free(options: *mut rstx_docstrin
     }
 }
 
-/// Sets an integer or flag option.
+/// Sets the integer (or flag) option `option` to `value`. Fails with
+/// `RSTX_ERROR_INVALID_ARGUMENT` for an unknown or string option, or a
+/// value out of range.
 ///
 /// # Safety
 ///
@@ -145,7 +147,9 @@ pub unsafe extern "C" fn rstx_docstring_options_set_int(
     })
 }
 
-/// Sets a string option (`len` bytes of UTF-8).
+/// Sets the string option `option` to the `len` bytes of UTF-8 at `value`.
+/// Fails with `RSTX_ERROR_INVALID_ARGUMENT` for an unknown or integer
+/// option, and `RSTX_ERROR_INVALID_UTF8` for a value that is not UTF-8.
 ///
 /// # Safety
 ///

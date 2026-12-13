@@ -599,7 +599,7 @@ pub unsafe extern "C" fn rstx_context_append_child(
     })
 }
 
-/// Sets the string attribute `name` of the element `node`, which the
+/// Sets the string attribute `name` of the element `node_id`, which the
 /// callback made, to `value` (UTF-8 of the given lengths).
 ///
 /// # Safety
@@ -631,11 +631,11 @@ pub unsafe extern "C" fn rstx_context_set_attribute(
     })
 }
 
-/// Adds the class `class` (UTF-8 of `len` bytes) to the element `node`.
+/// Adds the class `class_` (UTF-8 of `len` bytes) to the element `node_id`.
 ///
 /// # Safety
 ///
-/// `cx` must be the context of the running callback and `class` must point
+/// `cx` must be the context of the running callback and `class_` must point
 /// to `len` readable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rstx_context_add_class(
@@ -686,7 +686,7 @@ pub unsafe extern "C" fn rstx_context_parse_inline(
 }
 
 /// Has a directive's content parsed as reStructuredText into the element
-/// `node` after the callback returns.
+/// `node_id` after the callback returns.
 ///
 /// # Safety
 ///
@@ -705,7 +705,7 @@ pub unsafe extern "C" fn rstx_context_parse_content(
 }
 
 /// Makes the directive's `name` option, if given, a name of the element
-/// `node` (a hyperlink target).
+/// `node_id` (a hyperlink target).
 ///
 /// # Safety
 ///
@@ -723,7 +723,7 @@ pub unsafe extern "C" fn rstx_context_add_name(
     })
 }
 
-/// Places `node`, which the callback made and which has no parent, where
+/// Places `node_id`, which the callback made and which has no parent, where
 /// the directive or role is, after the nodes placed before.
 ///
 /// # Safety

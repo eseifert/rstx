@@ -365,8 +365,8 @@ pub unsafe extern "C" fn rstx_convert(
 }
 
 /// Stores the data of `buffer` in `*ptr` and `*len`: UTF-8 text, except for
-/// the binary format of `rstx_document_serialize`. It stays valid until the
-/// buffer is freed.
+/// `RSTX_FORMAT_ODT` and the binary format of `rstx_document_serialize`.
+/// It stays valid until the buffer is freed.
 ///
 /// # Safety
 ///
@@ -437,7 +437,9 @@ pub unsafe extern "C" fn rstx_render_options_free(options: *mut rstx_render_opti
     }
 }
 
-/// Sets the integer (or flag) render option `option` to `value`.
+/// Sets the integer (or flag) render option `option` to `value`. Fails with
+/// `RSTX_ERROR_INVALID_ARGUMENT` for an unknown or string option, or a
+/// value out of range.
 ///
 /// # Safety
 ///
@@ -524,7 +526,9 @@ pub unsafe extern "C" fn rstx_render_options_set_int(
 }
 
 /// Sets the string render option `option` to the `len` bytes of UTF-8 at
-/// `value`.
+/// `value`. Fails with `RSTX_ERROR_INVALID_ARGUMENT` for an unknown or
+/// integer option, and `RSTX_ERROR_INVALID_UTF8` for a value that is not
+/// UTF-8.
 ///
 /// # Safety
 ///

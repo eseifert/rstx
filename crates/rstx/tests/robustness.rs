@@ -1004,3 +1004,15 @@ fn embedded_svg_images_are_linear() {
         assert!(large < bound, "{small:?} for 5000, {large:?} for 20000");
     }
 }
+
+/// Hosts parse and render on several threads at once and share documents
+/// and options between them (the C API documents that too), which needs
+/// these types to stay `Send` and `Sync`.
+#[test]
+fn documents_and_options_can_be_shared_between_threads() {
+    fn shareable<T: Send + Sync>() {}
+    shareable::<rstx::Document>();
+    shareable::<ParseOptions>();
+    shareable::<rstx::Extensions>();
+    shareable::<rstx::html::HtmlOptions>();
+}
