@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to rstx are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the crates, the C library, the C++ header, the Python package, the Java package, the Ruby gem, the Go module and the JavaScript package share one version, which follows [Semantic Versioning](https://semver.org/) (before 1.0, a minor version may break compatibility).
+All notable changes to rstx are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the crates, the C library, the C++ header, the Python package, the Java package, the Ruby gem, the Go module and the JavaScript package share one version, which follows [Semantic Versioning](https://semver.org/) (before 1.0, a minor version may break compatibility; the Go, Java and Ruby packages are previews, which may also after 1.0).
 
 ## [Unreleased]
 
@@ -18,6 +18,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - `Attr` and `Pending` are `#[non_exhaustive]`.
 - `rstx::hash` is hidden: its maps are for rstx's own crates.
 - `rstx-core`, `rstx-render`, `rstx-sphinx` and `rstx-docstring` are implementation details of `rstx`, which requires them at exactly its version.
+- The Go, Java and Ruby packages are previews: their APIs may change in minor releases until they have outside users ([docs/design.md](docs/design.md#what-is-stable)).
 - Highlights code with rubricator 0.5, which builds in PowerShell, Dart, R, Nix, Perl, VB.NET, GDScript and MATLAB by default too (also in the JavaScript package).
 - All lexers add 6.3 MB to a binary instead of 11.4 (the CLI 12.7 MB instead of 18.0), and the WebAssembly module is 5.3 MB instead of 5.5.
 

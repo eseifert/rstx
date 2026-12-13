@@ -188,6 +188,16 @@ Python docstrings are the most common reST that is not a whole document: they ar
 
 ## Public APIs and stability
 
+### What is stable
+From 1.0 on, semver covers these interfaces, which change incompatibly only in a major release:
+- the Rust facade crate `rstx` (not the `rstx-*` crates under it, which are implementation details, see "Rust");
+- the C ABI (`rstx.h`) and the C++ header `rstx.hpp`;
+- the Python package and the JavaScript package.
+
+The Go, Java and Ruby packages are **previews**: they are tested, released with the shared version and published like the others, but their APIs may still change in a minor release, also after 1.0, until each has a user outside the project. Their READMEs say so.
+
+**Following docutils and Sphinx**: rstx 1.x follows the current releases of docutils and Sphinx, its references. When a newer docutils or Sphinx changes the document tree or the output (an attribute, the markup of a construct, a message), rstx follows it in a minor release, and the changelog names the versions of docutils and Sphinx it matches; hosts that depend on output byte for byte pin a minor version. Changes that break the API or the ABI come only in major releases.
+
 ### Rust
 `rstx::parse(src, &ParseOptions) -> Document`, `rstx::parse_with(src, &ParseOptions, &Host)` for what the host supplies (file resolver, xref resolver, and the `Extensions` registry of its own directives, roles and transforms), `Document::root()` and node navigation, `rstx::html::to_string(&doc, &HtmlOptions)` and `rstx::html::parts` (and the other writers' modules), and `rstx::catalog::{directives, roles}(&ParseOptions, &Host)`, the directives (with their options) and roles a document can use in its dialect and language, for editors. The facade crate `rstx` is the semver-stable surface, and the `rstx-*` crates are implementation details: the workspace requires them at exactly its version (`=X.Y.Z`), so the facade always uses the crates released with it, and their docs say so. The release workflow runs `cargo-semver-checks` against the previous release, on the facade and the crates whose items it re-exports (`rstx-core`, `rstx-render`, `rstx-docstring`), as the tool does not follow re-exports from other crates.
 
@@ -332,7 +342,7 @@ Through the C ABI, whose rules above suit their FFIs: .NET (P/Invoke), Lua, Zig.
 
 Releases are made from tags: pushing a signed tag starts a workflow that checks, builds and publishes everything. Nothing is published by hand, except the placeholder 0.0.0 releases that reserve the names (on crates.io, PyPI and npm; npm's trusted publishing can only be set up for a package that exists). RubyGems' pending trusted publishers need no placeholder: the first release creates the gem, with the id of the account that will own it in the `release` environment's variable `RUBYGEMS_OWNER_ID`. Maven Central reserves no names: its namespace (the group `de.erichseifert`) is verified for the publishing account in the Central Portal.
 
-- **One version** for everything: the crates, the C library, the C++ header, the Python package, the Java package, the Ruby gem, the JavaScript package and the Go module share the workspace version (`workspace.package.version`), following semver (before 1.0, a minor version may break compatibility). Tags are `vX.Y.Z`, or `vX.Y.Z-rc.N` for release candidates.
+- **One version** for everything: the crates, the C library, the C++ header, the Python package, the Java package, the Ruby gem, the JavaScript package and the Go module share the workspace version (`workspace.package.version`), following semver (before 1.0, a minor version may break compatibility); the Go, Java and Ruby packages are previews, which may break compatibility in a minor version also after 1.0, see "What is stable". A minor version may change the output to follow a newer docutils or Sphinx; the changelog names the versions it matches. Tags are `vX.Y.Z`, or `vX.Y.Z-rc.N` for release candidates.
 - **Preparing a release**: a pull request bumps the version (`Cargo.toml`, `bindings/python/pyproject.toml`, `bindings/java/pom.xml`, `bindings/ruby/lib/rstx/version.rb` and `bindings/js/package.json`) and moves the "Unreleased" entries of `CHANGELOG.md` (Keep a Changelog format) under the new version. Once it is merged and CI passed on `main`, a maintainer tags that commit with a signed, annotated tag and pushes it. A repository ruleset lets only maintainers create `v*` tags.
 - **The release workflow** (`.github/workflows/release.yml`, run on `push` of `v*` tags):
   1. *Verify*: the tag is signed by a maintainer (GitHub must have verified the signature with a key of the account whose verified email is the tagger's; the maintainers are listed in the workflow), it is on `main`, its version is the workspace version, the Python package's, the Java package's and the JavaScript package's, `CHANGELOG.md` has its section, and CI passed on the tagged commit. `scripts/release_check.py VERSION` runs the version and changelog checks locally.
@@ -349,6 +359,8 @@ Releases are made from tags: pushing a signed tag starts a workflow that checks,
 
 The stages in order; each builds on the ones before it.
 
+Until 1.0, the scope is fixed: no new writers, bindings or dialects. The work toward 1.0 is consolidation (reviews of the Rust API, the C ABI and the bindings' APIs before they are frozen), validation (comparisons with docutils and Sphinx on large real-world corpora, and integrations with first outside users, whose requests come before the freeze) and release candidates, besides fixes.
+
 | Scope | Done when |
 |---|---|
 | Repo, workspace skeleton, CI (fmt, clippy, test, deny, reuse, MSRV), licenses, governance files, fuzz scaffolding; reserve the crates.io and PyPI names | Green CI on Linux, macOS and Windows |
@@ -359,7 +371,7 @@ The stages in order; each builds on the ones before it.
 | `rstx-sphinx` subset (see "Sphinx: a reasonable subset" above), `XrefResolver` hook across Rust, C and Python; optional LSP workspace label index | Every file in the CPython `Doc/` and Linux `Documentation/` trees parses without crashing or errors (warnings for unknown extension directives are fine); subset directives render the same as Sphinx single-page HTML on golden samples |
 | Upstream Kate LSP default | Kate starts `rstx-lsp` for `.rst` files without any user configuration |
 | Docstring mode (see "Docstring mode" above): `rstx-docstring` with dedent, style detection and the napoleon-style Google/NumPy conversion, line mapping, `ParseOptions::default_role`; C, Python, CLI and LSP entry points | Google and NumPy docstrings convert to the same reST as napoleon on its ported test cases; spans of diagnostics point into the original docstring; the docstrings of the CPython standard library parse without crashing |
-| **1.0 release**: ABI/API freeze, docs site (built with itself), OSS-Fuzz onboarding | — |
+| **1.0 release**: API and ABI freeze after the reviews and release candidates, validation on real-world corpora and with outside users, a documentation site built with rstx, OSS-Fuzz onboarding, a support policy (MSRV, reference versions, platforms, security response) | — |
 
 ---
 

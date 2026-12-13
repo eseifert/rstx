@@ -18,7 +18,7 @@ rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into th
 - **Sphinx markup, per document.** Sphinx's common directives and roles and its Python, JavaScript, C, C++ and reStructuredText domains, without `conf.py` or a project model ([docs/sphinx.md](docs/sphinx.md)).
 - **Embeddable everywhere.** A stable C ABI (`librstx`, `rstx.h`), a header-only C++17 API, and packages for Python (`ctypes`, no compiled extension), Go (cgo), Java (the Foreign Function and Memory API), Ruby (the ffi gem) and JavaScript (WebAssembly).
 
-> **Status:** version 0.3. rstx parses, transforms and converts reStructuredText as docutils does, checked against docutils' own tests; the interfaces may still change before 1.0. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+> **Status:** version 0.3. rstx parses, transforms and converts reStructuredText as docutils does, checked against docutils' own tests; the interfaces may still change before 1.0. Until then, the work goes into reviewing the interfaces, testing on real-world documents and integrations with other projects, not new features. 1.0 will make the Rust crate, the C and C++ APIs and the Python and JavaScript packages stable; the Go, Java and Ruby packages stay previews until they have users ([what is stable](docs/design.md#what-is-stable)). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Quick start
 

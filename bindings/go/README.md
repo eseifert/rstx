@@ -2,6 +2,8 @@
 
 Fast, safe reStructuredText parsing and conversion: the Go binding of [rstx](https://github.com/eseifert/rstx), whose Rust core parses reStructuredText into the same document tree as docutils and writes HTML (like docutils' HTML5 writer), Markdown (GitHub Flavored Markdown, CommonMark or MyST), LaTeX, Typst, DocBook, OpenDocument text, manual pages, plain text, JSON, docutils' XML and pseudo-XML. It also reads a single-document subset of Sphinx.
 
+> **Preview:** this package is released with rstx's version, but its API may still change in a minor release, also after rstx 1.0, until it has users outside the project. Feedback on it is welcome.
+
 ```go
 import rstx "github.com/eseifert/rstx/bindings/go"
 
