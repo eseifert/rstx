@@ -28,6 +28,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - Java: `Directive` is made with a builder (`Directive.newBuilder(function).requiredArguments(1).hasContent(true).build()`) or `Directive.of(function)`, no longer as a record of positional values.
 - JavaScript: unknown keys and values of the wrong type in a directive's description throw `TypeError`s.
 - Python, Ruby and JavaScript refuse `math_output` together with `mathjax_url`, where the one given last decided; in Java, the builder's call made last replaces the other.
+- Python: the ctypes internals are private (`rstx.lib`, `Extensions.handle`, `Document.handle`, `Attribute`), and a node's `document` and `id` are read-only; `AttributeValue` and `ExtensionFunction` are exported.
 - Python: exceptions of `xrefs`, and `KeyboardInterrupt` or `SystemExit` in any callback, are raised by `parse` and `render` instead of being swallowed.
 
 ### Removed

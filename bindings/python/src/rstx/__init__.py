@@ -31,10 +31,10 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from typing import Any, Literal, NamedTuple, Self, SupportsIndex, TypeAlias, TypedDict, Unpack, get_args, overload
 
 from . import _ffi
-from ._ffi import lib
+from ._ffi import lib as _lib
 
 __all__ = [
-    "Attribute",
+    "AttributeValue",
     "Diagnostic",
     "DocstringOptions",
     "DocstringStyle",
@@ -42,6 +42,7 @@ __all__ = [
     "Error",
     "ExtensionContext",
     "ExtensionError",
+    "ExtensionFunction",
     "Extensions",
     "FileNotAllowed",
     "FileReader",
@@ -458,7 +459,7 @@ class FileNotAllowed(Exception):
 def _last_error() -> str:
     ptr = ctypes.c_void_p()
     length = ctypes.c_size_t()
-    lib.rstx_last_error(ctypes.byref(ptr), ctypes.byref(length))
+    _lib.rstx_last_error(ctypes.byref(ptr), ctypes.byref(length))
     return _string(ptr, length)
 
 
@@ -521,7 +522,7 @@ def _stopped() -> bool:
 
 def version() -> str:
     """The version of the C library, such as ``"0.1.0"``."""
-    v = lib.rstx_version()
+    v = _lib.rstx_version()
     return f"{v >> 16}.{(v >> 8) & 0xFF}.{v & 0xFF}"
 
 
@@ -544,26 +545,26 @@ class _Options:
         function: str,
     ) -> None:
         handle = ctypes.c_void_p()
-        _check(lib.rstx_options_new(ctypes.byref(handle)))
+        _check(_lib.rstx_options_new(ctypes.byref(handle)))
         self.handle = handle
-        self._finalizer = weakref.finalize(self, lib.rstx_options_free, handle)
+        self._finalizer = weakref.finalize(self, _lib.rstx_options_free, handle)
         # The callback objects, which must live as long as the handle.
         self._reader: object | None = None
         self._resolver: object | None = None
         # The extensions, whose callbacks the options use.
         self._extensions = extensions
         if extensions is not None:
-            _check(lib.rstx_options_set_extensions(handle, extensions.handle))
+            _check(_lib.rstx_options_set_extensions(handle, extensions._handle))
         _set_options(
             function,
             options,
             _OPTIONS,
-            lambda option, value: lib.rstx_options_set_int(handle, option, value),
-            lambda option, data, size: lib.rstx_options_set_str(handle, option, data, size),
+            lambda option, value: _lib.rstx_options_set_int(handle, option, value),
+            lambda option, data, size: _lib.rstx_options_set_str(handle, option, data, size),
         )
         if file_root is not None:
             path = os.fsencode(file_root)
-            _check(lib.rstx_options_set_file_root(handle, path, len(path)))
+            _check(_lib.rstx_options_set_file_root(handle, path, len(path)))
         if files is not None:
             self._set_reader(files)
         if xrefs is not None:
@@ -600,21 +601,21 @@ class _Options:
                     return _ffi.XREF_NOT_FOUND
                 uri, shown = (found, None) if isinstance(found, str) else found
                 data = _encode(uri)
-                lib.rstx_xref_sink_set_uri(sink, data, len(data))
+                _lib.rstx_xref_sink_set_uri(sink, data, len(data))
                 if shown is not None:
                     data = _encode(shown)
-                    lib.rstx_xref_sink_set_title(sink, data, len(data))
+                    _lib.rstx_xref_sink_set_title(sink, data, len(data))
                 return _ffi.XREF_FOUND
             except BaseException as error:
                 _keep(error)
                 return _ffi.XREF_NOT_FOUND
 
         self._resolver = _ffi.XREF_RESOLVER(trampoline)
-        _check(lib.rstx_options_set_xref_resolver(self.handle, self._resolver, None))
+        _check(_lib.rstx_options_set_xref_resolver(self.handle, self._resolver, None))
 
     def _set_reader(self, files: FileReader) -> None:
         self._reader = _file_reader(files)
-        _check(lib.rstx_options_set_file_reader(self.handle, self._reader, None))
+        _check(_lib.rstx_options_set_file_reader(self.handle, self._reader, None))
 
 
 def _file_reader(files: FileReader) -> object:
@@ -642,13 +643,13 @@ def _file_reader(files: FileReader) -> object:
             return _ffi.FILE_NOT_ALLOWED
         except Exception as error:
             message = _encode(str(error) or type(error).__name__)
-            lib.rstx_file_sink_set_error(sink, message, len(message))
+            _lib.rstx_file_sink_set_error(sink, message, len(message))
             return _ffi.FILE_ERROR
         except BaseException as error:
             _keep(error)
             return _ffi.FILE_ERROR
         data = _encode(data)
-        if lib.rstx_file_sink_write(sink, data, len(data)) != _ffi.OK:
+        if _lib.rstx_file_sink_write(sink, data, len(data)) != _ffi.OK:
             return _ffi.FILE_ERROR
         return _ffi.FILE_OK
 
@@ -693,9 +694,9 @@ def parse(
     handle = ctypes.c_void_p()
     try:
         with _callbacks():
-            _check(lib.rstx_parse(data, len(data), opts.handle if opts else None, ctypes.byref(handle)))
+            _check(_lib.rstx_parse(data, len(data), opts.handle if opts else None, ctypes.byref(handle)))
     except BaseException:
-        lib.rstx_document_free(handle)
+        _lib.rstx_document_free(handle)
         raise
     return Document(handle)
 
@@ -723,7 +724,7 @@ def _kind_number(name: str) -> int:
         ptr = ctypes.c_void_p()
         length = ctypes.c_size_t()
         number = 0
-        while lib.rstx_node_kind_name(number, ctypes.byref(ptr), ctypes.byref(length)) == _ffi.OK:
+        while _lib.rstx_node_kind_name(number, ctypes.byref(ptr), ctypes.byref(length)) == _ffi.OK:
             numbers[_string(ptr, length)] = number
             number += 1
         _KIND_NUMBERS = numbers
@@ -757,14 +758,14 @@ class ExtensionContext:
     @property
     def name(self) -> str:
         """The name of the directive or role, as written."""
-        return self._str(lib.rstx_context_name)
+        return self._str(_lib.rstx_context_name)
 
     @property
     def arguments(self) -> list[str]:
         """A directive's arguments."""
         count = ctypes.c_uint32()
-        _check(lib.rstx_context_argument_count(self._handle, ctypes.byref(count)))
-        return [self._str(lib.rstx_context_argument, i) for i in range(count.value)]
+        _check(_lib.rstx_context_argument_count(self._handle, ctypes.byref(count)))
+        return [self._str(_lib.rstx_context_argument, i) for i in range(count.value)]
 
     def option(self, name: str) -> str | None:
         """A directive's option ``name`` (empty without a value), or
@@ -772,7 +773,7 @@ class ExtensionContext:
         data = _encode(name)
         ptr = ctypes.c_void_p()
         length = ctypes.c_size_t()
-        status = lib.rstx_context_option(self._handle, data, len(data), ctypes.byref(ptr), ctypes.byref(length))
+        status = _lib.rstx_context_option(self._handle, data, len(data), ctypes.byref(ptr), ctypes.byref(length))
         if status == _ffi.ERROR_NOT_FOUND:
             return None
         _check(status)
@@ -781,12 +782,12 @@ class ExtensionContext:
     @property
     def content(self) -> str:
         """A directive's content, its lines joined."""
-        return self._str(lib.rstx_context_content)
+        return self._str(_lib.rstx_context_content)
 
     @property
     def text(self) -> str:
         """A role's text, backslash escapes resolved."""
-        return self._str(lib.rstx_context_text)
+        return self._str(_lib.rstx_context_text)
 
     def remaining_bytes(self) -> int:
         """How many more bytes of text and attribute values the document can
@@ -795,48 +796,48 @@ class ExtensionContext:
         builds large text can stop once it outgrows this, as appending it
         would fail anyway."""
         count = ctypes.c_size_t()
-        _check(lib.rstx_context_remaining_bytes(self._handle, ctypes.byref(count)))
+        _check(_lib.rstx_context_remaining_bytes(self._handle, ctypes.byref(count)))
         return count.value
 
     def new_element(self, kind: str) -> int:
         """A new element of ``kind`` (a docutils name such as
         ``"container"``), not attached to the tree yet."""
         node = ctypes.c_uint32()
-        _check(lib.rstx_context_new_element(self._handle, _kind_number(kind), ctypes.byref(node)))
+        _check(_lib.rstx_context_new_element(self._handle, _kind_number(kind), ctypes.byref(node)))
         return node.value
 
     def append_text(self, parent: int, text: str) -> None:
         """Appends a text node to the element ``parent``."""
         data = _encode(text)
-        _check(lib.rstx_context_append_text(self._handle, parent, data, len(data)))
+        _check(_lib.rstx_context_append_text(self._handle, parent, data, len(data)))
 
     def append_child(self, parent: int, child: int) -> None:
         """Appends ``child``, which has no parent, to ``parent``."""
-        _check(lib.rstx_context_append_child(self._handle, parent, child))
+        _check(_lib.rstx_context_append_child(self._handle, parent, child))
 
     def set_attribute(self, node: int, name: str, value: str) -> None:
         """Sets the string attribute ``name`` of ``node``."""
         key, data = _encode(name), _encode(value)
-        _check(lib.rstx_context_set_attribute(self._handle, node, key, len(key), data, len(data)))
+        _check(_lib.rstx_context_set_attribute(self._handle, node, key, len(key), data, len(data)))
 
     def add_class(self, node: int, cls: str) -> None:
         """Adds the class ``cls`` to ``node``."""
         data = _encode(cls)
-        _check(lib.rstx_context_add_class(self._handle, node, data, len(data)))
+        _check(_lib.rstx_context_add_class(self._handle, node, data, len(data)))
 
     def parse_inline(self, parent: int, text: str) -> None:
         """Parses ``text`` for inline markup into the element ``parent`` (in
         a directive)."""
         data = _encode(text)
-        _check(lib.rstx_context_parse_inline(self._handle, parent, data, len(data)))
+        _check(_lib.rstx_context_parse_inline(self._handle, parent, data, len(data)))
 
     def parse_content(self, node: int) -> None:
         """Has a directive's content parsed into ``node``."""
-        _check(lib.rstx_context_parse_content(self._handle, node))
+        _check(_lib.rstx_context_parse_content(self._handle, node))
 
     def add_name(self, node: int) -> None:
         """Makes a directive's ``name`` option a name of ``node``."""
-        _check(lib.rstx_context_add_name(self._handle, node))
+        _check(_lib.rstx_context_add_name(self._handle, node))
 
 
 ExtensionFunction: TypeAlias = Callable[[ExtensionContext], Sequence[int]]
@@ -860,9 +861,9 @@ class Extensions:
 
     def __init__(self) -> None:
         handle = ctypes.c_void_p()
-        _check(lib.rstx_extensions_new(ctypes.byref(handle)))
-        self.handle = handle
-        self._finalizer = weakref.finalize(self, lib.rstx_extensions_free, handle)
+        _check(_lib.rstx_extensions_new(ctypes.byref(handle)))
+        self._handle = handle
+        self._finalizer = weakref.finalize(self, _lib.rstx_extensions_free, handle)
         # The callback objects, which must live as long as the registry.
         self._callbacks: list[object] = []
 
@@ -876,7 +877,7 @@ class Extensions:
             context = ExtensionContext(cx)
             try:
                 for node in function(context):
-                    _check(lib.rstx_context_emit(cx, node))
+                    _check(_lib.rstx_context_emit(cx, node))
                 return _ffi.OK
             except ExtensionError as error:
                 level, message = error.level, error.message
@@ -888,7 +889,7 @@ class Extensions:
             finally:
                 context._context = None
             data = _encode(message)
-            lib.rstx_context_set_error(cx, level if 0 <= level <= 4 else 3, data, len(data))
+            _lib.rstx_context_set_error(cx, level if 0 <= level <= 4 else 3, data, len(data))
             return _ffi.ERROR_INVALID_ARGUMENT
 
         callback = _ffi.EXTENSION_FN(trampoline)
@@ -915,8 +916,8 @@ class Extensions:
             data = _encode(name)
             callback = self._callback(function)
             _check(
-                lib.rstx_extensions_add_directive(
-                    self.handle, data, len(data), required_arguments, optional_arguments, flags, callback, None
+                _lib.rstx_extensions_add_directive(
+                    self._handle, data, len(data), required_arguments, optional_arguments, flags, callback, None
                 )
             )
             return function
@@ -929,7 +930,7 @@ class Extensions:
         def register(function: ExtensionFunction) -> ExtensionFunction:
             data = _encode(name)
             callback = self._callback(function)
-            _check(lib.rstx_extensions_add_role(self.handle, data, len(data), callback, None))
+            _check(_lib.rstx_extensions_add_role(self._handle, data, len(data), callback, None))
             return function
 
         return register
@@ -986,23 +987,23 @@ class _DocstringOptions:
         custom_sections: Iterable[str | tuple[str, str]] | None,
     ) -> None:
         handle = ctypes.c_void_p()
-        _check(lib.rstx_docstring_options_new(ctypes.byref(handle)))
+        _check(_lib.rstx_docstring_options_new(ctypes.byref(handle)))
         self.handle = handle
-        self._finalizer = weakref.finalize(self, lib.rstx_docstring_options_free, handle)
+        self._finalizer = weakref.finalize(self, _lib.rstx_docstring_options_free, handle)
         _set_options(
             "parse_docstring",
             options,
             _DOCSTRING_OPTIONS,
-            lambda option, value: lib.rstx_docstring_options_set_int(handle, option, value),
-            lambda option, data, size: lib.rstx_docstring_options_set_str(handle, option, data, size),
+            lambda option, value: _lib.rstx_docstring_options_set_int(handle, option, value),
+            lambda option, data, size: _lib.rstx_docstring_options_set_str(handle, option, data, size),
         )
         for alias, target in (type_aliases or {}).items():
             a, t = _encode(alias), _encode(target)
-            _check(lib.rstx_docstring_options_add_type_alias(handle, a, len(a), t, len(t)))
+            _check(_lib.rstx_docstring_options_add_type_alias(handle, a, len(a), t, len(t)))
         for section in custom_sections or ():
             name, like = (section, "") if isinstance(section, str) else section
             n, k = _encode(name), _encode(like)
-            _check(lib.rstx_docstring_options_add_section(handle, n, len(n), k, len(k)))
+            _check(_lib.rstx_docstring_options_add_section(handle, n, len(n), k, len(k)))
 
 
 def parse_docstring(
@@ -1036,10 +1037,10 @@ def parse_docstring(
     try:
         with _callbacks():
             _check(
-                lib.rstx_parse_docstring(data, len(data), docstring_options.handle, opts.handle, ctypes.byref(handle))
+                _lib.rstx_parse_docstring(data, len(data), docstring_options.handle, opts.handle, ctypes.byref(handle))
             )
     except BaseException:
-        lib.rstx_document_free(handle)
+        _lib.rstx_document_free(handle)
         raise
     return Document(handle)
 
@@ -1060,24 +1061,24 @@ def _render_options(
         # Both choose how math is written.
         raise ValueError(f"{function}() arguments 'math_output' and 'mathjax_url' cannot both be given")
     handle = ctypes.c_void_p()
-    _check(lib.rstx_render_options_new(ctypes.byref(handle)))
+    _check(_lib.rstx_render_options_new(ctypes.byref(handle)))
     reader = None
     try:
         _set_options(
             function,
             options,
             _RENDER_OPTIONS,
-            lambda option, value: lib.rstx_render_options_set_int(handle, option, value),
-            lambda option, data, size: lib.rstx_render_options_set_str(handle, option, data, size),
+            lambda option, value: _lib.rstx_render_options_set_int(handle, option, value),
+            lambda option, data, size: _lib.rstx_render_options_set_str(handle, option, data, size),
         )
         if file_root is not None:
             path = os.fsencode(file_root)
-            _check(lib.rstx_render_options_set_file_root(handle, path, len(path)))
+            _check(_lib.rstx_render_options_set_file_root(handle, path, len(path)))
         if files is not None:
             reader = _file_reader(files)
-            _check(lib.rstx_render_options_set_file_reader(handle, reader, None))
+            _check(_lib.rstx_render_options_set_file_reader(handle, reader, None))
     except BaseException:
-        lib.rstx_render_options_free(handle)
+        _lib.rstx_render_options_free(handle)
         raise
     return handle, reader
 
@@ -1086,10 +1087,10 @@ def _take_bytes(buffer: ctypes.c_void_p) -> bytes:
     try:
         ptr = ctypes.c_void_p()
         length = ctypes.c_size_t()
-        _check(lib.rstx_buffer_data(buffer, ctypes.byref(ptr), ctypes.byref(length)))
+        _check(_lib.rstx_buffer_data(buffer, ctypes.byref(ptr), ctypes.byref(length)))
         return ctypes.string_at(ptr.value or 0, length.value) if length.value else b""
     finally:
-        lib.rstx_buffer_free(buffer)
+        _lib.rstx_buffer_free(buffer)
 
 
 def _take(buffer: ctypes.c_void_p) -> str:
@@ -1124,7 +1125,7 @@ AttributeValue: TypeAlias = str | int | bool | list[str] | None
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
-class Attribute:
+class _Attribute:
     """An attribute of a node."""
 
     name: str
@@ -1139,7 +1140,7 @@ def _kind_name(kind: int) -> str:
     if name is None:
         ptr = ctypes.c_void_p()
         length = ctypes.c_size_t()
-        _check(lib.rstx_node_kind_name(kind, ctypes.byref(ptr), ctypes.byref(length)))
+        _check(_lib.rstx_node_kind_name(kind, ctypes.byref(ptr), ctypes.byref(length)))
         name = _KIND_NAMES[kind] = _string(ptr, length)
     return name
 
@@ -1202,7 +1203,7 @@ class _Tree:
             for name, explicit, id in zip(found[0::3], found[1::3], found[2::3], strict=True)
         ]
 
-    def attribute(self, k: int) -> Attribute | None:
+    def attribute(self, k: int) -> _Attribute | None:
         name, kind, a, b = self.attrs[k]
         value: AttributeValue
         if kind == _ffi.ATTR_STRING:
@@ -1219,9 +1220,9 @@ class _Tree:
             value = None
         else:
             return None  # a type of a later version
-        return Attribute(self.strings[name], value)
+        return _Attribute(self.strings[name], value)
 
-    def attributes(self, i: int) -> list[Attribute]:
+    def attributes(self, i: int) -> list[_Attribute]:
         start, count = self.nodes[i][6:8]
         found = (self.attribute(k) for k in range(start, start + count))
         return [a for a in found if a is not None]
@@ -1236,7 +1237,7 @@ class Document:
 
     def __init__(self, handle: ctypes.c_void_p) -> None:
         self._handle: ctypes.c_void_p | None = handle
-        self._finalizer = weakref.finalize(self, lib.rstx_document_free, handle)
+        self._finalizer = weakref.finalize(self, _lib.rstx_document_free, handle)
         self._decoded: _Tree | None = None
         # The calls into the library that use the handle, which ``close``
         # must not free under them (ctypes releases the GIL during a call,
@@ -1269,7 +1270,7 @@ class Document:
         if tree is None:
             buffer = ctypes.c_void_p()
             with self._use() as handle:
-                _check(lib.rstx_document_serialize(handle, _ffi.SERIAL_BINARY, ctypes.byref(buffer)))
+                _check(_lib.rstx_document_serialize(handle, _ffi.SERIAL_BINARY, ctypes.byref(buffer)))
             tree = _Tree(_take_bytes(buffer))
             with self._lock:
                 if self._handle is not None:
@@ -1303,7 +1304,7 @@ class Document:
         """The root node, of kind ``document``."""
         out = ctypes.c_uint32()
         with self._use() as handle:
-            _check(lib.rstx_document_root(handle, ctypes.byref(out)))
+            _check(_lib.rstx_document_root(handle, ctypes.byref(out)))
         return Node(self, out.value)
 
     @property
@@ -1312,7 +1313,7 @@ class Document:
         ptr = ctypes.c_void_p()
         length = ctypes.c_size_t()
         with self._use() as handle:
-            _check(lib.rstx_document_source(handle, ctypes.byref(ptr), ctypes.byref(length)))
+            _check(_lib.rstx_document_source(handle, ctypes.byref(ptr), ctypes.byref(length)))
             return _string(ptr, length)
 
     @property
@@ -1328,7 +1329,7 @@ class Document:
 
     def _diagnostics(self, handle: ctypes.c_void_p) -> list[Diagnostic]:
         count = ctypes.c_size_t()
-        _check(lib.rstx_document_diagnostic_count(handle, ctypes.byref(count)))
+        _check(_lib.rstx_document_diagnostic_count(handle, ctypes.byref(count)))
         result = []
         for i in range(count.value):
             level = ctypes.c_int32()
@@ -1338,7 +1339,7 @@ class Document:
             end = ctypes.c_size_t()
             line = ctypes.c_size_t()
             _check(
-                lib.rstx_document_diagnostic(
+                _lib.rstx_document_diagnostic(
                     handle,
                     i,
                     ctypes.byref(level),
@@ -1350,7 +1351,7 @@ class Document:
                 )
             )
             message = _string(ptr, length)
-            status = lib.rstx_document_diagnostic_source(handle, i, ctypes.byref(ptr), ctypes.byref(length))
+            status = _lib.rstx_document_diagnostic_source(handle, i, ctypes.byref(ptr), ctypes.byref(length))
             source = _string(ptr, length) if status == _ffi.OK else None
             result.append(Diagnostic(Level(level.value), message, start.value, end.value, line.value or None, source))
         return result
@@ -1403,14 +1404,14 @@ class Document:
             buffer = ctypes.c_void_p()
             try:
                 with self._use() as document, _callbacks():
-                    _check(lib.rstx_render(document, _format(format), handle, ctypes.byref(buffer)))
+                    _check(_lib.rstx_render(document, _format(format), handle, ctypes.byref(buffer)))
             except BaseException:
-                lib.rstx_buffer_free(buffer)
+                _lib.rstx_buffer_free(buffer)
                 raise
             return _take_bytes(buffer) if format == "odt" else _take(buffer)
         finally:
             if handle is not None:
-                lib.rstx_render_options_free(handle)
+                _lib.rstx_render_options_free(handle)
 
     def html_parts(
         self,
@@ -1447,12 +1448,22 @@ class Node:
     Nodes read the document's tree, which the library exports in one call
     when a node is first used."""
 
-    __slots__ = ("document", "id")
+    __slots__ = ("_document", "_id")
 
     def __init__(self, document: Document, id: int) -> None:
-        self.document = document
-        self.id = id
+        # Nodes are made by the package; their document and id never change.
+        self._document = document
+        self._id = id
+
+    @property
+    def document(self) -> Document:
+        """The document the node belongs to."""
+        return self._document
+
+    @property
+    def id(self) -> int:
         """The node's id in the C API (``rstx_node_*``)."""
+        return self._id
 
     def __eq__(self, other: object) -> bool:
         return isinstance(other, Node) and other.document is self.document and other.id == self.id
@@ -1626,7 +1637,7 @@ def convert(text: str | bytes, format: Format = "html") -> str | bytes:
     one call, with the secure defaults."""
     data = _encode(text)
     buffer = ctypes.c_void_p()
-    _check(lib.rstx_convert(data, len(data), _format(format), ctypes.byref(buffer)))
+    _check(_lib.rstx_convert(data, len(data), _format(format), ctypes.byref(buffer)))
     return _take_bytes(buffer) if format == "odt" else _take(buffer)
 
 
