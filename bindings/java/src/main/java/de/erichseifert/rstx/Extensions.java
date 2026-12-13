@@ -24,12 +24,12 @@ import java.util.SequencedMap;
  *             literal.appendText(context.text().toUpperCase(Locale.ROOT));
  *             return List.of(literal);
  *         })
- *         .directive("aside", new Directive(1, 0, true, true, context -> {
+ *         .directive("aside", Directive.newBuilder(context -> {
  *             ExtensionContext.Element box = context.newElement(NodeKind.CONTAINER);
  *             box.addClass("aside");
  *             box.parseContent();
  *             return List.of(box);
- *         }))
+ *         }).requiredArguments(1).finalArgumentWhitespace(true).hasContent(true).build())
  *         .build();
  * }
  */
@@ -77,10 +77,10 @@ public final class Extensions {
         try {
             for (Map.Entry<String, Directive> e : directives.entrySet()) {
                 Directive d = e.getValue();
-                int flags = (d.finalArgumentWhitespace() ? FINAL_ARGUMENT_WHITESPACE : 0) | (d.content() ? CONTENT : 0);
+                int flags = (d.finalArgumentWhitespace() ? FINAL_ARGUMENT_WHITESPACE : 0) | (d.hasContent() ? CONTENT : 0);
                 MemorySegment name = Native.utf8(arena, e.getKey());
-                Native.check(Native.extensionsAddDirective(registry, name, name.byteSize(), d.arguments(),
-                        d.optionalArguments(), flags, ExtensionContext.RUN, callbacks.add(d.run())));
+                Native.check(Native.extensionsAddDirective(registry, name, name.byteSize(), d.requiredArguments(),
+                        d.optionalArguments(), flags, ExtensionContext.RUN, callbacks.add(d.function())));
             }
             for (Map.Entry<String, Extension> e : roles.entrySet()) {
                 MemorySegment name = Native.utf8(arena, e.getKey());

@@ -15,14 +15,14 @@ import org.junit.jupiter.api.Test;
 
 class ExtensionsTest {
     private static final Extensions EXTENSIONS = Extensions.newBuilder()
-            .directive("aside", new Directive(1, 0, true, true, context -> {
+            .directive("aside", Directive.newBuilder(context -> {
                 ExtensionContext.Element box = context.newElement(NodeKind.CONTAINER).addClass("aside");
                 context.option("tone").ifPresent(tone -> box.setAttribute("tone", tone));
                 ExtensionContext.Element title = context.newElement(NodeKind.PARAGRAPH)
                         .parseInline(context.arguments().getFirst());
                 box.appendChild(title).parseContent().addName();
                 return List.of(box);
-            }))
+            }).requiredArguments(1).finalArgumentWhitespace(true).hasContent(true).build())
             .role("shout", context -> {
                 if (context.text().length() > 10) {
                     throw new ExtensionException(Level.WARNING, "Too loud.");
@@ -74,16 +74,19 @@ class ExtensionsTest {
     void arguments() {
         List<String> got = new ArrayList<>();
         Extensions extensions = Extensions.newBuilder()
-                .directive("args", new Directive(1, 1, false, false, context -> {
+                .directive("args", Directive.newBuilder(context -> {
                     got.addAll(context.arguments());
                     got.add(context.content());
                     got.add(context.text());
                     return List.of();
-                }))
+                }).requiredArguments(1).optionalArguments(1).build())
                 .build();
         Document.parse(".. args:: one two\n", options(extensions)).close();
         assertEquals(List.of("one", "two", "", ""), got);
-        assertThrows(IllegalArgumentException.class, () -> new Directive(-1, 0, false, false, context -> List.of()));
+        assertThrows(IllegalArgumentException.class,
+                () -> Directive.newBuilder(context -> List.of()).requiredArguments(-1));
+        Extension none = context -> List.of();
+        assertEquals(Directive.of(none), Directive.newBuilder(none).build());
     }
 
     @Test
@@ -94,7 +97,7 @@ class ExtensionsTest {
             return List.of();
         };
         Extensions extensions = Extensions.newBuilder()
-                .directive("budget", new Directive(0, 0, false, false, budget))
+                .directive("budget", Directive.of(budget))
                 .role("budget", budget)
                 .build();
         ParseOptions options = ParseOptions.newBuilder().extensions(extensions).maxNodes(1000).build();
@@ -114,7 +117,7 @@ class ExtensionsTest {
             }
         };
         Extensions extensions = Extensions.newBuilder()
-                .directive("flood", new Directive(0, 0, false, false, flood))
+                .directive("flood", Directive.of(flood))
                 .build();
         ParseOptions options = ParseOptions.newBuilder().extensions(extensions).maxNodes(1000).build();
         try (Document document = Document.parse(".. flood::\n", options)) {

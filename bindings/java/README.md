@@ -56,11 +56,11 @@ Directives and roles can be written in Java. An `Extension` builds elements with
 Extensions extensions = Extensions.newBuilder()
         .role("shout", context -> List.of(context.newElement(NodeKind.LITERAL)
                 .appendText(context.text().toUpperCase(Locale.ROOT))))
-        .directive("aside", new Directive(1, 0, true, true, context -> {
+        .directive("aside", Directive.newBuilder(context -> {
             var box = context.newElement(NodeKind.CONTAINER).addClass("aside");
             box.appendChild(context.newElement(NodeKind.PARAGRAPH).parseInline(context.arguments().getFirst()));
             return List.of(box.parseContent());
-        }))
+        }).requiredArguments(1).finalArgumentWhitespace(true).hasContent(true).build())
         .build();
 Document doc = Document.parse("Say :shout:`hello`.\n", ParseOptions.newBuilder().extensions(extensions).build());
 ```
