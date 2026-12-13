@@ -256,7 +256,8 @@ RAII wrappers (`rstx::Document`, `rstx::Options`), `std::string_view` text, rang
 - **Callbacks** (custom directives, roles, file and xref resolvers) use `ctypes.CFUNCTYPE`. The wrapper keeps callback objects alive for as long as the registry exists and catches every Python exception inside the trampoline, turning it into an `rstx_status` error instead of unwinding across C. The GIL is held during the callback; ctypes does this automatically.
 - **Packaging without maturin or cffi**:
   - `pyproject.toml` uses `hatchling` with a small custom build hook. The hook runs `cargo cbuild -p rstx-capi --profile release-capi --library-type cdylib` (cargo-c) in a checkout of the repository, or takes the library `RSTX_LIBRARY` names, copies it into `rstx/_lib/`, and tags the wheel **`py3-none-<platform>`**.
-  - Because ctypes needs no compiled extension module, **one wheel per platform serves every CPython version and PyPy** (no abi3 matrix).
+  - Because ctypes needs no compiled extension module, **one wheel per platform serves every CPython version and PyPy** (no abi3 matrix), free-threaded builds included.
+- **Supported Pythons**: every CPython that has not reached its end of life, their free-threaded builds (from 3.14 on, where free threading is supported) and PyPy; `requires-python` names the oldest, and CI tests each of them, as `scripts/check_python_versions.py` checks against the package's classifiers. A CPython may be dropped once it has reached its end of life.
   - `cibuildwheel` builds manylinux, musllinux, macOS (arm64 and x86_64) and Windows wheels, one per platform (`py3-none-<platform>`, as the package is pure Python), and `auditwheel`/`delocate` repair them.
   - There is also an sdist. It has no Rust sources, so a wheel built from it bundles the library `RSTX_LIBRARY` names, or none: the package then loads the system's `librstx`.
 - **Typing**: inline type hints plus `py.typed`. `mypy --strict` runs in CI.

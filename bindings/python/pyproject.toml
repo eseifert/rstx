@@ -18,6 +18,17 @@ authors = [{ name = "Erich Seifert", email = "dev@erichseifert.de" }]
 keywords = ["restructuredtext", "rst", "docutils", "markup", "parser"]
 classifiers = [
     "Programming Language :: Python :: 3",
+    # Every CPython that has not reached its end of life, and the
+    # free-threaded builds (scripts/check_python_versions.py checks that CI
+    # tests them).
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Programming Language :: Python :: Free Threading :: 3 - Stable",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Programming Language :: Python :: Implementation :: PyPy",
     "Topic :: Text Processing :: Markup",
     "Typing :: Typed",
 ]

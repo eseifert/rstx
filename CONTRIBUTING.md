@@ -81,6 +81,10 @@ c++ -std=c++17 example.cpp $(pkg-config --cflags --libs rstx)
 # Python package: tests against the library, then a wheel that bundles it
 RSTX_LIBRARY=/usr/local/lib/librstx.so PYTHONPATH=bindings/python/src python3 -m unittest discover -s bindings/python/tests
 RSTX_LIBRARY=/usr/local/lib/librstx.so python3 -m build --wheel bindings/python
+# ... on each supported Python (uv provides them), free-threaded builds included, and with CPython's JIT
+for v in 3.11 3.12 3.13 3.14 3.15 3.14t 3.15t; do RSTX_LIBRARY=/usr/local/lib/librstx.so PYTHONPATH=bindings/python/src uv run --no-project --python $v python -m unittest discover -s bindings/python/tests; done
+# CI tests every Python the package's classifiers declare; add a new CPython's classifier when it is released
+python3 -I scripts/check_python_versions.py
 
 # Go package: tests against the library
 (cd bindings/go && PKG_CONFIG_PATH=/usr/local/lib/pkgconfig go test ./...)

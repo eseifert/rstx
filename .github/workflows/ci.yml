@@ -437,8 +437,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The oldest CPython that is still supported, the newest, and PyPy.
-        python: ["3.11", "3.14", "pypy3.11"]
+        # Every CPython that has not reached its end of life, their
+        # free-threaded builds, and PyPy (scripts/check_python_versions.py
+        # checks this list against the package's classifiers).
+        python: ["3.11", "3.12", "3.13", "3.14", "3.15", "3.14t", "3.15t", "pypy3.11"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -454,6 +456,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: _ffi.py declares the C ABI as rstx.h does
         run: python -I scripts/check_python_ffi.py
+      - name: CI tests every Python the package declares
+        run: python -I scripts/check_python_versions.py
       - name: Build the library
         run: cargo cinstall -p rstx-capi --profile release-capi --prefix "$PWD/prefix" --libdir lib
       - name: docutils, for rstx.docutils_compat
