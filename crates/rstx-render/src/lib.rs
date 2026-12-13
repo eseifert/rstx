@@ -3,6 +3,10 @@
 
 //! Output writers for [rstx](https://crates.io/crates/rstx) documents.
 //!
+//! This crate is an implementation detail of the `rstx` crate, released with
+//! it in lockstep: its API may change in any release. Depend on `rstx`,
+//! which uses it.
+//!
 //! Writers only read the document tree; they never change it.
 //!
 //! Available now: [`html`] (HTML5 like docutils' `html5_polyglot` writer),

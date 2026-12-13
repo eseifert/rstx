@@ -3,6 +3,10 @@
 
 //! Single-document Sphinx subset for [rstx](https://crates.io/crates/rstx).
 //!
+//! This crate is an implementation detail of the `rstx` crate, released with
+//! it in lockstep: its API may change in any release. Depend on `rstx`,
+//! which uses it.
+//!
 //! The directives, roles and transforms of the subset, as an
 //! [`Extensions`] registry: the `rstx` crate parses with it when
 //! [`rstx_core::Dialect::SphinxSubset`] is chosen. It makes the same

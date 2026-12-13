@@ -3,7 +3,9 @@
 
 //! Core reStructuredText parser of [rstx](https://crates.io/crates/rstx).
 //!
-//! Most users should depend on the `rstx` crate, which re-exports this one.
+//! This crate is an implementation detail of the `rstx` crate, released with
+//! it in lockstep: its API may change in any release. Depend on `rstx`,
+//! which re-exports what is stable.
 //!
 //! ```
 //! use rstx_core::{parse, ParseOptions, NodeKind};

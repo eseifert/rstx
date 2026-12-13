@@ -4,6 +4,10 @@
 
 //! Python docstrings as reStructuredText.
 //!
+//! This crate is an implementation detail of the `rstx` crate, released with
+//! it in lockstep: its API may change in any release. Depend on `rstx`,
+//! which uses it.
+//!
 //! [`convert`] turns a docstring into standard reStructuredText, which the
 //! unchanged parser then parses: it removes the indentation as Python's
 //! `inspect.cleandoc` does, optionally turns Markdown code fences into

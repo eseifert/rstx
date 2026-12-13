@@ -9,7 +9,10 @@ VERSION is the tag without its ``v`` (``X.Y.Z`` or ``X.Y.Z-rc.N``). Checks
 that the workspace version in Cargo.toml is VERSION, that the Python
 package's version is the same in PEP 440 form (``X.Y.ZrcN``), that the
 Ruby gem's is the same in RubyGems' form (``X.Y.Z.rc.N``), that the
-JavaScript package's and the Java package's are VERSION, and that CHANGELOG.md has a section
+JavaScript package's and the Java package's are VERSION, that the workspace
+requires its own crates at exactly VERSION (``=VERSION``: the crates under
+the facade are implementation details, released in lockstep), and that
+CHANGELOG.md has a section
 ``## [VERSION]``. With ``--notes``, prints that
 section's text instead (the release notes).
 """
@@ -57,6 +60,9 @@ def main(argv: list[str]) -> int:
     workspace = cargo["workspace"]["package"]["version"]
     if workspace != version:
         problems.append(f"Cargo.toml has version {workspace}")
+    for name, dep in cargo["workspace"]["dependencies"].items():
+        if isinstance(dep, dict) and "path" in dep and dep.get("version") != f"={version}":
+            problems.append(f"Cargo.toml requires {name} as {dep.get('version')!r}, not '={version}'")
     python = tomllib.loads(pathlib.Path("bindings/python/pyproject.toml").read_text(encoding="utf-8"))
     if python["project"]["version"] != pep440(version):
         problems.append(f"bindings/python/pyproject.toml has version {python['project']['version']}, not {pep440(version)}")

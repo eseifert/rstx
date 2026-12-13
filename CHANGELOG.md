@@ -17,6 +17,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - `odt::convert` and `odt::parts` read no images; `odt::convert_with` and `odt::parts_with` take the file resolver, as `html::parts_with` does.
 - `Attr` and `Pending` are `#[non_exhaustive]`.
 - `rstx::hash` is hidden: its maps are for rstx's own crates.
+- `rstx-core`, `rstx-render`, `rstx-sphinx` and `rstx-docstring` are implementation details of `rstx`, which requires them at exactly its version.
 - Highlights code with rubricator 0.5, which builds in PowerShell, Dart, R, Nix, Perl, VB.NET, GDScript and MATLAB by default too (also in the JavaScript package).
 - All lexers add 6.3 MB to a binary instead of 11.4 (the CLI 12.7 MB instead of 18.0), and the WebAssembly module is 5.3 MB instead of 5.5.
 
