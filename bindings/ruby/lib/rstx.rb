@@ -96,8 +96,9 @@ module Rstx
   # The plain text of +text+.
   def to_text(text) = convert(text, :text)
 
-  # The document tree of +text+ as JSON (see docs/json.md).
-  def to_json(text) = convert(text, :json)
+  # There is no +to_json+: the json gem calls +to_json(state)+ on every
+  # object it writes, this module included. The tree as JSON is
+  # <tt>convert(text, :json)</tt>.
 
   # The version of the C library loaded, such as "0.3.5".
   def library_version

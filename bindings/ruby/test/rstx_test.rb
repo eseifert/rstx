@@ -21,7 +21,9 @@ class ConvertTest < Minitest::Test
     assert_equal "<main>\n<p>Hi <em>there</em></p>\n</main>\n", Rstx.to_html("Hi *there*\n")
     assert_equal "Hi *there*\n", Rstx.to_markdown("Hi *there*\n")
     assert_equal "Hi there\n", Rstx.to_text("Hi *there*\n")
-    tree = JSON.parse(Rstx.to_json("Hi\n"))
+    tree = JSON.parse(Rstx.convert("Hi\n", :json))
+    # The json gem writes the module as it writes any object.
+    assert_equal '["Rstx"]', JSON.generate([Rstx])
     assert_equal 1, tree["schema_version"]
     assert_equal "paragraph", tree["document"]["children"][0]["type"]
     assert_includes Rstx.convert("Hi\n".b, :pseudoxml), "<paragraph>"
