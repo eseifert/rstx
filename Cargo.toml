@@ -60,7 +60,9 @@ indexing_slicing = "warn"
 lto = "thin"
 codegen-units = 1
 
-# The C library is built with this profile (see crates/rstx-capi).
+# The C library is built with this profile (see crates/rstx-capi). It unwinds
+# on panic, so that each C function's `catch_unwind` turns a bug into
+# `RSTX_ERROR_INTERNAL` instead of ending the host's process; a panic that
+# escaped an `extern "C"` function would abort anyway.
 [profile.release-capi]
 inherits = "release"
-panic = "abort"

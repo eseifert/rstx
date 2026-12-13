@@ -94,3 +94,21 @@ pub unsafe extern "C" fn rstx_last_error(ptr: *mut *const c_char, len: *mut usiz
     });
     RSTX_OK
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn panics_become_internal_errors() {
+        let status = guard(|| panic!("a bug"));
+        assert_eq!(status, RSTX_ERROR_INTERNAL);
+        let (mut ptr, mut len) = (std::ptr::null(), 0);
+        // SAFETY: valid out-pointers.
+        let status = unsafe { rstx_last_error(&raw mut ptr, &raw mut len) };
+        assert_eq!(status, RSTX_OK);
+        // SAFETY: the library guarantees `len` bytes at `ptr`.
+        let message = unsafe { std::slice::from_raw_parts(ptr.cast::<u8>(), len) };
+        assert_eq!(message, b"internal error (a bug in rstx)");
+    }
+}

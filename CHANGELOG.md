@@ -23,6 +23,10 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - Highlights code with rubricator 0.5, which builds in PowerShell, Dart, R, Nix, Perl, VB.NET, GDScript and MATLAB by default too (also in the JavaScript package).
 - All lexers add 6.3 MB to a binary instead of 11.4 (the CLI 12.7 MB instead of 18.0), and the WebAssembly module is 5.3 MB instead of 5.5.
 
+### Fixed
+
+- The C library returns `RSTX_ERROR_INTERNAL` for a bug, as `rstx.h` says, instead of ending the process: it is built to unwind on panic.
+
 ## [0.3.8] - 2026-12-12
 
 Writes LaTeX (for pdfTeX, XeTeX and LuaTeX), manual pages, OpenDocument text and docutils' XML as docutils' writers write them, the same on docutils' test cases, and Typst and DocBook 5, which docutils does not write; all of them are in every package and the CLI. Code is highlighted in 522 languages with rubricator 0.4. A Ruby gem joins the packages, with the library bundled for Linux, macOS and Windows. The writers keep untrusted documents from becoming markup of their formats, also where docutils' writers do not: LaTeX's `safe` option, on by default, keeps math, links and literal blocks from making TeX read or write files, and no text becomes a roff request in a manual page.

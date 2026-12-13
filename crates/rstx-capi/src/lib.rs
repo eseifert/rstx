@@ -18,8 +18,9 @@
 //! * every callback receives a `void *user_data` first;
 //! * enumerations are `int32_t` constants, and new values are only ever
 //!   appended;
-//! * no panic crosses the boundary (each body runs in `catch_unwind`, and the
-//!   `release-capi` profile aborts on panic as a backstop).
+//! * no panic crosses the boundary: each body runs in `catch_unwind`, which
+//!   turns a panic (a bug) into `RSTX_ERROR_INTERNAL`, and a panic that
+//!   escaped an `extern "C"` function would abort the process.
 //!
 //! Build and install with cargo-c:
 //! `cargo cinstall -p rstx-capi --profile release-capi --prefix /usr/local`.
