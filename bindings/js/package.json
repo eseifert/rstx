@@ -17,7 +17,7 @@
   },
   "types": "./index.d.ts",
   "files": ["index.js", "node.js", "index.d.ts", "dist/", "COPYRIGHT.md", "LICENSE-APACHE", "LICENSE-MIT", "LICENSES/"],
-  "sideEffects": false,
+  "sideEffects": ["./index.js", "./node.js"],
   "publishConfig": { "access": "public" },
   "engines": { "node": ">=22" },
   "scripts": {
