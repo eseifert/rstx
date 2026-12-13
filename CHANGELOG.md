@@ -33,6 +33,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - JavaScript: refused input throws a `RangeError` (`ERR_INPUT_TOO_LARGE`) or `TypeError` (`ERR_ENCODING_INVALID_ENCODED_DATA`) instead of an `InputError`.
 - JavaScript: an extension's `Context` has `createElement` (was `newElement`), no `free`, and throws `ERR_INVALID_STATE` after its call.
 - Ruby: every error of the gem is an `Rstx::Error`; `FileNotAllowedError` replaces `FileNotAllowed`; `Error#status` is a symbol (`:too_large`, ...); levels may be names (`level: :warning`, `report_level: :none`), and an unknown level raises `ArgumentError`.
+- Ruby: `Node#kind`, a number without public constants, is gone (`name` is docutils' name); `key?` and `attributes` include an element's five list attributes, as `node["ids"]` and docutils do.
 - Python, Ruby and JavaScript refuse `math_output` together with `mathjax_url`, where the one given last decided; in Java, the builder's call made last replaces the other.
 - Python: the ctypes internals are private (`rstx.lib`, `Extensions.handle`, `Document.handle`, `Attribute`), and a node's `document` and `id` are read-only; `AttributeValue` and `ExtensionFunction` are exported.
 - Python: `Node.tagname`, docutils' name, replaces `kind` (a number without constants) and `kind_name`, also in `iter(tagname)` and `new_element(tagname)`.

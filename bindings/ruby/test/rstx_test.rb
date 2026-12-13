@@ -133,7 +133,14 @@ class DocumentTest < Minitest::Test
     assert_equal "none", reference.fetch("refid", "none")
     assert_equal "refid!", reference.fetch("refid") { |name| "#{name}!" }
     assert_raises(KeyError) { reference.fetch("refid") }
-    assert_equal({ "name" => "b", "refuri" => "https://b.org" }, reference.attributes)
+    # As in docutils, every element has the five lists, empty by default.
+    lists = { "ids" => [], "classes" => [], "names" => [], "dupnames" => [], "backrefs" => [] }
+    assert_equal lists.merge("name" => "b", "refuri" => "https://b.org"), reference.attributes
+    assert_equal %w[ids classes names dupnames backrefs name refuri], reference.attributes.keys
+    assert reference.key?("ids")
+    assert_equal [], reference["ids"]
+    refute para.first.key?("ids")
+    assert_empty para.first.attributes
     assert_equal(["https://b.org"], doc.root.each_node(:reference).map { |n| n["refuri"] })
     assert_equal %w[one two], bullets.each_node("list_item").map(&:text)
     assert_equal %w[one two], bullets.each_descendant("#text").map(&:text)
@@ -170,7 +177,7 @@ class DocumentTest < Minitest::Test
     end
     assert_equal :done, value
     assert node.document.closed?
-    assert_raises(Rstx::ClosedError) { node.kind }
+    assert_raises(Rstx::ClosedError) { node.name }
     assert_raises(Rstx::ClosedError) { node.document.root }
     assert_nil node.document.close
   end

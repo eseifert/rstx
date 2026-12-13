@@ -34,10 +34,11 @@ module Rstx
 
   # A node of a document, which it keeps alive.
   #
-  # Like the nodes of Nokogiri and REXML, a node is a container of its
-  # children (it is Enumerable over them) while #[] reads an attribute
-  # (<tt>node["ids"]</tt>, as in docutils). Nodes read the document's tree,
-  # which the library exports in one call when a node is first used.
+  # As REXML's elements and docutils' nodes, a node is a container of its
+  # children (it is Enumerable over them), while #[], #fetch and #key? read
+  # its attributes as a Hash's (<tt>node["ids"]</tt>, as in docutils;
+  # #attributes is the Hash). Nodes read the document's tree, which the
+  # library exports in one call when a node is first used.
   class Node
     include Enumerable
 
@@ -56,18 +57,14 @@ module Rstx
       @index = index
     end
 
-    # The kind, an RSTX_NODE_* number (later versions of the library add
-    # kinds).
-    def kind
-      record[1]
-    end
-
-    # The docutils name of the kind (docutils' tagname), such as "paragraph",
-    # or "#text" for text.
+    # The name of the node's docutils class (docutils' tagname), such as
+    # "paragraph", or "#text" for text; newer libraries may have names the
+    # gem does not know.
     def name
       Kinds.name(kind)
     end
 
+    # Whether the node is text (named "#text").
     def text?
       kind == ABI::NODE_TEXT
     end
@@ -185,16 +182,24 @@ module Rstx
       raise KeyError.new("attribute not found: #{name.inspect}", receiver: self, key: name)
     end
 
-    # Whether the node has the attribute +name+.
+    # Whether the node has the attribute +name+: an element has docutils'
+    # lists (ids, classes, names, dupnames, backrefs) always.
     def key?(name)
       key = name.to_s
+      return true if LIST_ATTRIBUTES.include?(key) && element?
+
       tree.attributes(index).any? { |attribute, _| attribute == key }
     end
     alias has_attribute? key?
 
-    # The attributes, in the order they were set (a Hash of String names).
+    # The attributes, a Hash of String names, as docutils' Element.attributes:
+    # an element's ids, classes, names, dupnames and backrefs first (empty
+    # unless set), then the others in the order they were set. Text has none.
     def attributes
-      tree.attributes(index).to_h
+      found = tree.attributes(index).to_h
+      return found if text?
+
+      LIST_ATTRIBUTES.to_h { |name| [name, []] }.merge(found)
     end
 
     # The node's source: byte offsets (UTF-8) into Document#source, as a
@@ -225,6 +230,13 @@ module Rstx
 
     def inspect
       "#<#{self.class} #{name} #{@id}>"
+    end
+
+    protected
+
+    # The kind, an RSTX_NODE_* number, for the filters of other nodes.
+    def kind
+      record[1]
     end
 
     private
