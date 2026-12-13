@@ -2888,7 +2888,7 @@ impl<'a> Translator<'a> {
         match parent_kind {
             Some(NodeKind::Topic) => {
                 self.open(id, "p", "", Tag::class("topic-title"));
-                if self.opts.toc_backlinks && self.has_class(parent, "contents") {
+                if self.opts.contents_title_backlink && self.has_class(parent, "contents") {
                     self.push("<a class=\"reference internal\" href=\"#top\">");
                     "</a></p>\n".clone_into(&mut close);
                 }

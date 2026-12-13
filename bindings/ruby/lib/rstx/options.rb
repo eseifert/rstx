@@ -107,7 +107,7 @@ module Rstx
       compact_lists: [3, method(:flag)],
       compact_field_lists: [4, method(:flag)],
       footnote_backlinks: [5, method(:flag)],
-      toc_backlinks: [6, method(:flag)],
+      contents_title_backlink: [6, method(:flag)],
       section_self_link: [7, method(:flag)],
       cloak_email_addresses: [8, method(:flag)],
       lazy_images: [9, method(:flag)],

@@ -993,7 +993,7 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 
 // HTML: link the title of a table of contents to the top (0 or 1;
 // default 1).
-#define RSTX_RENDER_TOC_BACKLINKS 6
+#define RSTX_RENDER_CONTENTS_TITLE_BACKLINK 6
 
 // HTML: append a link to itself to each section heading (0 or 1; default
 // 0).

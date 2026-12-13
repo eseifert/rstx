@@ -115,7 +115,7 @@ pub const RSTX_RENDER_COMPACT_FIELD_LISTS: rstx_render_option = 4;
 pub const RSTX_RENDER_FOOTNOTE_BACKLINKS: rstx_render_option = 5;
 /// HTML: link the title of a table of contents to the top (0 or 1;
 /// default 1).
-pub const RSTX_RENDER_TOC_BACKLINKS: rstx_render_option = 6;
+pub const RSTX_RENDER_CONTENTS_TITLE_BACKLINK: rstx_render_option = 6;
 /// HTML: append a link to itself to each section heading (0 or 1; default
 /// 0).
 pub const RSTX_RENDER_SECTION_SELF_LINK: rstx_render_option = 7;
@@ -477,7 +477,7 @@ pub unsafe extern "C" fn rstx_render_options_set_int(
             RSTX_RENDER_COMPACT_LISTS => html.compact_lists = flag()?,
             RSTX_RENDER_COMPACT_FIELD_LISTS => html.compact_field_lists = flag()?,
             RSTX_RENDER_FOOTNOTE_BACKLINKS => html.footnote_backlinks = flag()?,
-            RSTX_RENDER_TOC_BACKLINKS => html.toc_backlinks = flag()?,
+            RSTX_RENDER_CONTENTS_TITLE_BACKLINK => html.contents_title_backlink = flag()?,
             RSTX_RENDER_SECTION_SELF_LINK => html.section_self_link = flag()?,
             RSTX_RENDER_CLOAK_EMAIL_ADDRESSES => html.cloak_email_addresses = flag()?,
             RSTX_RENDER_LAZY_IMAGES => html.lazy_images = flag()?,

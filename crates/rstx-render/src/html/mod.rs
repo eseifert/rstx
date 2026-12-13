@@ -182,8 +182,10 @@ pub struct HtmlOptions {
     /// Link footnote labels back to the references (default on).
     pub footnote_backlinks: bool,
     /// Link the title of a table of contents to the top (docutils'
-    /// `toc_backlinks` other than `none`; default on).
-    pub toc_backlinks: bool,
+    /// `toc_backlinks` other than `none`, which is a parser option too,
+    /// [`ParseOptions::toc_backlinks`](rstx_core::ParseOptions::toc_backlinks);
+    /// default on).
+    pub contents_title_backlink: bool,
     /// Append a link to itself to each section heading (docutils'
     /// `section_self_link`, default off).
     pub section_self_link: bool,
@@ -231,7 +233,7 @@ impl Default for HtmlOptions {
             math_output: MathOutput::default(),
             cloak_email_addresses: false,
             footnote_backlinks: true,
-            toc_backlinks: true,
+            contents_title_backlink: true,
             section_self_link: false,
             lazy_images: false,
             embed_images: false,

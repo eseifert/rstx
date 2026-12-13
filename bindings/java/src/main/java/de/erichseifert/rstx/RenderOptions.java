@@ -31,7 +31,7 @@ public final class RenderOptions {
     private static final int COMPACT_LISTS = 3;
     private static final int COMPACT_FIELD_LISTS = 4;
     private static final int FOOTNOTE_BACKLINKS = 5;
-    private static final int TOC_BACKLINKS = 6;
+    private static final int CONTENTS_TITLE_BACKLINK = 6;
     private static final int SECTION_SELF_LINK = 7;
     private static final int CLOAK_EMAIL_ADDRESSES = 8;
     private static final int LAZY_IMAGES = 9;
@@ -174,7 +174,7 @@ public final class RenderOptions {
 
         /** Links the title of a table of contents to the top in HTML (default true). */
         public Builder contentsTitleBacklink(boolean enabled) {
-            settings.put(TOC_BACKLINKS, enabled);
+            settings.put(CONTENTS_TITLE_BACKLINK, enabled);
             return this;
         }
 

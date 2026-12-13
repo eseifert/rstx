@@ -23,6 +23,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - The JSON and binary tree formats stay at version 1 through 1.x; node kinds are only appended, attributes follow docutils and Sphinx ([docs/design.md](docs/design.md#what-is-stable)).
 - Highlights code with rubricator 0.5, which builds in PowerShell, Dart, R, Nix, Perl, VB.NET, GDScript and MATLAB by default too (also in the JavaScript package).
 - All lexers add 6.3 MB to a binary instead of 11.4 (the CLI 12.7 MB instead of 18.0), and the WebAssembly module is 5.3 MB instead of 5.5.
+- The HTML writer's `toc_backlinks` is `contents_title_backlink` (C `RSTX_RENDER_CONTENTS_TITLE_BACKLINK`, Python, Ruby; JavaScript `contentsTitleBacklink`), apart from the parser's `toc_backlinks`.
 - Python: exceptions of `xrefs`, and `KeyboardInterrupt` or `SystemExit` in any callback, are raised by `parse` and `render` instead of being swallowed.
 
 ### Removed

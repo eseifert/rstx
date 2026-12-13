@@ -462,7 +462,7 @@ func FootnoteBacklinks(enabled bool) RenderOption {
 // ContentsTitleBacklink links the title of a table of contents to the top
 // in HTML (default true).
 func ContentsTitleBacklink(enabled bool) RenderOption {
-	return renderBool(C.RSTX_RENDER_TOC_BACKLINKS, enabled)
+	return renderBool(C.RSTX_RENDER_CONTENTS_TITLE_BACKLINK, enabled)
 }
 
 // SectionSelfLink appends a link to itself to each section heading in

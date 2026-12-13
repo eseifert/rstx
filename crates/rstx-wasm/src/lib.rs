@@ -224,7 +224,7 @@ export interface RenderOptions {
   compactLists?: boolean;
   compactFieldLists?: boolean;
   footnoteBacklinks?: boolean;
-  tocBacklinks?: boolean;
+  contentsTitleBacklink?: boolean;
   sectionSelfLink?: boolean;
   cloakEmailAddresses?: boolean;
   lazyImages?: boolean;

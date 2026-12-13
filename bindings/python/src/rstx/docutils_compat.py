@@ -280,7 +280,7 @@ def _html_options(doc: Document, overrides: Mapping[str, Any]) -> dict[str, Any]
     for name, value in overrides.items():
         if name == "toc_backlinks":
             # The parser's setting, which links the contents' title too.
-            options[name] = bool(value)
+            options["contents_title_backlink"] = bool(value)
             continue
         if name in _HANDLED or name in ParseOptions.__optional_keys__ or name in _UNSUPPORTED:
             continue

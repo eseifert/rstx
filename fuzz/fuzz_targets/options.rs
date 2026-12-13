@@ -94,7 +94,7 @@ fuzz_target!(|data: &[u8]| {
     html.cloak_email_addresses = writer & 16 != 0;
     html.section_self_link = writer & 32 != 0;
     html.footnote_backlinks = writer & 64 != 0;
-    html.toc_backlinks = writer & 128 != 0;
+    html.contents_title_backlink = writer & 128 != 0;
     if byte(14) & 4 != 0 {
         html.math_output = rstx::html::MathOutput::MathJax {
             url: "MathJax.js".to_owned(),

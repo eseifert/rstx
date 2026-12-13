@@ -201,7 +201,8 @@ class RenderOptions(TypedDict, total=False):
     compact_lists: bool
     compact_field_lists: bool
     footnote_backlinks: bool
-    toc_backlinks: bool
+    contents_title_backlink: bool
+    """Link the title of a table of contents to the top (default ``True``)."""
     section_self_link: bool
     cloak_email_addresses: bool
     lazy_images: bool
@@ -370,7 +371,7 @@ _RENDER_OPTIONS: dict[str, tuple[int, _Converter]] = {
     "compact_lists": (3, _flag),
     "compact_field_lists": (4, _flag),
     "footnote_backlinks": (5, _flag),
-    "toc_backlinks": (6, _flag),
+    "contents_title_backlink": (6, _flag),
     "section_self_link": (7, _flag),
     "cloak_email_addresses": (8, _flag),
     "lazy_images": (9, _flag),

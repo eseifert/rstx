@@ -366,7 +366,7 @@ pub(crate) fn render_options(options: &JsValue) -> Result<(Writers, Option<Funct
             "compactLists" => html.compact_lists = boolean(k, &value)?,
             "compactFieldLists" => html.compact_field_lists = boolean(k, &value)?,
             "footnoteBacklinks" => html.footnote_backlinks = boolean(k, &value)?,
-            "tocBacklinks" => html.toc_backlinks = boolean(k, &value)?,
+            "contentsTitleBacklink" => html.contents_title_backlink = boolean(k, &value)?,
             "sectionSelfLink" => html.section_self_link = boolean(k, &value)?,
             "cloakEmailAddresses" => html.cloak_email_addresses = boolean(k, &value)?,
             "lazyImages" => html.lazy_images = boolean(k, &value)?,
