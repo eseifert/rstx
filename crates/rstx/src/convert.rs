@@ -25,14 +25,16 @@ pub enum Format {
     HtmlPage,
     /// The document tree as JSON ([`crate::json`]).
     Json,
-    /// GitHub Flavored Markdown ([`crate::markdown`]). What Markdown cannot
-    /// express is reported in [`Converted::diagnostics`] as warnings.
+    /// Markdown ([`crate::markdown`]): GitHub Flavored Markdown, unless
+    /// [`Parser::markdown_options`] chose another flavor. What Markdown
+    /// cannot express is reported in [`Converted::diagnostics`] as warnings.
     Markdown,
     /// docutils' pseudo-XML ([`crate::pseudoxml`]).
     PseudoXml,
     /// Plain text ([`crate::text`]).
     Text,
-    /// docutils' XML ([`crate::xml`]), with its default settings.
+    /// docutils' XML ([`crate::xml`]), with docutils' default settings
+    /// unless [`Parser::xml_options`] set others.
     Xml,
     /// A manual page in roff ([`crate::man`]). What the page cannot show
     /// is reported in [`Converted::diagnostics`].
@@ -157,6 +159,10 @@ pub struct Parser<'h> {
     html: html::HtmlOptions,
     latex: latex::LatexOptions,
     odt: odt::OdtOptions,
+    markdown: markdown::MarkdownOptions,
+    man: man::ManOptions,
+    typst: typst::TypstOptions,
+    xml: xml::XmlOptions,
 }
 
 impl<'h> Parser<'h> {
@@ -271,6 +277,47 @@ impl<'h> Parser<'h> {
         self
     }
 
+    /// The options of the Markdown writer, for [`Format::Markdown`]: its
+    /// flavor, GitHub Flavored Markdown by default.
+    ///
+    /// ```
+    /// use rstx::markdown::{Flavor, MarkdownOptions};
+    ///
+    /// let mut options = MarkdownOptions::default();
+    /// options.flavor = Flavor::Myst;
+    /// let myst = rstx::Parser::new()
+    ///     .markdown_options(options)
+    ///     .to_markdown(".. note:: Text\n")?;
+    /// assert_eq!(myst, "```{note}\nText\n```\n");
+    /// # Ok::<(), rstx::InputError>(())
+    /// ```
+    #[must_use]
+    pub fn markdown_options(mut self, options: markdown::MarkdownOptions) -> Self {
+        self.markdown = options;
+        self
+    }
+
+    /// The options of the manual page writer, for [`Format::Man`].
+    #[must_use]
+    pub fn man_options(mut self, options: man::ManOptions) -> Self {
+        self.man = options;
+        self
+    }
+
+    /// The options of the Typst writer, for [`Format::Typst`].
+    #[must_use]
+    pub fn typst_options(mut self, options: typst::TypstOptions) -> Self {
+        self.typst = options;
+        self
+    }
+
+    /// The options of docutils' XML writer, for [`Format::Xml`].
+    #[must_use]
+    pub fn xml_options(mut self, options: xml::XmlOptions) -> Self {
+        self.xml = options;
+        self
+    }
+
     /// The parser options set so far.
     pub fn options(&self) -> &ParseOptions {
         &self.opts
@@ -318,7 +365,7 @@ impl<'h> Parser<'h> {
             Format::HtmlPage => html::to_string_with(&doc, &self.html, self.host.files),
             Format::Json => json::to_string(&doc),
             Format::Markdown => {
-                let converted = markdown::convert(&doc, &markdown::MarkdownOptions::default());
+                let converted = markdown::convert(&doc, &self.markdown);
                 diagnostics.extend(converted.losses.into_iter().map(|loss| {
                     let message = format!("Markdown cannot express this: {}", loss.message);
                     Diagnostic::new(Level::Warning, message, loss.span)
@@ -327,9 +374,9 @@ impl<'h> Parser<'h> {
             }
             Format::PseudoXml => pseudoxml::to_string(&doc),
             Format::Text => text::to_string(&doc),
-            Format::Xml => xml::to_string(&doc, &xml::XmlOptions::default()),
+            Format::Xml => xml::to_string(&doc, &self.xml),
             Format::Man => {
-                let page = man::convert(&doc, &man::ManOptions::default());
+                let page = man::convert(&doc, &self.man);
                 diagnostics.extend(page.diagnostics);
                 page.text
             }
@@ -339,7 +386,7 @@ impl<'h> Parser<'h> {
                 docbook.text
             }
             Format::Typst => {
-                let typst = typst::convert(&doc, &typst::TypstOptions::default());
+                let typst = typst::convert(&doc, &self.typst);
                 diagnostics.extend(typst.diagnostics);
                 typst.text
             }
@@ -387,7 +434,8 @@ impl<'h> Parser<'h> {
         Ok(package)
     }
 
-    /// Converts `src` to GitHub Flavored Markdown ([`Format::Markdown`]).
+    /// Converts `src` to Markdown ([`Format::Markdown`]), GitHub Flavored
+    /// unless [`Parser::markdown_options`] chose another flavor.
     ///
     /// # Errors
     ///
