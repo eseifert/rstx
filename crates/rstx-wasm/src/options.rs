@@ -6,7 +6,7 @@
 //! `TypeError`s, values out of range `RangeError`s, so that typos do not
 //! go unnoticed.
 
-use js_sys::{Array, Function, Object, RangeError, TypeError};
+use js_sys::{Array, Function, Object, RangeError, Reflect, TypeError};
 use rstx::docstring::{CustomSection, DocstringOptions, DocstringStyle};
 use rstx::html::{HtmlFlavor, HtmlOptions, HtmlProfile, MathOutput, Stylesheet};
 use rstx::{Dialect, ParseOptions, SmartQuotes, SyntaxHighlight, TocBacklinks};
@@ -350,7 +350,21 @@ pub(crate) fn render_options(options: &JsValue) -> Result<(Writers, Option<Funct
     let mut writers = Writers::default();
     let html = &mut writers.html;
     let mut files = None;
-    for (key, value) in entries(options, "options")? {
+    let entries = entries(options, "options")?;
+    // Both choose how math is written; an object's keys have no order that
+    // could decide between them.
+    let given = |name: &str| entries.iter().any(|(k, v)| k == name && !v.is_undefined());
+    if given("mathOutput") && given("mathjaxUrl") {
+        let error: JsValue =
+            TypeError::new("options mathOutput and mathjaxUrl cannot both be given").into();
+        Reflect::set(
+            &error,
+            &"code".into(),
+            &"ERR_INCOMPATIBLE_OPTION_PAIR".into(),
+        )?;
+        return Err(error);
+    }
+    for (key, value) in entries {
         if value.is_undefined() {
             continue;
         }

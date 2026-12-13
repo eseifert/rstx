@@ -357,8 +357,12 @@ public final class RenderOptions {
             return this;
         }
 
-        /** Writes math for the MathJax script at {@code url}; an empty string writes math as LaTeX again. */
+        /**
+         * Writes math for the MathJax script at {@code url}; an empty string writes math as LaTeX again. It replaces
+         * {@link #mathOutput}, and the call made last decides.
+         */
         public Builder mathJaxUrl(String url) {
+            settings.remove(MATH_OUTPUT);
             settings.put(MATHJAX_URL, Objects.requireNonNull(url, "url"));
             return this;
         }
@@ -428,10 +432,11 @@ public final class RenderOptions {
         }
 
         /**
-         * Sets how math is written (default {@link MathOutput#LATEX}); {@link #mathJaxUrl} selects MathJax. The option
-         * set last decides.
+         * Sets how math is written (default {@link MathOutput#LATEX}); {@link #mathJaxUrl} selects MathJax. It replaces
+         * {@link #mathJaxUrl}, and the call made last decides.
          */
         public Builder mathOutput(MathOutput output) {
+            settings.remove(MATHJAX_URL);
             settings.put(MATH_OUTPUT, output.code);
             return this;
         }

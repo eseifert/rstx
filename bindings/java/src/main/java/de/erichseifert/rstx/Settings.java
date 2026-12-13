@@ -49,6 +49,11 @@ final class Settings {
         values.put(option, value);
     }
 
+    /** Unsets {@code option}. */
+    void remove(int option) {
+        values.remove(option);
+    }
+
     /** Returns whether {@code option} is set. */
     boolean contains(int option) {
         return values.containsKey(option);

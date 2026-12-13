@@ -319,6 +319,10 @@ module Rstx
     # freed after it.
     def render_options(options, files: nil, file_root: nil)
       return yield nil if options.empty? && files.nil? && file_root.nil?
+      # Both choose how math is written.
+      if options.key?(:math_output) && options.key?(:mathjax_url)
+        raise ArgumentError, "math_output and mathjax_url cannot both be given"
+      end
 
       handle = Calls.handle_out { |out| Native.rstx_render_options_new(out) }
       # The reader's callback, which must live as long as the handle.

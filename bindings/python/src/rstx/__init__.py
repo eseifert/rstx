@@ -214,7 +214,7 @@ class RenderOptions(TypedDict, total=False):
     :meth:`Document.render`."""
     xml_declaration: bool
     mathjax_url: str
-    """Write math for the MathJax script at this URL."""
+    """Write math for the MathJax script at this URL (not with ``math_output``)."""
     math_output: Literal["latex", "mathml"]
     """Write math as LaTeX (the default) or as MathML (converted as docutils converts it)."""
     stylesheet_links: str | Sequence[str]
@@ -1056,6 +1056,9 @@ def _render_options(
     until then."""
     if not options and files is None and file_root is None:
         return None, None
+    if "math_output" in options and "mathjax_url" in options:
+        # Both choose how math is written.
+        raise ValueError(f"{function}() arguments 'math_output' and 'mathjax_url' cannot both be given")
     handle = ctypes.c_void_p()
     _check(lib.rstx_render_options_new(ctypes.byref(handle)))
     reader = None

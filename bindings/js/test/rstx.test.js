@@ -115,6 +115,10 @@ test("render", () => {
   const html = doc.render("html", { initialHeaderLevel: 3, mathOutput: "mathml" });
   assert.match(html, /<h3/);
   assert.match(html, /<math/);
+  assert.throws(() => doc.render("html", { mathOutput: "mathml", mathjaxUrl: "https://example.org/m.js" }), {
+    name: "TypeError",
+    code: "ERR_INCOMPATIBLE_OPTION_PAIR",
+  });
   const page = doc.render("html-page", { stylesheetLinks: ["a.css", "b.css"] });
   assert.match(page, /href="a\.css"/);
   assert.match(page, /href="b\.css"/);

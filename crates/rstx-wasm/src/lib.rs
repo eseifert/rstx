@@ -283,6 +283,7 @@ export interface RenderOptions {
    * functions the body calls (default true); without it, a template
    * defines them. */
   typstPreamble?: boolean;
+  /** Write math for the MathJax script at this URL (not with `mathOutput`). */
   mathjaxUrl?: string;
   mathOutput?: "latex" | "mathml";
   stylesheetLinks?: string | string[];

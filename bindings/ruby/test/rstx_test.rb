@@ -214,6 +214,7 @@ class DocumentTest < Minitest::Test
     assert_includes Rstx.parse("Use ``x``.\n").render(flavor: :sphinx),
                     '<code class="docutils literal notranslate"><span class="pre">x</span></code>'
     assert_includes Rstx.parse(":math:`x^2`\n").render(math_output: :mathml), "<msup>"
+    assert_raises(ArgumentError) { Rstx.parse("x\n").render(math_output: :mathml, mathjax_url: "https://m.example/") }
     assert_includes Rstx.parse(".. note:: N\n").render(profile: :qt), '<table class="admonition note"'
     draft = ".. only:: draft\n\n   Draft.\n"
     assert_includes Rstx.parse(draft, dialect: :sphinx, tags: %w[html draft]).render, "Draft."

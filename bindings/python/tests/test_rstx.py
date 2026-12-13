@@ -252,6 +252,8 @@ class DocumentTest(unittest.TestCase):
         self.assertIn('<code class="docutils literal notranslate"><span class="pre">x</span></code>', sphinx_html)
         mathml = rstx.parse(":math:`x^2`\n").render(math_output="mathml")
         self.assertIn("<msup>", mathml)
+        with self.assertRaisesRegex(ValueError, "'math_output' and 'mathjax_url' cannot both be given"):
+            rstx.parse(":math:`x^2`\n").render(math_output="mathml", mathjax_url="https://example.org/m.js")
         qt_html = rstx.parse(".. note:: N\n").render(profile="qt")
         self.assertIn('<table class="admonition note"', qt_html)
         tagged = rstx.parse(".. only:: draft\n\n   Draft.\n", dialect="sphinx", tags=["html", "draft"])

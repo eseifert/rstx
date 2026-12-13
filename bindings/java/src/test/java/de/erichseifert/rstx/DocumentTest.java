@@ -167,6 +167,12 @@ class DocumentTest {
         assertEquals(raw, ParseOptions.newBuilder().rawEnabled(true).build());
         assertNotEquals(ParseOptions.defaults(), raw);
         assertEquals(raw, ParseOptions.defaults().toBuilder().rawEnabled(true).build());
+
+        // Both choose how math is written: the call made last decides, whatever came before.
+        String url = "https://example.org/MathJax.js";
+        RenderOptions mathMl = RenderOptions.newBuilder().mathOutput(MathOutput.MATHML).build();
+        assertEquals(mathMl, RenderOptions.newBuilder().mathJaxUrl(url).mathOutput(MathOutput.MATHML).build());
+        assertNotEquals(mathMl, RenderOptions.newBuilder().mathOutput(MathOutput.MATHML).mathJaxUrl(url).build());
     }
 
     @Test
