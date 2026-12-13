@@ -20,7 +20,9 @@ import java.util.Optional;
  * text of a role) and the means to build its nodes. It is valid only during the call of its {@link Extension}; its
  * methods throw {@link IllegalStateException} afterwards. Methods that build nodes throw
  * {@link IllegalArgumentException} if the library refuses what they ask, such as appending an element that already
- * has a parent.
+ * has a parent, and an {@link RstxException} with the code {@link RstxException.Code#TOO_LARGE} once the document
+ * reached its node limit ({@link ParseOptions.Builder#maxNodes}): an extension that lets that one pass becomes a
+ * system message, as problems of the document do, while the parse goes on.
  */
 public final class ExtensionContext {
     /** The library's directive and role callback, which runs the {@link Extension} of its user data. */
@@ -224,6 +226,14 @@ public final class ExtensionContext {
                 return OK;
             } catch (ExtensionException e) {
                 setError(cx, arena, e.level(), e.getMessage());
+            } catch (RstxException e) {
+                if (e.code() == RstxException.Code.TOO_LARGE) {
+                    // The document reached its node limit: a problem of the document, not of the extension.
+                    setError(cx, arena, Level.SEVERE, e.getMessage());
+                } else {
+                    entry.owner().keep(e);
+                    setError(cx, arena, Level.ERROR, e.toString());
+                }
             } catch (Throwable t) {
                 entry.owner().keep(t);
                 setError(cx, arena, Level.ERROR, t.toString());

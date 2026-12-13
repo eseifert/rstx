@@ -107,6 +107,24 @@ class ExtensionsTest {
     }
 
     @Test
+    void theNodeLimitIsAProblemOfTheDocument() {
+        Extension flood = context -> {
+            while (true) {
+                context.newElement(NodeKind.CONTAINER);
+            }
+        };
+        Extensions extensions = Extensions.newBuilder()
+                .directive("flood", new Directive(0, 0, false, false, flood))
+                .build();
+        ParseOptions options = ParseOptions.newBuilder().extensions(extensions).maxNodes(1000).build();
+        try (Document document = Document.parse(".. flood::\n", options)) {
+            assertTrue(document.diagnostics().stream()
+                    .anyMatch(d -> d.level() == Level.SEVERE && d.message().startsWith("node limit of 1000 reached")),
+                    () -> document.diagnostics().toString());
+        }
+    }
+
+    @Test
     void unexpectedExceptionsAreThrownAgain() {
         IllegalStateException boom = new IllegalStateException("boom");
         Extensions extensions = Extensions.newBuilder().role("boom", context -> {

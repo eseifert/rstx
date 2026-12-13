@@ -692,7 +692,9 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // The input is not valid UTF-8 (and lossy decoding is off).
 #define RSTX_ERROR_INVALID_UTF8 3
 
-// The input is larger than the `RSTX_OPT_MAX_INPUT_BYTES` limit.
+// The input is larger than the `RSTX_OPT_MAX_INPUT_BYTES` limit, or, in an
+// extension's callback, the document reached its node limit
+// (`RSTX_OPT_MAX_NODES`), so that nothing more can be built.
 #define RSTX_ERROR_TOO_LARGE 4
 
 // What was asked for does not exist (such as a node id or attribute).
@@ -1502,7 +1504,11 @@ rstx_status rstx_context_text(rstx_extension_context *cx, const char **ptr, size
 rstx_status rstx_context_remaining_bytes(rstx_extension_context *cx, size_t *bytes);
 
 // Makes a new element of `kind` (an `RSTX_NODE_*` value), not attached to
-// the tree yet, and stores its id in `*id`.
+// the tree yet, and stores its id in `*id`. Fails with
+// `RSTX_ERROR_TOO_LARGE` once the document reached its node limit (as the
+// building functions below do), which a callback should pass on by
+// returning, and with `RSTX_ERROR_INVALID_ARGUMENT` for a kind that is no
+// element.
 //
 // # Safety
 //

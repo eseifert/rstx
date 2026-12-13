@@ -32,6 +32,8 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 - The C library returns `RSTX_ERROR_INTERNAL` for a bug, as `rstx.h` says, instead of ending the process: it is built to unwind on panic.
 - Python: closing a document while another thread renders it no longer frees it under that call; the last running call frees it.
+- C: an extension's building functions fail with `RSTX_ERROR_TOO_LARGE`, not `RSTX_ERROR_INVALID_ARGUMENT`, once the document reached its node limit.
+- Java: an extension that reaches the node limit becomes a system message instead of making `Document.parse` throw.
 - JavaScript: the package no longer tells bundlers that its entry points have no side effects, which let webpack skip the module's initialisation.
 
 ## [0.3.8] - 2026-12-12

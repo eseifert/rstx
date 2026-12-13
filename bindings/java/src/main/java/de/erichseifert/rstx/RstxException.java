@@ -18,7 +18,10 @@ public final class RstxException extends RuntimeException {
     public enum Code {
         /** The input is not valid UTF-8 (see {@link ParseOptions.Builder#lossyUtf8}). */
         INVALID_UTF8,
-        /** The input is larger than the limit of {@link ParseOptions.Builder#maxInputBytes}. */
+        /**
+         * The input is larger than the limit of {@link ParseOptions.Builder#maxInputBytes}, or, in an extension, the
+         * document reached its node limit ({@link ParseOptions.Builder#maxNodes}).
+         */
         TOO_LARGE,
         /** What was asked for does not exist. */
         NOT_FOUND,

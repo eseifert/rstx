@@ -74,7 +74,9 @@ pub const RSTX_ERROR_NULL_POINTER: rstx_status = 1;
 pub const RSTX_ERROR_INVALID_ARGUMENT: rstx_status = 2;
 /// The input is not valid UTF-8 (and lossy decoding is off).
 pub const RSTX_ERROR_INVALID_UTF8: rstx_status = 3;
-/// The input is larger than the `RSTX_OPT_MAX_INPUT_BYTES` limit.
+/// The input is larger than the `RSTX_OPT_MAX_INPUT_BYTES` limit, or, in an
+/// extension's callback, the document reached its node limit
+/// (`RSTX_OPT_MAX_NODES`), so that nothing more can be built.
 pub const RSTX_ERROR_TOO_LARGE: rstx_status = 4;
 /// What was asked for does not exist (such as a node id or attribute).
 pub const RSTX_ERROR_NOT_FOUND: rstx_status = 5;

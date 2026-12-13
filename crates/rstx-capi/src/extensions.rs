@@ -490,7 +490,11 @@ pub unsafe extern "C" fn rstx_context_remaining_bytes(
 }
 
 /// Makes a new element of `kind` (an `RSTX_NODE_*` value), not attached to
-/// the tree yet, and stores its id in `*id`.
+/// the tree yet, and stores its id in `*id`. Fails with
+/// `RSTX_ERROR_TOO_LARGE` once the document reached its node limit (as the
+/// building functions below do), which a callback should pass on by
+/// returning, and with `RSTX_ERROR_INVALID_ARGUMENT` for a kind that is no
+/// element.
 ///
 /// # Safety
 ///
@@ -514,7 +518,7 @@ pub unsafe extern "C" fn rstx_context_new_element(
             Context::Directive(_) => directive(cx, |d| d.new_element(kind))?,
             Context::Role(_) => role(cx, |r| r.new_element(kind))?,
         }
-        .ok_or_else(|| Error::InvalidArgument("no element made (kind or node limit)".into()))?;
+        .ok_or_else(|| refused(cx, "making the element"))?;
         if id.is_null() {
             return Err(Error::NullPointer);
         }
@@ -538,13 +542,25 @@ fn node(cx: &mut rstx_extension_context, id: u32) -> Result<NodeId, Error> {
         .ok_or_else(|| Error::NotFound(format!("no node {id}")))
 }
 
-/// Fails unless `done`, with what was refused.
-fn check(done: bool, what: &str) -> Result<(), Error> {
-    if done {
-        Ok(())
+/// Why the context refused `what`: the document reached its node limit,
+/// which is no fault of the callback, or the callback used it wrongly.
+fn refused(cx: &mut rstx_extension_context, what: &str) -> Error {
+    let remaining = match cx.kind {
+        Context::Directive(_) => directive(cx, |d| d.document().remaining_bytes()),
+        Context::Role(_) => role(cx, |r| r.document().remaining_bytes()),
+    };
+    if matches!(remaining, Ok(0)) {
+        Error::TooLarge(format!(
+            "{what} refused: the document reached its node limit"
+        ))
     } else {
-        Err(Error::InvalidArgument(format!("{what} refused")))
+        Error::InvalidArgument(format!("{what} refused"))
     }
+}
+
+/// Fails unless `done`, with what was refused.
+fn check(cx: &mut rstx_extension_context, done: bool, what: &str) -> Result<(), Error> {
+    if done { Ok(()) } else { Err(refused(cx, what)) }
 }
 
 /// Appends a new text node with `text` (`len` bytes of UTF-8) to the
@@ -571,7 +587,7 @@ pub unsafe extern "C" fn rstx_context_append_text(
             Context::Directive(_) => directive(cx, |d| d.append_text(parent, text).is_some())?,
             Context::Role(_) => role(cx, |r| r.append_text(parent, text).is_some())?,
         };
-        check(done, "appending the text")
+        check(cx, done, "appending the text")
     })
 }
 
@@ -595,7 +611,7 @@ pub unsafe extern "C" fn rstx_context_append_child(
             Context::Directive(_) => directive(cx, |d| d.append_child(parent, child))?,
             Context::Role(_) => role(cx, |r| r.append_child(parent, child))?,
         };
-        check(done, "appending the child")
+        check(cx, done, "appending the child")
     })
 }
 
@@ -921,6 +937,76 @@ mod tests {
             // SAFETY: NULL is checked.
             unsafe { rstx_context_remaining_bytes(ptr::null_mut(), ptr::null_mut()) },
             crate::RSTX_ERROR_NULL_POINTER
+        );
+    }
+
+    /// Makes elements until the library refuses one, and stores the
+    /// status of the refusal, and that of making a text "element", in the
+    /// `(rstx_status, rstx_status)` of `user_data`.
+    unsafe extern "C" fn flood(data: *mut c_void, cx: *mut rstx_extension_context) -> rstx_status {
+        // SAFETY: the test passes a live pair and the library a live
+        // context.
+        unsafe {
+            let statuses = &mut *data.cast::<(rstx_status, rstx_status)>();
+            let mut id = 0;
+            statuses.1 = rstx_context_new_element(cx, crate::RSTX_NODE_TEXT, &raw mut id);
+            loop {
+                let status = rstx_context_new_element(cx, RSTX_NODE_CONTAINER, &raw mut id);
+                if status != RSTX_OK {
+                    statuses.0 = status;
+                    return status;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_node_limit_is_no_invalid_argument() {
+        let src = ".. flood::\n";
+        let mut statuses: (rstx_status, rstx_status) = (RSTX_OK, RSTX_OK);
+        let (mut ext, mut options, mut doc) = (ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+        // SAFETY: valid arguments; every handle is freed once, and the
+        // statuses outlive the parse.
+        unsafe {
+            assert_eq!(rstx_extensions_new(&raw mut ext), RSTX_OK);
+            let name = "flood";
+            assert_eq!(
+                rstx_extensions_add_directive(
+                    ext,
+                    name.as_ptr().cast(),
+                    name.len(),
+                    0,
+                    0,
+                    0,
+                    Some(flood),
+                    (&raw mut statuses).cast()
+                ),
+                RSTX_OK
+            );
+            assert_eq!(rstx_options_new(&raw mut options), RSTX_OK);
+            assert_eq!(rstx_options_set_extensions(options, ext), RSTX_OK);
+            rstx_extensions_free(ext);
+            assert_eq!(
+                crate::rstx_options_set_int(options, crate::RSTX_OPT_MAX_NODES, 1_000),
+                RSTX_OK
+            );
+            assert_eq!(
+                rstx_parse(src.as_ptr().cast(), src.len(), options, &raw mut doc),
+                RSTX_OK
+            );
+            let diagnostics = (*doc).doc.diagnostics();
+            assert!(
+                diagnostics
+                    .iter()
+                    .any(|d| d.message.starts_with("node limit of 1000 reached")),
+                "{diagnostics:?}"
+            );
+            rstx_document_free(doc);
+            rstx_options_free(options);
+        }
+        assert_eq!(
+            statuses,
+            (crate::RSTX_ERROR_TOO_LARGE, RSTX_ERROR_INVALID_ARGUMENT)
         );
     }
 
