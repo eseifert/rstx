@@ -16,6 +16,7 @@ import json
 import os
 import pathlib
 import sys
+import sysconfig
 import tempfile
 import threading
 import typing
@@ -583,6 +584,22 @@ class ThreadTest(unittest.TestCase):
 
         with unittest.mock.patch.object(rstx, "_KIND_NUMBERS", {}):
             self.assertEqual(self.run_threads(8, look_up), [])
+
+
+class InterpreterTest(unittest.TestCase):
+    """CI runs the tests with CPython's JIT and on free-threaded builds;
+    these make sure that they really ran there."""
+
+    @unittest.skipUnless(os.environ.get("RSTX_EXPECT_JIT"), "RSTX_EXPECT_JIT is not set")
+    def test_jit_is_on(self) -> None:
+        jit = getattr(sys, "_jit", None)
+        self.assertTrue(jit is not None and jit.is_enabled(), "CPython's JIT is off")
+
+    @unittest.skipUnless(sysconfig.get_config_var("Py_GIL_DISABLED"), "not a free-threaded build")
+    def test_gil_stays_off(self) -> None:
+        # Importing a module that does not support free threading would
+        # have turned the GIL on.
+        self.assertFalse(getattr(sys, "_is_gil_enabled", lambda: True)())
 
 
 if __name__ == "__main__":

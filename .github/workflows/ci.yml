@@ -464,6 +464,15 @@ jobs:
         run: python -m pip install "docutils==${DOCUTILS_VERSION}"
       - name: Tests against the built library
         run: RSTX_LIBRARY="$PWD/prefix/lib/librstx.so" PYTHONPATH=bindings/python/src python -m unittest discover -s bindings/python/tests
+      - name: Tests with CPython's JIT
+        # uv's CPython builds have the JIT, off unless PYTHON_JIT is set.
+        if: matrix.python == '3.14' || matrix.python == '3.15'
+        env:
+          PYTHON: ${{ matrix.python }}
+        run: |
+          python -m pip install uv
+          RSTX_LIBRARY="$PWD/prefix/lib/librstx.so" PYTHONPATH=bindings/python/src PYTHON_JIT=1 RSTX_EXPECT_JIT=1 \
+            uv run --no-project --managed-python --python "$PYTHON" python -m unittest discover -s bindings/python/tests
       - name: mypy --strict and ruff
         if: matrix.python == '3.14'
         working-directory: bindings/python
