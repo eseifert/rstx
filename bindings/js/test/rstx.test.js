@@ -12,10 +12,10 @@ function* walk(node) {
   for (const child of node.children ?? []) yield* walk(child);
 }
 
-const text = (node) => [...walk(node)].filter((n) => n.type === "#text").map((n) => n.value).join("");
+const text = (node) => [...walk(node)].filter((n) => n.type === "text").map((n) => n.value).join("");
 
 test("version", () => {
-  assert.match(version(), /^\d+\.\d+\.\d+/);
+  assert.match(version, /^\d+\.\d+\.\d+/);
 });
 
 test("convert", () => {
@@ -65,7 +65,7 @@ test("diagnostics", () => {
   const doc = parse("Some *emphasis.\n\n.. unknown:: x\n", { reportLevel: 1 });
   const [first] = doc.diagnostics;
   assert.equal(first.level, 2);
-  assert.equal(first.type, "WARNING");
+  assert.equal(first.severity, "warning");
   assert.equal(first.line, 1);
   assert.match(first.message, /Inline emphasis/);
   assert.equal(first.position.start.offset, 5);
@@ -104,10 +104,13 @@ test("option errors", () => {
 });
 
 test("input errors", () => {
-  assert.throws(() => parse(new Uint8Array([0x63, 0x61, 0x66, 0xe9])), { name: "InputError", code: "INVALID_UTF8" });
+  assert.throws(() => parse(new Uint8Array([0x63, 0x61, 0x66, 0xe9])), {
+    name: "TypeError",
+    code: "ERR_ENCODING_INVALID_ENCODED_DATA",
+  });
   const lossy = parse(new Uint8Array([0x63, 0x61, 0x66, 0xe9, 0x0a]), { lossyUtf8: true });
   assert.equal(lossy.source, "caf�\n");
-  assert.throws(() => parse("x".repeat(100), { maxInputBytes: 10 }), { name: "InputError", code: "TOO_LARGE" });
+  assert.throws(() => parse("x".repeat(100), { maxInputBytes: 10 }), { name: "RangeError", code: "ERR_INPUT_TOO_LARGE" });
 });
 
 test("render", () => {
@@ -123,6 +126,11 @@ test("render", () => {
   assert.match(page, /href="a\.css"/);
   assert.match(page, /href="b\.css"/);
   const parts = doc.htmlParts();
+  assert.match(parts.htmlBody, /^<main/);
+  assert.deepEqual(Object.keys(parts), [
+    "whole", "headPrefix", "head", "stylesheet", "bodyPrefix", "bodyPreDocinfo", "bodySuffix", "htmlBody", "body",
+    "htmlTitle", "htmlSubtitle", "title", "subtitle", "docinfo", "header", "footer", "meta",
+  ]);
   assert.equal(parts.title, "Title");
   assert.match(parts.body, /More\./);
   assert.match(doc.render("markdown"), /^# Title/);

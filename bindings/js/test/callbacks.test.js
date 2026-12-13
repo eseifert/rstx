@@ -10,7 +10,7 @@ import { test } from "node:test";
 import { parse } from "@rstx/rstx";
 
 const messages = (doc) => doc.diagnostics.map((d) => d.message).join("\n");
-const text = (node) => (node.type === "#text" ? node.value : (node.children ?? []).map(text).join(""));
+const text = (node) => (node.type === "text" ? node.value : (node.children ?? []).map(text).join(""));
 
 test("files", () => {
   const files = { "part.rst": "Included *text*.\n", "data.csv": new TextEncoder().encode("a,b\n1,2\n") };

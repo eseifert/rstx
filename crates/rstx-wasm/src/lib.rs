@@ -20,7 +20,7 @@ mod extensions;
 mod options;
 mod tree;
 
-use js_sys::{Array, Reflect, TypeError};
+use js_sys::{Array, Object, Reflect, TypeError};
 use rstx::markdown::{Flavor, MarkdownOptions};
 use rstx::{Document as Doc, InputError};
 use wasm_bindgen::prelude::*;
@@ -41,29 +41,60 @@ export interface Point { line: number; column: number; offset: number }
 /** Where a node or diagnostic is in the source. */
 export interface Position { start: Point; end: Point }
 
-/** A node of the document tree, in the shape of unist: `type` is docutils'
- * name of the element (such as `"paragraph"`), or `"#text"` for text, whose
- * text is `value`. Readers must accept types and attributes they do not
- * know. */
-export interface Node {
+/** A node of the document tree, in the shape of unist: text, or an
+ * element. */
+export type Node = Text | Element;
+
+/** Text, as unist's literal nodes: its text is `value`. */
+export interface Text {
+  type: "text";
+  value: string;
+  position: Position;
+}
+
+/** An element: `type` is docutils' name of it (such as `"paragraph"`),
+ * `attributes` docutils' attributes, if it has any. Readers must accept
+ * types and attributes they do not know. */
+export interface Element {
   type: string;
-  value?: string;
   attributes?: Record<string, string | string[] | number | boolean | null>;
   position: Position;
-  children?: Node[];
+  children: Node[];
 }
 
 /** A problem found in the document. `level` is docutils' (0 debug, 1 info,
- * 2 warning, 3 error, 4 severe), `type` its name; `line` is the line
- * docutils reports, and `source` the file it is in if it is not the
+ * 2 warning, 3 error, 4 severe), `severity` its name; `line` is the line
+ * docutils reports, and `file` the file it is in if it is not the
  * document (a file `include` inserted). */
 export interface Diagnostic {
   level: 0 | 1 | 2 | 3 | 4;
-  type: "DEBUG" | "INFO" | "WARNING" | "ERROR" | "SEVERE";
+  severity: "debug" | "info" | "warning" | "error" | "severe";
   message: string;
   position: Position;
   line?: number;
-  source?: string;
+  file?: string;
+}
+
+/** The parts of an HTML page, as docutils' `publish_parts` returns them. */
+export interface HtmlParts {
+  whole: string;
+  headPrefix: string;
+  head: string;
+  stylesheet: string;
+  bodyPrefix: string;
+  bodyPreDocinfo: string;
+  bodySuffix: string;
+  /** The body of the page: a `<main>` element with the document. */
+  htmlBody: string;
+  body: string;
+  htmlTitle: string;
+  htmlSubtitle: string;
+  title: string;
+  subtitle: string;
+  docinfo: string;
+  header: string;
+  footer: string;
+  meta: string;
 }
 
 /** Reads the file at `path` (relative to the document's directory, as
@@ -91,7 +122,46 @@ export type XrefResolver = (ref: Xref) => string | { uri: string; title?: string
  * ids of those that take its place. A thrown error becomes a system
  * message: of the error's `level` (0 to 4) with its `message` if it has a
  * numeric `level`, else an error naming it. */
-export type ExtensionFunction = (cx: Context) => number[] | undefined;
+export type ExtensionFunction = (cx: Context) => number[] | null | undefined | void;
+
+/** What a directive or role function runs with: its parts and the means to
+ * build its nodes, whose ids (numbers) it returns. What it builds is placed
+ * once it returns. It is valid only during the call; afterwards its
+ * members throw an `Error` with the `code` `ERR_INVALID_STATE`. */
+export interface Context {
+  /** The name of the directive or role, as written. */
+  readonly name: string;
+  /** A directive's arguments. */
+  readonly arguments: string[];
+  /** A directive's content, its lines joined with `"\n"`. */
+  readonly content: string;
+  /** A role's text, backslash escapes resolved. */
+  readonly text: string;
+  /** How many more bytes of text and attribute values the document can
+   * store before it reaches the node limit (0 once it was reached). */
+  readonly remainingBytes: number;
+  /** A directive's option `name` (empty without a value), or `undefined`
+   * if it was not given. */
+  option(name: string): string | undefined;
+  /** Makes an element of type `type` (docutils' name, such as
+   * `"container"`), not attached to the tree yet; returns its id. */
+  createElement(type: string): number;
+  /** Appends a text node with `text` to the element `parent`. */
+  appendText(parent: number, text: string): void;
+  /** Appends `child`, which has no parent, to `parent`. */
+  appendChild(parent: number, child: number): void;
+  /** Sets the string attribute `name` of `element`. */
+  setAttribute(element: number, name: string, value: string): void;
+  /** Adds the class `name` to `element`. */
+  addClass(element: number, name: string): void;
+  /** Parses `text` for inline markup into `parent` (directives only). */
+  parseInline(parent: number, text: string): void;
+  /** Has the directive's content parsed into `element` (directives only). */
+  parseContent(element: number): void;
+  /** Makes the directive's `name` option a name of `element` (directives
+   * only). */
+  addName(element: number): void;
+}
 
 /** A directive written in JavaScript: the numbers of arguments it requires
  * and accepts besides, whether the last may contain whitespace, and whether
@@ -132,7 +202,7 @@ export interface ParseOptions {
   stripBom?: boolean;
   /** The lowest level of system messages kept in the tree, 0 to 5 (none);
    * default 2. `diagnostics` has all of them. */
-  reportLevel?: number;
+  reportLevel?: 0 | 1 | 2 | 3 | 4 | 5;
   tabWidth?: number;
   /** The time the `date` directive formats: a `Date` or milliseconds. */
   date?: Date | number;
@@ -171,8 +241,8 @@ export interface ParseOptions {
   autoIdPrefix?: string;
   /** `"sphinx"` adds the single-document Sphinx subset. */
   dialect?: "docutils" | "sphinx";
-  /** Sphinx's tags, for the `only` directive. */
-  tags?: string[];
+  /** Sphinx's tags, for the `only` directive: one, or an array. */
+  tags?: string | string[];
   defaultRole?: string;
 }
 
@@ -320,7 +390,7 @@ extern "C" {
     #[wasm_bindgen(typescript_type = "Diagnostic[]")]
     pub type Diagnostics;
     /// The parts of an HTML page.
-    #[wasm_bindgen(typescript_type = "Record<string, string>")]
+    #[wasm_bindgen(typescript_type = "HtmlParts")]
     pub type Parts;
 }
 
@@ -355,23 +425,32 @@ fn seed_hashes() {
     rstx::set_hash_seed(seed);
 }
 
-/// The version of rstx, such as `"0.3.0"`.
-#[wasm_bindgen]
+/// The version of rstx, such as `"0.3.0"`, which the entry points export
+/// as the constant `version`.
+#[wasm_bindgen(js_name = libraryVersion, skip_typescript)]
 pub fn version() -> String {
     env!("CARGO_PKG_VERSION").to_owned()
 }
 
-/// An `Error` named `InputError` for input the parser refuses, with the
-/// `code` `TOO_LARGE` or `INVALID_UTF8`.
+/// The error for input the parser refuses, as Node.js's errors are made:
+/// a `RangeError` with the `code` `ERR_INPUT_TOO_LARGE` for input larger
+/// than `maxInputBytes`, and a `TypeError` with the `code`
+/// `ERR_ENCODING_INVALID_ENCODED_DATA` (as a fatal `TextDecoder` throws)
+/// for bytes that are not UTF-8.
 fn input_error(e: &InputError) -> JsValue {
-    let error = js_sys::Error::new(&e.to_string());
-    error.set_name("InputError");
-    let code = match e {
-        InputError::TooLarge { .. } => "TOO_LARGE",
-        _ => "INVALID_UTF8",
+    let message = e.to_string();
+    let (error, code): (JsValue, &str) = match e {
+        InputError::TooLarge { .. } => (
+            js_sys::RangeError::new(&message).into(),
+            "ERR_INPUT_TOO_LARGE",
+        ),
+        _ => (
+            js_sys::TypeError::new(&message).into(),
+            "ERR_ENCODING_INVALID_ENCODED_DATA",
+        ),
     };
     let _ = Reflect::set(&error, &"code".into(), &code.into());
-    error.into()
+    error
 }
 
 /// A parsed document. Free it with `free()` (or `using`) when it is no
@@ -380,7 +459,10 @@ fn input_error(e: &InputError) -> JsValue {
 #[wasm_bindgen]
 pub struct Document {
     doc: Doc,
-    /// The tree and diagnostics as objects, made on first use.
+    /// The source, the tree and the diagnostics as JavaScript values, made
+    /// on first use: each would be copied out of the module's memory
+    /// anew.
+    source: Option<JsValue>,
     root: Option<JsValue>,
     diagnostics: Option<JsValue>,
 }
@@ -547,6 +629,7 @@ impl Document {
     fn new(doc: Result<Doc, InputError>) -> Result<Document, JsValue> {
         Ok(Document {
             doc: doc.map_err(|e| input_error(&e))?,
+            source: None,
             root: None,
             diagnostics: None,
         })
@@ -556,10 +639,13 @@ impl Document {
 #[wasm_bindgen]
 impl Document {
     /// The source the document was parsed from; positions are offsets
-    /// into it.
-    #[wasm_bindgen(getter)]
-    pub fn source(&self) -> String {
-        self.doc.source().to_owned()
+    /// into it. It is copied out of the module once.
+    #[wasm_bindgen(getter, unchecked_return_type = "string")]
+    pub fn source(&mut self) -> JsValue {
+        let doc = &self.doc;
+        self.source
+            .get_or_insert_with(|| JsValue::from_str(doc.source()))
+            .clone()
     }
 
     /// The root of the tree, of type `"document"`: plain objects, made on
@@ -657,8 +743,29 @@ impl Document {
             &writers.html,
             files.as_ref().map(|f| f as &dyn rstx::FileResolver),
         );
-        let json = parts.to_json();
-        Ok(js_sys::JSON::parse(&json)?.unchecked_into())
+        let object = Object::new();
+        for (name, value) in [
+            ("whole", parts.whole),
+            ("headPrefix", parts.head_prefix),
+            ("head", parts.head),
+            ("stylesheet", parts.stylesheet),
+            ("bodyPrefix", parts.body_prefix),
+            ("bodyPreDocinfo", parts.body_pre_docinfo),
+            ("bodySuffix", parts.body_suffix),
+            ("htmlBody", parts.html_body),
+            ("body", parts.body),
+            ("htmlTitle", parts.html_title),
+            ("htmlSubtitle", parts.html_subtitle),
+            ("title", parts.title),
+            ("subtitle", parts.subtitle),
+            ("docinfo", parts.docinfo),
+            ("header", parts.header),
+            ("footer", parts.footer),
+            ("meta", parts.meta),
+        ] {
+            Reflect::set(&object, &name.into(), &value.into())?;
+        }
+        Ok(object.unchecked_into())
     }
 }
 

@@ -27,6 +27,11 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - Directives written in Python, Ruby, JavaScript, Go and C++ name their arguments and content as docutils does: `required_arguments` and `has_content` (`requiredArguments`, `hasContent`; Go `RequiredArguments`, `HasContent`).
 - Java: `Directive` is made with a builder (`Directive.newBuilder(function).requiredArguments(1).hasContent(true).build()`) or `Directive.of(function)`, no longer as a record of positional values.
 - JavaScript: unknown keys and values of the wrong type in a directive's description throw `TypeError`s.
+- JavaScript: text nodes have unist's type `"text"` (was `"#text"`), and `Node` is typed as `Text | Element`.
+- JavaScript: diagnostics have `severity` (`"warning"`, ...) and `file` instead of `type` (`"WARNING"`) and `source`.
+- JavaScript: `htmlParts()` returns the typed `HtmlParts` with camelCase names (`htmlBody`, ...); `version` is a constant.
+- JavaScript: refused input throws a `RangeError` (`ERR_INPUT_TOO_LARGE`) or `TypeError` (`ERR_ENCODING_INVALID_ENCODED_DATA`) instead of an `InputError`.
+- JavaScript: an extension's `Context` has `createElement` (was `newElement`), no `free`, and throws `ERR_INVALID_STATE` after its call.
 - Python, Ruby and JavaScript refuse `math_output` together with `mathjax_url`, where the one given last decided; in Java, the builder's call made last replaces the other.
 - Python: the ctypes internals are private (`rstx.lib`, `Extensions.handle`, `Document.handle`, `Attribute`), and a node's `document` and `id` are read-only; `AttributeValue` and `ExtensionFunction` are exported.
 - Python: `Node.tagname`, docutils' name, replaces `kind` (a number without constants) and `kind_name`, also in `iter(tagname)` and `new_element(tagname)`.

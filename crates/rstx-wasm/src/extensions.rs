@@ -183,6 +183,9 @@ enum Op {
 struct Recording {
     ops: Vec<Op>,
     elements: u32,
+    /// Whether the function's call is over, after which its context
+    /// refuses to work.
+    over: bool,
 }
 
 /// The parts of a directive or role, read before its function runs.
@@ -199,7 +202,9 @@ struct Parts {
 
 /// What a directive or role function runs with: its parts and the means
 /// to build its nodes, whose ids it returns. Valid only during the call.
-#[wasm_bindgen]
+/// Its TypeScript type is the interface `Context` (see `lib.rs`), without
+/// the class's `free`, which only the package calls.
+#[wasm_bindgen(skip_typescript)]
 pub struct Context {
     parts: Parts,
     recording: Rc<RefCell<Recording>>,
@@ -207,7 +212,20 @@ pub struct Context {
 
 #[wasm_bindgen]
 impl Context {
+    /// Fails once the function's call is over, with an `Error` of the
+    /// `code` `ERR_INVALID_STATE`, as Node.js's objects that are used in a
+    /// state that does not allow it.
+    fn live(&self) -> Result<(), JsValue> {
+        if !self.recording.borrow().over {
+            return Ok(());
+        }
+        let error: JsValue = js_sys::Error::new("the context is used after its call").into();
+        Reflect::set(&error, &"code".into(), &"ERR_INVALID_STATE".into())?;
+        Err(error)
+    }
+
     fn element(&self, id: u32) -> Result<u32, JsValue> {
+        self.live()?;
         if id < self.recording.borrow().elements {
             Ok(id)
         } else {
@@ -220,6 +238,7 @@ impl Context {
     }
 
     fn directive_only(&self, what: &str) -> Result<(), JsValue> {
+        self.live()?;
         if self.parts.directive {
             Ok(())
         } else {
@@ -229,26 +248,30 @@ impl Context {
 
     /// The name of the directive or role, as written.
     #[wasm_bindgen(getter)]
-    pub fn name(&self) -> String {
-        self.parts.name.clone()
+    pub fn name(&self) -> Result<String, JsValue> {
+        self.live()?;
+        Ok(self.parts.name.clone())
     }
 
     /// A directive's arguments.
     #[wasm_bindgen(getter)]
-    pub fn arguments(&self) -> Vec<String> {
-        self.parts.arguments.clone()
+    pub fn arguments(&self) -> Result<Vec<String>, JsValue> {
+        self.live()?;
+        Ok(self.parts.arguments.clone())
     }
 
     /// A directive's content, its lines joined with `"\n"`.
     #[wasm_bindgen(getter)]
-    pub fn content(&self) -> String {
-        self.parts.content.clone()
+    pub fn content(&self) -> Result<String, JsValue> {
+        self.live()?;
+        Ok(self.parts.content.clone())
     }
 
     /// A role's text, backslash escapes resolved.
     #[wasm_bindgen(getter)]
-    pub fn text(&self) -> String {
-        self.parts.text.clone()
+    pub fn text(&self) -> Result<String, JsValue> {
+        self.live()?;
+        Ok(self.parts.text.clone())
     }
 
     /// How many more bytes of text and attribute values the document can
@@ -258,24 +281,29 @@ impl Context {
     /// fail anyway. What the function builds is stored once it returns, so
     /// this stays the same during the call.
     #[wasm_bindgen(getter, js_name = remainingBytes)]
-    pub fn remaining_bytes(&self) -> usize {
-        self.parts.remaining_bytes
+    pub fn remaining_bytes(&self) -> Result<usize, JsValue> {
+        self.live()?;
+        Ok(self.parts.remaining_bytes)
     }
 
     /// A directive's option `name` (empty for an option without a value),
     /// or `undefined` if it was not given.
-    pub fn option(&self, name: &str) -> Option<String> {
-        self.parts
+    pub fn option(&self, name: &str) -> Result<Option<String>, JsValue> {
+        self.live()?;
+        Ok(self
+            .parts
             .options
             .iter()
             .find(|(n, _)| n == name)
-            .map(|(_, v)| v.clone())
+            .map(|(_, v)| v.clone()))
     }
 
-    /// Makes a new element of `kind` (a docutils name such as
-    /// `"container"`), not attached to the tree yet, and returns its id.
-    #[wasm_bindgen(js_name = newElement)]
+    /// Makes a new element of type `kind` (a docutils name such as
+    /// `"container"`), not attached to the tree yet, and returns its id, as
+    /// the DOM's `document.createElement` makes one.
+    #[wasm_bindgen(js_name = createElement)]
     pub fn new_element(&self, kind: &str) -> Result<u32, JsValue> {
+        self.live()?;
         let Some(&kind) = NodeKind::ALL
             .iter()
             .find(|k| k.name() == kind && **k != NodeKind::Text)
@@ -356,9 +384,9 @@ fn call(index: usize, parts: Parts) -> Result<(Vec<Op>, Vec<u32>), (Level, Strin
         parts,
         recording: Rc::clone(&recording),
     };
-    let returned = function
-        .call1(&JsValue::UNDEFINED, &JsValue::from(context))
-        .map_err(|error| thrown(&error))?;
+    let returned = function.call1(&JsValue::UNDEFINED, &JsValue::from(context));
+    recording.borrow_mut().over = true;
+    let returned = returned.map_err(|error| thrown(&error))?;
     let made = elements(&recording.borrow());
     let mut ids = Vec::new();
     if !returned.is_undefined() && !returned.is_null() {

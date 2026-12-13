@@ -13,11 +13,11 @@ const extensions = {
       finalArgumentWhitespace: true,
       hasContent: true,
       run(cx) {
-        const box = cx.newElement("container");
+        const box = cx.createElement("container");
         cx.addClass(box, "aside");
         const tone = cx.option("tone");
         if (tone !== undefined) cx.setAttribute(box, "tone", tone);
-        const title = cx.newElement("paragraph");
+        const title = cx.createElement("paragraph");
         cx.parseInline(title, cx.arguments[0]);
         cx.appendChild(box, title);
         cx.parseContent(box);
@@ -29,7 +29,7 @@ const extensions = {
   roles: {
     shout(cx) {
       if (cx.text.length > 10) throw Object.assign(new Error("Too loud."), { level: 2 });
-      const literal = cx.newElement("literal");
+      const literal = cx.createElement("literal");
       cx.appendText(literal, `${cx.text.toUpperCase()} (${cx.name})`);
       return [literal];
     },
@@ -37,7 +37,7 @@ const extensions = {
       null.x;
     },
     misuse(cx) {
-      cx.parseContent(cx.newElement("inline"));
+      cx.parseContent(cx.createElement("inline"));
     },
     stray() {
       return [7];
@@ -89,7 +89,7 @@ test("context checks", () => {
       roles: {
         check(cx) {
           try {
-            cx.newElement("no_such_kind");
+            cx.createElement("no_such_kind");
           } catch (e) {
             error = e;
           }
@@ -99,18 +99,22 @@ test("context checks", () => {
     },
   });
   assert.ok(error instanceof RangeError);
+  let kept;
+  parse(":keep:`x`\n", { extensions: { roles: { keep: (cx) => void (kept = cx) } } });
+  assert.throws(() => kept.createElement("inline"), { code: "ERR_INVALID_STATE" });
+  assert.throws(() => kept.text, { code: "ERR_INVALID_STATE" });
   assert.throws(() => parse("x", { extensions: { roles: { a: 1 } } }), TypeError);
   assert.throws(() => parse("x", { extensions: { directives: { a: {} } } }), TypeError);
   assert.throws(() => parse("x", { extensions: { filters: {} } }), TypeError);
 });
 
 test("nested parses", () => {
-  const inner = { roles: { inner: (cx) => [cx.newElement("inline")] } };
+  const inner = { roles: { inner: (cx) => [cx.createElement("inline")] } };
   const outer = {
     roles: {
       outer(cx) {
         const nested = parse(":inner:`x`\n", { extensions: inner });
-        const node = cx.newElement("literal");
+        const node = cx.createElement("literal");
         cx.appendText(node, nested.root.children[0].children[0].type);
         return [node];
       },

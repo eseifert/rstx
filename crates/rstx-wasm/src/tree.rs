@@ -95,7 +95,14 @@ pub(crate) fn node(positions: &Positions<'_>, id: NodeId) -> Object {
         let Some(node) = doc.get(id) else {
             return object;
         };
-        set(&object, "type", node.kind().name());
+        // Text is unist's "text"; elements have docutils' names, none of
+        // which is "text".
+        let name = if node.kind() == NodeKind::Text {
+            "text"
+        } else {
+            node.kind().name()
+        };
+        set(&object, "type", name);
         if let Some(text) = node.text() {
             set(&object, "value", text);
         }
@@ -127,29 +134,29 @@ pub(crate) fn node(positions: &Positions<'_>, id: NodeId) -> Object {
     root
 }
 
-fn level_name(level: Level) -> &'static str {
+fn severity(level: Level) -> &'static str {
     match level {
-        Level::Debug => "DEBUG",
-        Level::Info => "INFO",
-        Level::Warning => "WARNING",
-        Level::Error => "ERROR",
-        _ => "SEVERE",
+        Level::Debug => "debug",
+        Level::Info => "info",
+        Level::Warning => "warning",
+        Level::Error => "error",
+        _ => "severe",
     }
 }
 
-/// A diagnostic: `level` (docutils' number), `type` (its name),
-/// `message`, `position`, and `line` and `source` if known.
+/// A diagnostic: `level` (docutils' number), `severity` (its name),
+/// `message`, `position`, and `line` and `file` if known.
 pub(crate) fn diagnostic(positions: &Positions<'_>, d: &Diagnostic) -> Object {
     let object = Object::new();
     set(&object, "level", f64::from(d.level as u8));
-    set(&object, "type", level_name(d.level));
+    set(&object, "severity", severity(d.level));
     set(&object, "message", d.message.as_str());
     set(&object, "position", positions.position(d.span));
     if let Some(line) = d.line {
         set(&object, "line", line_number(line));
     }
-    if let Some(source) = &d.source {
-        set(&object, "source", source.as_str());
+    if let Some(file) = &d.source {
+        set(&object, "file", file.as_str());
     }
     object
 }
