@@ -26,7 +26,7 @@ rstx-docstring = { path = "crates/rstx-docstring", version = "0.3.8" }
 # Without its default features, which each member asks for, as Cargo 1.94
 # cannot turn off what the workspace turns on.
 rstx = { path = "crates/rstx", version = "0.3.8", default-features = false }
-rubricator = "0.4.0"
+rubricator = "0.5.0"
 serde = "1.0"
 serde_json = "1.0"
 criterion = { version = "0.8", default-features = false }

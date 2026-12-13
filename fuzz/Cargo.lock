@@ -139,9 +139,9 @@ dependencies = [
 
 [[package]]
 name = "rubricator"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "92ec95e19880a70b695b754f108a9742ea9e53edfe3bb8e27b2940e325460a4f"
+checksum = "a7abc2c739a9487b334b843fbb7bbfe72d62e957f9f8cf09a97283e36a9e0abb"
 
 [[package]]
 name = "shlex"
