@@ -297,7 +297,7 @@ def _html_options(doc: Document, overrides: Mapping[str, Any]) -> dict[str, Any]
     if math and math[0].lower() == "mathjax" and len(math) > 1:
         options["mathjax_url"] = math[1]
     elif not (math and math[0].lower() == "latex") and any(
-        node.kind_name in ("math", "math_block") for node in doc.root.iter()
+        node.tagname in ("math", "math_block") for node in doc.root.iter()
     ):
         return None
     return options

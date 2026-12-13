@@ -91,7 +91,7 @@ class DocumentTest(unittest.TestCase):
     def test_tree(self) -> None:
         doc = rstx.parse("Title\n=====\n\n.. _target:\n\nSome *text*.\n")
         root = doc.root
-        self.assertEqual(root.kind_name, "document")
+        self.assertEqual(root.tagname, "document")
         self.assertEqual(root["title"], "Title")
         title, target, para = root.children
         self.assertEqual(title.astext(), "Title")
@@ -99,7 +99,7 @@ class DocumentTest(unittest.TestCase):
         self.assertEqual(para["ids"], ["target"])
         self.assertEqual(para["classes"], [])
         self.assertIsNone(para.get("refuri"))
-        self.assertEqual([n.kind_name for n in para.children], ["#text", "emphasis", "#text"])
+        self.assertEqual([n.tagname for n in para.children], ["#text", "emphasis", "#text"])
         self.assertEqual(para.children[0].text, "Some ")
         self.assertTrue(para.children[0].is_text)
         self.assertEqual(para.parent, root)
@@ -131,7 +131,7 @@ class DocumentTest(unittest.TestCase):
                 self.assertEqual(out.value, _ffi.NO_NODE if related is None else related.id)
             kind = ctypes.c_int32()
             lib.rstx_node_kind(handle, node.id, ctypes.byref(kind))
-            self.assertEqual(kind.value, node.kind)
+            self.assertEqual(kind.value, node._kind)
             start, end, line, column = (ctypes.c_size_t() for _ in range(4))
             lib.rstx_node_span(handle, node.id, *(ctypes.byref(v) for v in (start, end, line, column)))
             self.assertEqual((start.value, end.value), node.span)
@@ -143,8 +143,12 @@ class DocumentTest(unittest.TestCase):
                 self.assertIsNone(node.text)
             count = ctypes.c_size_t()
             lib.rstx_node_attr_count(handle, node.id, ctypes.byref(count))
-            self.assertEqual(count.value, len(node.attributes))
-            for index, (name, value) in enumerate(node.attributes.items()):
+            # The attributes as the library has them, without the empty lists
+            # that ``attributes`` adds as docutils does.
+            tree, record = node._record()
+            stored = {a.name: a.value for a in tree.attributes(record)}
+            self.assertEqual(count.value, len(stored))
+            for index, (name, value) in enumerate(stored.items()):
                 attr_type = ctypes.c_int32()
                 lib.rstx_node_attr(
                     handle, node.id, index, ctypes.byref(ptr), ctypes.byref(length), ctypes.byref(attr_type)
@@ -163,7 +167,7 @@ class DocumentTest(unittest.TestCase):
                 else:
                     self.assertIsInstance(value, list)
         self.assertEqual(kinds, {_ffi.ATTR_STRING, _ffi.ATTR_LIST, _ffi.ATTR_INT, _ffi.ATTR_BOOL, _ffi.ATTR_NONE})
-        self.assertEqual([n.kind_name for n in nodes[:3]], ["document", "title", "#text"])
+        self.assertEqual([n.tagname for n in nodes[:3]], ["document", "title", "#text"])
         self.assertEqual(doc.root.astext(), "".join(n.text or "" for n in nodes))
 
     def test_nodes_are_containers(self) -> None:
@@ -172,11 +176,11 @@ class DocumentTest(unittest.TestCase):
         self.assertEqual(len(doc.root), 2)
         self.assertEqual(len(bullets), 2)
         self.assertEqual(
-            [child.kind_name for child in para], ["#text", "reference", "target", "#text", "emphasis", "#text"]
+            [child.tagname for child in para], ["#text", "reference", "target", "#text", "emphasis", "#text"]
         )
         self.assertEqual(para[1]["refuri"], "https://b.org")
         self.assertEqual(para[-2].astext(), "c")
-        self.assertEqual([n.kind_name for n in para[1:3]], ["reference", "target"])
+        self.assertEqual([n.tagname for n in para[1:3]], ["reference", "target"])
         self.assertIn("refuri", para[1])
         self.assertNotIn("refid", para[1])
         self.assertIn(para[1], para)
@@ -186,6 +190,13 @@ class DocumentTest(unittest.TestCase):
             para[7]
         with self.assertRaises(KeyError):
             para["refuri"]
+        # Every element has docutils' five lists, as in docutils.
+        self.assertEqual(para["ids"], [])
+        self.assertIn("ids", para)
+        self.assertEqual(list(para.attributes), ["ids", "classes", "names", "dupnames", "backrefs"])
+        self.assertEqual(list(para[1].attributes)[:6], ["ids", "classes", "names", "dupnames", "backrefs", "name"])
+        self.assertNotIn("ids", para[0])
+        self.assertEqual(para[0].attributes, {})
         self.assertEqual([n["refuri"] for n in doc.root.iter("reference")], ["https://b.org"])
         self.assertEqual([n.astext() for n in bullets.iter("list_item")], ["one", "two"])
         self.assertEqual("".join(bullets.itertext()), "onetwo")
@@ -214,11 +225,11 @@ class DocumentTest(unittest.TestCase):
     def test_close(self) -> None:
         with rstx.parse("Hi\n") as doc:
             node = doc.root
-            self.assertEqual(node.kind_name, "document")
+            self.assertEqual(node.tagname, "document")
             self.assertFalse(doc.closed)
         self.assertTrue(doc.closed)
         with self.assertRaises(ValueError):
-            _ = node.kind
+            _ = node.tagname
         with self.assertRaises(ValueError):
             _ = doc.root
 
@@ -518,7 +529,7 @@ class DocstringTest(unittest.TestCase):
         self.assertIn("Parameters", html)
         self.assertIn("The first.", html)
         # Positions point into the docstring.
-        paragraphs = [n for n in doc.root.children if n.kind_name == "paragraph"]
+        paragraphs = [n for n in doc.root.children if n.tagname == "paragraph"]
         self.assertTrue(paragraphs)
         start, end = paragraphs[0].span
         self.assertEqual(text[start:end], "Sum.")

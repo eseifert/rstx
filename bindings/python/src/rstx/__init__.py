@@ -6,7 +6,7 @@
 >>> rstx.to_html("Hello, *world*!\\n")
 '<main>\\n<p>Hello, <em>world</em>!</p>\\n</main>\\n'
 >>> doc = rstx.parse("Hello, *world*!\\n")
->>> [node.kind_name for node in doc.root.children]
+>>> [node.tagname for node in doc.root.children]
 ['paragraph']
 
 The defaults are safe for untrusted input: no files are read, ``raw`` is
@@ -435,7 +435,9 @@ def _set_options(
         _check(status)
 
 
-_LIST_ATTRIBUTES = frozenset(("ids", "classes", "names", "dupnames", "backrefs"))
+# The attributes every docutils element has, empty lists by default, in the
+# order docutils' ``Element.attributes`` has them.
+_LIST_ATTRIBUTES = ("ids", "classes", "names", "dupnames", "backrefs")
 
 
 class Error(Exception):
@@ -799,11 +801,11 @@ class ExtensionContext:
         _check(_lib.rstx_context_remaining_bytes(self._handle, ctypes.byref(count)))
         return count.value
 
-    def new_element(self, kind: str) -> int:
-        """A new element of ``kind`` (a docutils name such as
-        ``"container"``), not attached to the tree yet."""
+    def new_element(self, tagname: str) -> int:
+        """A new element named ``tagname`` (docutils' name of its class,
+        such as ``"container"``), not attached to the tree yet."""
         node = ctypes.c_uint32()
-        _check(_lib.rstx_context_new_element(self._handle, _kind_number(kind), ctypes.byref(node)))
+        _check(_lib.rstx_context_new_element(self._handle, _kind_number(tagname), ctypes.byref(node)))
         return node.value
 
     def append_text(self, parent: int, text: str) -> None:
@@ -1110,9 +1112,9 @@ class Diagnostic:
 
     level: Level
     message: str
-    start: int
-    """Byte offset of the start of the source the problem is about."""
-    end: int
+    span: Span
+    """The source the problem is about: byte offsets (UTF-8) into
+    :attr:`Document.source`."""
     line: int | None
     """The line number docutils reports, if any."""
     source: str | None
@@ -1353,7 +1355,8 @@ class Document:
             message = _string(ptr, length)
             status = _lib.rstx_document_diagnostic_source(handle, i, ctypes.byref(ptr), ctypes.byref(length))
             source = _string(ptr, length) if status == _ffi.OK else None
-            result.append(Diagnostic(Level(level.value), message, start.value, end.value, line.value or None, source))
+            span = Span(start.value, end.value)
+            result.append(Diagnostic(Level(level.value), message, span, line.value or None, source))
         return result
 
     @overload
@@ -1472,7 +1475,7 @@ class Node:
         return hash((id(self.document), self.id))
 
     def __repr__(self) -> str:
-        return f"<rstx.Node {self.kind_name} {self.id}>"
+        return f"<rstx.Node {self.tagname} {self.id}>"
 
     def _record(self) -> tuple[_Tree, int]:
         tree = self.document._tree
@@ -1487,20 +1490,22 @@ class Node:
         return None if other == _NONE else Node(self.document, tree.nodes[other][0])
 
     @property
-    def kind(self) -> int:
-        """The kind, an ``RSTX_NODE_*`` value (new kinds may appear)."""
+    def _kind(self) -> int:
+        """The kind, an ``RSTX_NODE_*`` value."""
         tree, i = self._record()
         return tree.nodes[i][1]
 
     @property
-    def kind_name(self) -> str:
-        """The docutils name of the kind (docutils' ``tagname``), such as
-        ``"paragraph"``, or ``"#text"`` for text."""
-        return _kind_name(self.kind)
+    def tagname(self) -> str:
+        """The name of the node's docutils class, as docutils' ``tagname``:
+        ``"paragraph"``, ``"reference"``, ..., or ``"#text"`` for text
+        (newer libraries may have names this package does not know)."""
+        return _kind_name(self._kind)
 
     @property
     def is_text(self) -> bool:
-        return self.kind == _ffi.NODE_TEXT
+        """Whether the node is text (``tagname`` ``"#text"``)."""
+        return self._kind == _ffi.NODE_TEXT
 
     @property
     def text(self) -> str | None:
@@ -1566,6 +1571,8 @@ class Node:
         """Whether the node has the attribute ``key`` (a string) or the
         child ``key`` (a node), as in docutils."""
         if isinstance(key, str):
+            if key in _LIST_ATTRIBUTES and not self.is_text:
+                return True
             tree, i = self._record()
             return any(attribute.name == key for attribute in tree.attributes(i))
         return isinstance(key, Node) and key.parent == self
@@ -1579,18 +1586,25 @@ class Node:
 
     @property
     def attributes(self) -> dict[str, AttributeValue]:
-        """The attributes, in the order they were set."""
+        """The attributes, as docutils' ``Element.attributes``: an element's
+        ``ids``, ``classes``, ``names``, ``dupnames`` and ``backrefs``
+        first, empty lists unless set, then the others in the order they
+        were set. Text has none."""
         tree, i = self._record()
-        return {a.name: a.value for a in tree.attributes(i)}
+        found = {a.name: a.value for a in tree.attributes(i)}
+        if self.is_text:
+            return found
+        lists: dict[str, AttributeValue] = {name: [] for name in _LIST_ATTRIBUTES}
+        return lists | found
 
-    def iter(self, kind_name: str | None = None) -> Iterator[Node]:
+    def iter(self, tagname: str | None = None) -> Iterator[Node]:
         """The node and its descendants in document order, as
-        ``ElementTree``'s ``Element.iter``: those of kind ``kind_name``
-        (such as ``"reference"``, or ``"#text"``; ``ValueError`` if there
-        is no such kind), or all of them."""
+        ``ElementTree``'s ``Element.iter``: those named ``tagname`` (such
+        as ``"reference"``, or ``"#text"``; ``ValueError`` if there is no
+        such name), or all of them."""
         tree, i = self._record()
         nodes = tree.nodes
-        kind = None if kind_name is None else _kind_number(kind_name)
+        kind = None if tagname is None else _kind_number(tagname)
         # Descendants follow their ancestor in document order, and their
         # parents are the node or come after it: the subtree ends at the
         # first node whose parent comes before the node.

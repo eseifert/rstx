@@ -12,7 +12,7 @@ doc = rstx.parse(text, language_code="de", smart_quotes=True)
 for diagnostic in doc.diagnostics:
     print(diagnostic.line, diagnostic.message)
 for node in doc.root:
-    print(node.kind_name, node.get("ids"))
+    print(node.tagname, node["ids"])
 links = [ref["refuri"] for ref in doc.root.iter("reference") if "refuri" in ref]
 words = len(doc.root.astext().split())
 page = doc.render("html-page", initial_header_level=2)
