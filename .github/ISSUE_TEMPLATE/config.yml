@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/eseifert/rstx/security/advisories/new
+    about: Please report security issues privately, as SECURITY.md describes, not in a public issue.

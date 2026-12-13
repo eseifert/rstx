@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+name: Bug
+description: A crash, an error that should not happen, or an interface that does not do what its documentation says.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For output that differs from docutils or Sphinx, please use the compatibility report instead. Security issues, such as a crash on hostile input in a host that renders untrusted documents, go to the private report described in SECURITY.md.
+  - type: dropdown
+    id: interface
+    attributes:
+      label: Interface
+      options:
+        - Command line (rstx)
+        - Language server (rstx-lsp)
+        - Rust
+        - C or C++
+        - Python
+        - JavaScript
+        - Go
+        - Java
+        - Ruby
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened
+      description: The input, the code or command, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions and platform
+      placeholder: rstx 0.4.0, Python 3.13, Linux x86_64
+    validations:
+      required: true

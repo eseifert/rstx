@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+name: Different from docutils or Sphinx
+description: rstx parses or renders a document differently from docutils or Sphinx.
+labels: ["compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        rstx aims at the same document tree and output as docutils, and as Sphinx for single documents in the Sphinx dialect, so a difference is a bug unless it is one of the [documented deviations](https://github.com/eseifert/rstx#compatibility) (file insertion and `raw` are off by default). The smallest input that shows the difference helps most.
+  - type: textarea
+    id: input
+    attributes:
+      label: Input
+      description: The reStructuredText, as small as possible.
+      render: rst
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: How rstx was run
+      description: The command, or the interface and options (for example `rstx tree --dialect docutils in.rst`, or Python `rstx.parse(text, dialect="sphinx")`).
+    validations:
+      required: true
+  - type: textarea
+    id: rstx-output
+    attributes:
+      label: rstx's output
+      description: For trees, `rstx tree` gives pseudo-XML.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: reference-output
+    attributes:
+      label: docutils' or Sphinx's output
+      description: For trees, docutils' `rst2pseudoxml` (or `docutils --writer=pseudoxml`); for Sphinx, the HTML or the doctree of a project with only this document.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Of rstx, and of docutils or Sphinx.
+      placeholder: rstx 0.4.0, docutils 0.23
+    validations:
+      required: true

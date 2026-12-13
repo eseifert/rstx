@@ -214,8 +214,8 @@ How rstx compares with docutils 0.23 and Sphinx in detail (✓ supported, — no
 
 Contributions are welcome, and so are reports from projects that build on rstx:
 
-- **Compatibility reports**: a document that rstx parses or renders differently from docutils or Sphinx is a bug. An issue with the input, the versions and both outputs (for example `rstx tree` next to docutils' `rst2pseudoxml`) helps most.
-- **Integrations**: if you embed rstx in an editor, a documentation tool or a binding for another language, feedback on the interfaces is especially useful before 1.0.
+- **Compatibility reports**: a document that rstx parses or renders differently from docutils or Sphinx is a bug. A [compatibility report](https://github.com/eseifert/rstx/issues/new?template=compatibility.yml) with the input, the versions and both outputs (for example `rstx tree` next to docutils' `rst2pseudoxml`) helps most.
+- **Integrations**: if you embed rstx in an editor, a documentation tool or a binding for another language, [feedback on the interfaces](https://github.com/eseifert/rstx/issues/new?template=integration.yml) is especially useful before 1.0.
 - **Security issues**: please report them privately, as [SECURITY.md](SECURITY.md) describes.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) describes the repository's layout, how to build and test everything, the rules of the codebase and the conformance fixtures. Commits are signed off under the [Developer Certificate of Origin](https://developercertificate.org/); no CLA is needed.

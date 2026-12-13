@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: 2026 Erich Seifert <dev@erichseifert.de>
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+name: Integration feedback
+description: You embed rstx in a project, or tried to; tell us what worked and what the interfaces lack before they are frozen in 1.0.
+labels: ["integration"]
+body:
+  - type: input
+    id: project
+    attributes:
+      label: Project
+      description: What you build with rstx (a link if it is public).
+    validations:
+      required: true
+  - type: dropdown
+    id: interface
+    attributes:
+      label: Interface
+      multiple: true
+      options:
+        - Command line (rstx)
+        - Language server (rstx-lsp)
+        - Rust
+        - C or C++
+        - Python
+        - JavaScript
+        - Go
+        - Java
+        - Ruby
+    validations:
+      required: true
+  - type: textarea
+    id: missing
+    attributes:
+      label: What is missing or awkward
+      description: Functions, options or behaviour you needed, names or types that did not fit your language, workarounds you had to write.
+    validations:
+      required: true
+  - type: textarea
+    id: works
+    attributes:
+      label: What works well
+      description: Optional, but it tells us what must not change.
