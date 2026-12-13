@@ -110,7 +110,9 @@ jobs:
         if: steps.previous.outputs.tag != ''
         env:
           PREVIOUS: ${{ steps.previous.outputs.tag }}
-        run: cargo semver-checks -p rstx --baseline-rev "$PREVIOUS"
+        # The crates under the facade too: cargo-semver-checks does not follow
+        # re-exports from other crates, so on rstx alone it sees little.
+        run: cargo semver-checks -p rstx -p rstx-core -p rstx-render -p rstx-docstring --baseline-rev "$PREVIOUS"
       - name: C ABI (abidiff)
         if: steps.previous.outputs.tag != ''
         env:
