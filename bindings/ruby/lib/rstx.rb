@@ -32,7 +32,7 @@ module Rstx
   #
   # Keyword arguments set the parser options, such as +raw_enabled+,
   # +report_level+, +language_code+, +smart_quotes+, +dialect+ (:sphinx for
-  # the single-document Sphinx subset) and the +max_*+ limits (see the
+  # the single-document Sphinx subset) and the +max_*+ limits (listed in the
   # README). +files+ is a callable <tt>(path, directive)</tt> that returns
   # the content of a file for directives such as +include+ (a String or an
   # IO, or nil if there is none; raise Errno::ENOENT, Errno::EACCES or

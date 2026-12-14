@@ -176,7 +176,7 @@ module Rstx
     # parse with +toc_by_writer+ and +trim_footnote_reference_space+ for
     # docutils' LaTeX, as Rstx.convert does), :typst, :docbook (DocBook 5),
     # or :odt (OpenDocument text, as a binary string). Keyword arguments set
-    # the options of the writers (see the README). +files+ and +file_root+
+    # the options of the writers (listed in the README). +files+ and +file_root+
     # let the HTML writer read the images it embeds, and the sizes of scaled
     # images, as they let Rstx.parse read files: <tt>files.call(path,
     # "image")</tt> with the path of the image's URI, relative to where the
