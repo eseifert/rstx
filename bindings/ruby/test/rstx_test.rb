@@ -97,6 +97,10 @@ class ConvertTest < Minitest::Test
     assert_equal ENV.fetch("RSTX_LIBRARY", Rstx.library_path), Rstx.library_path
     # The glue to the library is the gem's own.
     assert_raises(NameError) { Rstx::Native }
+    # Text converts implicitly, as in core methods; symbols are no text.
+    source = Struct.new(:to_str).new("*x*\n")
+    assert_includes Rstx.to_html(source), "<em>x</em>"
+    assert_raises(TypeError) { Rstx.parse(:text) }
   end
 end
 

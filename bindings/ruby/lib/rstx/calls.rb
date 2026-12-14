@@ -14,9 +14,15 @@ module Rstx
 
     # The bytes of +text+ in memory of the library's own, and their number:
     # UTF-8 (or binary) strings as they are, others converted to UTF-8.
+    # Objects that convert implicitly (+to_str+) are taken as core methods
+    # take them; symbols only where +name+ is not "text" (names of
+    # directives and roles, options, paths), as "a" + :b is a TypeError too.
     def bytes(text, name = "text")
-      text = text.to_s if text.is_a?(Symbol)
-      raise TypeError, "#{name}: expected a String, got #{text.class}" unless text.is_a?(String)
+      text = text.to_s if text.is_a?(Symbol) && name != "text"
+      string = String.try_convert(text)
+      raise TypeError, "#{name}: expected a String, got #{text.class}" if string.nil?
+
+      text = string
 
       text = text.encode(Encoding::UTF_8) unless [Encoding::UTF_8, Encoding::BINARY].include?(text.encoding)
       [FFI::MemoryPointer.from_string(text), text.bytesize]
