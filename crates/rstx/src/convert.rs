@@ -409,6 +409,20 @@ impl<'h> Parser<'h> {
         })
     }
 
+    /// Formats `src` ([`crate::formatter`]), parsed with the parser's
+    /// options and what the host supplies.
+    ///
+    /// # Errors
+    ///
+    /// As [`crate::formatter::format`].
+    pub fn format(
+        &self,
+        src: &str,
+        options: &crate::formatter::FormatOptions,
+    ) -> Result<String, crate::formatter::FormatError> {
+        crate::formatter::format_with(src, &self.opts, &self.host, options)
+    }
+
     /// Converts `src` to the body of an HTML page ([`Format::Html`]).
     ///
     /// # Errors

@@ -86,6 +86,7 @@ pub mod catalog;
 mod convert;
 #[cfg(feature = "docstring")]
 pub mod docstring;
+pub mod formatter;
 pub mod fs;
 mod parse;
 

@@ -7,6 +7,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 ### Added
 
 - `Parser::to_text`, as `rstx::to_text` with the parser's options.
+- `rstx::formatter`: the language server's formatter as public API (`format`, `edits`, `apply`, `same_tree`), and `Parser::format`.
 - `Parser::markdown_options`, `man_options`, `typst_options` and `xml_options`, so `Parser::convert` writes Markdown in any flavor and the other formats with options.
 - `rstx::set_hash_seed`, which seeds the hash maps on `wasm32-unknown-unknown` (was `rstx::hash::set_hash_seed`).
 - `latex::Attribution` and `latex::FootnoteReferences`, which `LatexOptions` uses (the HTML writer's types).

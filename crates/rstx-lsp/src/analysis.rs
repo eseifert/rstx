@@ -739,8 +739,9 @@ mod tests {
                 let _ = (a.diagnostics(3), a.symbols(), a.folding_ranges(), a.links());
                 let _ = crate::semantic::tokens(&a);
                 let _ = crate::rename::edits(&a, "a", "b c");
-                let edits = crate::format::edits(&a, crate::format::Options::default());
-                let _ = crate::format::apply(&text, &edits);
+                let edits =
+                    rstx::formatter::edits(&a.doc, &rstx::formatter::FormatOptions::default());
+                let _ = rstx::formatter::apply(&text, &edits);
                 for offset in 0..=text.len() + 1 {
                     let position = a.index.position(&text, offset);
                     assert!(a.index.offset(&text, position) <= text.len(), "{text:?}");

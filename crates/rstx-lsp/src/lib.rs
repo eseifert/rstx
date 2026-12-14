@@ -23,7 +23,6 @@
 
 mod analysis;
 mod completion;
-mod format;
 mod index;
 mod rename;
 mod semantic;
@@ -677,21 +676,19 @@ impl Server {
             return Ok(serde_json::Value::Null);
         };
         let options = params.options;
-        let options = format::Options {
-            trim_trailing_whitespace: options.trim_trailing_whitespace != Some(false),
-            final_newline: options.insert_final_newline != Some(false)
-                && options.trim_final_newlines != Some(false),
-            ..format::Options::default()
-        };
-        let edits = format::edits(a, options);
+        let mut format_options = rstx::formatter::FormatOptions::default();
+        format_options.trim_trailing_whitespace = options.trim_trailing_whitespace != Some(false);
+        format_options.final_newline = options.insert_final_newline != Some(false)
+            && options.trim_final_newlines != Some(false);
+        let edits = rstx::formatter::edits(&a.doc, &format_options);
         if edits.is_empty() {
             return Ok(serde_json::json!([]));
         }
         // Keep the formatting only if the document stays the same.
-        let formatted = format::apply(&a.text, &edits);
+        let formatted = rstx::formatter::apply(&a.text, &edits);
         let same = self
             .analyze(&uri, formatted)
-            .is_some_and(|b| format::same(&a.doc, &b.doc));
+            .is_some_and(|b| rstx::formatter::same_tree(&a.doc, &b.doc));
         if !same {
             return Err(Box::new(Failed(
                 "rstx-lsp did not format the document: the result would parse differently"
@@ -700,7 +697,7 @@ impl Server {
         }
         let edits: Vec<TextEdit> = edits
             .into_iter()
-            .map(|(start, end, text)| TextEdit::new(a.index.range(&a.text, start, end), text))
+            .map(|e| TextEdit::new(a.index.range(&a.text, e.range.start, e.range.end), e.text))
             .collect();
         Ok(serde_json::to_value(edits)?)
     }
