@@ -300,6 +300,10 @@ jobs:
         run: |
           npm run build
           npm test
+      - name: The TypeScript declarations agree with the API's use
+        if: matrix.node == 'latest'
+        working-directory: bindings/js
+        run: npm run typecheck
       - name: Clippy for wasm32
         if: matrix.node == 'latest'
         run: cargo clippy -p rstx-wasm --target wasm32-unknown-unknown

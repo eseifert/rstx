@@ -23,6 +23,7 @@
   "scripts": {
     "build": "node build.js",
     "prepack": "node build.js",
-    "test": "node --test"
+    "test": "node --test",
+    "typecheck": "npx --yes -p typescript@5.9.3 tsc --noEmit --strict --target es2022 --lib esnext,dom --module nodenext --moduleResolution nodenext index.d.ts typecheck/api.ts"
   }
 }

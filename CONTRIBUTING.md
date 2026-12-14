@@ -101,7 +101,7 @@ python3 -I scripts/check_python_versions.py
 python3 -I scripts/check_ruby_versions.py
 
 # JavaScript package (needs the target wasm32-unknown-unknown and wasm-bindgen-cli of the version in Cargo.lock)
-(cd bindings/js && npm run build && npm test)
+(cd bindings/js && npm run build && npm test && npm run typecheck)   # typecheck: the TypeScript declarations against typecheck/api.ts
 ```
 
 The minimum supported Rust version is 1.94. The JavaScript package needs rustup's `wasm32-unknown-unknown` target and `wasm-bindgen-cli` of the version in `Cargo.lock` (`cargo install wasm-bindgen-cli --version VERSION`).
