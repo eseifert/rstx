@@ -38,6 +38,7 @@ rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into th
 rstx convert README.rst > README.html        # an HTML page with docutils' stylesheets
 rstx convert --to markdown README.rst        # GitHub Flavored Markdown; also commonmark, myst, latex, xetex, typst, docbook, odt, man, text, json, xml
 rstx check docs/index.rst                    # diagnostics; exit status 1 on warnings
+rstx fmt --check docs/*.rst                  # files that formatting would change (rstx fmt changes them)
 rstx tree --dialect docutils README.rst      # docutils' pseudo-XML tree
 ```
 

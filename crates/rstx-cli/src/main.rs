@@ -3,24 +3,32 @@
 
 //! `rstx`: command-line front end.
 //!
-//! Commands: `convert` (HTML, JSON, Markdown, text or pseudo-XML), `tree` (pseudo-XML dump) and
-//! `check` (diagnostics only).
+//! Commands: `convert` (HTML, JSON, Markdown, text or pseudo-XML), `tree` (pseudo-XML dump),
+//! `check` (diagnostics only) and `fmt` (formatting).
 
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
+mod fmt;
+
 const USAGE: &str = "\
 Usage: rstx <command> [OPTIONS] [FILE]
+       rstx fmt [--check] [OPTIONS] [FILE...]
 
 Commands:
   convert  Convert the document (to an HTML page by default)
   tree     Print the document tree in docutils' pseudo-XML format
   check    Report diagnostics; exit status 1 if any is a warning or worse
+  fmt      Format the files in place (section adornments as long as their
+           titles, no trailing whitespace, one line end at the end), where
+           the document stays the same; standard input to standard output
 
 FILE defaults to standard input ('-'). The date directive formats the time
 in SOURCE_DATE_EPOCH, or else the current time, in UTC.
 
 Options:
+  --check          With fmt: change nothing, list the files that formatting
+                   would change, and exit with status 1 if there are any
   --dialect NAME   The directives and roles: sphinx (the default; docutils'
                    and a single-document subset of Sphinx's) or docutils
   --docstring STYLE
@@ -94,6 +102,7 @@ fn main() -> ExitCode {
                 }
             }
         }
+        Some("fmt") => fmt::main(args.get(1..).unwrap_or_default()),
         Some(other) => {
             eprintln!("rstx: unknown command '{other}'\n\n{USAGE}");
             ExitCode::from(2)
