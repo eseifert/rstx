@@ -365,7 +365,7 @@ jobs:
           gem unpack pkg/rstx-*-x86_64-linux-gnu.gem --target "$RUNNER_TEMP"
           export UNPACKED=$(echo "$RUNNER_TEMP"/rstx-*-x86_64-linux-gnu)
           bundle exec ruby -w -I "$UNPACKED/lib" -e 'require "rstx"' \
-            -e 'abort Rstx::Native.library_path unless File.expand_path(Rstx::Native.library_path).start_with?(File.expand_path(ENV.fetch("UNPACKED")))' \
+            -e 'abort Rstx.library_path unless File.expand_path(Rstx.library_path).start_with?(File.expand_path(ENV.fetch("UNPACKED")))' \
             -e 'require File.expand_path("test/rstx_test")'
 
   ruby-platforms:

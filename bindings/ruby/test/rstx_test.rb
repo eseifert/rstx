@@ -94,6 +94,9 @@ class ConvertTest < Minitest::Test
 
   def test_library_version
     assert_match(/\A\d+\.\d+\.\d+\z/, Rstx.library_version)
+    assert_equal ENV.fetch("RSTX_LIBRARY", Rstx.library_path), Rstx.library_path
+    # The glue to the library is the gem's own.
+    assert_raises(NameError) { Rstx::Native }
   end
 end
 
@@ -465,7 +468,8 @@ end
 
 class LoadTest < Minitest::Test
   def test_missing_function
-    error = assert_raises(LoadError) { Rstx::Native.attach_functions(rstx_no_such_function: ["rstx_status", []]) }
+    native = Rstx.const_get(:Native)
+    error = assert_raises(LoadError) { native.attach_functions(rstx_no_such_function: ["rstx_status", []]) }
     assert_match(/\Alibrstx \d+\.\d+\.\d+ has no function rstx_no_such_function: this package needs a newer/,
                  error.message)
   end

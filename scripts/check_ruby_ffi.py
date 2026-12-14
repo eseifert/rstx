@@ -22,7 +22,7 @@ import sys
 ABI = pathlib.Path("bindings/ruby/lib/rstx/abi.rb")
 DUMP = (
     'require "json"; load ARGV[0]; '
-    "puts JSON.generate(functions: Rstx::ABI::FUNCTIONS, types: Rstx::ABI::TYPES.keys)"
+    "puts JSON.generate(functions: Rstx.const_get(:ABI)::FUNCTIONS, types: Rstx.const_get(:ABI)::TYPES.keys)"
 )
 
 

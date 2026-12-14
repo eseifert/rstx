@@ -466,7 +466,7 @@ jobs:
         run: |
           export UNPACKED=$(echo "$RUNNER_TEMP"/unpacked/rstx-*)
           bundle exec ruby -w -I "$UNPACKED/lib" -e 'require "rstx"' \
-            -e 'abort Rstx::Native.library_path unless File.expand_path(Rstx::Native.library_path).start_with?(File.expand_path(ENV.fetch("UNPACKED")))' \
+            -e 'abort Rstx.library_path unless File.expand_path(Rstx.library_path).start_with?(File.expand_path(ENV.fetch("UNPACKED")))' \
             -e 'require File.expand_path("test/rstx_test")'
       - name: Test the platform gem with its bundled library on Alpine Linux
         if: ${{ matrix.alpine }}
@@ -476,7 +476,7 @@ jobs:
           docker run --rm -v "$GITHUB_WORKSPACE:/src" -v "$RUNNER_TEMP/unpacked:/unpacked" -w /src/bindings/ruby \
             -e BUNDLE_WITHOUT=lint ruby:3.4-alpine sh -c 'bundle install && export UNPACKED=$(echo /unpacked/rstx-*) &&
               bundle exec ruby -w -I "$UNPACKED/lib" -e "require %q(rstx)" \
-                -e "abort Rstx::Native.library_path unless Rstx::Native.library_path.start_with?(ENV.fetch(%q(UNPACKED)))" \
+                -e "abort Rstx.library_path unless Rstx.library_path.start_with?(ENV.fetch(%q(UNPACKED)))" \
                 -e "require File.expand_path(%q(test/rstx_test))"'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

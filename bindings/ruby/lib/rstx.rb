@@ -106,6 +106,10 @@ module Rstx
     "#{v >> 16}.#{(v >> 8) & 0xFF}.#{v & 0xFF}"
   end
 
+  # Where the C library was loaded from: the file RSTX_LIBRARY names, the
+  # copy in a platform gem, or "rstx" if the system's search found it.
+  def library_path = Native.library_path
+
   def opened(document)
     return document unless block_given?
 
@@ -116,4 +120,7 @@ module Rstx
     end
   end
   private_class_method :opened
+
+  # The gem's glue to the library, which only its own code uses.
+  private_constant :ABI, :Native, :Calls, :Options, :Kinds, :Tree
 end
