@@ -63,13 +63,14 @@ func parse(ptr *C.char, n C.size_t, opts []ParseOption) (*Document, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newDocument(handle)
+	return newDocument(handle, options.sourceName)
 }
 
 // newDocument wraps a document of the library, which it frees when the
-// Document is closed or collected.
-func newDocument(handle *C.rstx_document) (*Document, error) {
-	diagnostics, err := readDiagnostics(handle)
+// Document is closed or collected; sourceName is the name of its source
+// given with [SourceName], or "".
+func newDocument(handle *C.rstx_document, sourceName string) (*Document, error) {
+	diagnostics, err := readDiagnostics(handle, sourceName)
 	if err != nil {
 		C.rstx_document_free(handle)
 		return nil, err
@@ -110,12 +111,17 @@ func (d *Document) use(f func(*C.rstx_document) error) error {
 // A Level is the level of a system message, as docutils numbers them.
 type Level int
 
+// The levels, from the least to the most severe, and LevelNone, above
+// them, for [ReportLevel].
 const (
 	LevelDebug Level = iota
 	LevelInfo
 	LevelWarning
 	LevelError
 	LevelSevere
+	// LevelNone is no level of a message: as the ReportLevel, it keeps
+	// none.
+	LevelNone
 )
 
 // String returns the name docutils gives the level, such as "WARNING".
@@ -131,6 +137,8 @@ func (l Level) String() string {
 		return "ERROR"
 	case LevelSevere:
 		return "SEVERE"
+	case LevelNone:
+		return "NONE"
 	}
 	return fmt.Sprintf("Level(%d)", int(l))
 }
@@ -147,20 +155,28 @@ type Diagnostic struct {
 	// Source is the file the line is in if it is not the document
 	// itself (a file the include directive inserted), else "".
 	Source string
+	// document is the document's name given with [SourceName], for
+	// String.
+	document string
 }
 
+// String formats the diagnostic as docutils reports system messages:
+// "source:line: (LEVEL) message".
 func (d Diagnostic) String() string {
 	if d.Line == 0 {
 		return fmt.Sprintf("(%v) %s", d.Level, d.Message)
 	}
 	source := d.Source
 	if source == "" {
+		source = d.document
+	}
+	if source == "" {
 		source = "<string>"
 	}
 	return fmt.Sprintf("%s:%d: (%v) %s", source, d.Line, d.Level, d.Message)
 }
 
-func readDiagnostics(handle *C.rstx_document) ([]Diagnostic, error) {
+func readDiagnostics(handle *C.rstx_document, sourceName string) ([]Diagnostic, error) {
 	var count C.size_t
 	if err := call(func() C.rstx_status { return C.rstx_document_diagnostic_count(handle, &count) }); err != nil {
 		return nil, err
@@ -177,11 +193,12 @@ func readDiagnostics(handle *C.rstx_document) ([]Diagnostic, error) {
 			return nil, err
 		}
 		diagnostic := Diagnostic{
-			Level:   Level(level),
-			Message: goString(message, length),
-			Start:   int(start),
-			End:     int(end),
-			Line:    int(line),
+			Level:    Level(level),
+			Message:  goString(message, length),
+			Start:    int(start),
+			End:      int(end),
+			Line:     int(line),
+			document: sourceName,
 		}
 		var source *C.char
 		if C.rstx_document_diagnostic_source(handle, i, &source, &length) == C.RSTX_OK {
@@ -193,7 +210,8 @@ func readDiagnostics(handle *C.rstx_document) ([]Diagnostic, error) {
 }
 
 // Diagnostics returns every problem found, also those below the report
-// level, which the tree leaves out.
+// level, which the tree leaves out. The slice is the document's own and
+// must not be modified.
 func (d *Document) Diagnostics() []Diagnostic {
 	return d.diagnostics
 }
@@ -238,7 +256,7 @@ const (
 	FormatXeTeX Format = C.RSTX_FORMAT_XETEX
 	// FormatODT is OpenDocument text (.odt), as docutils' odf_odt writer
 	// writes it: a zip archive, which [Document.RenderBytes] and
-	// [ConvertBytes] return. Its images are read as [FileReader] and
+	// [ConvertBytes] return. Its images are read as [Files] and
 	// [FileRoot] say, relative to the document's source.
 	FormatODT Format = C.RSTX_FORMAT_ODT
 	// FormatTypst is Typst markup, by default with a preamble that defines

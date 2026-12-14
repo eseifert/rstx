@@ -36,6 +36,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - Ruby: `Node#kind`, a number without public constants, is gone (`name` is docutils' name); `key?` and `attributes` include an element's five list attributes, as `node["ids"]` and docutils do.
 - Ruby: the gem's glue (`ABI`, `Native`, `Calls`, `Options`, `Kinds`, `Tree`) is private; `Rstx.library_path` says which library was loaded.
 - Ruby: text may be any object with `to_str`, as in core methods, and no longer a symbol.
+- Go: `Error` has the sentinel error in `Err` instead of the C status in `Code`, as `os.PathError` has; `LevelNone` is the `ReportLevel` that keeps no messages; `Diagnostic.String` names the `SourceName`.
 - Python, Ruby and JavaScript refuse `math_output` together with `mathjax_url`, where the one given last decided; in Java, the builder's call made last replaces the other.
 - Python: the ctypes internals are private (`rstx.lib`, `Extensions.handle`, `Document.handle`, `Attribute`), and a node's `document` and `id` are read-only; `AttributeValue` and `ExtensionFunction` are exported.
 - Python: `Node.tagname`, docutils' name, replaces `kind` (a number without constants) and `kind_name`, also in `iter(tagname)` and `new_element(tagname)`.

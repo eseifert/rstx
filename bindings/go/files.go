@@ -46,8 +46,10 @@ type FileOption struct {
 // (with "..", or absolute ones) are refused, as fs.FS paths cannot
 // express them. os.DirFS(dir) reads the files below a directory;
 // (*os.Root).FS also refuses symbolic links that lead out of it.
-// Files(nil) reads no files. If fsys panics, [Parse] or [Document.Render]
-// panics with the same value once the library returns.
+// Files(nil) reads no files. fsys is read on the goroutine that parses or
+// renders, so one that several goroutines use at once must be safe for
+// concurrent use, as os.DirFS is. If fsys panics, [Parse] or
+// [Document.Render] panics with the same value once the library returns.
 func Files(fsys fs.FS) FileOption { return FileOption{fsys: fsys} }
 
 // FileRoot lets the library read files itself, only those below the

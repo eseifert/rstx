@@ -12,7 +12,7 @@
 // example with cargo-c from rstx's sources.
 //
 // The defaults are safe for untrusted input: no files are read (see
-// [FileReader] and [FileRoot]), the raw directive is disabled, resources
+// [Files] and [FileRoot]), the raw directive is disabled, resources
 // are limited, and HTML only links to harmless URLs.
 //
 // A [Document] holds the parsed document in the C library; [Document.Root]
@@ -42,41 +42,51 @@ func Version() string {
 
 // The errors that an [*Error] wraps, for [errors.Is].
 var (
-	// ErrInvalidArgument: an argument, such as the value of an option,
-	// is out of range.
+	// ErrInvalidArgument is returned when an argument, such as the value
+	// of an option, is out of range.
 	ErrInvalidArgument = errors.New("rstx: invalid argument")
-	// ErrInvalidUTF8: the input is not valid UTF-8 (see [LossyUTF8]).
+	// ErrInvalidUTF8 is returned when the input is not valid UTF-8 (see
+	// [LossyUTF8]).
 	ErrInvalidUTF8 = errors.New("rstx: invalid UTF-8")
-	// ErrTooLarge: the input is larger than the limit of [MaxInputBytes].
+	// ErrTooLarge is returned when the input is larger than the limit of
+	// [MaxInputBytes], or when an extension builds more than the node
+	// limit ([MaxNodes]) allows.
 	ErrTooLarge = errors.New("rstx: input too large")
-	// ErrNotFound: what was asked for does not exist.
+	// ErrNotFound is returned when what was asked for does not exist.
 	ErrNotFound = errors.New("rstx: not found")
-	// ErrInternal: a bug in rstx.
+	// ErrInternal is returned for a bug in rstx.
 	ErrInternal = errors.New("rstx: internal error")
-	// ErrClosed: the document was closed.
-	ErrClosed = errors.New("rstx: document closed")
 )
 
-// An Error is a failure the C library reports: its status code and
-// message. It wraps one of the Err* values, depending on the code.
+// ErrClosed is returned when a closed [Document] is used. It is returned
+// as it is, not wrapped in an [*Error].
+var ErrClosed = errors.New("rstx: document closed")
+
+// An Error is a failure the C library reports, as [os.PathError] is one of
+// the operating system: what kind of failure it is, and the library's
+// description of it.
 type Error struct {
-	// Code is the library's status, one of the RSTX_ERROR_* values of
-	// rstx.h.
-	Code int
+	// Err is the kind of failure: ErrInvalidArgument, ErrInvalidUTF8,
+	// ErrTooLarge, ErrNotFound or ErrInternal.
+	Err error
 	// Message is the library's description of the problem.
 	Message string
 }
 
+// Error returns the library's message, or that of Err if there is none.
 func (e *Error) Error() string {
 	if e.Message == "" {
-		return fmt.Sprintf("rstx: error %d", e.Code)
+		return e.Err.Error()
 	}
 	return "rstx: " + e.Message
 }
 
-// Unwrap returns the Err* value of the error's code.
-func (e *Error) Unwrap() error {
-	switch e.Code {
+// Unwrap returns Err.
+func (e *Error) Unwrap() error { return e.Err }
+
+// statusError returns the sentinel error of a status of the library.
+func statusError(status C.rstx_status) error {
+	switch status {
 	case C.RSTX_ERROR_INVALID_ARGUMENT:
 		return ErrInvalidArgument
 	case C.RSTX_ERROR_INVALID_UTF8:
@@ -103,7 +113,7 @@ func call(f func() C.rstx_status) error {
 	var ptr *C.char
 	var n C.size_t
 	C.rstx_last_error(&ptr, &n)
-	return &Error{Code: int(status), Message: goString(ptr, n)}
+	return &Error{Err: statusError(status), Message: goString(ptr, n)}
 }
 
 // goString copies n bytes at ptr into a Go string.

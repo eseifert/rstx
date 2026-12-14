@@ -309,7 +309,7 @@ func (d *Document) Source() (string, error) {
 }
 
 // TargetNames returns the names of the document's targets, sorted by
-// their bytes.
+// their bytes. The slice is the document's own and must not be modified.
 func (d *Document) TargetNames() ([]TargetName, error) {
 	t, err := d.load()
 	if err != nil {
@@ -324,7 +324,7 @@ const none = 0xFFFFFFFF
 // errFormat reports a serialization the package cannot read: a library
 // that does not match it, or a bug.
 func errFormat(what string) error {
-	return &Error{Code: C.RSTX_ERROR_INTERNAL, Message: "unreadable document tree: " + what}
+	return &Error{Err: ErrInternal, Message: "unreadable document tree: " + what}
 }
 
 // decodeTree reads the binary format of rstx_document_serialize

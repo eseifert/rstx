@@ -38,8 +38,10 @@ type NodeID uint32
 // message take its place instead: an [*ExtensionError] says its level, other
 // errors are errors ([LevelError]).
 //
-// It is called on the goroutine that parses, during [Parse]. If it
-// panics, Parse panics with the same value once the library returns.
+// It is called on the goroutine that parses, during [Parse]; Extensions
+// used by several goroutines that parse at once call it on each, so it
+// must be safe for concurrent use then. If it panics, Parse panics with
+// the same value once the library returns.
 type ExtensionFunc func(cx *Context) ([]NodeID, error)
 
 // A Directive describes a directive written in Go.
@@ -98,7 +100,7 @@ func setExtensions(opts *options, e *Extensions) error {
 	defer C.rstx_extensions_free(registry)
 	for _, d := range e.directives {
 		if d.Run == nil || d.RequiredArguments < 0 || d.OptionalArguments < 0 {
-			return &Error{Code: C.RSTX_ERROR_INVALID_ARGUMENT, Message: fmt.Sprintf("directive %q: invalid description", d.name)}
+			return &Error{Err: ErrInvalidArgument, Message: fmt.Sprintf("directive %q: invalid description", d.name)}
 		}
 		var flags C.uint32_t
 		if d.FinalArgumentWhitespace {
@@ -118,7 +120,7 @@ func setExtensions(opts *options, e *Extensions) error {
 	}
 	for _, r := range e.roles {
 		if r.run == nil {
-			return &Error{Code: C.RSTX_ERROR_INVALID_ARGUMENT, Message: fmt.Sprintf("role %q: no function", r.name)}
+			return &Error{Err: ErrInvalidArgument, Message: fmt.Sprintf("role %q: no function", r.name)}
 		}
 		err := call(func() C.rstx_status {
 			ptr, n := cString(r.name)
@@ -138,6 +140,7 @@ type ExtensionError struct {
 	Message string
 }
 
+// Error returns the message.
 func (e *ExtensionError) Error() string { return e.Message }
 
 // A Context is what a directive or role runs with: its parts and the

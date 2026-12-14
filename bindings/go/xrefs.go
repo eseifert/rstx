@@ -40,7 +40,9 @@ type Xref struct {
 // to; empty to show the target). It returns ok false for references it
 // does not know, which are shown as text.
 //
-// It is called on the goroutine that parses, during [Parse].
+// It is called on the goroutine that parses, during [Parse]; a resolver
+// that several goroutines parse with at once must be safe for concurrent
+// use, as an [net/http.Handler] must.
 type XrefResolver interface {
 	ResolveXref(ref Xref) (uri, title string, ok bool)
 }

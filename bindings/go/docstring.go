@@ -37,7 +37,7 @@ func ParseDocstring(src string, opts ...ParseOption) (*Document, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newDocument(handle)
+	return newDocument(handle, options.sourceName)
 }
 
 // docstringOption is a ParseOption that sets a docstring option.

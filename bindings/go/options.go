@@ -69,6 +69,9 @@ type options struct {
 	ptr *C.rstx_options
 	callbacks
 	docstring []func(*C.rstx_docstring_options) C.rstx_status
+	// sourceName is the name of the source given with [SourceName], if
+	// any, which diagnostics in the document itself print.
+	sourceName string
 }
 
 func (o *options) free() {
@@ -98,6 +101,11 @@ func newOptions(opts []ParseOption) (*options, error) {
 		return nil, err
 	}
 	o.docstring = cfg.docstring
+	for _, s := range cfg.settings {
+		if s.id == C.RSTX_OPT_SOURCE_NAME {
+			o.sourceName = s.text
+		}
+	}
 	return o, nil
 }
 
@@ -152,7 +160,7 @@ func StripBOM(enabled bool) ParseOption { return boolOption(C.RSTX_OPT_STRIP_BOM
 
 // ReportLevel sets the lowest level of the system messages the document
 // keeps (default [LevelWarning]); [Document.Diagnostics] has all of them.
-// LevelSevere + 1 keeps none.
+// [LevelNone] keeps none.
 func ReportLevel(level Level) ParseOption { return intOption(C.RSTX_OPT_REPORT_LEVEL, int64(level)) }
 
 // TabWidth sets the column width of tab stops (default 8).

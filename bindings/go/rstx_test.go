@@ -151,8 +151,16 @@ func TestDiagnostics(t *testing.T) {
 	if got := first.String(); !strings.HasPrefix(got, "<string>:1: (WARNING) ") {
 		t.Errorf("String() = %q", got)
 	}
+	named := mustParse(t, "Some *emphasis.\n", rstx.SourceName("a.rst"))
+	if got := named.Diagnostics()[0].String(); !strings.HasPrefix(got, "a.rst:1: (WARNING) ") {
+		t.Errorf("String() with a source name = %q", got)
+	}
 	if rstx.LevelSevere.String() != "SEVERE" || rstx.Level(9).String() != "Level(9)" {
 		t.Error("Level.String")
+	}
+	quiet := mustParse(t, "Some *emphasis.\n", rstx.ReportLevel(rstx.LevelNone))
+	if html, err := quiet.Render(rstx.FormatHTML); err != nil || strings.Contains(html, "system-message") {
+		t.Errorf("LevelNone: %q, %v", html, err)
 	}
 }
 
