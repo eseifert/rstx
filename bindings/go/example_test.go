@@ -11,8 +11,8 @@ import (
 	rstx "github.com/eseifert/rstx/bindings/go"
 )
 
-func ExampleConvert() {
-	html, err := rstx.Convert("Hello, *world*!\n", rstx.FormatHTML)
+func ExampleConvertString() {
+	html, err := rstx.ConvertString("Hello, *world*!\n", rstx.FormatHTML)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func ExampleDocument_Render() {
 
 func ExampleExtensions() {
 	var ext rstx.Extensions
-	ext.Role("shout", func(cx *rstx.Context) ([]rstx.NodeID, error) {
+	ext.AddRole("shout", func(cx *rstx.ExtensionContext) ([]rstx.NodeID, error) {
 		node := cx.NewElement(rstx.KindLiteral)
 		cx.AppendText(node, strings.ToUpper(cx.Text()))
 		return []rstx.NodeID{node}, nil

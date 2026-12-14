@@ -51,7 +51,7 @@ func TestParseDocstring(t *testing.T) {
 }
 
 func TestDocstringOptions(t *testing.T) {
-	doc, err := rstx.ParseDocstring(googleDocstring, rstx.DocstringReST)
+	doc, err := rstx.ParseDocstring(googleDocstring, rstx.DocstringStyleReST)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestDocstringOptions(t *testing.T) {
 	}
 
 	// Parse ignores docstring options.
-	if _, err := rstx.ParseString("x\n", rstx.DocstringGoogle, rstx.UseParam(false)); err != nil {
+	if _, err := rstx.ParseString("x\n", rstx.DocstringStyleGoogle, rstx.UseParam(false)); err != nil {
 		t.Error(err)
 	}
 }

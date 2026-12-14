@@ -209,9 +209,9 @@ func TrimFootnoteReferenceSpace(enabled bool) ParseOption {
 	return boolOption(C.RSTX_OPT_TRIM_FOOTNOTE_REFERENCE_SPACE, enabled)
 }
 
-// TocByWriter leaves tables of contents to the writer (docutils'
-// use_latex_toc; default false): [FormatLatex] writes \tableofcontents.
-func TocByWriter(enabled bool) ParseOption { return boolOption(C.RSTX_OPT_TOC_BY_WRITER, enabled) }
+// TOCByWriter leaves tables of contents to the writer (docutils'
+// use_latex_toc; default false): [FormatLaTeX] writes \tableofcontents.
+func TOCByWriter(enabled bool) ParseOption { return boolOption(C.RSTX_OPT_TOC_BY_WRITER, enabled) }
 
 // SectnumByWriter leaves section numbers to the writer (docutils'
 // sectnum_xform off; default false): LaTeX numbers the sections.
@@ -220,7 +220,7 @@ func SectnumByWriter(enabled bool) ParseOption {
 }
 
 // CitationsByWriter leaves citation references without a citation to the
-// writer (default false), for [LatexBibtex].
+// writer (default false), for [LaTeXBibtex].
 func CitationsByWriter(enabled bool) ParseOption {
 	return boolOption(C.RSTX_OPT_CITATIONS_BY_WRITER, enabled)
 }
@@ -503,55 +503,55 @@ func ManMacroReferences(enabled bool) RenderOption {
 	return renderBool(C.RSTX_RENDER_MAN_MACRO_REFERENCES, enabled)
 }
 
-// LatexDocumentClass sets the LaTeX document class (default "article").
-func LatexDocumentClass(class string) RenderOption {
+// LaTeXDocumentClass sets the LaTeX document class (default "article").
+func LaTeXDocumentClass(class string) RenderOption {
 	return renderStr(C.RSTX_RENDER_LATEX_DOCUMENTCLASS, class)
 }
 
-// LatexDocumentOptions sets the options of the LaTeX document class
+// LaTeXDocumentOptions sets the options of the LaTeX document class
 // (default "a4paper").
-func LatexDocumentOptions(options string) RenderOption {
+func LaTeXDocumentOptions(options string) RenderOption {
 	return renderStr(C.RSTX_RENDER_LATEX_DOCUMENTOPTIONS, options)
 }
 
-// LatexPreamble sets the LaTeX preamble, instead of docutils' default (PDF
+// LaTeXPreamble sets the LaTeX preamble, instead of docutils' default (PDF
 // standard fonts).
-func LatexPreamble(preamble string) RenderOption {
+func LaTeXPreamble(preamble string) RenderOption {
 	return renderStr(C.RSTX_RENDER_LATEX_PREAMBLE, preamble)
 }
 
-// LatexStylesheets sets the LaTeX packages or .tex files to use, which are
+// LaTeXStylesheets sets the LaTeX packages or .tex files to use, which are
 // referred to, not embedded.
-func LatexStylesheets(names ...string) RenderOption {
+func LaTeXStylesheets(names ...string) RenderOption {
 	return renderStr(C.RSTX_RENDER_LATEX_STYLESHEETS, strings.Join(names, ","))
 }
 
-// LatexTableStyle sets the styles of LaTeX tables, such as "booktabs",
+// LaTeXTableStyle sets the styles of LaTeX tables, such as "booktabs",
 // "borderless" or "colwidths-auto" (default "standard").
-func LatexTableStyle(styles ...string) RenderOption {
+func LaTeXTableStyle(styles ...string) RenderOption {
 	return renderStr(C.RSTX_RENDER_LATEX_TABLE_STYLE, strings.Join(styles, ","))
 }
 
-// LatexBibtex sets the BibTeX style and databases, for citation references
+// LaTeXBibtex sets the BibTeX style and databases, for citation references
 // without a citation (parse with [CitationsByWriter]).
-func LatexBibtex(style string, databases ...string) RenderOption {
+func LaTeXBibtex(style string, databases ...string) RenderOption {
 	return renderStr(C.RSTX_RENDER_LATEX_BIBTEX, strings.Join(append([]string{style}, databases...), ","))
 }
 
-// LatexDocinfo writes the authors, the date and the other bibliographic
+// LaTeXDocinfo writes the authors, the date and the other bibliographic
 // fields with \maketitle (docutils' use_latex_docinfo; default false).
-func LatexDocinfo(enabled bool) RenderOption {
+func LaTeXDocinfo(enabled bool) RenderOption {
 	return renderBool(C.RSTX_RENDER_LATEX_DOCINFO, enabled)
 }
 
-// LatexFootnotes writes footnotes with LaTeX's \footnote (default false).
-func LatexFootnotes(enabled bool) RenderOption {
+// LaTeXFootnotes writes footnotes with LaTeX's \footnote (default false).
+func LaTeXFootnotes(enabled bool) RenderOption {
 	return renderBool(C.RSTX_RENDER_LATEX_FOOTNOTES, enabled)
 }
 
-// LatexCitations writes citations with LaTeX's thebibliography (docutils'
+// LaTeXCitations writes citations with LaTeX's thebibliography (docutils'
 // use_latex_citations; default false).
-func LatexCitations(enabled bool) RenderOption {
+func LaTeXCitations(enabled bool) RenderOption {
 	return renderBool(C.RSTX_RENDER_LATEX_CITATIONS, enabled)
 }
 
@@ -602,9 +602,9 @@ func TypstPreamble(enabled bool) RenderOption {
 // LazyImages lets browsers load images lazily (default false).
 func LazyImages(enabled bool) RenderOption { return renderBool(C.RSTX_RENDER_LAZY_IMAGES, enabled) }
 
-// XMLDeclaration starts HTML pages with an XML declaration (default
+// HTMLXMLDeclaration starts HTML pages with an XML declaration (default
 // false).
-func XMLDeclaration(enabled bool) RenderOption {
+func HTMLXMLDeclaration(enabled bool) RenderOption {
 	return renderBool(C.RSTX_RENDER_XML_DECLARATION, enabled)
 }
 
@@ -619,33 +619,33 @@ func StylesheetLinks(urls ...string) RenderOption {
 	return renderStr(C.RSTX_RENDER_STYLESHEET_LINKS, strings.Join(urls, ","))
 }
 
-// A Flavor selects whose HTML to write; it is a [RenderOption].
-type Flavor int
+// An HTMLFlavor selects whose HTML to write; it is a [RenderOption].
+type HTMLFlavor int
 
 const (
-	// FlavorDocutils writes docutils' HTML (the default).
-	FlavorDocutils Flavor = C.RSTX_HTML_FLAVOR_DOCUTILS
-	// FlavorSphinx writes Sphinx's HTML, for its themes.
-	FlavorSphinx Flavor = C.RSTX_HTML_FLAVOR_SPHINX
+	// HTMLFlavorDocutils writes docutils' HTML (the default).
+	HTMLFlavorDocutils HTMLFlavor = C.RSTX_HTML_FLAVOR_DOCUTILS
+	// HTMLFlavorSphinx writes Sphinx's HTML, for its themes.
+	HTMLFlavorSphinx HTMLFlavor = C.RSTX_HTML_FLAVOR_SPHINX
 )
 
-func (f Flavor) applyRender(c *renderConfig) {
+func (f HTMLFlavor) applyRender(c *renderConfig) {
 	renderInt(C.RSTX_RENDER_FLAVOR, int64(f)).applyRender(c)
 }
 
-// A Profile selects what renders the HTML; it is a [RenderOption].
-type Profile int
+// An HTMLProfile selects what renders the HTML; it is a [RenderOption].
+type HTMLProfile int
 
 const (
-	// ProfileBrowser writes HTML for web browsers (the default).
-	ProfileBrowser Profile = C.RSTX_HTML_PROFILE_BROWSER
-	// ProfileQt writes Qt's rich text, as QTextBrowser shows it: HTML 4,
+	// HTMLProfileBrowser writes HTML for web browsers (the default).
+	HTMLProfileBrowser HTMLProfile = C.RSTX_HTML_PROFILE_BROWSER
+	// HTMLProfileQt writes Qt's rich text, as QTextBrowser shows it: HTML 4,
 	// with admonitions, field lists and footnotes as tables; whole pages
 	// embed a stylesheet for Qt instead of docutils'.
-	ProfileQt Profile = C.RSTX_HTML_PROFILE_QT
+	HTMLProfileQt HTMLProfile = C.RSTX_HTML_PROFILE_QT
 )
 
-func (p Profile) applyRender(c *renderConfig) {
+func (p HTMLProfile) applyRender(c *renderConfig) {
 	renderInt(C.RSTX_RENDER_PROFILE, int64(p)).applyRender(c)
 }
 
@@ -654,11 +654,11 @@ func (p Profile) applyRender(c *renderConfig) {
 type MathOutput int
 
 const (
-	// MathLaTeX writes the LaTeX source (the default).
-	MathLaTeX MathOutput = C.RSTX_MATH_OUTPUT_LATEX
-	// MathMathML writes MathML, converted from LaTeX as docutils
+	// MathOutputLaTeX writes the LaTeX source (the default).
+	MathOutputLaTeX MathOutput = C.RSTX_MATH_OUTPUT_LATEX
+	// MathOutputMathML writes MathML, converted from LaTeX as docutils
 	// converts it.
-	MathMathML MathOutput = C.RSTX_MATH_OUTPUT_MATHML
+	MathOutputMathML MathOutput = C.RSTX_MATH_OUTPUT_MATHML
 )
 
 func (m MathOutput) applyRender(c *renderConfig) {

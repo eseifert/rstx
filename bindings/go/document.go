@@ -246,17 +246,17 @@ const (
 	// manpage writer writes it; [ManMacroReferences] writes references with
 	// macros.
 	FormatMan Format = C.RSTX_FORMAT_MAN
-	// FormatLatex is a LaTeX document for pdfTeX, as docutils' latex
-	// writer writes it; parse with [TocByWriter] and
+	// FormatLaTeX is a LaTeX document for pdfTeX, as docutils' latex
+	// writer writes it; parse with [TOCByWriter] and
 	// [TrimFootnoteReferenceSpace] for docutils' output, as [Convert]
 	// does.
-	FormatLatex Format = C.RSTX_FORMAT_LATEX
+	FormatLaTeX Format = C.RSTX_FORMAT_LATEX
 	// FormatXeTeX is a LaTeX document for XeTeX and LuaTeX, as docutils'
-	// xetex writer writes it (see [FormatLatex]).
+	// xetex writer writes it (see [FormatLaTeX]).
 	FormatXeTeX Format = C.RSTX_FORMAT_XETEX
 	// FormatODT is OpenDocument text (.odt), as docutils' odf_odt writer
 	// writes it: a zip archive, which [Document.RenderBytes] and
-	// [ConvertBytes] return. Its images are read as [Files] and
+	// [Convert] return. Its images are read as [Files] and
 	// [FileRoot] say, relative to the document's source.
 	FormatODT Format = C.RSTX_FORMAT_ODT
 	// FormatTypst is Typst markup, by default with a preamble that defines
@@ -323,16 +323,20 @@ func (d *Document) HTMLParts(opts ...RenderOption) (map[string]string, error) {
 // Convert parses src with the default options, which are safe for
 // untrusted input, and writes the document in format: a conversion in
 // one call.
-func Convert(src string, format Format) (string, error) {
-	data, err := ConvertBytes(src, format)
+func Convert(src []byte, format Format) ([]byte, error) {
+	ptr, n := cBytes(src)
+	return convert(ptr, n, format)
+}
+
+// ConvertString is like [Convert] but takes and returns strings.
+func ConvertString(src string, format Format) (string, error) {
+	ptr, n := cString(src)
+	data, err := convert(ptr, n, format)
 	// The slice is not used elsewhere.
 	return unsafe.String(unsafe.SliceData(data), len(data)), err
 }
 
-// ConvertBytes converts src to format as [Convert] does, into a byte
-// slice, as binary formats ([FormatODT]) need.
-func ConvertBytes(src string, format Format) ([]byte, error) {
-	ptr, n := cString(src)
+func convert(ptr *C.char, n C.size_t, format Format) ([]byte, error) {
 	var buffer *C.rstx_buffer
 	if err := call(func() C.rstx_status { return C.rstx_convert(ptr, n, C.rstx_format(format), &buffer) }); err != nil {
 		return nil, err

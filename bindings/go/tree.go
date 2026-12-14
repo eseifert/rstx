@@ -176,8 +176,8 @@ func ListValue(items ...string) Value {
 	return v
 }
 
-// IntValue returns a [ValueInt].
-func IntValue(n int64) Value {
+// Int64Value returns a [ValueInt].
+func Int64Value(n int64) Value {
 	v := newValue(ValueInt)
 	v.num = n
 	return v
@@ -211,9 +211,9 @@ func (v Value) String() string {
 // and nil for other values.
 func (v Value) List() []string { return v.list }
 
-// Int returns the integer of a [ValueInt] or [ValueBool] (1 for true), and
-// 0 for other values.
-func (v Value) Int() int64 { return v.num }
+// Int64 returns the integer of a [ValueInt] or [ValueBool] (1 for true),
+// and 0 for other values, as [log/slog.Value.Int64] does.
+func (v Value) Int64() int64 { return v.num }
 
 // Bool returns the boolean of a [ValueBool] (or whether a [ValueInt] is
 // not 0), and false for other values.
@@ -408,7 +408,7 @@ func decodeTree(data []byte) (*tree, error) {
 			}
 			value = ListValue(items[a : a+b : a+b]...)
 		case ValueInt:
-			value = IntValue(int64(uint64(b)<<32 | uint64(a)))
+			value = Int64Value(int64(uint64(b)<<32 | uint64(a)))
 		case ValueBool:
 			value = BoolValue(a != 0)
 		case ValueNone:

@@ -63,14 +63,14 @@ func docstringStr(option C.rstx_docstring_option, value string) ParseOption {
 type DocstringStyle int
 
 const (
-	// DocstringAuto finds Google's and NumPy's sections (the default).
-	DocstringAuto DocstringStyle = C.RSTX_DOCSTRING_STYLE_AUTO
-	// DocstringReST is plain reStructuredText.
-	DocstringReST DocstringStyle = C.RSTX_DOCSTRING_STYLE_REST
-	// DocstringGoogle is Google's convention.
-	DocstringGoogle DocstringStyle = C.RSTX_DOCSTRING_STYLE_GOOGLE
-	// DocstringNumPy is NumPy's convention.
-	DocstringNumPy DocstringStyle = C.RSTX_DOCSTRING_STYLE_NUMPY
+	// DocstringStyleAuto finds Google's and NumPy's sections (the default).
+	DocstringStyleAuto DocstringStyle = C.RSTX_DOCSTRING_STYLE_AUTO
+	// DocstringStyleReST is plain reStructuredText.
+	DocstringStyleReST DocstringStyle = C.RSTX_DOCSTRING_STYLE_REST
+	// DocstringStyleGoogle is Google's convention.
+	DocstringStyleGoogle DocstringStyle = C.RSTX_DOCSTRING_STYLE_GOOGLE
+	// DocstringStyleNumPy is NumPy's convention.
+	DocstringStyleNumPy DocstringStyle = C.RSTX_DOCSTRING_STYLE_NUMPY
 )
 
 func (s DocstringStyle) applyParse(c *parseConfig) {

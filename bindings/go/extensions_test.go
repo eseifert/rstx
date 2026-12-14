@@ -13,15 +13,15 @@ import (
 
 func testExtensions() *rstx.Extensions {
 	var ext rstx.Extensions
-	ext.Directive("aside", rstx.Directive{
+	ext.AddDirective("aside", rstx.Directive{
 		RequiredArguments:       1,
 		FinalArgumentWhitespace: true,
 		HasContent:              true,
-		Run: func(cx *rstx.Context) ([]rstx.NodeID, error) {
+		Run: func(cx *rstx.ExtensionContext) ([]rstx.NodeID, error) {
 			box := cx.NewElement(rstx.KindContainer)
 			cx.AddClass(box, "aside")
 			if tone, ok := cx.Option("tone"); ok {
-				cx.SetAttribute(box, "tone", tone)
+				cx.SetAttr(box, "tone", tone)
 			}
 			title := cx.NewElement(rstx.KindParagraph)
 			cx.ParseInline(title, cx.Arguments()[0])
@@ -31,7 +31,7 @@ func testExtensions() *rstx.Extensions {
 			return []rstx.NodeID{box}, nil
 		},
 	})
-	ext.Role("shout", func(cx *rstx.Context) ([]rstx.NodeID, error) {
+	ext.AddRole("shout", func(cx *rstx.ExtensionContext) ([]rstx.NodeID, error) {
 		if len(cx.Text()) > 10 {
 			return nil, &rstx.ExtensionError{Level: rstx.LevelWarning, Message: "Too loud."}
 		}
@@ -39,10 +39,10 @@ func testExtensions() *rstx.Extensions {
 		cx.AppendText(literal, strings.ToUpper(cx.Text())+" ("+cx.Name()+")")
 		return []rstx.NodeID{literal}, nil
 	})
-	ext.Role("broken", func(cx *rstx.Context) ([]rstx.NodeID, error) {
+	ext.AddRole("broken", func(cx *rstx.ExtensionContext) ([]rstx.NodeID, error) {
 		return nil, errors.New("it broke")
 	})
-	ext.Role("misuse", func(cx *rstx.Context) ([]rstx.NodeID, error) {
+	ext.AddRole("misuse", func(cx *rstx.ExtensionContext) ([]rstx.NodeID, error) {
 		cx.AppendText(12345, "nowhere")
 		cx.NewElement(rstx.KindLiteral) // ignored after the error
 		return nil, nil
@@ -86,11 +86,11 @@ func TestExtensionErrors(t *testing.T) {
 func TestRemainingBytes(t *testing.T) {
 	var seen []int
 	var ext rstx.Extensions
-	ext.Directive("budget", rstx.Directive{Run: func(cx *rstx.Context) ([]rstx.NodeID, error) {
+	ext.AddDirective("budget", rstx.Directive{Run: func(cx *rstx.ExtensionContext) ([]rstx.NodeID, error) {
 		seen = append(seen, cx.RemainingBytes())
 		return nil, nil
 	}})
-	ext.Role("budget", func(cx *rstx.Context) ([]rstx.NodeID, error) {
+	ext.AddRole("budget", func(cx *rstx.ExtensionContext) ([]rstx.NodeID, error) {
 		seen = append(seen, cx.RemainingBytes())
 		return nil, nil
 	})
@@ -109,10 +109,10 @@ func TestRemainingBytes(t *testing.T) {
 func TestExtensionArgumentsAndNil(t *testing.T) {
 	var got []string
 	var ext rstx.Extensions
-	ext.Directive("args", rstx.Directive{
+	ext.AddDirective("args", rstx.Directive{
 		RequiredArguments: 1,
 		OptionalArguments: 1,
-		Run: func(cx *rstx.Context) ([]rstx.NodeID, error) {
+		Run: func(cx *rstx.ExtensionContext) ([]rstx.NodeID, error) {
 			got = cx.Arguments()
 			return nil, nil
 		},
@@ -121,7 +121,7 @@ func TestExtensionArgumentsAndNil(t *testing.T) {
 	if len(got) != 2 || got[0] != "one" || got[1] != "two" {
 		t.Errorf("arguments = %q", got)
 	}
-	ext.Role("nothing", nil)
+	ext.AddRole("nothing", nil)
 	if _, err := rstx.ParseString("x\n", &ext); !errors.Is(err, rstx.ErrInvalidArgument) {
 		t.Errorf("a role without a function: %v", err)
 	}
@@ -129,7 +129,7 @@ func TestExtensionArgumentsAndNil(t *testing.T) {
 
 func TestExtensionPanic(t *testing.T) {
 	var ext rstx.Extensions
-	ext.Role("boom", func(*rstx.Context) ([]rstx.NodeID, error) { panic("boom") })
+	ext.AddRole("boom", func(*rstx.ExtensionContext) ([]rstx.NodeID, error) { panic("boom") })
 	defer func() {
 		if r := recover(); r != "boom" {
 			t.Errorf("recovered %v", r)
@@ -140,15 +140,15 @@ func TestExtensionPanic(t *testing.T) {
 }
 
 func TestContextAfterCall(t *testing.T) {
-	var kept *rstx.Context
+	var kept *rstx.ExtensionContext
 	var ext rstx.Extensions
-	ext.Role("keep", func(cx *rstx.Context) ([]rstx.NodeID, error) {
+	ext.AddRole("keep", func(cx *rstx.ExtensionContext) ([]rstx.NodeID, error) {
 		kept = cx
 		return nil, nil
 	})
 	mustParse(t, ":keep:`x`\n", &ext)
 	kept.NewElement(rstx.KindLiteral)
 	if kept.Err() == nil || kept.Text() != "" || kept.RemainingBytes() != 0 {
-		t.Error("a Context works after its call")
+		t.Error("a ExtensionContext works after its call")
 	}
 }

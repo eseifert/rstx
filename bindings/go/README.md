@@ -7,7 +7,7 @@ Fast, safe reStructuredText parsing and conversion: the Go binding of [rstx](htt
 ```go
 import rstx "github.com/eseifert/rstx/bindings/go"
 
-html, err := rstx.Convert("Hello, *world*!\n", rstx.FormatHTML)
+html, err := rstx.ConvertString("Hello, *world*!\n", rstx.FormatHTML)
 
 doc, err := rstx.ParseString(text, rstx.LanguageCode("de"), rstx.SmartQuotesOn)
 if err != nil {
@@ -29,7 +29,7 @@ for n := range root.Descendants() {
 page, err := doc.Render(rstx.FormatHTMLPage, rstx.InitialHeaderLevel(2))
 ```
 
-Options are values passed to `Parse`, `ParseString` and `Document.Render`, such as `rstx.RawEnabled(true)`, `rstx.MaxNodes(10_000)`, `rstx.DialectSphinx` (the single-document Sphinx subset), `rstx.Tags("html")` or `rstx.MathMathML`; a later option overrides an earlier one. Failures are `*rstx.Error`s, which wrap `rstx.ErrInvalidUTF8`, `rstx.ErrTooLarge` and the other `Err*` values for `errors.Is`. Problems in the document itself are no errors: they are system messages in the tree and `Diagnostic`s.
+Options are values passed to `Parse`, `ParseString` and `Document.Render`, such as `rstx.RawEnabled(true)`, `rstx.MaxNodes(10_000)`, `rstx.DialectSphinx` (the single-document Sphinx subset), `rstx.Tags("html")` or `rstx.MathOutputMathML`; a later option overrides an earlier one. Failures are `*rstx.Error`s, which wrap `rstx.ErrInvalidUTF8`, `rstx.ErrTooLarge` and the other `Err*` values for `errors.Is`. Problems in the document itself are no errors: they are system messages in the tree and `Diagnostic`s.
 
 `Document.Root` copies the tree from the library into Go values once (`*rstx.Node`, linked as in `golang.org/x/net/html`, with the iterators `ChildNodes`, `Descendants` and `Ancestors`); they stay valid after `Document.Close`, which frees the library's document. Without `Close`, the garbage collector frees it later. A `Document` may be used from several goroutines at once.
 
@@ -58,19 +58,19 @@ doc, err := rstx.ParseString(text, rstx.DialectSphinx, rstx.Tags("html"), rstx.X
 Python docstrings in reStructuredText or in the Google and NumPy conventions are converted as Sphinx's napoleon converts them, and parsed in the Sphinx dialect; spans and diagnostics point into the docstring:
 
 ```go
-doc, err := rstx.ParseDocstring(docstring, rstx.DocstringGoogle, rstx.UseRtype(false))
+doc, err := rstx.ParseDocstring(docstring, rstx.DocstringStyleGoogle, rstx.UseRtype(false))
 ```
 
-Directives and roles can be written in Go. A function builds nodes with its `*rstx.Context` and returns those that take the place of the directive or role; an error becomes a system message (`*rstx.ExtensionError` chooses its level). An `*rstx.Extensions` is a parse option:
+Directives and roles can be written in Go. A function builds nodes with its `*rstx.ExtensionContext` and returns those that take the place of the directive or role; an error becomes a system message (`*rstx.ExtensionError` chooses its level). An `*rstx.Extensions` is a parse option:
 
 ```go
 var ext rstx.Extensions
-ext.Role("shout", func(cx *rstx.Context) ([]rstx.NodeID, error) {
+ext.AddRole("shout", func(cx *rstx.ExtensionContext) ([]rstx.NodeID, error) {
 	node := cx.NewElement(rstx.KindLiteral)
 	cx.AppendText(node, strings.ToUpper(cx.Text()))
 	return []rstx.NodeID{node}, nil
 })
-ext.Directive("aside", rstx.Directive{RequiredArguments: 1, HasContent: true, Run: aside})
+ext.AddDirective("aside", rstx.Directive{RequiredArguments: 1, HasContent: true, Run: aside})
 doc, err := rstx.ParseString("Say :shout:`hello`.\n", &ext)
 ```
 

@@ -114,7 +114,7 @@ func TestAttributeValues(t *testing.T) {
 	if v := values["image.classes"]; v.Kind() != rstx.ValueList || !slices.Equal(v.List(), []string{"one", "two"}) {
 		t.Errorf("classes = %v", v)
 	}
-	if v := values["enumerated_list.start"]; v.Kind() != rstx.ValueInt || v.Int() != 3 {
+	if v := values["enumerated_list.start"]; v.Kind() != rstx.ValueInt || v.Int64() != 3 {
 		t.Errorf("start = %v", v)
 	}
 	if v := values["image.width"]; v.String() != "20" {
@@ -206,7 +206,7 @@ func TestOptions(t *testing.T) {
 
 func TestRender(t *testing.T) {
 	doc := mustParse(t, "Title\n=====\n\nText with $x$ :math:`x^2`.\n\nSection\n-------\n\nMore.\n")
-	html, err := doc.Render(rstx.FormatHTML, rstx.InitialHeaderLevel(3), rstx.MathMathML)
+	html, err := doc.Render(rstx.FormatHTML, rstx.InitialHeaderLevel(3), rstx.MathOutputMathML)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,15 +237,15 @@ func TestRender(t *testing.T) {
 }
 
 func TestConvert(t *testing.T) {
-	text, err := rstx.Convert("Hello, *world*!\n", rstx.FormatText)
+	text, err := rstx.ConvertString("Hello, *world*!\n", rstx.FormatText)
 	if err != nil || text != "Hello, world!\n" {
 		t.Errorf("Convert = %q, %v", text, err)
 	}
-	xml, err := rstx.Convert("Hello\n", rstx.FormatPseudoXML)
+	xml, err := rstx.ConvertString("Hello\n", rstx.FormatPseudoXML)
 	if err != nil || !strings.HasPrefix(xml, "<document source=\"<string>\">") {
 		t.Errorf("pseudo-XML = %q, %v", xml, err)
 	}
-	xml, err = rstx.Convert("Hello\n", rstx.FormatXML)
+	xml, err = rstx.ConvertString("Hello\n", rstx.FormatXML)
 	if err != nil || !strings.HasSuffix(xml, "<paragraph>Hello</paragraph></document>") {
 		t.Errorf("XML = %q, %v", xml, err)
 	}
@@ -254,7 +254,7 @@ func TestConvert(t *testing.T) {
 	if err != nil || !strings.HasSuffix(xml, "\n    <paragraph>Hello</paragraph>\n</document>\n") {
 		t.Errorf("indented XML = %q, %v", xml, err)
 	}
-	page, err := rstx.Convert("Name\n====\n\nSee https://example.org.\n", rstx.FormatMan)
+	page, err := rstx.ConvertString("Name\n====\n\nSee https://example.org.\n", rstx.FormatMan)
 	if err != nil || !strings.Contains(page, `\%<https://\:example\:.org>`) {
 		t.Errorf("man page = %q, %v", page, err)
 	}
@@ -264,13 +264,13 @@ func TestConvert(t *testing.T) {
 		t.Errorf("man page with macros = %q, %v", page, err)
 	}
 	src := "Title\n=====\n\n.. contents::\n\nSection\n-------\n\nText [Knuth84]_.\n"
-	latex, err := rstx.Convert(src, rstx.FormatLatex)
+	latex, err := rstx.ConvertString(src, rstx.FormatLaTeX)
 	if err != nil || !strings.HasPrefix(latex, "\\documentclass[a4paper]{article}\n") ||
 		!strings.Contains(latex, "\n\\tableofcontents\n") {
 		t.Errorf("LaTeX = %q, %v", latex, err)
 	}
 	doc = mustParse(t, src, rstx.CitationsByWriter(true))
-	latex, err = doc.Render(rstx.FormatXeTeX, rstx.LatexDocumentClass("report"), rstx.LatexBibtex("alpha", "refs"))
+	latex, err = doc.Render(rstx.FormatXeTeX, rstx.LaTeXDocumentClass("report"), rstx.LaTeXBibtex("alpha", "refs"))
 	if err != nil || !strings.HasPrefix(latex, "\\documentclass[a4paper]{report}\n") ||
 		!strings.Contains(latex, "\\cite{Knuth84}") ||
 		!strings.Contains(latex, "\\bibliographystyle{alpha}\n\\bibliography{refs}") {
@@ -280,11 +280,11 @@ func TestConvert(t *testing.T) {
 	if err != nil || typst != "Hi #emph[there]\n" {
 		t.Errorf("Typst = %q, %v", typst, err)
 	}
-	docbook, err := rstx.Convert("Hi\n", rstx.FormatDocBook)
+	docbook, err := rstx.ConvertString("Hi\n", rstx.FormatDocBook)
 	if err != nil || !strings.Contains(docbook, "<para>Hi</para>") {
 		t.Errorf("DocBook = %q, %v", docbook, err)
 	}
-	pkg, err := rstx.ConvertBytes("Hi\n", rstx.FormatODT)
+	pkg, err := rstx.Convert([]byte("Hi\n"), rstx.FormatODT)
 	if err != nil || !bytes.HasPrefix(pkg, []byte("PK\x03\x04")) {
 		t.Errorf("ODT = %q, %v", pkg, err)
 	}

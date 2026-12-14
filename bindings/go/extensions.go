@@ -30,7 +30,7 @@ import (
 )
 
 // A NodeID identifies an element a directive or role made with
-// [Context.NewElement], during its call.
+// [ExtensionContext.NewElement], during its call.
 type NodeID uint32
 
 // An ExtensionFunc builds the nodes of a directive or role with cx and
@@ -42,7 +42,7 @@ type NodeID uint32
 // used by several goroutines that parse at once call it on each, so it
 // must be safe for concurrent use then. If it panics, Parse panics with
 // the same value once the library returns.
-type ExtensionFunc func(cx *Context) ([]NodeID, error)
+type ExtensionFunc func(cx *ExtensionContext) ([]NodeID, error)
 
 // A Directive describes a directive written in Go.
 type Directive struct {
@@ -77,14 +77,14 @@ type namedRole struct {
 	run  ExtensionFunc
 }
 
-// Directive adds the directive name. It takes precedence over a standard
+// AddDirective adds the directive name. It takes precedence over a standard
 // directive of that name.
-func (e *Extensions) Directive(name string, d Directive) {
+func (e *Extensions) AddDirective(name string, d Directive) {
 	e.directives = append(e.directives, namedDirective{name, d})
 }
 
-// Role adds the role name, which run builds the nodes of.
-func (e *Extensions) Role(name string, run ExtensionFunc) {
+// AddRole adds the role name, which run builds the nodes of.
+func (e *Extensions) AddRole(name string, run ExtensionFunc) {
 	e.roles = append(e.roles, namedRole{name, run})
 }
 
@@ -143,34 +143,34 @@ type ExtensionError struct {
 // Error returns the message.
 func (e *ExtensionError) Error() string { return e.Message }
 
-// A Context is what a directive or role runs with: its parts and the
+// An ExtensionContext is what a directive or role runs with: its parts and the
 // means to build its nodes. It is valid only during the call.
 //
-// The methods that build nodes record the first error, which [Context.Err]
+// The methods that build nodes record the first error, which [ExtensionContext.Err]
 // returns and which makes the directive or role fail, and do nothing
 // after it.
-type Context struct {
+type ExtensionContext struct {
 	ptr *C.rstx_extension_context
 	err error
 }
 
 // Err returns the first error of the methods that build nodes.
-func (cx *Context) Err() error { return cx.err }
+func (cx *ExtensionContext) Err() error { return cx.err }
 
 // do runs f unless an error happened before, and records its error.
-func (cx *Context) do(f func() C.rstx_status) {
+func (cx *ExtensionContext) do(f func() C.rstx_status) {
 	if cx.err != nil {
 		return
 	}
 	if cx.ptr == nil {
-		cx.err = errors.New("rstx: Context used after its call")
+		cx.err = errors.New("rstx: ExtensionContext used after its call")
 		return
 	}
 	cx.err = call(f)
 }
 
 // str returns a string the library gives, or "" on an error.
-func (cx *Context) str(f func(**C.char, *C.size_t) C.rstx_status) string {
+func (cx *ExtensionContext) str(f func(**C.char, *C.size_t) C.rstx_status) string {
 	if cx.ptr == nil {
 		return ""
 	}
@@ -183,12 +183,12 @@ func (cx *Context) str(f func(**C.char, *C.size_t) C.rstx_status) string {
 }
 
 // Name returns the name of the directive or role, as written.
-func (cx *Context) Name() string {
+func (cx *ExtensionContext) Name() string {
 	return cx.str(func(ptr **C.char, n *C.size_t) C.rstx_status { return C.rstx_context_name(cx.ptr, ptr, n) })
 }
 
 // Arguments returns a directive's arguments.
-func (cx *Context) Arguments() []string {
+func (cx *ExtensionContext) Arguments() []string {
 	var count C.uint32_t
 	if cx.ptr == nil || C.rstx_context_argument_count(cx.ptr, &count) != C.RSTX_OK {
 		return nil
@@ -204,7 +204,7 @@ func (cx *Context) Arguments() []string {
 
 // Option returns a directive's option name (empty for an option without
 // a value) and whether it was given.
-func (cx *Context) Option(name string) (string, bool) {
+func (cx *ExtensionContext) Option(name string) (string, bool) {
 	if cx.ptr == nil {
 		return "", false
 	}
@@ -218,12 +218,12 @@ func (cx *Context) Option(name string) (string, bool) {
 }
 
 // Content returns a directive's content, its lines joined with "\n".
-func (cx *Context) Content() string {
+func (cx *ExtensionContext) Content() string {
 	return cx.str(func(ptr **C.char, n *C.size_t) C.rstx_status { return C.rstx_context_content(cx.ptr, ptr, n) })
 }
 
 // Text returns a role's text, backslash escapes resolved.
-func (cx *Context) Text() string {
+func (cx *ExtensionContext) Text() string {
 	return cx.str(func(ptr **C.char, n *C.size_t) C.rstx_status { return C.rstx_context_text(cx.ptr, ptr, n) })
 }
 
@@ -232,7 +232,7 @@ func (cx *Context) Text() string {
 // [MaxNodesPerInputByte]; 0 once it was reached, and after the call): a
 // function that builds large text can stop once it outgrows this, as
 // appending it would fail anyway.
-func (cx *Context) RemainingBytes() int {
+func (cx *ExtensionContext) RemainingBytes() int {
 	var n C.size_t
 	if cx.ptr == nil || C.rstx_context_remaining_bytes(cx.ptr, &n) != C.RSTX_OK {
 		return 0
@@ -241,14 +241,14 @@ func (cx *Context) RemainingBytes() int {
 }
 
 // NewElement makes a new element of kind, not attached to the tree yet.
-func (cx *Context) NewElement(kind Kind) NodeID {
+func (cx *ExtensionContext) NewElement(kind Kind) NodeID {
 	var id C.uint32_t
 	cx.do(func() C.rstx_status { return C.rstx_context_new_element(cx.ptr, C.int32_t(kind), &id) })
 	return NodeID(id)
 }
 
 // AppendText appends a text node with text to the element parent.
-func (cx *Context) AppendText(parent NodeID, text string) {
+func (cx *ExtensionContext) AppendText(parent NodeID, text string) {
 	cx.do(func() C.rstx_status {
 		ptr, n := cString(text)
 		return C.rstx_context_append_text(cx.ptr, C.uint32_t(parent), ptr, n)
@@ -256,14 +256,14 @@ func (cx *Context) AppendText(parent NodeID, text string) {
 }
 
 // AppendChild appends child, which has no parent, to parent.
-func (cx *Context) AppendChild(parent, child NodeID) {
+func (cx *ExtensionContext) AppendChild(parent, child NodeID) {
 	cx.do(func() C.rstx_status {
 		return C.rstx_context_append_child(cx.ptr, C.uint32_t(parent), C.uint32_t(child))
 	})
 }
 
-// SetAttribute sets the string attribute name of node to value.
-func (cx *Context) SetAttribute(node NodeID, name, value string) {
+// SetAttr sets the string attribute name of node to value.
+func (cx *ExtensionContext) SetAttr(node NodeID, name, value string) {
 	cx.do(func() C.rstx_status {
 		key, keyLen := cString(name)
 		ptr, n := cString(value)
@@ -272,7 +272,7 @@ func (cx *Context) SetAttribute(node NodeID, name, value string) {
 }
 
 // AddClass adds the class class to node.
-func (cx *Context) AddClass(node NodeID, class string) {
+func (cx *ExtensionContext) AddClass(node NodeID, class string) {
 	cx.do(func() C.rstx_status {
 		ptr, n := cString(class)
 		return C.rstx_context_add_class(cx.ptr, C.uint32_t(node), ptr, n)
@@ -282,7 +282,7 @@ func (cx *Context) AddClass(node NodeID, class string) {
 // ParseInline parses text for inline markup into the element parent (in
 // a directive); system messages about the markup follow the directive's
 // nodes.
-func (cx *Context) ParseInline(parent NodeID, text string) {
+func (cx *ExtensionContext) ParseInline(parent NodeID, text string) {
 	cx.do(func() C.rstx_status {
 		ptr, n := cString(text)
 		return C.rstx_context_parse_inline(cx.ptr, C.uint32_t(parent), ptr, n)
@@ -291,20 +291,20 @@ func (cx *Context) ParseInline(parent NodeID, text string) {
 
 // ParseContent has a directive's content parsed as reStructuredText into
 // node after the function returns.
-func (cx *Context) ParseContent(node NodeID) {
+func (cx *ExtensionContext) ParseContent(node NodeID) {
 	cx.do(func() C.rstx_status { return C.rstx_context_parse_content(cx.ptr, C.uint32_t(node)) })
 }
 
 // AddName makes the directive's name option, if given, a name of node (a
 // hyperlink target).
-func (cx *Context) AddName(node NodeID) {
+func (cx *ExtensionContext) AddName(node NodeID) {
 	cx.do(func() C.rstx_status { return C.rstx_context_add_name(cx.ptr, C.uint32_t(node)) })
 }
 
 // runExtension runs run with the context of a callback, places the nodes
 // it returns, and reports its error; it returns an rstx_status.
 func runExtension(run ExtensionFunc, ptr *C.rstx_extension_context) C.rstx_status {
-	cx := &Context{ptr: ptr}
+	cx := &ExtensionContext{ptr: ptr}
 	defer func() { cx.ptr = nil }()
 	nodes, err := run(cx)
 	if err == nil {
