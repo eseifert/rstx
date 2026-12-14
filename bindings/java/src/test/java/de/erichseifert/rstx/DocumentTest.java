@@ -108,6 +108,11 @@ class DocumentTest {
             assertTrue(first.toString().startsWith("<string>:1: (WARNING) "), first.toString());
             assertEquals(Optional.empty(), first.file());
         }
+        try (Document doc = Document.parse("Some *emphasis.\n", ParseOptions.newBuilder().sourceName("a.rst").build())) {
+            Diagnostic first = doc.diagnostics().getFirst();
+            assertEquals(Optional.of("a.rst"), first.file());
+            assertTrue(first.toString().startsWith("a.rst:1: (WARNING) "), first.toString());
+        }
     }
 
     @Test
@@ -168,6 +173,15 @@ class DocumentTest {
         assertNotEquals(ParseOptions.defaults(), raw);
         assertEquals(raw, ParseOptions.defaults().toBuilder().rawEnabled(true).build());
 
+        // Values out of range fail where they are set.
+        assertThrows(IllegalArgumentException.class, () -> ParseOptions.newBuilder().maxNodes(-1));
+        assertThrows(IllegalArgumentException.class, () -> ParseOptions.newBuilder().tabWidth(65));
+        assertThrows(IllegalArgumentException.class, () -> ParseOptions.newBuilder().tags("two words"));
+        assertThrows(IllegalArgumentException.class, () -> RenderOptions.newBuilder().initialHeaderLevel(7));
+        assertThrows(IllegalArgumentException.class, () -> RenderOptions.newBuilder().stylesheetLinks("a.css,b.css"));
+        assertThrows(NullPointerException.class,
+                () -> RenderOptions.newBuilder().stylesheetLinks(java.util.Arrays.asList("a.css", null)));
+
         // Both choose how math is written: the call made last decides, whatever came before.
         String url = "https://example.org/MathJax.js";
         RenderOptions mathMl = RenderOptions.newBuilder().mathOutput(MathOutput.MATHML).build();
@@ -204,7 +218,7 @@ class DocumentTest {
     @Test
     void convert() {
         assertEquals("Hello, world!\n", Rstx.convert("Hello, *world*!\n", Format.TEXT));
-        assertTrue(Rstx.convert("Hello\n", Format.PSEUDOXML).startsWith("<document source=\"<string>\">"));
+        assertTrue(Rstx.convert("Hello\n", Format.PSEUDO_XML).startsWith("<document source=\"<string>\">"));
         assertEquals("", Rstx.convert("", Format.TEXT));
     }
 

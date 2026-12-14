@@ -79,10 +79,13 @@ public sealed interface AttributeValue {
         }
     }
 
-    /** No value: Python's {@code None}, as Sphinx gives the {@code label} of an equation without one. */
-    record None() implements AttributeValue {
+    /**
+     * No value: Python's {@code None}, as Sphinx gives the {@code label} of an equation without one. It has one
+     * instance, as Python's {@code None}.
+     */
+    enum None implements AttributeValue {
         /** The value. */
-        public static final None INSTANCE = new None();
+        INSTANCE;
 
         @Override
         public String toString() {

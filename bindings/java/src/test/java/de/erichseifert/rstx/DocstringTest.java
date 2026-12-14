@@ -21,7 +21,7 @@ class DocstringTest {
     @Test
     void parseDocstring() {
         try (Document doc = Document.parseDocstring(GOOGLE)) {
-            String xml = doc.render(Format.PSEUDOXML);
+            String xml = doc.render(Format.PSEUDO_XML);
             for (String part : List.of("Parameters", "table", "Returns", "The rows.", "<emphasis>")) {
                 assertTrue(xml.contains(part), part + " in " + xml);
             }
@@ -51,7 +51,7 @@ class DocstringTest {
         assertEquals(options, options.toBuilder().build());
         try (Document doc = Document.parseDocstring("Summary.\n\nArgs:\n    x (Table): An x.\n\nSide Effects:\n    Many.\n",
                 options, ParseOptions.newBuilder().dialect(Dialect.DOCUTILS).build())) {
-            String xml = doc.render(Format.PSEUDOXML);
+            String xml = doc.render(Format.PSEUDO_XML);
             for (String part : List.of("mod.Table", "Side Effects", "Many.")) {
                 assertTrue(xml.contains(part), part + " in " + xml);
             }

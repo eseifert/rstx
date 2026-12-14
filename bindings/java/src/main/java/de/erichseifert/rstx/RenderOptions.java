@@ -21,8 +21,8 @@ import java.util.Objects;
  * RenderOptions options = RenderOptions.newBuilder().initialHeaderLevel(1).mathOutput(MathOutput.MATHML).build();
  * }
  *
- * <p>The defaults are safe for untrusted input: HTML only links to harmless URLs. Values that the library refuses
- * make {@link Document#render} throw an {@link IllegalArgumentException}.
+ * <p>The defaults are safe for untrusted input: HTML only links to harmless URLs. The builder's methods throw an
+ * {@link IllegalArgumentException} for values out of range.
  */
 public final class RenderOptions {
     // The render option ids of rstx.h (RSTX_RENDER_*).
@@ -123,9 +123,25 @@ public final class RenderOptions {
 
     /**
      * Builds {@link RenderOptions}. Each method sets an option and returns the builder; an option set again takes the
-     * later value. Options not set keep the library's defaults.
+     * later value. Options not set keep the library's defaults. Methods throw an {@link IllegalArgumentException} for
+     * a value out of range, and builders are not thread-safe.
      */
     public static final class Builder {
+        /**
+         * Returns {@code items} joined with commas, as the library reads such lists.
+         *
+         * @throws NullPointerException if an item is null
+         * @throws IllegalArgumentException if an item contains a comma, which would split it
+         */
+        private static String commas(String option, Collection<String> items) {
+            for (String item : List.copyOf(items)) {
+                if (item.indexOf(',') >= 0) {
+                    throw new IllegalArgumentException(option + ": an item contains a comma: \"" + item + "\"");
+                }
+            }
+            return String.join(",", items);
+        }
+
         private final Settings settings;
         private FileReading files;
 
@@ -148,8 +164,15 @@ public final class RenderOptions {
             return this;
         }
 
-        /** Sets the HTML heading level of top-level sections, 1 to 6 (default 2). */
+        /**
+         * Sets the HTML heading level of top-level sections, 1 to 6 (default 2).
+         *
+         * @throws IllegalArgumentException if {@code level} is not from 1 to 6
+         */
         public Builder initialHeaderLevel(int level) {
+            if (level < 1 || level > 6) {
+                throw new IllegalArgumentException("initialHeaderLevel must be from 1 to 6: " + level);
+            }
             settings.put(INITIAL_HEADER_LEVEL, level);
             return this;
         }
@@ -245,7 +268,7 @@ public final class RenderOptions {
 
         /** Uses these LaTeX packages or files, as {@link #latexStylesheets(String...)}. */
         public Builder latexStylesheets(Collection<String> names) {
-            settings.put(LATEX_STYLESHEETS, String.join(",", names));
+            settings.put(LATEX_STYLESHEETS, commas("latexStylesheets", names));
             return this;
         }
 
@@ -254,7 +277,12 @@ public final class RenderOptions {
          * (default {@code standard}).
          */
         public Builder latexTableStyle(String... styles) {
-            settings.put(LATEX_TABLE_STYLE, String.join(",", List.of(styles)));
+            return latexTableStyle(List.of(styles));
+        }
+
+        /** Sets the styles of LaTeX tables, as {@link #latexTableStyle(String...)}. */
+        public Builder latexTableStyle(Collection<String> styles) {
+            settings.put(LATEX_TABLE_STYLE, commas("latexTableStyle", styles));
             return this;
         }
 
@@ -266,7 +294,7 @@ public final class RenderOptions {
             var list = new ArrayList<String>();
             list.add(Objects.requireNonNull(style, "style"));
             list.addAll(List.of(databases));
-            settings.put(LATEX_BIBTEX, String.join(",", list));
+            settings.put(LATEX_BIBTEX, commas("latexBibtex", list));
             return this;
         }
 
@@ -377,7 +405,7 @@ public final class RenderOptions {
 
         /** Links these stylesheets, as {@link #stylesheetLinks(String...)}. */
         public Builder stylesheetLinks(Collection<String> urls) {
-            settings.put(STYLESHEET_LINKS, String.join(",", urls));
+            settings.put(STYLESHEET_LINKS, commas("stylesheetLinks", urls));
             return this;
         }
 

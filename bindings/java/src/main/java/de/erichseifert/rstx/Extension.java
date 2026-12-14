@@ -7,7 +7,8 @@ import java.util.List;
 
 /**
  * The function of a directive or role written in Java: it builds nodes with its {@link ExtensionContext} and returns
- * those that take the place of the directive or role. It is called on the thread that parses, during the parse.
+ * those that take the place of the directive or role. It is called on the thread that parses, during the parse; an
+ * extension of options that several threads parse with at once must be thread-safe.
  *
  * <p>An {@link ExtensionException} becomes a system message in place of the directive or role. Other exceptions,
  * which are bugs, are thrown again by {@link Document#parse(String, ParseOptions)} once the library returns.

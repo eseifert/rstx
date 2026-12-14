@@ -54,6 +54,11 @@ final class Settings {
         values.remove(option);
     }
 
+    /** Returns the value of the string option {@code option}, or null if it is not set. */
+    String string(int option) {
+        return values.get(option) instanceof String s ? s : null;
+    }
+
     /** Returns whether {@code option} is set. */
     boolean contains(int option) {
         return values.containsKey(option);

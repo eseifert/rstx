@@ -20,7 +20,7 @@ public enum Format {
     /** Plain text. */
     TEXT(6),
     /** docutils' pseudo-XML. */
-    PSEUDOXML(7),
+    PSEUDO_XML(7),
     /**
      * docutils' XML (of the Docutils Generic DTD), with an XML declaration and the document type;
      * {@link RenderOptions.Builder#xmlIndents} indents it.

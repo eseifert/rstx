@@ -16,7 +16,8 @@ import java.util.Optional;
  *         : Optional.empty(); // shown as text
  * }
  *
- * <p>It is called on the thread that parses, during the parse. Its exceptions are thrown again by
+ * <p>It is called on the thread that parses, during the parse; a resolver of options that several threads parse with
+ * at once must be thread-safe. Its exceptions are thrown again by
  * {@link Document#parse(String, ParseOptions)} once the library returns.
  */
 @FunctionalInterface

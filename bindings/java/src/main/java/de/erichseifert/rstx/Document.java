@@ -60,6 +60,10 @@ public final class Document implements AutoCloseable {
     private final byte[] sourceBytes;
     private final List<RawDiagnostic> rawDiagnostics;
 
+    // The name of the source set with ParseOptions.Builder#sourceName, or null; set once, before the document is
+    // returned.
+    private String sourceName;
+
     // Made on first use, under the monitor of the document.
     private String source;
     private Offsets offsets;
@@ -132,6 +136,7 @@ public final class Document implements AutoCloseable {
                     }
                 }
                 doc = new Document(out.get(ADDRESS, 0));
+                doc.sourceName = options.sourceName();
             } finally {
                 Native.optionsFree(nativeOptions);
             }
@@ -259,7 +264,7 @@ public final class Document implements AutoCloseable {
             Offsets o = offsets();
             diagnostics = rawDiagnostics.stream()
                     .map(d -> new Diagnostic(Level.of(d.level()), d.message(), o.toChars(d.start()), o.toChars(d.end()),
-                            (int) d.line(), d.file()))
+                            (int) d.line(), d.file().or(() -> Optional.ofNullable(sourceName))))
                     .toList();
         }
         return diagnostics;

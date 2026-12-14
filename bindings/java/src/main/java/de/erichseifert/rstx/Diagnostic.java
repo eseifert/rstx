@@ -15,8 +15,8 @@ import java.util.Optional;
  *     units
  * @param end the offset of its end, likewise
  * @param line the line number docutils reports, 0 if none
- * @param file the file the line is in if it is not the document itself (a file the {@code include} directive
- *     inserted)
+ * @param file the source the line is in: a file the {@code include} directive inserted, or else the document's
+ *     source name if one was set ({@link ParseOptions.Builder#sourceName})
  */
 public record Diagnostic(Level level, String message, int start, int end, int line, Optional<String> file) {
     /** Checks the components. */

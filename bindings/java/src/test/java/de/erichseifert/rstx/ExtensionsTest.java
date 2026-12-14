@@ -43,7 +43,7 @@ class ExtensionsTest {
     void extensions() {
         String source = ".. aside:: A *note*\n   :tone: calm\n   :name: the-aside\n\n   Say :shout:`hello`.\n";
         try (Document doc = Document.parse(source, options(EXTENSIONS))) {
-            String xml = doc.render(Format.PSEUDOXML);
+            String xml = doc.render(Format.PSEUDO_XML);
             for (String part : List.of(
                     "<container classes=\"aside\" ids=\"the-aside\" names=\"the-aside\" tone=\"calm\">",
                     "<emphasis>", "HELLO (shout)", "Say ")) {

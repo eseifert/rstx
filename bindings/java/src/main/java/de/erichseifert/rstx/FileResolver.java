@@ -21,7 +21,8 @@ import java.util.Objects;
  *         .build();
  * }
  *
- * <p>It is called on the thread that parses or renders, during the call. Its exceptions say why a file cannot be
+ * <p>It is called on the thread that parses or renders, during the call; options are immutable and may be shared,
+ * so a resolver of options that several threads use at once must be thread-safe. Its exceptions say why a file cannot be
  * read, and the document reports them: {@link java.nio.file.NoSuchFileException} and
  * {@link java.io.FileNotFoundException} that there is no such file, {@link java.nio.file.AccessDeniedException} that
  * the operating system denies access, {@link SecurityException} that the host does not allow the file to be read,

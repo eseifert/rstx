@@ -25,8 +25,8 @@ import java.util.Objects;
  * }
  *
  * <p>The defaults are safe for untrusted input: no files are read, the {@code raw} directive is disabled, and
- * resources are limited. Values that the library refuses, such as a negative limit, make {@link Document#parse}
- * throw an {@link IllegalArgumentException}.
+ * resources are limited. The builder's methods throw an {@link IllegalArgumentException} for values out of range,
+ * such as a negative limit, as {@code java.net.http}'s builders do.
  */
 public final class ParseOptions {
     // The option ids of rstx.h (RSTX_OPT_*).
@@ -144,11 +144,28 @@ public final class ParseOptions {
         return Objects.hash(settings, files, xrefs, extensions);
     }
 
+    /** Returns the name of the source set with {@link Builder#sourceName}, or null. */
+    String sourceName() {
+        return settings.string(SOURCE_NAME);
+    }
+
     /**
      * Builds {@link ParseOptions}. Each method sets an option and returns the builder; an option set again takes the
-     * later value. Options not set keep the library's defaults.
+     * later value. Options not set keep the library's defaults. Methods throw an {@link IllegalArgumentException} for
+     * a value out of range, and builders are not thread-safe.
      */
     public static final class Builder {
+        /** The largest value of an option that the library keeps in 32 bits. */
+        private static final long U32 = 0xFFFF_FFFFL;
+
+        /** Returns {@code value}, an option's number, if it is from 0 to {@code max}. */
+        private static long count(String option, long value, long max) {
+            if (value < 0 || value > max) {
+                throw new IllegalArgumentException(option + " must be from 0 to " + max + ": " + value);
+            }
+            return value;
+        }
+
         private final Settings settings;
         private FileReading files;
         private XrefResolver xrefs;
@@ -260,9 +277,13 @@ public final class ParseOptions {
             return this;
         }
 
-        /** Sets the column width of a tab stop (default 8). */
+        /**
+         * Sets the column width of a tab stop (default 8).
+         *
+         * @throws IllegalArgumentException if {@code width} is not from 0 to 64
+         */
         public Builder tabWidth(int width) {
-            settings.put(TAB_WIDTH, width);
+            settings.put(TAB_WIDTH, count("tabWidth", width, 64));
             return this;
         }
 
@@ -274,7 +295,7 @@ public final class ParseOptions {
 
         /** Sets the longest line, in characters, of a document that is parsed (default 10,000). */
         public Builder lineLengthLimit(int limit) {
-            settings.put(LINE_LENGTH_LIMIT, limit);
+            settings.put(LINE_LENGTH_LIMIT, count("lineLengthLimit", limit, Long.MAX_VALUE));
             return this;
         }
 
@@ -358,13 +379,13 @@ public final class ParseOptions {
 
         /** Sets the largest input, in bytes of UTF-8, the parser accepts (the document and the files it reads). */
         public Builder maxInputBytes(long bytes) {
-            settings.put(MAX_INPUT_BYTES, bytes);
+            settings.put(MAX_INPUT_BYTES, count("maxInputBytes", bytes, Long.MAX_VALUE));
             return this;
         }
 
         /** Sets the deepest nesting of body elements. */
         public Builder maxNestingDepth(int depth) {
-            settings.put(MAX_NESTING_DEPTH, depth);
+            settings.put(MAX_NESTING_DEPTH, count("maxNestingDepth", depth, U32));
             return this;
         }
 
@@ -373,7 +394,7 @@ public final class ParseOptions {
          * count as a node too).
          */
         public Builder maxNodes(long nodes) {
-            settings.put(MAX_NODES, nodes);
+            settings.put(MAX_NODES, count("maxNodes", nodes, U32));
             return this;
         }
 
@@ -382,31 +403,31 @@ public final class ParseOptions {
          * 0 turns this limit off (default 2).
          */
         public Builder maxNodesPerInputByte(int nodes) {
-            settings.put(MAX_NODES_PER_INPUT_BYTE, nodes);
+            settings.put(MAX_NODES_PER_INPUT_BYTE, count("maxNodesPerInputByte", nodes, U32));
             return this;
         }
 
         /** Sets the deepest nesting of substitution references. */
         public Builder maxSubstitutionDepth(int depth) {
-            settings.put(MAX_SUBSTITUTION_DEPTH, depth);
+            settings.put(MAX_SUBSTITUTION_DEPTH, count("maxSubstitutionDepth", depth, U32));
             return this;
         }
 
         /** Sets the most bytes substitution expansion may produce. */
         public Builder maxSubstitutionBytes(long bytes) {
-            settings.put(MAX_SUBSTITUTION_BYTES, bytes);
+            settings.put(MAX_SUBSTITUTION_BYTES, count("maxSubstitutionBytes", bytes, Long.MAX_VALUE));
             return this;
         }
 
         /** Sets the deepest nesting of {@code include} directives. */
         public Builder maxIncludeDepth(int depth) {
-            settings.put(MAX_INCLUDE_DEPTH, depth);
+            settings.put(MAX_INCLUDE_DEPTH, count("maxIncludeDepth", depth, U32));
             return this;
         }
 
         /** Sets the most cells of one table. */
         public Builder maxTableCells(long cells) {
-            settings.put(MAX_TABLE_CELLS, cells);
+            settings.put(MAX_TABLE_CELLS, count("maxTableCells", cells, U32));
             return this;
         }
 
@@ -445,8 +466,17 @@ public final class ParseOptions {
             return tags(List.of(tags));
         }
 
-        /** Sets Sphinx's tags, as {@link #tags(String...)}. */
+        /**
+         * Sets Sphinx's tags, as {@link #tags(String...)}.
+         *
+         * @throws IllegalArgumentException if a tag is empty or contains whitespace
+         */
         public Builder tags(Collection<String> tags) {
+            for (String tag : List.copyOf(tags)) {
+                if (tag.isEmpty() || tag.chars().anyMatch(Character::isWhitespace)) {
+                    throw new IllegalArgumentException("not a tag: \"" + tag + "\"");
+                }
+            }
             settings.put(TAGS, String.join(" ", tags));
             return this;
         }
