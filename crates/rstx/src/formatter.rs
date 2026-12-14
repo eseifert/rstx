@@ -9,7 +9,7 @@
 //! section titles' underlines as long as their titles (and over- and
 //! underlines as long as the longer of them and the title), removes
 //! whitespace at the ends of lines, and ends the text with one line end.
-//! [`format`] parses the result and refuses it unless its tree equals the
+//! [`format()`] parses the result and refuses it unless its tree equals the
 //! original's apart from system messages (those the formatting fixes); the
 //! language server and `rstx fmt` format with it.
 //!
@@ -59,7 +59,7 @@ pub struct Edit {
     pub text: String,
 }
 
-/// Why [`format`] gives no result.
+/// Why [`format()`] gives no result.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum FormatError {
@@ -112,13 +112,13 @@ pub fn format(
     format_with(src, opts, &Host::default(), options)
 }
 
-/// Formats `src` as [`format`] does, parsed with what the host supplies
+/// Formats `src` as [`format()`] does, parsed with what the host supplies
 /// (such as the files that `include` reads, whose content is part of both
 /// trees that are compared).
 ///
 /// # Errors
 ///
-/// As [`format`].
+/// As [`format()`].
 pub fn format_with(
     src: &str,
     opts: &ParseOptions,
@@ -142,7 +142,7 @@ pub fn format_with(
 /// The edits that format `doc`'s source ([`Document::source`]): byte
 /// ranges and their new text, in order and not overlapping. Apply them with
 /// [`apply`], and keep the result only if it parses to the same document
-/// ([`same_tree`]), as [`format`] does.
+/// ([`same_tree`]), as [`format()`] does.
 pub fn edits(doc: &Document, options: &FormatOptions) -> Vec<Edit> {
     let text = doc.source();
     let lines = lines(text);
