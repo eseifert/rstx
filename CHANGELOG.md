@@ -4,6 +4,12 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
+Prepares the interfaces for 1.0: the Rust API, the C API and the APIs of every package were reviewed against the conventions of their languages, and this release makes the renames and removals the reviews found, so code written for 0.3 needs changes (listed below). What 1.0 will keep stable is written down: the Rust crate, the C and C++ APIs, and the Python and JavaScript packages; the Go, Java and Ruby packages stay previews until they have users. The Python package supports every maintained CPython, free-threaded builds and CPython's JIT, the Ruby gem every maintained Ruby with YJIT and ZJIT, and CI tests all of them. New are `rstx fmt` and the formatter as `rstx::formatter`.
+
+No C function was renamed or removed, so `RSTX_ABI_VERSION` stays 1; the SONAME is `librstx.so.0.4`, as for every 0.x minor release. The C library returns `RSTX_ERROR_INTERNAL` for a bug instead of ending the process, and the header states its rules of ownership, lifetimes and threads.
+
 ### Added
 
 - `Parser::to_text`, as `rstx::to_text` with the parser's options.
@@ -26,7 +32,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - Highlights code with rubricator 0.5, which builds in PowerShell, Dart, R, Nix, Perl, VB.NET, GDScript and MATLAB by default too (also in the JavaScript package).
 - All lexers add 6.3 MB to a binary instead of 11.4 (the CLI 12.7 MB instead of 18.0), and the WebAssembly module is 5.3 MB instead of 5.5.
 - The HTML writer's `toc_backlinks` is `contents_title_backlink` (C `RSTX_RENDER_CONTENTS_TITLE_BACKLINK`, Python, Ruby; JavaScript `contentsTitleBacklink`), apart from the parser's `toc_backlinks`.
-- Directives written in Python, Ruby, JavaScript, Go and C++ name their arguments and content as docutils does: `required_arguments` and `has_content` (`requiredArguments`, `hasContent`; Go `RequiredArguments`, `HasContent`).
+- Directives in Python, Ruby, JavaScript, Go and C++ take docutils' `required_arguments` and `has_content` (in their languages' case) instead of `arguments` and `content`.
 - Java: `Directive` is made with a builder (`Directive.newBuilder(function).requiredArguments(1).hasContent(true).build()`) or `Directive.of(function)`, no longer as a record of positional values.
 - JavaScript: unknown keys and values of the wrong type in a directive's description throw `TypeError`s.
 - JavaScript: text nodes have unist's type `"text"` (was `"#text"`), and `Node` is typed as `Text | Element`.
@@ -34,16 +40,21 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 - JavaScript: `htmlParts()` returns the typed `HtmlParts` with camelCase names (`htmlBody`, ...); `version` is a constant.
 - JavaScript: refused input throws a `RangeError` (`ERR_INPUT_TOO_LARGE`) or `TypeError` (`ERR_ENCODING_INVALID_ENCODED_DATA`) instead of an `InputError`.
 - JavaScript: an extension's `Context` has `createElement` (was `newElement`), no `free`, and throws `ERR_INVALID_STATE` after its call.
-- Ruby: every error of the gem is an `Rstx::Error`; `FileNotAllowedError` replaces `FileNotAllowed`; `Error#status` is a symbol (`:too_large`, ...); levels may be names (`level: :warning`, `report_level: :none`), and an unknown level raises `ArgumentError`.
+- Ruby: every error of the gem is an `Rstx::Error`, `FileNotAllowedError` replaces `FileNotAllowed`, and `Error#status` is a symbol (`:too_large`, ...).
+- Ruby: levels may be names (`level: :warning`, `report_level: :none`); an unknown level raises `ArgumentError`.
 - Ruby: `Node#kind`, a number without public constants, is gone (`name` is docutils' name); `key?` and `attributes` include an element's five list attributes, as `node["ids"]` and docutils do.
 - Ruby: the gem's glue (`ABI`, `Native`, `Calls`, `Options`, `Kinds`, `Tree`) is private; `Rstx.library_path` says which library was loaded.
 - Ruby: text may be any object with `to_str`, as in core methods, and no longer a symbol.
-- Go: `Error` has the sentinel error in `Err` instead of the C status in `Code`, as `os.PathError` has; `LevelNone` is the `ReportLevel` that keeps no messages; `Diagnostic.String` names the `SourceName`.
-- Go: `Convert([]byte)` and `ConvertString(string)` (was `Convert(string)` and `ConvertBytes`); `LaTeX*`, `TOCByWriter`, `MathOutput*`, `DocstringStyle*`, `HTMLFlavor`, `HTMLProfile`, `HTMLXMLDeclaration` (were `Latex*`, `TocByWriter`, `Math*`, `Docstring*`, ...).
+- Go: `Error` holds the sentinel error in `Err` instead of the C status in `Code`, as `os.PathError` does.
+- Go: `LevelNone` is the `ReportLevel` that keeps no messages; `Diagnostic.String` names the `SourceName`.
+- Go: `Convert([]byte)` and `ConvertString(string)` replace `Convert(string)` and `ConvertBytes`.
+- Go: `LaTeX*`, `TOCByWriter`, `MathOutput*`, `DocstringStyle*`, `HTMLFlavor`, `HTMLProfile` and `HTMLXMLDeclaration` replace `Latex*`, `TocByWriter`, ...
 - Go: `ExtensionContext` (was `Context`), its `SetAttr`, `Extensions.AddDirective` and `AddRole`, and slog's `Int64Value` and `Value.Int64`.
-- Java: the builders refuse values out of range where they are set, and list items with their separator; `Format.PSEUDO_XML` (was `PSEUDOXML`); `AttributeValue.None` is an enum; `Diagnostic.file` names the `sourceName`.
+- Java: the builders refuse values out of range where they are set, and list items that contain their separator.
+- Java: `Format.PSEUDO_XML` (was `PSEUDOXML`); `AttributeValue.None` is an enum; `Diagnostic.file` names the `sourceName`.
 - Python, Ruby and JavaScript refuse `math_output` together with `mathjax_url`, where the one given last decided; in Java, the builder's call made last replaces the other.
-- Python: the ctypes internals are private (`rstx.lib`, `Extensions.handle`, `Document.handle`, `Attribute`), and a node's `document` and `id` are read-only; `AttributeValue` and `ExtensionFunction` are exported.
+- Python: the ctypes internals are private (`rstx.lib`, `Extensions.handle`, `Document.handle`, `Attribute`), and a node's `document` and `id` are read-only.
+- Python: `AttributeValue` and `ExtensionFunction` are exported.
 - Python: `Node.tagname`, docutils' name, replaces `kind` (a number without constants) and `kind_name`, also in `iter(tagname)` and `new_element(tagname)`.
 - Python: `"ids" in node` and `Node.attributes` include an element's five list attributes, as `node["ids"]` and docutils do.
 - Python: `Diagnostic.span` replaces `start` and `end`, as nodes have it.
@@ -328,7 +339,8 @@ The first release. rstx is licensed under MIT OR Apache-2.0; code ported from do
 - The Python package `rstx` for Python 3.11 and later, pure Python over `librstx` with `ctypes`.
 - The language server `rstx-lsp`: diagnostics, the outline, folding, go to definition, find references, hover and document links (see `docs/editors.md`).
 
-[Unreleased]: https://github.com/eseifert/rstx/compare/v0.3.8...HEAD
+[Unreleased]: https://github.com/eseifert/rstx/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/eseifert/rstx/compare/v0.3.8...v0.4.0
 [0.3.8]: https://github.com/eseifert/rstx/compare/v0.3.5...v0.3.8
 [0.3.7]: https://github.com/eseifert/rstx/compare/v0.3.5...v0.3.7
 [0.3.6]: https://github.com/eseifert/rstx/compare/v0.3.5...v0.3.6
