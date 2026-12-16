@@ -5310,6 +5310,820 @@ endfunction
 .EE
 .UNINDENT
 .UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+; a comment
+greet: function [name][print [\(dqHello\(dq name]]
+greet \(dqWorld\(dq
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<%@ Page Language=\(dqC#\(dq %>
+<p><%= DateTime\&.Now\&.Year %></p> <%\-\- a comment \-\-%>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<%@ Page Language=\(dqVB\(dq %>
+<p><%= Now\&.Year %></p> <%\-\- a comment \-\-%>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+% a comment
+@article{knuth1984,
+  author = {Donald E. Knuth},
+  title = \(dqLiterate Programming\(dq,
+  year = 1984,
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<cfcomponent> <!\-\-\- a comment \-\-\->
+  <cffunction name=\(dqgreet\(dq returntype=\(dqstring\(dq><cfreturn \(dqHello\(dq></cffunction>
+</cfcomponent>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<cfset name = \(dqWorld\(dq> <!\-\-\- a comment \-\-\->
+<cfoutput><p>Hello #name#</p></cfoutput>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+## a comment
+#for $name in $names
+Hello $name!
+#end for
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+def greet(name : String) : String
+  \(dqHello #{name}\(dq
+end
+puts greet(\(dqWorld\(dq)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+instr 1 ; a comment
+  aSig oscili 0.5, p4
+  outs aSig, aSig
+endin
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<CsoundSynthesizer>
+<CsInstruments>
+instr 1 ; a comment
+  out oscili(0.5, 440)
+endin
+</CsInstruments>
+<CsScore>
+i 1 0 1
+</CsScore>
+</CsoundSynthesizer>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+{* a comment *}
+body { color: {$color}; }
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+; a comment
+SET A, 0x30
+:loop ADD A, 1
+IFN A, 0x40
+    SET PC, loop
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+program Hello; { a comment }
+begin
+  WriteLn(\(aqHello, World\(aq); // another
+end\&.
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+C:\e> rem a comment
+C:\e> echo Hello
+Hello
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+? define variable *x* = 42;
+? *x* + 1;
+=> 43
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+From: Alice <alice@example.org>
+To: Bob <bob@example.org>
+Subject: Hello
+
+Hello Bob,
+> a quoted line
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+1> X = 42\&. % a comment
+42
+2> lists:sum([1, 2, 3]).
+6
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+C     A COMMENT
+      PROGRAM HELLO
+      PRINT *, \(aqHELLO\(aq
+      END
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+gap> # a comment
+gap> Factorial(5);
+120
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<p xmlns:py=\(dqhttp://genshi.edgewall.org/\(dq py:if=\(dqname\(dq>Hello ${name}</p>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<% var x = 42 %> <%\-\- a comment \-\-%>
+<p>${x}</p>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\-# a comment
+%p\&.greeting= \(dqHello #{name}\(dq
+%ul
+  \- items\&.each do |item|
+    %li= item
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+class Main { // a comment
+  static function main() { trace(\(dqHello\(dq); }
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<p>Hello $name</p> ## a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<p py:if=\(dqname\(dq>Hello ${name}</p> <!\-\- a comment \-\->
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<p>Hello {$name|escape}</p> {* a comment *}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+GET /index.html HTTP/1.1
+Host: example.org
+Accept: text/html
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+@Purpose: A comment.
+@p Greeting.
+@c
+[ Greet; print \(dqHello\(dq; ];
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+iex(1)> Enum\&.sum([1, 2, 3]) # a comment
+6
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\(dqHello\(dq by Alice
+
+[A comment.]
+The Kitchen is a room. \(dqA small kitchen.\(dq
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+var name = \(dq$name\(dq; ## a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+var name = \(dq{$name}\(dq; {* a comment *}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+julia> sum([1, 2, 3]) # a comment
+6
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+{
+  \(dq@context\(dq: \(dqhttps://schema.org\(dq,
+  \(dq@type\(dq: \(dqPerson\(dq,
+  \(dqname\(dq: \(dqAlice\(dq
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<%@ page contentType=\(dqtext/html\(dq %>
+<p><%= request\&.getParameter(\(dqname\(dq) %></p> <%\-\- a comment \-\-%>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+A comment in prose.
+
+\ebegin{code}
+data Nat : Set where
+  zero : Nat
+  suc  : Nat \-> Nat
+\eend{code}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+A comment in prose.
+
+> double : [8] \-> [8]
+> double x = x + x
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+A comment in prose.
+
+> square :: Int \-> Int
+> square x = x * x
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+A comment in prose.
+
+> double : Nat \-> Nat
+> double x = x + x
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+f := x \-> x^2 + 1;
+int(f(x), x = 0 \&.. 1);
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+>> x = magic(3) % a comment
+
+x =
+
+     8     1     6
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+Content\-Type: multipart/mixed; boundary=\(dqfrontier\(dq
+MIME\-Version: 1.0
+
+\-\-frontier
+Content\-Type: text/plain
+
+Hello
+\-\-frontier\-\-
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+> [1, 2, 3].map(x => x * 2) // a comment
+[ 2, 4, 6 ]
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+message{ id:1 depth:0 match:1 excluded:0 filename:/mail/1
+header{
+Alice <alice@example.org> (today) (inbox)
+Subject: Hello
+header}
+body{
+part{ ID: 1, Content\-type: text/plain
+Hello
+part}
+body}
+message}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+Hello, World
+2 files changed
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+CREATE FUNCTION add(a integer, b integer) RETURNS integer AS $$
+BEGIN \-\- a comment
+  RETURN a + b;
+END;
+$$ LANGUAGE plpgsql;
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+algoritmo \(dqola\(dq
+// a comment
+var x: inteiro
+inicio
+   x <\- 42
+   escreval(\(dqOla \(dq, x)
+fimalgoritmo
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\-\- a comment
+SELECT name, age::text FROM people WHERE tags @> ARRAY[\(aqadmin\(aq];
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+db=# SELECT 1 AS one; \-\- a comment
+ one
+\-\-\-\-\-
+   1
+(1 row)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+>>> $x = [1, 2, 3]; // a comment
+=> [1, 2, 3]
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+//\- a comment
+ul#list
+  each item in items
+    li= item
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+PS C:\e> Get\-ChildItem \-Name # a comment
+file.txt
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+irb(main):001:0> [1, 2, 3].sum # a comment
+=> 6
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+> x <\- c(1, 2, 3) # a comment
+> mean(x)
+[1] 2
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+REBOL [Title: \(dqHello\(dq] ; a comment
+print \(dqHello\(dq
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+Red [Title: \(dqHello\(dq] ; a comment
+print \(dqHello\(dq
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+*** Test Cases ***
+Greeting    # a comment
+    Log    Hello, World
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+$color: #333
+body
+  color: $color
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+\-# a comment
+%p= \(dqHello \(dq + name
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<% # a comment
+print(\(dqHello\(dq);
+%>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+/ a comment
+p\&.greeting Hello #{name}
+ul
+  \- items\&.each do |item|
+    li = item
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+{* a comment *}
+{foreach $items as $item}<li>{$item}</li>{/foreach}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+(* a comment *)
+fun fact 0 = 1
+  | fact n = n * fact (n \- 1)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+define stem as (
+  [substring] among (\(aqing\(aq (delete))
+)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+sqlite> SELECT 1 + 1; \-\- a comment
+2
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<%@ val name: String %>
+<p>Hello ${name}</p> <%\-\- a comment \-\-%>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+% echo $HOME # a comment
+/home/alice
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<% template greet(String name) %> <%\-\- a comment \-\-%>
+Hello <% name %>
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+resource \(dqaws_instance\(dq \(dqweb\(dq {
+  ami           = \(dqami\-12345\(dq
+  instance_type = \(dqt2.micro\(dq
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+title: Hello
+tags: greeting
+
+! A heading
+Some \(aq\(aqbold\(aq\(aq text and a [[link]].
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+[ a comment ]
+1 Aa:~Sa=0 axiom 1
+2 ~S0=0 specification (line 1)
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+# a comment
+grammar Greeting
+  rule hello
+    \(aqhello\(aq space name
+  end
+end
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+var x = 42;
+echo(\(dqHello \(dq + x);
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+== A heading ==
+<!\-\- a comment \-\->
+Some \(aq\(aq\(aqbold\(aq\(aq\(aq text and a [[link]]\&.
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<greeting>$name</greeting> ## a comment
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+<greeting>{$name}</greeting> {* a comment *}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+// a comment
+static void main(Args _args)
+{
+    info(\(dqHello\(dq);
+}
+.EE
+.UNINDENT
+.UNINDENT
+.INDENT 0.0
+.INDENT 3.5
+.sp
+.EX
+(: a comment :)
+for $x in (1, 2, 3)
+return <item>{$x * 2}</item>
+.EE
+.UNINDENT
+.UNINDENT
 .sp
 Inline code in a language: \fBplain\fP, and with a role:
 .sp

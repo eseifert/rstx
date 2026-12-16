@@ -3190,6 +3190,508 @@ docutils highlights it with Pygments.
      <xsl:template match="/"><xsl:value-of select="name"/></xsl:template> <!-- a comment -->
    </xsl:stylesheet>
 
+.. code:: arturo
+
+   ; a comment
+   greet: function [name][print ["Hello" name]]
+   greet "World"
+
+.. code:: aspx-cs
+
+   <%@ Page Language="C#" %>
+   <p><%= DateTime.Now.Year %></p> <%-- a comment --%>
+
+.. code:: aspx-vb
+
+   <%@ Page Language="VB" %>
+   <p><%= Now.Year %></p> <%-- a comment --%>
+
+.. code:: bibtex
+
+   % a comment
+   @article{knuth1984,
+     author = {Donald E. Knuth},
+     title = "Literate Programming",
+     year = 1984,
+   }
+
+.. code:: cfc
+
+   <cfcomponent> <!--- a comment --->
+     <cffunction name="greet" returntype="string"><cfreturn "Hello"></cffunction>
+   </cfcomponent>
+
+.. code:: cfm
+
+   <cfset name = "World"> <!--- a comment --->
+   <cfoutput><p>Hello #name#</p></cfoutput>
+
+.. code:: cheetah
+
+   ## a comment
+   #for $name in $names
+   Hello $name!
+   #end for
+
+.. code:: cr
+
+   # a comment
+   def greet(name : String) : String
+     "Hello #{name}"
+   end
+   puts greet("World")
+
+.. code:: csound
+
+   instr 1 ; a comment
+     aSig oscili 0.5, p4
+     outs aSig, aSig
+   endin
+
+.. code:: csound-document
+
+   <CsoundSynthesizer>
+   <CsInstruments>
+   instr 1 ; a comment
+     out oscili(0.5, 440)
+   endin
+   </CsInstruments>
+   <CsScore>
+   i 1 0 1
+   </CsScore>
+   </CsoundSynthesizer>
+
+.. code:: css+smarty
+
+   {* a comment *}
+   body { color: {$color}; }
+
+.. code:: dasm16
+
+   ; a comment
+   SET A, 0x30
+   :loop ADD A, 1
+   IFN A, 0x40
+       SET PC, loop
+
+.. code:: delphi
+
+   program Hello; { a comment }
+   begin
+     WriteLn('Hello, World'); // another
+   end.
+
+.. code:: doscon
+
+   C:\> rem a comment
+   C:\> echo Hello
+   Hello
+
+.. code:: dylan-console
+
+   ? define variable *x* = 42;
+   ? *x* + 1;
+   => 43
+
+.. code:: email
+
+   From: Alice <alice@example.org>
+   To: Bob <bob@example.org>
+   Subject: Hello
+
+   Hello Bob,
+   > a quoted line
+
+.. code:: erl
+
+   1> X = 42. % a comment
+   42
+   2> lists:sum([1, 2, 3]).
+   6
+
+.. code:: fortranfixed
+
+   C     A COMMENT
+         PROGRAM HELLO
+         PRINT *, 'HELLO'
+         END
+
+.. code:: gap-console
+
+   gap> # a comment
+   gap> Factorial(5);
+   120
+
+.. code:: genshi
+
+   <p xmlns:py="http://genshi.edgewall.org/" py:if="name">Hello ${name}</p>
+
+.. code:: gst
+
+   <% var x = 42 %> <%-- a comment --%>
+   <p>${x}</p>
+
+.. code:: haml
+
+   -# a comment
+   %p.greeting= "Hello #{name}"
+   %ul
+     - items.each do |item|
+       %li= item
+
+.. code:: haxe
+
+   class Main { // a comment
+     static function main() { trace("Hello"); }
+   }
+
+.. code:: html+cheetah
+
+   <p>Hello $name</p> ## a comment
+
+.. code:: html+genshi
+
+   <p py:if="name">Hello ${name}</p> <!-- a comment -->
+
+.. code:: html+smarty
+
+   <p>Hello {$name|escape}</p> {* a comment *}
+
+.. code:: http
+
+   GET /index.html HTTP/1.1
+   Host: example.org
+   Accept: text/html
+
+.. code:: i6t
+
+   @Purpose: A comment.
+   @p Greeting.
+   @c
+   [ Greet; print "Hello"; ];
+
+.. code:: iex
+
+   iex(1)> Enum.sum([1, 2, 3]) # a comment
+   6
+
+.. code:: inform7
+
+   "Hello" by Alice
+
+   [A comment.]
+   The Kitchen is a room. "A small kitchen."
+
+.. code:: javascript+cheetah
+
+   var name = "$name"; ## a comment
+
+.. code:: javascript+smarty
+
+   var name = "{$name}"; {* a comment *}
+
+.. code:: jlcon
+
+   julia> sum([1, 2, 3]) # a comment
+   6
+
+.. code:: jsonld
+
+   {
+     "@context": "https://schema.org",
+     "@type": "Person",
+     "name": "Alice"
+   }
+
+.. code:: jsp
+
+   <%@ page contentType="text/html" %>
+   <p><%= request.getParameter("name") %></p> <%-- a comment --%>
+
+.. code:: literate-agda
+
+   A comment in prose.
+
+   \begin{code}
+   data Nat : Set where
+     zero : Nat
+     suc  : Nat -> Nat
+   \end{code}
+
+.. code:: literate-cryptol
+
+   A comment in prose.
+
+   > double : [8] -> [8]
+   > double x = x + x
+
+.. code:: literate-haskell
+
+   A comment in prose.
+
+   > square :: Int -> Int
+   > square x = x * x
+
+.. code:: literate-idris
+
+   A comment in prose.
+
+   > double : Nat -> Nat
+   > double x = x + x
+
+.. code:: maple
+
+   # a comment
+   f := x -> x^2 + 1;
+   int(f(x), x = 0 .. 1);
+
+.. code:: matlabsession
+
+   >> x = magic(3) % a comment
+
+   x =
+
+        8     1     6
+
+.. code:: mime
+
+   Content-Type: multipart/mixed; boundary="frontier"
+   MIME-Version: 1.0
+
+   --frontier
+   Content-Type: text/plain
+
+   Hello
+   --frontier--
+
+.. code:: nodejsrepl
+
+   > [1, 2, 3].map(x => x * 2) // a comment
+   [ 2, 4, 6 ]
+
+.. code:: notmuch
+
+   message{ id:1 depth:0 match:1 excluded:0 filename:/mail/1
+   header{
+   Alice <alice@example.org> (today) (inbox)
+   Subject: Hello
+   header}
+   body{
+   part{ ID: 1, Content-type: text/plain
+   Hello
+   part}
+   body}
+   message}
+
+.. code:: output
+
+   Hello, World
+   2 files changed
+
+.. code:: plpgsql
+
+   CREATE FUNCTION add(a integer, b integer) RETURNS integer AS $$
+   BEGIN -- a comment
+     RETURN a + b;
+   END;
+   $$ LANGUAGE plpgsql;
+
+.. code:: portugol
+
+   algoritmo "ola"
+   // a comment
+   var x: inteiro
+   inicio
+      x <- 42
+      escreval("Ola ", x)
+   fimalgoritmo
+
+.. code:: postgresql
+
+   -- a comment
+   SELECT name, age::text FROM people WHERE tags @> ARRAY['admin'];
+
+.. code:: psql
+
+   db=# SELECT 1 AS one; -- a comment
+    one
+   -----
+      1
+   (1 row)
+
+.. code:: psysh
+
+   >>> $x = [1, 2, 3]; // a comment
+   => [1, 2, 3]
+
+.. code:: pug
+
+   //- a comment
+   ul#list
+     each item in items
+       li= item
+
+.. code:: pwsh-session
+
+   PS C:\> Get-ChildItem -Name # a comment
+   file.txt
+
+.. code:: rbcon
+
+   irb(main):001:0> [1, 2, 3].sum # a comment
+   => 6
+
+.. code:: rconsole
+
+   > x <- c(1, 2, 3) # a comment
+   > mean(x)
+   [1] 2
+
+.. code:: rebol
+
+   REBOL [Title: "Hello"] ; a comment
+   print "Hello"
+
+.. code:: red
+
+   Red [Title: "Hello"] ; a comment
+   print "Hello"
+
+.. code:: robotframework
+
+   *** Test Cases ***
+   Greeting    # a comment
+       Log    Hello, World
+
+.. code:: sass
+
+   // a comment
+   $color: #333
+   body
+     color: $color
+
+.. code:: scaml
+
+   -# a comment
+   %p= "Hello " + name
+
+.. code:: slash
+
+   <% # a comment
+   print("Hello");
+   %>
+
+.. code:: slim
+
+   / a comment
+   p.greeting Hello #{name}
+   ul
+     - items.each do |item|
+       li = item
+
+.. code:: smarty
+
+   {* a comment *}
+   {foreach $items as $item}<li>{$item}</li>{/foreach}
+
+.. code:: sml
+
+   (* a comment *)
+   fun fact 0 = 1
+     | fact n = n * fact (n - 1)
+
+.. code:: snowball
+
+   // a comment
+   define stem as (
+     [substring] among ('ing' (delete))
+   )
+
+.. code:: sqlite3
+
+   sqlite> SELECT 1 + 1; -- a comment
+   2
+
+.. code:: ssp
+
+   <%@ val name: String %>
+   <p>Hello ${name}</p> <%-- a comment --%>
+
+.. code:: tcshcon
+
+   % echo $HOME # a comment
+   /home/alice
+
+.. code:: tea
+
+   <% template greet(String name) %> <%-- a comment --%>
+   Hello <% name %>
+
+.. code:: terraform
+
+   # a comment
+   resource "aws_instance" "web" {
+     ami           = "ami-12345"
+     instance_type = "t2.micro"
+   }
+
+.. code:: tid
+
+   title: Hello
+   tags: greeting
+
+   ! A heading
+   Some ''bold'' text and a [[link]].
+
+.. code:: tnt
+
+   [ a comment ]
+   1 Aa:~Sa=0 axiom 1
+   2 ~S0=0 specification (line 1)
+
+.. code:: treetop
+
+   # a comment
+   grammar Greeting
+     rule hello
+       'hello' space name
+     end
+   end
+
+.. code:: urbiscript
+
+   // a comment
+   var x = 42;
+   echo("Hello " + x);
+
+.. code:: wikitext
+
+   == A heading ==
+   <!-- a comment -->
+   Some '''bold''' text and a [[link]].
+
+.. code:: xml+cheetah
+
+   <greeting>$name</greeting> ## a comment
+
+.. code:: xml+smarty
+
+   <greeting>{$name}</greeting> {* a comment *}
+
+.. code:: xpp
+
+   // a comment
+   static void main(Args _args)
+   {
+       info("Hello");
+   }
+
+.. code:: xquery
+
+   (: a comment :)
+   for $x in (1, 2, 3)
+   return <item>{$x * 2}</item>
+
 Inline code in a language: :code:`plain`, and with a role:
 
 .. role:: py(code)
