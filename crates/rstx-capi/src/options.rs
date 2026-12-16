@@ -124,6 +124,9 @@ pub const RSTX_OPT_SECTNUM_BY_WRITER: rstx_option = 34;
 /// Leave citation references without a citation to the writer (0 or 1;
 /// default 0), for the LaTeX writer's `RSTX_RENDER_LATEX_BIBTEX`.
 pub const RSTX_OPT_CITATIONS_BY_WRITER: rstx_option = 35;
+/// Keep system messages in the document with `RSTX_DIALECT_SPHINX` (0 or
+/// 1; default 0), Sphinx's `keep_warnings`; Sphinx removes them.
+pub const RSTX_OPT_KEEP_WARNINGS: rstx_option = 36;
 
 /// `RSTX_OPT_TOC_BACKLINKS`: to the title's entry in the table of contents.
 pub const RSTX_TOC_BACKLINKS_ENTRY: i64 = 0;
@@ -265,6 +268,7 @@ fn set_int(opts: &mut rstx::ParseOptions, option: rstx_option, value: i64) -> Re
         RSTX_OPT_TOC_BY_WRITER => opts.toc_by_writer = flag()?,
         RSTX_OPT_SECTNUM_BY_WRITER => opts.sectnum_by_writer = flag()?,
         RSTX_OPT_CITATIONS_BY_WRITER => opts.citations_by_writer = flag()?,
+        RSTX_OPT_KEEP_WARNINGS => opts.keep_warnings = flag()?,
         RSTX_OPT_TOC_BACKLINKS => {
             opts.toc_backlinks = match value {
                 RSTX_TOC_BACKLINKS_ENTRY => rstx::TocBacklinks::Entry,
@@ -415,6 +419,11 @@ mod tests {
                 rstx_options_set_int(options, RSTX_OPT_DIALECT, 2),
                 RSTX_ERROR_INVALID_ARGUMENT
             );
+            assert_eq!(
+                rstx_options_set_int(options, RSTX_OPT_KEEP_WARNINGS, 1),
+                RSTX_OK
+            );
+            assert!((*options).opts.keep_warnings);
             assert!((*options).opts.raw_enabled);
             assert_eq!((*options).opts.language_code, "de");
             assert_eq!((*options).opts.limits.max_nodes_per_input_byte, 0);

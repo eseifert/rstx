@@ -257,6 +257,11 @@ pub struct ParseOptions {
     /// evaluates its expression, such as `html`. `None` (the default)
     /// keeps the content of every `only`, with an info diagnostic.
     pub tags: Option<Vec<String>>,
+    /// Sphinx's `keep_warnings` (default off): with the Sphinx subset,
+    /// system messages stay in the document, as with docutils alone.
+    /// Without it, the subset removes them as Sphinx does; they remain
+    /// [`crate::Document::diagnostics`] either way.
+    pub keep_warnings: bool,
     /// The role of interpreted text without one at the start of the
     /// document (Sphinx's `default_role` setting), such as `literal` or
     /// `py:obj`, looked up by its English name; `None` (the default) keeps
@@ -293,6 +298,7 @@ impl Default for ParseOptions {
             legacy_ids: true,
             auto_id_prefix: String::from("%"),
             tags: None,
+            keep_warnings: false,
             default_role: None,
             line_length_limit: 10_000,
             strip_comments: false,

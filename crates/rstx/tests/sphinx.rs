@@ -154,6 +154,26 @@ Text.
     );
 }
 
+#[test]
+fn system_messages_stay_with_keep_warnings() {
+    let src = "Text with `a broken\n";
+    let mut opts = rstx::ParseOptions::default();
+    opts.dialect = rstx::Dialect::SphinxSubset;
+    // As Sphinx does, the subset removes the message from the tree, but
+    // not the `problematic` node that refers to it.
+    let removed = rstx::parse(src, &opts).unwrap();
+    let tree = rstx::pseudoxml::to_string(&removed);
+    assert!(tree.contains("<problematic"), "{tree}");
+    assert!(!tree.contains("<system_message"), "{tree}");
+    assert_eq!(removed.diagnostics().len(), 1);
+
+    opts.keep_warnings = true;
+    let kept = rstx::parse(src, &opts).unwrap();
+    let tree = rstx::pseudoxml::to_string(&kept);
+    assert!(tree.contains("<system_message"), "{tree}");
+    assert_eq!(kept.diagnostics(), removed.diagnostics());
+}
+
 /// Knows a label and a function of another document.
 struct Project;
 

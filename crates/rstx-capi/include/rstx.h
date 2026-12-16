@@ -908,6 +908,10 @@ typedef rstx_xref_result (*rstx_xref_resolver)(void *user_data,
 // default 0), for the LaTeX writer's `RSTX_RENDER_LATEX_BIBTEX`.
 #define RSTX_OPT_CITATIONS_BY_WRITER 35
 
+// Keep system messages in the document with `RSTX_DIALECT_SPHINX` (0 or
+// 1; default 0), Sphinx's `keep_warnings`; Sphinx removes them.
+#define RSTX_OPT_KEEP_WARNINGS 36
+
 // The body of an HTML page: a `<main>` element with the document (and the
 // header and footer, if any), as docutils' HTML5 writer writes it.
 #define RSTX_FORMAT_HTML 0

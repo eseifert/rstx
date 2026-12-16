@@ -77,10 +77,12 @@ impl DocumentTransform for DefaultSubstitutions {
     }
 }
 
-/// Sphinx's `FilterSystemMessages` with its default `keep_warnings =
-/// False`: system messages are removed from the document, after every
-/// other transform. They remain diagnostics; unlike docutils'
-/// `FilterMessages`, the `problematic` nodes that refer to them stay.
+/// Sphinx's `FilterSystemMessages`: unless
+/// [`ParseOptions::keep_warnings`](rstx_core::ParseOptions::keep_warnings)
+/// is on (Sphinx's `keep_warnings`, off by default), system messages are
+/// removed from the document, after every other transform. They remain
+/// diagnostics; unlike docutils' `FilterMessages`, the `problematic` nodes
+/// that refer to them stay.
 struct FilterSystemMessages;
 
 impl DocumentTransform for FilterSystemMessages {
@@ -89,6 +91,9 @@ impl DocumentTransform for FilterSystemMessages {
     }
 
     fn apply(&self, cx: &mut TransformContext<'_>) {
+        if cx.options().keep_warnings {
+            return;
+        }
         let doc = cx.document();
         let mut messages = Vec::new();
         let mut stack = vec![doc.root()];
