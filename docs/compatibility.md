@@ -10,7 +10,7 @@ rstx is checked against docutils and Sphinx themselves: their test cases, with t
 | docutils' directive test cases, checked the same way | 253 | all identical |
 | docutils' transform test cases | 163 | 162 identical; one uses `expose_internals`, which rstx does not support |
 | docutils' functional tests with an HTML5, XML, man page, LaTeX, XeTeX or pseudo-XML writer (whole documents), and the cases of its ODT writer's tests | 40 | all identical |
-| docutils' writer test cases of the man page and LaTeX writers | 100 | all identical |
+| docutils' writer test cases of the man page and LaTeX writers | 82 | all identical |
 | docutils' MathML conversion of LaTeX formulas | 760 | all identical |
 | Sphinx 9.2's document tree and HTML body, for single documents that use the Sphinx subset | 25 | all trees identical; all HTML bodies identical with `syntax_highlight` on (as Sphinx always highlights code) |
 | Sphinx's napoleon conversion of Google and NumPy docstrings, on napoleon's own test cases | 283 | all identical |
