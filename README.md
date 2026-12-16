@@ -44,12 +44,16 @@ rstx fmt --check docs/*.rst                  # files that formatting would chang
 rstx tree --dialect docutils README.rst      # docutils' pseudo-XML tree
 ```
 
+Each example does the same: it converts `Hello, *world*!` to HTML, then parses the string `text` with the Sphinx subset's directives and roles and prints its diagnostics, each with its line (0 where there is none).
+
 Rust:
 
 ```rust
 let html = rstx::to_html("Hello, *world*!\n")?;
-let doc = rstx::parse(text, &rstx::ParseOptions::default())?;
-for d in doc.diagnostics() { println!("{:?}: {}", d.line, d.message); }
+let mut options = rstx::ParseOptions::default();
+options.dialect = rstx::Dialect::SphinxSubset;
+let doc = rstx::parse(text, &options)?;
+for d in doc.diagnostics() { println!("{}: {}", d.line.unwrap_or(0), d.message); }
 ```
 
 Python:
@@ -57,21 +61,37 @@ Python:
 ```python
 import rstx
 html = rstx.to_html("Hello, *world*!\n")
-doc = rstx.parse(text, dialect="sphinx", language_code="de")
-links = [ref["refuri"] for ref in doc.root.iter("reference") if "refuri" in ref]
+with rstx.parse(text, dialect="sphinx") as doc:
+    for d in doc.diagnostics: print(f"{d.line or 0}: {d.message}")
 ```
 
-C:
+C (each call returns `RSTX_OK` or an error status):
 
 ```c
-rstx_buffer *html;
-if (rstx_convert(src, strlen(src), RSTX_FORMAT_HTML, &html) == RSTX_OK) { /* rstx_buffer_data, rstx_buffer_free */ }
+const char *hello = "Hello, *world*!\n";
+rstx_buffer *html;   /* rstx_buffer_data gives its text */
+rstx_convert(hello, strlen(hello), RSTX_FORMAT_HTML, &html);
+rstx_options *options;
+rstx_document *doc;
+size_t count;
+rstx_options_new(&options);
+rstx_options_set_int(options, RSTX_OPT_DIALECT, RSTX_DIALECT_SPHINX);
+rstx_parse(text, strlen(text), options, &doc);
+rstx_document_diagnostic_count(doc, &count);
+for (size_t i = 0; i < count; i++) {
+    int32_t level; const char *message; size_t len, start, end, line;
+    rstx_document_diagnostic(doc, i, &level, &message, &len, &start, &end, &line);
+    printf("%zu: %.*s\n", line, (int)len, message);
+}
+rstx_document_free(doc); rstx_options_free(options); rstx_buffer_free(html);
 ```
 
 C++:
 
 ```cpp
 std::string html = rstx::to_html("Hello, *world*!\n");   // #include <rstx.hpp>
+rstx::Document doc = rstx::parse(text, rstx::Options().set(RSTX_OPT_DIALECT, RSTX_DIALECT_SPHINX));
+for (const rstx::Diagnostic &d : doc.diagnostics()) std::cout << d.line << ": " << d.message << '\n';
 ```
 
 Go:
@@ -79,13 +99,26 @@ Go:
 ```go
 html, err := rstx.ConvertString("Hello, *world*!\n", rstx.FormatHTML)
 doc, err := rstx.ParseString(text, rstx.DialectSphinx)
+defer doc.Close()
+for _, d := range doc.Diagnostics() { fmt.Printf("%d: %s\n", d.Line, d.Message) }
 ```
 
 Java:
 
 ```java
 String html = Rstx.convert("Hello, *world*!\n", Format.HTML);
-try (Document doc = Document.parse(text, ParseOptions.newBuilder().dialect(Dialect.SPHINX).build())) { Node root = doc.root(); }
+try (Document doc = Document.parse(text, ParseOptions.newBuilder().dialect(Dialect.SPHINX).build())) {
+    for (Diagnostic d : doc.diagnostics()) System.out.println(d.line() + ": " + d.message());
+}
+```
+
+Ruby:
+
+```ruby
+html = Rstx.to_html("Hello, *world*!\n")
+Rstx.parse(text, dialect: :sphinx) do |doc|
+  doc.diagnostics.each { |d| puts "#{d.line.to_i}: #{d.message}" }
+end
 ```
 
 JavaScript:
@@ -93,7 +126,9 @@ JavaScript:
 ```js
 import { convert, parse } from "@rstx/rstx";
 const html = convert("Hello, *world*!\n");
-const doc = parse(text, { dialect: "sphinx" });   // doc.root is a unist tree
+const doc = parse(text, { dialect: "sphinx" });
+for (const d of doc.diagnostics) console.log(`${d.line ?? 0}: ${d.message}`);
+doc.free();
 ```
 
 The [examples](examples) directory has complete C and C++ programs; each package's README shows its API in more detail.
