@@ -4,6 +4,10 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-16
+
+Highlights code with rubricator 0.6, in all 600 of Pygments' languages that have a name, with Terraform, BibTeX and HTTP among the lexers built in by default. The Sphinx subset highlights code in `guess` with the lexer Pygments guesses, as Sphinx does. The APIs and the C ABI are those of 0.4.0.
+
 ### Added
 
 - The Sphinx subset highlights code in the language `guess` with the lexer Pygments guesses from the code, as Sphinx does.
@@ -347,7 +351,8 @@ The first release. rstx is licensed under MIT OR Apache-2.0; code ported from do
 - The Python package `rstx` for Python 3.11 and later, pure Python over `librstx` with `ctypes`.
 - The language server `rstx-lsp`: diagnostics, the outline, folding, go to definition, find references, hover and document links (see `docs/editors.md`).
 
-[Unreleased]: https://github.com/eseifert/rstx/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/eseifert/rstx/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/eseifert/rstx/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/eseifert/rstx/compare/v0.3.8...v0.4.0
 [0.3.8]: https://github.com/eseifert/rstx/compare/v0.3.5...v0.3.8
 [0.3.7]: https://github.com/eseifert/rstx/compare/v0.3.5...v0.3.7

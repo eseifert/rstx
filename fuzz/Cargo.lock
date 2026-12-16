@@ -92,7 +92,7 @@ dependencies = [
 
 [[package]]
 name = "rstx"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "rstx-core",
  "rstx-docstring",
@@ -102,14 +102,14 @@ dependencies = [
 
 [[package]]
 name = "rstx-core"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "rubricator",
 ]
 
 [[package]]
 name = "rstx-docstring"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "rstx-core",
 ]
@@ -125,23 +125,23 @@ dependencies = [
 
 [[package]]
 name = "rstx-render"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "rstx-core",
 ]
 
 [[package]]
 name = "rstx-sphinx"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "rstx-core",
 ]
 
 [[package]]
 name = "rubricator"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a7abc2c739a9487b334b843fbb7bbfe72d62e957f9f8cf09a97283e36a9e0abb"
+checksum = "4f8988b60ee748fbd0c074633fe9687f244407be876e19eff9a8c269bcf11edd"
 
 [[package]]
 name = "shlex"
