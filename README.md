@@ -77,7 +77,7 @@ std::string html = rstx::to_html("Hello, *world*!\n");   // #include <rstx.hpp>
 Go:
 
 ```go
-html, err := rstx.Convert("Hello, *world*!\n", rstx.FormatHTML)
+html, err := rstx.ConvertString("Hello, *world*!\n", rstx.FormatHTML)
 doc, err := rstx.ParseString(text, rstx.DialectSphinx)
 ```
 
