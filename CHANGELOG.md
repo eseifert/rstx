@@ -4,6 +4,10 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+
+- Highlights code with rubricator 0.6, in about 600 languages (78 more) and with Terraform, BibTeX and HTTP built in by default too.
+
 ## [0.4.0] - 2026-12-14
 
 Prepares the interfaces for 1.0: the Rust API, the C API and the APIs of every package were reviewed against the conventions of their languages, and this release makes the renames and removals the reviews found, so code written for 0.3 needs changes (listed below). What 1.0 will keep stable is written down: the Rust crate, the C and C++ APIs, and the Python and JavaScript packages; the Go, Java and Ruby packages stay previews until they have users. The Python package supports every maintained CPython, free-threaded builds and CPython's JIT, the Ruby gem every maintained Ruby with YJIT and ZJIT, and CI tests all of them. New are `rstx fmt` and the formatter as `rstx::formatter`.

@@ -48,8 +48,8 @@
 //! With [`ParseOptions::syntax_highlight`], code is highlighted with the
 //! lexers of rubricator, which give Pygments' tokens (feature
 //! `highlighting`, on by default): for the most used of Pygments' languages
-//! (56; the set may grow), with the feature `all-lexers` for all of
-//! rubricator's (about 520; it adds about 6.3 MB to a binary). Without
+//! (60; the set may grow), with the feature `all-lexers` for all of
+//! rubricator's (about 600; it adds about 7.5 MB to a binary). Without
 //! `highlighting`, code in a language is reported as docutils reports it
 //! without Pygments.
 //!

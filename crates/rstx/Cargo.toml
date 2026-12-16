@@ -24,11 +24,11 @@ sphinx = ["dep:rstx-sphinx"]
 docstring = ["dep:rstx-docstring"]
 # Code highlighting (`ParseOptions::syntax_highlight`) with the lexers
 # rubricator builds in by default, for the most used of Pygments' languages
-# (56; the set may grow); adds about 1.4 MB to a binary. Without it, code in
+# (60; the set may grow); adds about 1.5 MB to a binary. Without it, code in
 # a language is reported as docutils reports it without Pygments.
 highlighting = ["rstx-core/highlighting"]
 # Code highlighting in every language rubricator has a lexer for, not only
-# the most used ones; adds about 6.3 MB more to a binary.
+# the most used ones; adds about 7.5 MB more to a binary.
 all-lexers = ["highlighting", "rstx-core/all-lexers"]
 
 [dependencies]

@@ -30,6 +30,7 @@ The C library, the binaries, the Python package's wheels, the Java package's jar
 | Part of rubricator | Derived from | Copyright | License |
 |---|---|---|---|
 | Its lexers and their engine | Pygments' lexers and `RegexLexer` | 2006-2025 the Pygments team | BSD-2-Clause |
+| Its Robot Framework lexer (not in the WebAssembly module) | Pygments' Robot Framework lexer, which is Robot Framework's own code | 2006-2025 the Pygments team; 2012 Nokia Siemens Networks Oyj | BSD-2-Clause, Apache-2.0 |
 | Its tables of lexer names and characters | Pygments' lexer names; the Unicode Character Database | 2006-2025 the Pygments team; 1991-2026 Unicode, Inc. | BSD-2-Clause, Unicode-3.0 |
 
 The binaries and the C library also contain other Rust crates that rstx depends on, under their own licenses; each release's SBOM (`rstx-VERSION-sbom.tar.gz`) lists them.
