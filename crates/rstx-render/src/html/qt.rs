@@ -18,7 +18,11 @@
 //! - lays out field lists, option lists and the bibliographic information
 //!   as tables of two columns, and footnotes and citations as tables with
 //!   the label beside the text, as docutils' HTML 4 writer did;
-//! - writes inline literals as `<code>`.
+//! - writes inline literals as `<code>`;
+//! - puts images between blocks (and their links) into a `<div>` of their
+//!   own, as Qt would show them on the last line of the block before, and
+//!   gives aligned images Qt's `align` (left and right float, centred ones
+//!   are in a centred `<div>`).
 //!
 //! Text and attribute values are copied as they are; the writer has
 //! escaped them.
@@ -45,6 +49,9 @@ const SECTIONING: &[&str] = &[
 /// Classes of elements drawn as boxes.
 const BOXES: &[&str] = &["admonition", "topic", "sidebar", "system-message"];
 
+/// Elements whose content is blocks, where an image is a block too.
+const BLOCK_PARENTS: &[&str] = &["body", "div", "blockquote", "li", "dd", "td", "th"];
+
 /// Classes of definition lists laid out as tables.
 const TABLE_LISTS: &[&str] = &["field-list", "option-list", "docinfo"];
 
@@ -59,6 +66,9 @@ enum Role {
     Note,
     /// The label of a footnote or citation laid out as a table.
     NoteLabel,
+    /// The link of an image between blocks, in a `<div>` whose attributes
+    /// go at this offset of the output.
+    ImageLink(usize),
 }
 
 /// An open element: its name as written, what closes it now, and its role.
@@ -154,6 +164,24 @@ fn box_attrs(tag: &Tag<'_>) -> &'static str {
     }
 }
 
+/// The image `tag` with docutils' alignment as Qt's: `align` makes it float
+/// on the left or the right; centred images (true) need a centred block.
+fn image(tag: &Tag<'_>) -> (String, bool) {
+    let float = ["left", "right"]
+        .into_iter()
+        .find(|a| tag.has_class(&format!("align-{a}")));
+    let extra = float.map(|a| format!(" align=\"{a}\"")).unwrap_or_default();
+    (tag.write("img", &extra), tag.has_class("align-center"))
+}
+
+/// Whether the innermost open element holds blocks (or there is none).
+fn at_block_level(stack: &[Open]) -> bool {
+    stack.last().is_none_or(|o| {
+        let name = o.name.as_str();
+        BLOCK_PARENTS.contains(&name) || SECTIONING.contains(&name)
+    })
+}
+
 /// Rewrites `html`, the writer's output or a part of it, for Qt.
 pub(crate) fn rewrite(html: &str) -> String {
     let mut out = String::with_capacity(html.len() + html.len() / 8);
@@ -225,6 +253,29 @@ fn open(out: &mut String, stack: &mut Vec<Open>, tag: &Tag<'_>, raw: &str) {
     } else if name == "dd" && parent == Some(Role::TableList) {
         let text = tag.write("td", " valign=\"top\"");
         (text, "</td></tr>".to_owned(), Role::Plain)
+    } else if name == "img" {
+        let (img, centred) = image(tag);
+        if at_block_level(stack) {
+            // Qt would show it on the last line of the block before.
+            let div = if centred {
+                "<div align=\"center\">"
+            } else {
+                "<div>"
+            };
+            (format!("{div}{img}</div>"), String::new(), Role::Plain)
+        } else {
+            if let Some(Role::ImageLink(at)) = parent
+                && centred
+                && out.is_char_boundary(at)
+            {
+                out.insert_str(at, " align=\"center\"");
+            }
+            (img, String::new(), Role::Plain)
+        }
+    } else if name == "a" && tag.has_class("image-reference") && at_block_level(stack) {
+        let at = out.len() + "<div".len();
+        let text = "<div>".to_owned() + raw;
+        (text, "</a></div>".to_owned(), Role::ImageLink(at))
     } else if name == "span" && tag.has_class("literal") {
         (tag.write("code", ""), "</code>".to_owned(), Role::Plain)
     } else if name == "span" && tag.has_class("label") && parent == Some(Role::Note) {
@@ -319,7 +370,7 @@ mod tests {
             rewrite(
                 "<figure class=\"align-center\">\n<img alt=\"a\" src=\"a.png\" />\n<figcaption>\n<p>C</p>\n</figcaption>\n</figure>"
             ),
-            "<div class=\"align-center\" align=\"center\">\n<img alt=\"a\" src=\"a.png\" />\n<div>\n<p>C</p>\n</div>\n</div>"
+            "<div class=\"align-center\" align=\"center\">\n<div><img alt=\"a\" src=\"a.png\" /></div>\n<div>\n<p>C</p>\n</div>\n</div>"
         );
         // Parts of a page close what other parts opened.
         assert_eq!(rewrite("</main>\n</body>"), "</div>\n</body>");
@@ -355,6 +406,33 @@ mod tests {
                 "<aside class=\"footnote brackets\" id=\"f\"><span class=\"label\"><span class=\"fn-bracket\">[</span>1<span class=\"fn-bracket\">]</span></span>\n<p>F</p>\n</aside>"
             ),
             "<table class=\"footnote brackets\" id=\"f\" border=\"0\" cellspacing=\"0\" cellpadding=\"2\"><tr><td valign=\"top\"><span class=\"label\"><span class=\"fn-bracket\">[</span>1<span class=\"fn-bracket\">]</span></span></td><td valign=\"top\">\n<p>F</p>\n</td></tr></table>"
+        );
+    }
+
+    #[test]
+    fn puts_images_between_blocks_into_blocks() {
+        assert_eq!(
+            rewrite("<p>T</p>\n<img alt=\"a\" src=\"a.png\" />\n"),
+            "<p>T</p>\n<div><img alt=\"a\" src=\"a.png\" /></div>\n"
+        );
+        assert_eq!(
+            rewrite("<td><img alt=\"a\" class=\"align-left\" src=\"a.png\" /></td>"),
+            "<td><div><img alt=\"a\" class=\"align-left\" src=\"a.png\" align=\"left\" /></div></td>"
+        );
+        assert_eq!(
+            rewrite("<img alt=\"a\" class=\"align-center\" src=\"a.png\" />"),
+            "<div align=\"center\"><img alt=\"a\" class=\"align-center\" src=\"a.png\" /></div>"
+        );
+        assert_eq!(
+            rewrite(
+                "<div>\n<a class=\"reference external image-reference\" href=\"u\">\n<img alt=\"a\" class=\"align-center\" src=\"a.png\" />\n</a>\n</div>"
+            ),
+            "<div>\n<div align=\"center\"><a class=\"reference external image-reference\" href=\"u\">\n<img alt=\"a\" class=\"align-center\" src=\"a.png\" />\n</a></div>\n</div>"
+        );
+        // Images in text stay in it, floating if aligned so.
+        assert_eq!(
+            rewrite("<p>A <img alt=\"a\" class=\"align-right\" src=\"a.png\" /> b</p>"),
+            "<p>A <img alt=\"a\" class=\"align-right\" src=\"a.png\" align=\"right\" /> b</p>"
         );
     }
 

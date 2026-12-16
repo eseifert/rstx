@@ -12,6 +12,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 - The language server's semantic tokens mark the names and options of directives that make literal blocks, such as `code-block`.
 - The Qt profile's stylesheet tints boxes and code with translucent colours, so that light text stays readable with dark palettes.
+- The Qt profile puts images between blocks into blocks of their own, which Qt showed on the line before, and gives aligned images Qt's alignment.
 
 ## [0.4.1] - 2026-12-16
 
