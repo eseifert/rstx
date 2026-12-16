@@ -34,6 +34,8 @@ rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into th
 | JavaScript | `npm install @rstx/rstx` ([bindings/js](bindings/js/README.md)); browsers, Node.js 22+, Deno and bundlers |
 | Editors | `cargo install rstx-lsp`, then configure the editor ([docs/editors.md](docs/editors.md)) |
 
+Command line:
+
 ```sh
 rstx convert README.rst > README.html        # an HTML page with docutils' stylesheets
 rstx convert --to markdown README.rst        # GitHub Flavored Markdown; also commonmark, myst, latex, xetex, typst, docbook, odt, man, text, json, xml
@@ -42,11 +44,15 @@ rstx fmt --check docs/*.rst                  # files that formatting would chang
 rstx tree --dialect docutils README.rst      # docutils' pseudo-XML tree
 ```
 
+Rust:
+
 ```rust
 let html = rstx::to_html("Hello, *world*!\n")?;
 let doc = rstx::parse(text, &rstx::ParseOptions::default())?;
 for d in doc.diagnostics() { println!("{:?}: {}", d.line, d.message); }
 ```
+
+Python:
 
 ```python
 import rstx
@@ -55,24 +61,34 @@ doc = rstx.parse(text, dialect="sphinx", language_code="de")
 links = [ref["refuri"] for ref in doc.root.iter("reference") if "refuri" in ref]
 ```
 
+C:
+
 ```c
 rstx_buffer *html;
 if (rstx_convert(src, strlen(src), RSTX_FORMAT_HTML, &html) == RSTX_OK) { /* rstx_buffer_data, rstx_buffer_free */ }
 ```
 
+C++:
+
 ```cpp
 std::string html = rstx::to_html("Hello, *world*!\n");   // #include <rstx.hpp>
 ```
+
+Go:
 
 ```go
 html, err := rstx.Convert("Hello, *world*!\n", rstx.FormatHTML)
 doc, err := rstx.ParseString(text, rstx.DialectSphinx)
 ```
 
+Java:
+
 ```java
 String html = Rstx.convert("Hello, *world*!\n", Format.HTML);
 try (Document doc = Document.parse(text, ParseOptions.newBuilder().dialect(Dialect.SPHINX).build())) { Node root = doc.root(); }
 ```
+
+JavaScript:
 
 ```js
 import { convert, parse } from "@rstx/rstx";
