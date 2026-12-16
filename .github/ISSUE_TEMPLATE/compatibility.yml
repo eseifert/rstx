@@ -8,7 +8,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        rstx aims at the same document tree and output as docutils, and as Sphinx for single documents in the Sphinx dialect, so a difference is a bug unless it is one of the [documented deviations](https://github.com/eseifert/rstx#compatibility) (file insertion and `raw` are off by default). The smallest input that shows the difference helps most.
+        rstx aims at the same document tree and output as docutils, and as Sphinx for single documents in the Sphinx dialect, so a difference is a bug unless it is one of the [documented deviations](https://github.com/eseifert/rstx/blob/main/docs/compatibility.md#limitations) (file insertion and `raw` are off by default). The smallest input that shows the difference helps most.
   - type: textarea
     id: input
     attributes:
