@@ -19,8 +19,10 @@ name = "rstx-lsp"
 path = "src/main.rs"
 
 [dependencies]
-# The server never highlights code, so it leaves out the lexers.
 rstx = { workspace = true, features = ["sphinx", "docstring"] }
+# Semantic tokens for code, with rubricator's default lexers (the most used
+# languages), which keep the server small; rstx itself highlights nothing.
+rubricator.workspace = true
 lsp-server.workspace = true
 lsp-types.workspace = true
 serde.workspace = true

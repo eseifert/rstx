@@ -210,8 +210,9 @@ jobs:
             install_name_tool -id "@rpath/$(basename "$(otool -D "$lib" | tail -n 1)")" "$lib"
             codesign --force --sign - "$lib"
           fi
-          # Built separately, so that the server, which does not highlight
-          # code, does not get the CLI's lexers through Cargo's features.
+          # Built separately, so that the server, which lexes code with
+          # rubricator's default lexers only, does not get all of the CLI's
+          # through Cargo's features.
           cargo build --release --target "$BUILD_TARGET" -p rstx-cli
           cargo build --release --target "$BUILD_TARGET" -p rstx-lsp
           mkdir -p "$stage/bin"

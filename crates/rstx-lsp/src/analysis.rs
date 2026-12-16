@@ -50,7 +50,7 @@ fn str_attr<'a>(doc: &'a Document, id: NodeId, name: &str) -> Option<&'a str> {
 }
 
 /// The text of a node and its descendants.
-fn astext(doc: &Document, id: NodeId) -> String {
+pub(crate) fn astext(doc: &Document, id: NodeId) -> String {
     let Some(node) = doc.get(id) else {
         return String::new();
     };

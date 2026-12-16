@@ -4,8 +4,13 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- The language server gives semantic tokens for code in code blocks and doctest blocks, from rubricator's default lexers.
+
 ### Fixed
 
+- The language server's semantic tokens mark the names and options of directives that make literal blocks, such as `code-block`.
 - The Qt profile's stylesheet tints boxes and code with translucent colours, so that light text stays readable with dark palettes.
 
 ## [0.4.1] - 2026-12-16

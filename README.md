@@ -147,7 +147,7 @@ The [examples](examples) directory has complete C and C++ programs; each package
 
 ## Language server
 
-`rstx-lsp` brings reStructuredText support to editors with a Language Server Protocol client; [docs/editors.md](docs/editors.md) shows the setup for Kate, Neovim, Helix and Emacs. It offers diagnostics, the outline, folding, go to definition, references, hover, document links, completion of directives, options, roles, labels and documents, semantic tokens, renaming of labels, and formatting. In the Sphinx dialect, its default, it indexes the workspace's files so that `:ref:` and `:doc:` resolve across documents, as in a Sphinx project, without reading `conf.py`.
+`rstx-lsp` brings reStructuredText support to editors with a Language Server Protocol client; [docs/editors.md](docs/editors.md) shows the setup for Kate, Neovim, Helix and Emacs. It offers diagnostics, the outline, folding, go to definition, references, hover, document links, completion of directives, options, roles, labels and documents, semantic tokens (also for code in code blocks), renaming of labels, and formatting. In the Sphinx dialect, its default, it indexes the workspace's files so that `:ref:` and `:doc:` resolve across documents, as in a Sphinx project, without reading `conf.py`.
 
 ## Performance
 

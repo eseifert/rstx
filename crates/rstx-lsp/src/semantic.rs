@@ -10,46 +10,75 @@
 //! and field names. Each is painted over the characters of its span, the
 //! shorter over the longer, so that a role's name inside a reference wins;
 //! the painted runs of each line are the tokens.
+//!
+//! The code of literal blocks in a language (`code-block`, `code`, a
+//! `highlight` directive's language for `::` blocks) and of doctest blocks
+//! gets the tokens of rubricator's lexer for it, mapped onto the standard
+//! token types, so that editors highlight it as rstx's writers do.
 
 use lsp_types::{SemanticToken, SemanticTokenModifier, SemanticTokenType, SemanticTokensLegend};
-use rstx::{AttrValue, NodeId, NodeKind};
+use rstx::{AttrValue, Node, NodeId, NodeKind};
+use rubricator::{Lexer, Token};
 
-use crate::analysis::Analysis;
+use crate::analysis::{Analysis, astext};
 
 /// The token types, in the order of the legend.
-const TYPES: [SemanticTokenType; 6] = [
+const TYPES: [SemanticTokenType; 14] = [
     SemanticTokenType::MACRO,
     SemanticTokenType::PROPERTY,
     SemanticTokenType::FUNCTION,
     SemanticTokenType::VARIABLE,
     SemanticTokenType::STRING,
     SemanticTokenType::COMMENT,
+    SemanticTokenType::KEYWORD,
+    SemanticTokenType::NUMBER,
+    SemanticTokenType::OPERATOR,
+    SemanticTokenType::TYPE,
+    SemanticTokenType::CLASS,
+    SemanticTokenType::NAMESPACE,
+    SemanticTokenType::DECORATOR,
+    SemanticTokenType::REGEXP,
 ];
 
-/// The indices of [`TYPES`].
+/// The indices of [`TYPES`]. The first six are the markup's; code uses
+/// them all.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Type {
-    /// A directive's name.
-    Directive = 0,
-    /// A directive's option or a field's name.
+enum Kind {
+    /// A directive's name; in code, a preprocessor directive.
+    Macro = 0,
+    /// A directive's option or a field's name; in code, an attribute.
     Property = 1,
-    /// A role's name.
-    Role = 2,
-    /// A reference, target, label or substitution.
-    Name = 3,
-    /// An inline literal.
-    Literal = 4,
+    /// A role's name; in code, a function.
+    Function = 2,
+    /// A reference, target, label or substitution; in code, a variable.
+    Variable = 3,
+    /// An inline literal; in code, a string.
+    String = 4,
     Comment = 5,
+    Keyword = 6,
+    Number = 7,
+    Operator = 8,
+    Type = 9,
+    Class = 10,
+    Namespace = 11,
+    Decorator = 12,
+    Regexp = 13,
 }
 
-/// The bit of the `declaration` modifier.
+/// The bits of the modifiers, in the order of the legend.
 const DECLARATION: u8 = 1;
+const READONLY: u8 = 2;
+const DEFAULT_LIBRARY: u8 = 4;
 
 /// The legend the server announces.
 pub(crate) fn legend() -> SemanticTokensLegend {
     SemanticTokensLegend {
         token_types: TYPES.to_vec(),
-        token_modifiers: vec![SemanticTokenModifier::DECLARATION],
+        token_modifiers: vec![
+            SemanticTokenModifier::DECLARATION,
+            SemanticTokenModifier::READONLY,
+            SemanticTokenModifier::DEFAULT_LIBRARY,
+        ],
     }
 }
 
@@ -57,7 +86,7 @@ pub(crate) fn legend() -> SemanticTokensLegend {
 struct Paint {
     start: usize,
     end: usize,
-    kind: Type,
+    kind: Kind,
     modifiers: u8,
 }
 
@@ -106,7 +135,7 @@ struct Collector<'a> {
 }
 
 impl Collector<'_> {
-    fn paint(&mut self, start: usize, end: usize, kind: Type, modifiers: u8) {
+    fn paint(&mut self, start: usize, end: usize, kind: Kind, modifiers: u8) {
         if start < end && end <= self.text.len() {
             self.paints.push(Paint {
                 start,
@@ -124,20 +153,20 @@ impl Collector<'_> {
             return;
         };
         match kind {
-            NodeKind::Comment => self.paint(start, end, Type::Comment, 0),
-            NodeKind::Literal if !xref => self.paint(start, end, Type::Literal, 0),
-            _ if xref => self.paint(start, end, Type::Name, 0),
+            NodeKind::Comment => self.paint(start, end, Kind::Comment, 0),
+            NodeKind::Literal if !xref => self.paint(start, end, Kind::String, 0),
+            _ if xref => self.paint(start, end, Kind::Variable, 0),
             NodeKind::Reference
             | NodeKind::FootnoteReference
             | NodeKind::CitationReference
-            | NodeKind::PendingXref => self.paint(start, end, Type::Name, 0),
+            | NodeKind::PendingXref => self.paint(start, end, Kind::Variable, 0),
             // An inline target, `` _`name` ``.
             NodeKind::Target if source.starts_with("_`") => {
-                self.paint(start, end, Type::Name, DECLARATION);
+                self.paint(start, end, Kind::Variable, DECLARATION);
             }
             NodeKind::FieldName if source.starts_with(':') => {
                 if let Some(end) = field_name_end(source.lines().next().unwrap_or_default()) {
-                    self.paint(start, start + end, Type::Property, 0);
+                    self.paint(start, start + end, Kind::Property, 0);
                 }
             }
             _ => {}
@@ -170,7 +199,7 @@ impl Collector<'_> {
         if let Some(rest) = source.strip_prefix(':') {
             let len = name_len(rest);
             if len > 0 && rest.get(len..).is_some_and(|r| r.starts_with(":`")) {
-                self.paint(start, start + len + 2, Type::Role, 0);
+                self.paint(start, start + len + 2, Kind::Function, 0);
             }
         }
         if let Some(rest) = source.strip_suffix(':')
@@ -178,7 +207,7 @@ impl Collector<'_> {
         {
             let name = rest.get(colon + 2..).unwrap_or_default();
             if !name.is_empty() && name_len(name) == name.len() {
-                self.paint(start + colon + 1, start + source.len(), Type::Role, 0);
+                self.paint(start + colon + 1, start + source.len(), Kind::Function, 0);
             }
         }
     }
@@ -195,12 +224,22 @@ impl Collector<'_> {
                 Some(quoted) => quoted.find('`').map_or(0, |i| i + 2),
                 None => field_name_end(&format!(":{name}")).map_or(0, |e| e - 2),
             };
-            self.paint(start + at, start + at + 1 + len, Type::Name, DECLARATION);
+            self.paint(
+                start + at,
+                start + at + 1 + len,
+                Kind::Variable,
+                DECLARATION,
+            );
             return;
         }
         if rest.starts_with('[') {
             if let Some(close) = rest.find(']') {
-                self.paint(start + at, start + at + close + 1, Type::Name, DECLARATION);
+                self.paint(
+                    start + at,
+                    start + at + close + 1,
+                    Kind::Variable,
+                    DECLARATION,
+                );
             }
             return;
         }
@@ -209,7 +248,12 @@ impl Collector<'_> {
             let Some(close) = rest.get(1..).and_then(|r| r.find('|')) else {
                 return;
             };
-            self.paint(start + at, start + at + close + 2, Type::Name, DECLARATION);
+            self.paint(
+                start + at,
+                start + at + close + 2,
+                Kind::Variable,
+                DECLARATION,
+            );
             let after = rest.get(close + 2..).unwrap_or_default();
             at += close + 2 + after.len() - after.trim_start().len();
         }
@@ -221,7 +265,7 @@ impl Collector<'_> {
         if len == 0 || !directive {
             return;
         }
-        self.paint(start + at, start + at + len, Type::Directive, 0);
+        self.paint(start + at, start + at + len, Kind::Macro, 0);
         // The options: lines starting with `:` up to the first blank line.
         let mut offset = start + first.len();
         for line in source
@@ -239,11 +283,131 @@ impl Collector<'_> {
                 && let Some(end) = field_name_end(trimmed)
             {
                 let from = offset + indent;
-                self.paint(from, from + end, Type::Property, 0);
+                self.paint(from, from + end, Kind::Property, 0);
             }
             offset += line.len();
         }
     }
+}
+
+impl Collector<'_> {
+    /// The tokens of the code in `node`, a literal or doctest block whose
+    /// source is `start..end`, if its language has a lexer.
+    fn code(&mut self, node: &Node, code: &str, start: usize, end: usize) {
+        let Some(lexer) = code_lexer(node, code) else {
+            return;
+        };
+        let Some(lines) = code_lines(self.text, start, end, code) else {
+            return;
+        };
+        // The offsets in `code` where its lines start.
+        let mut line_starts = vec![0];
+        line_starts.extend(code.match_indices('\n').map(|(i, _)| i + 1));
+        // The lexer drops line ends at the start.
+        let mut at = code.len() - code.trim_start_matches('\n').len();
+        for (token, piece) in lexer.highlight(code).iter() {
+            // Past the end only the line end the lexer adds.
+            if code.get(at..at + piece.len()) != Some(piece) {
+                break;
+            }
+            if let Some((kind, modifiers)) = code_type(token) {
+                let mut from = at;
+                for part in piece.split('\n') {
+                    let line = line_starts.partition_point(|&s| s <= from) - 1;
+                    if let (Some(&source), Some(&line_start)) =
+                        (lines.get(line), line_starts.get(line))
+                    {
+                        let begin = source + from - line_start;
+                        self.paint(begin, begin + part.len(), kind, modifiers);
+                    }
+                    from += part.len() + 1;
+                }
+            }
+            at += piece.len();
+        }
+    }
+}
+
+/// The lexer of the code in `node`: Python sessions for a doctest block,
+/// otherwise the language of a literal block, Sphinx's `language` attribute
+/// or docutils' classes `code LANGUAGE`, as rstx's highlighting picks it.
+fn code_lexer(node: &Node, code: &str) -> Option<Lexer> {
+    if node.kind() == NodeKind::DoctestBlock {
+        return Lexer::by_name("pycon");
+    }
+    let language = match (node.attr("language"), node.attr("classes")) {
+        (Some(AttrValue::Str(language)), _) => language.as_str(),
+        (_, Some(AttrValue::List(classes))) if classes.first().is_some_and(|c| c == "code") => {
+            classes.get(1)?.as_str()
+        }
+        _ => return None,
+    };
+    let language = match language {
+        "py" | "python" | "py3" | "python3" | "default" if code.starts_with(">>>") => "pycon",
+        "py" | "python" | "py3" | "python3" | "default" => "python",
+        "pycon3" => "pycon",
+        "none" => return None,
+        "guess" => return Lexer::guess(code),
+        language => language,
+    };
+    Lexer::by_name(language)
+}
+
+/// Where each line of `code`, the text of a node whose source is
+/// `start..end` in `text`, starts in `text`. The code is the end of the
+/// source (a literal block, or a directive's content after its options),
+/// each line indented, so the lines are matched from the end; `None` if
+/// one does not match, as for code read from a file.
+fn code_lines(text: &str, start: usize, end: usize, code: &str) -> Option<Vec<usize>> {
+    let source = text.get(start..end)?;
+    let mut offset = start;
+    let mut sources = Vec::new();
+    for line in source.split_inclusive('\n') {
+        sources.push((offset, line.trim_end()));
+        offset += line.len();
+    }
+    while sources.last().is_some_and(|(_, line)| line.is_empty()) {
+        sources.pop();
+    }
+    let code_lines: Vec<&str> = code.trim_end_matches('\n').split('\n').collect();
+    let mut starts = vec![0; code_lines.len()];
+    for (i, line) in code_lines.iter().enumerate().rev() {
+        let (offset, source) = sources.pop()?;
+        let indent = source.strip_suffix(line.trim_end())?;
+        if !indent.chars().all(char::is_whitespace) {
+            return None;
+        }
+        *starts.get_mut(i)? = offset + indent.len();
+    }
+    Some(starts)
+}
+
+/// The token type of a Pygments token type, by its name's parts
+/// (`literal.string.double`); `None` for those editors leave plain, such
+/// as punctuation, plain names and text.
+fn code_type(token: Token) -> Option<(Kind, u8)> {
+    let mut parts = token.long_classes();
+    let (first, second, third) = (parts.next()?, parts.next(), parts.next());
+    Some(match (first, second) {
+        ("keyword", Some("type")) => (Kind::Type, 0),
+        ("keyword", _) | ("operator", Some("word")) | ("name", Some("tag")) => (Kind::Keyword, 0),
+        ("name", Some("function")) => (Kind::Function, 0),
+        ("name", Some("builtin")) if third == Some("pseudo") => (Kind::Variable, DEFAULT_LIBRARY),
+        ("name", Some("builtin")) => (Kind::Function, DEFAULT_LIBRARY),
+        ("name", Some("class" | "exception")) => (Kind::Class, 0),
+        ("name", Some("namespace")) => (Kind::Namespace, 0),
+        ("name", Some("decorator")) => (Kind::Decorator, 0),
+        ("name", Some("attribute" | "property")) => (Kind::Property, 0),
+        ("name", Some("variable")) => (Kind::Variable, 0),
+        ("name", Some("constant")) => (Kind::Variable, READONLY),
+        ("literal", Some("string")) if third == Some("regex") => (Kind::Regexp, 0),
+        ("literal", Some("string")) => (Kind::String, 0),
+        ("literal", Some("number")) => (Kind::Number, 0),
+        ("comment", Some("preproc" | "preprocfile")) => (Kind::Macro, 0),
+        ("comment", _) => (Kind::Comment, 0),
+        ("operator", _) => (Kind::Operator, 0),
+        _ => return None,
+    })
 }
 
 /// The semantic tokens of the document.
@@ -266,6 +430,17 @@ pub(crate) fn tokens(analysis: &Analysis) -> Vec<SemanticToken> {
         let span = node.span();
         let xref = matches!(node.attr("classes"), Some(AttrValue::List(c)) if c.iter().any(|c| c == "xref"));
         collector.node(node.kind(), span.start, span.end, xref);
+        if matches!(node.kind(), NodeKind::LiteralBlock | NodeKind::DoctestBlock) {
+            let code = astext(doc, id);
+            // The span of a directive's literal block (`code-block`)
+            // includes the directive; that of a `::` block is the code.
+            let source = text.get(span.start..span.end).unwrap_or_default();
+            let first = source.lines().next().unwrap_or_default();
+            if source.starts_with(".. ") && !code.starts_with(first) {
+                collector.explicit(span.start, source);
+            }
+            collector.code(node, &code, span.start, span.end);
+        }
     }
     // Paint the longer tokens first, so that shorter ones inside them win.
     let mut paints = collector.paints;
@@ -330,7 +505,7 @@ mod tests {
     use crate::index::{Encoding, LineIndex};
 
     /// The tokens of `text` as (line, column, text, type, modifiers).
-    fn decoded(text: &str) -> Vec<(u32, u32, String, Type, u8)> {
+    fn decoded(text: &str) -> Vec<(u32, u32, String, Kind, u8)> {
         let mut opts = rstx::ParseOptions::default();
         opts.dialect = rstx::Dialect::SphinxSubset;
         let doc = rstx::parse(text, &opts).unwrap();
@@ -343,12 +518,20 @@ mod tests {
         let lines: Vec<&str> = text.lines().collect();
         let (mut line, mut column) = (0, 0);
         let types = [
-            Type::Directive,
-            Type::Property,
-            Type::Role,
-            Type::Name,
-            Type::Literal,
-            Type::Comment,
+            Kind::Macro,
+            Kind::Property,
+            Kind::Function,
+            Kind::Variable,
+            Kind::String,
+            Kind::Comment,
+            Kind::Keyword,
+            Kind::Number,
+            Kind::Operator,
+            Kind::Type,
+            Kind::Class,
+            Kind::Namespace,
+            Kind::Decorator,
+            Kind::Regexp,
         ];
         tokens(&analysis)
             .into_iter()
@@ -397,26 +580,97 @@ See :ref:`label`, ``lit``, `ref <http://x.org>`_ and [#f]_.
 ";
         let tokens = decoded(text);
         let expected = [
-            (0, 3, "_label", Type::Name, DECLARATION),
-            (2, 4, ":ref:", Type::Role, 0),
-            (2, 9, "`label`", Type::Name, 0),
-            (2, 18, "``lit``", Type::Literal, 0),
-            (2, 27, "`ref <http://x.org>`_", Type::Name, 0),
-            (2, 53, "[#f]_", Type::Name, 0),
-            (4, 3, "[#f]", Type::Name, DECLARATION),
-            (6, 3, "|sub|", Type::Name, DECLARATION),
-            (6, 9, "image", Type::Directive, 0),
-            (7, 3, ":alt:", Type::Property, 0),
-            (9, 3, "note", Type::Directive, 0),
-            (10, 3, ":class:", Type::Property, 0),
-            (12, 0, ".. a comment", Type::Comment, 0),
-            (13, 3, "on two lines", Type::Comment, 0),
-            (15, 0, ":field:", Type::Property, 0),
+            (0, 3, "_label", Kind::Variable, DECLARATION),
+            (2, 4, ":ref:", Kind::Function, 0),
+            (2, 9, "`label`", Kind::Variable, 0),
+            (2, 18, "``lit``", Kind::String, 0),
+            (2, 27, "`ref <http://x.org>`_", Kind::Variable, 0),
+            (2, 53, "[#f]_", Kind::Variable, 0),
+            (4, 3, "[#f]", Kind::Variable, DECLARATION),
+            (6, 3, "|sub|", Kind::Variable, DECLARATION),
+            (6, 9, "image", Kind::Macro, 0),
+            (7, 3, ":alt:", Kind::Property, 0),
+            (9, 3, "note", Kind::Macro, 0),
+            (10, 3, ":class:", Kind::Property, 0),
+            (12, 0, ".. a comment", Kind::Comment, 0),
+            (13, 3, "on two lines", Kind::Comment, 0),
+            (15, 0, ":field:", Kind::Property, 0),
+            // No markup in a literal block: Python, Sphinx's default.
+            (19, 3, "..", Kind::Operator, 0),
         ];
         let expected: Vec<_> = expected
             .into_iter()
             .map(|(l, c, s, t, m)| (l, c, s.to_owned(), t, m))
             .collect();
         assert_eq!(tokens, expected);
+    }
+
+    #[test]
+    fn tokens_of_code() {
+        let text = "\
+.. code-block:: python
+   :linenos:
+
+   def f(x):  # c
+       return \"s\"
+
+.. code:: c
+
+   int x = 1;
+
+.. highlight:: rust
+
+::
+
+    fn main() {}
+
+>>> 1
+1
+
+.. code-block:: none
+
+   def plain(): pass
+
+.. code-block:: nolang
+
+   def plain(): pass
+";
+        let tokens = decoded(text);
+        let expected = [
+            (0, 3, "code-block", Kind::Macro, 0),
+            (1, 3, ":linenos:", Kind::Property, 0),
+            (3, 3, "def", Kind::Keyword, 0),
+            (3, 7, "f", Kind::Function, 0),
+            (3, 14, "# c", Kind::Comment, 0),
+            (4, 7, "return", Kind::Keyword, 0),
+            (4, 14, "\"s\"", Kind::String, 0),
+            (6, 3, "code", Kind::Macro, 0),
+            (8, 3, "int", Kind::Type, 0),
+            (8, 9, "=", Kind::Operator, 0),
+            (8, 11, "1", Kind::Number, 0),
+            (14, 4, "fn", Kind::Keyword, 0),
+            (14, 7, "main", Kind::Function, 0),
+            // A doctest block is a Python session.
+            (16, 4, "1", Kind::Number, 0),
+            (19, 3, "code-block", Kind::Macro, 0),
+            (23, 3, "code-block", Kind::Macro, 0),
+        ];
+        let expected: Vec<_> = expected
+            .into_iter()
+            .map(|(l, c, s, t, m)| (l, c, s.to_owned(), t, m))
+            .collect();
+        assert_eq!(tokens, expected);
+    }
+
+    #[test]
+    fn code_must_match_its_source() {
+        // Code that is not the end of the source (as from a file) gets no
+        // tokens.
+        assert_eq!(code_lines("x\n   a = 1\n", 0, 11, "b = 2"), None);
+        assert_eq!(code_lines("x\n   a = 1\n\n", 0, 12, "a = 1"), Some(vec![5]));
+        assert_eq!(
+            code_lines("::\n\n   a\n\n     b\n", 0, 17, "a\n\n  b"),
+            Some(vec![7, 9, 13])
+        );
     }
 }
