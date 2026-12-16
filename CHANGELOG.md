@@ -7,7 +7,7 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 ### Added
 
 - The language server gives semantic tokens for code in code blocks and doctest blocks, from rubricator's default lexers.
-- `keep_warnings` (C `RSTX_OPT_KEEP_WARNINGS`), as Sphinx's: system messages stay in the tree with the Sphinx subset, which removes them otherwise.
+- `keep_warnings` (C `RSTX_OPT_KEEP_WARNINGS`, and in every package), as Sphinx's: system messages stay in the tree with the Sphinx subset, which removes them otherwise.
 
 ### Fixed
 

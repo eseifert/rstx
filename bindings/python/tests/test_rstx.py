@@ -275,6 +275,8 @@ class DocumentTest(unittest.TestCase):
         self.assertIn("Draft.", tagged.render())
         untagged = rstx.parse(".. only:: draft\n\n   Draft.\n", dialect="sphinx", tags=[])
         self.assertNotIn("Draft.", untagged.render())
+        self.assertNotIn('class="system-message"', rstx.parse("A `b\n", dialect="sphinx").render())
+        self.assertIn('class="system-message"', rstx.parse("A `b\n", dialect="sphinx", keep_warnings=True).render())
 
     def test_xrefs(self) -> None:
         asked = []

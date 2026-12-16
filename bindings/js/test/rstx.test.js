@@ -85,6 +85,10 @@ test("options", () => {
     const doc = parse(".. only:: html\n\n   HTML\n\n.. only:: latex\n\n   LaTeX\n", { dialect: "sphinx", tags: ["html"] });
     assert.equal(text(doc.root).trim(), "HTML");
   }
+  for (const keepWarnings of [false, true]) {
+    const html = parse("A `b\n", { dialect: "sphinx", keepWarnings }).render();
+    assert.equal(html.includes('class="system-message"'), keepWarnings);
+  }
   {
     const doc = parse(".. raw:: html\n\n   <b>x</b>\n", { rawEnabled: true });
     assert.match(doc.render(), /<b>x<\/b>/);

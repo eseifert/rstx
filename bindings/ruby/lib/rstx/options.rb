@@ -106,7 +106,8 @@ module Rstx
       toc_backlinks: [32, choice(names(:entry, :top, :none))],
       toc_by_writer: [33, method(:flag)],
       sectnum_by_writer: [34, method(:flag)],
-      citations_by_writer: [35, method(:flag)]
+      citations_by_writer: [35, method(:flag)],
+      keep_warnings: [36, method(:flag)]
     }.freeze
 
     # Writer option => [RSTX_RENDER_* number, conversion].

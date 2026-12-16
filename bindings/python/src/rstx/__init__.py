@@ -173,6 +173,9 @@ class ParseOptions(TypedDict, total=False):
     """Sphinx's tags, for ``only``."""
     default_role: str
     """The role of interpreted text without one, such as ``"literal"``."""
+    keep_warnings: bool
+    """Keep system messages in the tree with the Sphinx subset, which
+    removes them as Sphinx does (Sphinx's ``keep_warnings``)."""
     trim_footnote_reference_space: bool
     """Remove the whitespace before footnote references."""
     toc_backlinks: Literal["entry", "top", "none"]
@@ -364,6 +367,7 @@ _OPTIONS: dict[str, tuple[int, _Converter]] = {
     "toc_by_writer": (33, _flag),
     "sectnum_by_writer": (34, _flag),
     "citations_by_writer": (35, _flag),
+    "keep_warnings": (36, _flag),
 }
 
 # Render option name -> (RSTX_RENDER_* id, conversion).

@@ -283,6 +283,10 @@ func Tags(tags ...string) ParseOption { return strOption(C.RSTX_OPT_TAGS, string
 // default.
 func DefaultRole(role string) ParseOption { return strOption(C.RSTX_OPT_DEFAULT_ROLE, role) }
 
+// KeepWarnings keeps system messages in the tree with [DialectSphinx],
+// which removes them as Sphinx does (Sphinx's keep_warnings).
+func KeepWarnings(enabled bool) ParseOption { return boolOption(C.RSTX_OPT_KEEP_WARNINGS, enabled) }
+
 // A Dialect selects the directives and roles; it is a [ParseOption].
 type Dialect int
 

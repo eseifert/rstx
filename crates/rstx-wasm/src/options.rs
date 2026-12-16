@@ -219,6 +219,7 @@ pub(crate) fn parse_options(
                 )?;
             }
             "tags" => opts.tags = Some(strings(k, &value)?),
+            "keepWarnings" => opts.keep_warnings = boolean(k, &value)?,
             "defaultRole" => {
                 let role = string(k, &value)?;
                 opts.default_role = (!role.is_empty()).then_some(role);

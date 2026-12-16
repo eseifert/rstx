@@ -62,7 +62,7 @@ The keyword arguments of `Rstx.parse` (and of `Rstx.parse_docstring`, besides na
 - Safety and limits: `raw_enabled`, `file_insertion_enabled` (or `files:`/`file_root:`), `max_input_bytes`, `max_nesting_depth`, `max_nodes`, `max_nodes_per_input_byte`, `max_substitution_depth`, `max_substitution_bytes`, `max_include_depth`, `max_table_cells`, `line_length_limit`.
 - The input: `lossy_utf8`, `strip_bom`, `tab_width`, `source_name`.
 - Messages: `report_level` (a level's number or name, or `:none`).
-- The dialect and language: `dialect` (`:docutils`, or `:sphinx` for the single-document Sphinx subset), `tags` (for `only`), `default_role`, `language_code`, `smart_quotes` (`true`, `false` or `:alternative`), `syntax_highlight` (`:none`, `:long`, `:short`).
+- The dialect and language: `dialect` (`:docutils`, or `:sphinx` for the single-document Sphinx subset), `tags` (for `only`), `default_role`, `keep_warnings` (system messages stay in the tree with `:sphinx`, which removes them as Sphinx does), `language_code`, `smart_quotes` (`true`, `false` or `:alternative`), `syntax_highlight` (`:none`, `:long`, `:short`).
 - The transforms: `apply_transforms`, `doctitle_xform`, `docinfo_xform`, `sectsubtitle_xform`, `legacy_ids`, `auto_id_prefix`, `strip_comments`, `trim_footnote_reference_space`, `toc_backlinks` (`:entry`, `:top`, `:none`), `toc_by_writer`, `sectnum_by_writer`, `citations_by_writer`, and `date` (a `Time` or seconds, for the `date` directive).
 
 The keyword arguments of `Document#render` and `#html_parts` are the writers' options; each writer ignores those of the others:

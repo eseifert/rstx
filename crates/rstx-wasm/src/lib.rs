@@ -244,6 +244,9 @@ export interface ParseOptions {
   /** Sphinx's tags, for the `only` directive: one, or an array. */
   tags?: string | string[];
   defaultRole?: string;
+  /** Keep system messages in the tree with `"sphinx"`, which removes them
+   * as Sphinx does (Sphinx's `keep_warnings`). */
+  keepWarnings?: boolean;
 }
 
 /** The options of `parseDocstring`: those of `parse` (the dialect is

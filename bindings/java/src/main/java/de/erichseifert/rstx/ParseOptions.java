@@ -65,6 +65,7 @@ public final class ParseOptions {
     private static final int TOC_BY_WRITER = 33;
     private static final int SECTNUM_BY_WRITER = 34;
     private static final int CITATIONS_BY_WRITER = 35;
+    private static final int KEEP_WARNINGS = 36;
 
     /** The report level that keeps no system messages in the tree. */
     private static final int REPORT_NONE = 5;
@@ -487,6 +488,15 @@ public final class ParseOptions {
          */
         public Builder defaultRole(String role) {
             settings.put(DEFAULT_ROLE, Objects.requireNonNull(role, "role"));
+            return this;
+        }
+
+        /**
+         * Keeps system messages in the tree with {@link Dialect#SPHINX}, which removes them as Sphinx does (Sphinx's
+         * {@code keep_warnings}; default off).
+         */
+        public Builder keepWarnings(boolean enabled) {
+            settings.put(KEEP_WARNINGS, enabled);
             return this;
         }
 

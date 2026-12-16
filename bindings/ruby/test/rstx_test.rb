@@ -240,6 +240,8 @@ class DocumentTest < Minitest::Test
     draft = ".. only:: draft\n\n   Draft.\n"
     assert_includes Rstx.parse(draft, dialect: :sphinx, tags: %w[html draft]).render, "Draft."
     refute_includes Rstx.parse(draft, dialect: :sphinx, tags: []).render, "Draft."
+    refute_includes Rstx.parse("A `b\n", dialect: :sphinx).render, 'class="system-message"'
+    assert_includes Rstx.parse("A `b\n", dialect: :sphinx, keep_warnings: true).render, 'class="system-message"'
     assert_includes Rstx.parse("A `b`.\n", default_role: "literal").render(:pseudoxml), "<literal>"
   end
 

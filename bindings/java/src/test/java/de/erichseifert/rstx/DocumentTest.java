@@ -162,6 +162,12 @@ class DocumentTest {
             String text = doc.root().asText();
             assertTrue(text.contains("HTML") && !text.contains("LaTeX"), text);
         }
+        for (boolean keep : new boolean[] {false, true}) {
+            options = ParseOptions.newBuilder().dialect(Dialect.SPHINX).keepWarnings(keep).build();
+            try (Document doc = Document.parse("A `b\n", options)) {
+                assertEquals(keep, doc.render(Format.HTML).contains("class=\"system-message\""));
+            }
+        }
 
         try (Document doc = Document.parse(".. raw:: html\n\n   <b>x</b>\n",
                 ParseOptions.newBuilder().rawEnabled(true).build())) {

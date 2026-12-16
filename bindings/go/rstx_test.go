@@ -197,6 +197,12 @@ func TestOptions(t *testing.T) {
 	if text := mustRoot(t, doc).AsText(); !strings.Contains(text, "HTML") || strings.Contains(text, "LaTeX") {
 		t.Errorf("only: %q", text)
 	}
+	for _, keep := range []bool{false, true} {
+		html, err := mustParse(t, "A `b\n", rstx.DialectSphinx, rstx.KeepWarnings(keep)).Render(rstx.FormatHTML)
+		if err != nil || strings.Contains(html, `class="system-message"`) != keep {
+			t.Errorf("KeepWarnings(%v): %q, %v", keep, html, err)
+		}
+	}
 
 	doc = mustParse(t, ".. raw:: html\n\n   <b>x</b>\n", rstx.RawEnabled(true))
 	if html, _ := doc.Render(rstx.FormatHTML); !strings.Contains(html, "<b>x</b>") {
