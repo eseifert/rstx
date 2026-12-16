@@ -72,6 +72,33 @@ Not Python, so not highlighted::
    >>> print(1)
    1
 
+.. code-block:: guess
+
+   #!/usr/bin/env python
+   import os
+
+.. code-block:: guess
+
+   # vim: ft=ruby
+   puts 1
+
+.. code-block:: guess
+
+   #include <stdio.h>
+   int main(void) { return 0; }
+
+.. code-block:: guess
+
+   <?php echo 1; ?>
+
+.. code-block:: guess
+
+   $ ls -l
+
+.. code-block:: guess
+
+   plain <text>
+
 .. role:: py(code)
    :language: python
 

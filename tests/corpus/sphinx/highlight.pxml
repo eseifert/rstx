@@ -44,6 +44,21 @@
     <literal_block force="0" language="default" linenos="0" xml:space="preserve">
         >>> print(1)
         1
+    <literal_block force="0" highlight_args="{}" language="guess" linenos="0" xml:space="preserve">
+        #!/usr/bin/env python
+        import os
+    <literal_block force="0" highlight_args="{}" language="guess" linenos="0" xml:space="preserve">
+        # vim: ft=ruby
+        puts 1
+    <literal_block force="0" highlight_args="{}" language="guess" linenos="0" xml:space="preserve">
+        #include <stdio.h>
+        int main(void) { return 0; }
+    <literal_block force="0" highlight_args="{}" language="guess" linenos="0" xml:space="preserve">
+        <?php echo 1; ?>
+    <literal_block force="0" highlight_args="{}" language="guess" linenos="0" xml:space="preserve">
+        $ ls -l
+    <literal_block force="0" highlight_args="{}" language="guess" linenos="0" xml:space="preserve">
+        plain <text>
     <paragraph>
         Inline: 
         <literal classes="code highlight py python" language="python">

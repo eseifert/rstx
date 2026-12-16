@@ -4,6 +4,10 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Added
+
+- The Sphinx subset highlights code in the language `guess` with the lexer Pygments guesses from the code, as Sphinx does.
+
 ### Changed
 
 - Highlights code with rubricator 0.6, in about 600 languages (78 more) and with Terraform, BibTeX and HTTP built in by default too.

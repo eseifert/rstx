@@ -52,9 +52,10 @@ enum Lexing {
 /// tokens, Sphinx's relaxed mode; in the language `default`, which Sphinx
 /// guesses, it stays plain without a warning).
 ///
-/// Unlike Pygments, rubricator has no lexer for some languages; their code
-/// stays plain, without a warning. Sphinx's `guess` stays plain too, and so
-/// does all code without the feature `highlighting`.
+/// In the language `guess`, the lexer is the one Pygments guesses from the
+/// code (`guess_lexer`). Unlike Pygments, rubricator has no lexer for some
+/// languages; their code stays plain, without a warning, as does all code
+/// without the feature `highlighting`.
 pub(crate) fn highlight_block(source: &str, language: &str, force: bool) -> Highlighted {
     let mut warnings = Vec::new();
     let (lexing, keep_newlines) = lexer(source, language, &mut warnings);
@@ -97,7 +98,7 @@ fn lexer(source: &str, language: &str, warnings: &mut Vec<String>) -> (Lexing, b
         language => language,
     };
     let own = OWN_LEXERS.contains(&language);
-    if language == "none" || language == "guess" {
+    if language == "none" {
         return (Lexing::Plain, own);
     }
     // Without lexers, code in any language stays plain, as in a language
@@ -108,9 +109,19 @@ fn lexer(source: &str, language: &str, warnings: &mut Vec<String>) -> (Lexing, b
         (Lexing::Plain, own)
     };
     #[cfg(feature = "highlighting")]
-    match Lexer::by_name(language) {
+    let lexer = if language == "guess" {
+        // Pygments' guess always finds a lexer, if only `TextLexer`, so
+        // none means one that is not built in.
+        Lexer::guess(source)
+    } else {
+        Lexer::by_name(language)
+    };
+    #[cfg(feature = "highlighting")]
+    match lexer {
         Some(lexer) => (Lexing::Lexer(lexer), own),
-        None if own || rubricator::is_pygments_name(language) => (Lexing::Plain, own),
+        None if own || language == "guess" || rubricator::is_pygments_name(language) => {
+            (Lexing::Plain, own)
+        }
         None => {
             warnings.push(format!(
                 "Pygments lexer name {} is not known",
@@ -254,6 +265,13 @@ mod tests {
             assert_eq!(text, "x\n");
             assert_eq!(highlighted.warnings, Vec::<String>::new());
         }
+        // `guess` is the lexer Pygments guesses: by a shebang, a Vim
+        // modeline, ...
+        assert_eq!(
+            classes("#!/usr/bin/env python\nimport os\n", "guess")[2].0,
+            "kn"
+        );
+        assert_eq!(classes("# vim: ft=ruby\nputs 1\n", "guess")[0].0, "c1");
         let unknown = highlight_block("\nx\n\n", "nolang", false);
         assert_eq!(unknown.tokens, [(Cow::Borrowed(""), "\nx\n\n".to_owned())]);
         assert_eq!(

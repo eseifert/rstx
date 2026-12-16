@@ -795,9 +795,9 @@ fn highlighting_warns_as_sphinx_does() {
                 "Lexing literal_block 'x = $y' as \"python\" resulted in an error at token: \
                  '$'. Retrying in relaxed mode."
             ),
-            (Some(84), "Pygments lexer name 'nolang' is not known"),
+            (Some(111), "Pygments lexer name 'nolang' is not known"),
             (
-                Some(84),
+                Some(111),
                 "Lexing literal_block 'a = $b' as \"python\" resulted in an error at token: \
                  '$'. Retrying in relaxed mode."
             ),
