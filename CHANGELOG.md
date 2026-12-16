@@ -4,6 +4,10 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- The Qt profile's stylesheet tints boxes and code with translucent colours, so that light text stays readable with dark palettes.
+
 ## [0.4.1] - 2026-12-16
 
 Highlights code with rubricator 0.6, in all 600 of Pygments' languages that have a name, with Terraform, BibTeX and HTTP among the lexers built in by default. The Sphinx subset highlights code in `guess` with the lexer Pygments guesses, as Sphinx does. The APIs and the C ABI are those of 0.4.0.

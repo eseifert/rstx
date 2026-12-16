@@ -263,7 +263,9 @@ fn close(out: &mut String, stack: &mut Vec<Open>, name: &str, raw: &str) {
 }
 
 /// A stylesheet for Qt's rich text, which the profile embeds in whole
-/// pages instead of docutils' stylesheets.
+/// pages instead of docutils' stylesheets. It leaves the text to the
+/// palette and tints backgrounds with translucent colours, so that it fits
+/// light and dark palettes alike.
 pub const QT_CSS: &str = "\
 table { margin-top: 12px; margin-bottom: 12px; border-color: #808080; }
 p.admonition-title, p.topic-title, p.sidebar-title, p.rubric, p.system-message-title {
@@ -271,7 +273,7 @@ p.admonition-title, p.topic-title, p.sidebar-title, p.rubric, p.system-message-t
 p.sidebar-subtitle { font-style: italic; }
 p.rubric { font-size: large; }
 table.admonition, table.topic, table.sidebar, table.system-message {
-  border-color: #b0b0b0; border-style: solid; background-color: #f6f6f6;
+  border-color: #b0b0b0; border-style: solid; background-color: rgba(128, 128, 128, 0.07);
   margin-top: 12px; margin-bottom: 12px; }
 ul.simple li p, ol.simple li p, ul.simple > li > p, ol.simple > li > p {
   margin-top: 0px; margin-bottom: 0px; }
@@ -279,12 +281,12 @@ div.line-block { margin-top: 12px; margin-bottom: 12px; }
 div.line-block div.line-block { margin-top: 0px; margin-bottom: 0px; }
 a.toc-backref { text-decoration: none; }
 table.attention, table.caution, table.danger, table.error, table.warning,
-table.system-message { border-color: #c0392b; background-color: #fdf0ee; }
+table.system-message { border-color: #c0392b; background-color: rgba(192, 57, 43, 0.08); }
 table.note, table.hint, table.tip, table.important, table.seealso {
-  border-color: #2e6db4; background-color: #eef4fb; }
+  border-color: #2e6db4; background-color: rgba(46, 109, 180, 0.08); }
 th.field-name, th.option, table.docinfo th { padding-right: 12px; }
 pre.literal-block, pre.doctest-block, pre.code, pre.math, div.highlight pre {
-  background-color: #f4f4f4; }
+  background-color: rgba(128, 128, 128, 0.09); }
 code, kbd, pre { font-family: monospace; }
 span.problematic, p.system-message-title { color: #c0392b; }
 div.line-block div.line-block { margin-left: 24px; }
@@ -295,6 +297,17 @@ table.footnote, table.citation { margin-top: 2px; margin-bottom: 2px; }
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn backgrounds_fit_any_palette() {
+        // Opaque light backgrounds made light text unreadable with dark
+        // palettes: every background is translucent.
+        let backgrounds: Vec<&str> = QT_CSS.split("background-color:").skip(1).collect();
+        assert_eq!(backgrounds.len(), 4);
+        for rest in backgrounds {
+            assert!(rest.trim_start().starts_with("rgba("), "{rest}");
+        }
+    }
 
     #[test]
     fn renames_html5_elements() {
