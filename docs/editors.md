@@ -36,7 +36,27 @@ Besides the standard requests, the server answers `rstx/docstring` with a Python
 
 ## Kate
 
-In *Settings → Configure Kate → LSP Client → User Server Settings*, add:
+In *Settings → Configure Kate → LSP Client → User Server Settings* (the LSP Client plugin must be enabled under *Plugins*), add for Kate 26.12 and later:
+
+```json
+{
+    "servers": {
+        "rst": {
+            "servers": {
+                "rstx": {
+                    "command": ["rstx-lsp"],
+                    "priority": 10,
+                    "initializationOptions": {"languageCode": "en", "dialect": "sphinx"},
+                    "url": "https://github.com/eseifert/rstx"
+                },
+                "esbonio": {"disabled": true}
+            }
+        }
+    }
+}
+```
+
+Since 26.12, Kate lists the servers of a language under `servers` and starts the one of highest `priority` (then by name), merging these settings into its defaults, which offer esbonio for reStructuredText: the priority puts rstx-lsp first, and disabling esbonio keeps Kate from falling back to it. Kate 26.08 and earlier take one server per language:
 
 ```json
 {

@@ -330,7 +330,7 @@ Through the C ABI, whose rules above suit their FFIs: .NET (P/Invoke), Lua, Zig.
   9. formatting: edits of the source (section adornments as long as their titles, no trailing whitespace, one line end at the end), kept only if the result parses to the same tree apart from system messages, by the facade's public `rstx::formatter` (`edits`, `apply`, `same_tree`, and `format` for all of them at once), which `rstx fmt` uses too. Writing the tree anew (with the reST writer) would lose what leaves no node, such as `include`, `role` and `default-role`, and rewrite every line;
   10. a lightweight **workspace label index** built by the LSP itself (in the Sphinx dialect, on by default). It scans the `.rst` files in the editor workspace using the same single-document parser and answers `:ref:`/`:doc:` through the `XrefResolver` hook. The LSP never reads conf.py, and the library stays single-document.
 - LSP settings (from the client) supply `languageCode`, `dialect`, `tags` (for `only`), `defaultRole`, `workspaceIndex` and `maxDiagnostics`; files are read below the first workspace folder.
-- Kate: document the `lspclient` user-settings snippet (`"rst": {"command": ["rstx-lsp"], ...}`), then upstream a default `"rst"` entry to Kate's `lspclient/settings.json`. The server also works in VS Code, Neovim, Helix and Emacs at no extra cost.
+- Kate: document the `lspclient` user-settings snippet, then upstream an `rstx` server to the `"rst"` entry of Kate's `lspclient/settings.json` (since Kate 26.12, a language lists alternative servers with priorities, and the entry offers esbonio). The server also works in VS Code, Neovim, Helix and Emacs at no extra cost.
 
 ---
 
