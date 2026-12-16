@@ -13,7 +13,7 @@
 rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into the same document tree as docutils and writes HTML, Markdown, LaTeX, Typst, DocBook, OpenDocument text, manual pages, plain text, JSON and docutils' XML. It is a library first, for editors, documentation tools and applications: a Rust core with a stable C ABI, used from Rust, C, C++, Python, Go, Java, Ruby and JavaScript, plus a command-line tool and a language server.
 
 - **docutils-compatible.** The same document tree and HTML as docutils 0.23 on docutils' own parser, directive and functional test cases, checked byte for byte in CI ([Compatibility](#compatibility)).
-- **Fast.** Parsing the Linux kernel's documentation runs about 71 times as fast as docutils, converting it to HTML about 66 times ([Performance](#performance)).
+- **Fast.** Parsing the Linux kernel's documentation runs about 77 times as fast as docutils, converting it to HTML about 72 times ([Performance](#performance)).
 - **Safe defaults for untrusted input.** No file or network access unless the host allows it, `raw` disabled, limits on input size, nesting, nodes and substitutions, no panics on any input, and fuzzing in CI.
 - **Sphinx markup, per document.** Sphinx's common directives and roles and its Python, JavaScript, C, C++ and reStructuredText domains, without `conf.py` or a project model ([docs/sphinx.md](docs/sphinx.md)).
 - **Embeddable everywhere.** A stable C ABI (`librstx`, `rstx.h`), a header-only C++17 API, and packages for Python (`ctypes`, no compiled extension), Go (cgo), Java (the Foreign Function and Memory API), Ruby (the ffi gem) and JavaScript (WebAssembly).
@@ -155,11 +155,11 @@ Throughput on the Linux kernel's documentation (the 5,300 `.rst` and `.txt` file
 
 | | docutils 0.23 | rstx |
 |---|---|---|
-| Parsing, with the standard transforms | 0.34 MB/s | 24.0 MB/s (about 71 times docutils) |
-| Writing HTML from the parsed document | | 79.0 MB/s |
-| Converting to HTML: parsing and writing | 0.27 MB/s | 17.7 MB/s (about 66 times docutils) |
+| Parsing, with the standard transforms | 0.458 MB/s | 35.1 MB/s (about 77 times docutils) |
+| Writing HTML from the parsed document | | 110 MB/s |
+| Converting to HTML: parsing and writing | 0.361 MB/s | 26.0 MB/s (about 72 times docutils) |
 
-Measured in December 2026 on an AMD Ryzen 7 4800H (Linux), with Rust 1.98.1 and Python 3.14.10; both run on one thread. rstx's figures are criterion's estimates (20 samples), docutils' the best of three runs.
+Measured in December 2026 on an AMD Ryzen 7 4800H (Linux), with Rust 1.100.1 and Python 3.14.10; both run on one thread. rstx's figures are criterion's estimates (20 samples), docutils' the best of three runs.
 
 To reproduce, with the documentation of any project:
 
