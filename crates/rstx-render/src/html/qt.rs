@@ -18,6 +18,9 @@
 //! - lays out field lists, option lists and the bibliographic information
 //!   as tables of two columns, and footnotes and citations as tables with
 //!   the label beside the text, as docutils' HTML 4 writer did;
+//! - puts literal blocks, doctest blocks, code and math (`<pre>`) into
+//!   tables of one cell, whose padding keeps the text off the edge of the
+//!   tinted background;
 //! - writes inline literals as `<code>`;
 //! - puts images between blocks (and their links) into a `<div>` of their
 //!   own, as Qt would show them on the last line of the block before, and
@@ -49,6 +52,13 @@ const SECTIONING: &[&str] = &[
 /// Classes of elements drawn as boxes.
 const BOXES: &[&str] = &["admonition", "topic", "sidebar", "system-message"];
 
+/// Classes of `<pre>` elements drawn as tinted boxes; Sphinx's code is a
+/// `<pre>` without a class in a `div.highlight`.
+const CODE: &[&str] = &["literal-block", "doctest-block", "code", "math"];
+
+/// The attributes of the table around a `<pre>`.
+const CODE_ATTRS: &str = " border=\"0\" cellspacing=\"0\" cellpadding=\"6\" width=\"100%\"";
+
 /// Elements whose content is blocks, where an image is a block too.
 const BLOCK_PARENTS: &[&str] = &["body", "div", "blockquote", "li", "dd", "td", "th"];
 
@@ -60,6 +70,8 @@ const TABLE_LISTS: &[&str] = &["field-list", "option-list", "docinfo"];
 enum Role {
     /// Anything else.
     Plain,
+    /// Sphinx's `div.highlight`, around a `<pre>` of code.
+    Highlight,
     /// A list laid out as a table (its `<dt>` and `<dd>` are cells).
     TableList,
     /// A footnote or citation laid out as a table.
@@ -221,7 +233,12 @@ fn open(out: &mut String, stack: &mut Vec<Open>, tag: &Tag<'_>, raw: &str) {
             let text = tag.write("table", attrs) + "<tr><td valign=\"top\">";
             (text, "</td></tr></table>".to_owned(), Role::Note)
         } else if name == "div" {
-            (raw.to_owned(), "</div>".to_owned(), Role::Plain)
+            let role = if tag.has_class("highlight") {
+                Role::Highlight
+            } else {
+                Role::Plain
+            };
+            (raw.to_owned(), "</div>".to_owned(), role)
         } else {
             let align = ["left", "center", "right"]
                 .into_iter()
@@ -240,6 +257,13 @@ fn open(out: &mut String, stack: &mut Vec<Open>, tag: &Tag<'_>, raw: &str) {
             "</table>".to_owned(),
             Role::Plain,
         )
+    } else if name == "pre"
+        && (parent == Some(Role::Highlight) || CODE.iter().any(|c| tag.has_class(c)))
+    {
+        // Qt pads only table cells; the `<pre>` keeps no margins in it.
+        let text = tag.write("table", CODE_ATTRS)
+            + "<tr><td><pre style=\"margin-top: 0px; margin-bottom: 0px\">";
+        (text, "</pre></td></tr></table>".to_owned(), Role::Plain)
     } else if name == "dl" && TABLE_LISTS.iter().any(|c| tag.has_class(c)) {
         let attrs = " border=\"0\" cellspacing=\"0\" cellpadding=\"2\"";
         (
@@ -316,7 +340,11 @@ fn close(out: &mut String, stack: &mut Vec<Open>, name: &str, raw: &str) {
 /// A stylesheet for Qt's rich text, which the profile embeds in whole
 /// pages instead of docutils' stylesheets. It leaves the text to the
 /// palette and tints backgrounds with translucent colours, so that it fits
-/// light and dark palettes alike.
+/// light and dark palettes alike. The boxes of code have only a top
+/// margin, which Qt collapses with the margin of the block before, as a
+/// `<pre>`'s; Qt adds a table's bottom margin to the next block's instead,
+/// and does not collapse the margin of a table in a `<div>` at all, so
+/// Sphinx's `div.highlight` takes the margin of its box.
 pub const QT_CSS: &str = "\
 table { margin-top: 12px; margin-bottom: 12px; border-color: #808080; }
 p.admonition-title, p.topic-title, p.sidebar-title, p.rubric, p.system-message-title {
@@ -336,8 +364,10 @@ table.system-message { border-color: #c0392b; background-color: rgba(192, 57, 43
 table.note, table.hint, table.tip, table.important, table.seealso {
   border-color: #2e6db4; background-color: rgba(46, 109, 180, 0.08); }
 th.field-name, th.option, table.docinfo th { padding-right: 12px; }
-pre.literal-block, pre.doctest-block, pre.code, pre.math, div.highlight pre {
-  background-color: rgba(128, 128, 128, 0.09); }
+table.literal-block, table.doctest-block, table.code, table.math, div.highlight table {
+  background-color: rgba(128, 128, 128, 0.09); margin-top: 12px; margin-bottom: 0px; }
+div.highlight { margin-top: 12px; }
+div.highlight table { margin-top: 0px; }
 code, kbd, pre { font-family: monospace; }
 span.problematic, p.system-message-title { color: #c0392b; }
 div.line-block div.line-block { margin-left: 24px; }
@@ -434,6 +464,28 @@ mod tests {
             rewrite("<p>A <img alt=\"a\" class=\"align-right\" src=\"a.png\" /> b</p>"),
             "<p>A <img alt=\"a\" class=\"align-right\" src=\"a.png\" align=\"right\" /> b</p>"
         );
+    }
+
+    #[test]
+    fn puts_code_into_padded_boxes() {
+        let pre = "<pre style=\"margin-top: 0px; margin-bottom: 0px\">";
+        assert_eq!(
+            rewrite(
+                "<pre class=\"code python literal-block\" id=\"c\"><span class=\"k\">def</span></pre>\n"
+            ),
+            format!(
+                "<table class=\"code python literal-block\" id=\"c\"{CODE_ATTRS}><tr><td>{pre}<span class=\"k\">def</span></pre></td></tr></table>\n"
+            )
+        );
+        // Sphinx's `<pre>` has no class.
+        assert_eq!(
+            rewrite("<div class=\"highlight\"><pre><span></span>x\n</pre></div>"),
+            format!(
+                "<div class=\"highlight\"><table{CODE_ATTRS}><tr><td>{pre}<span></span>x\n</pre></td></tr></table></div>"
+            )
+        );
+        // Other `<pre>`s stay as they are.
+        assert_eq!(rewrite("<pre>x</pre>"), "<pre>x</pre>");
     }
 
     #[test]
