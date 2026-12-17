@@ -4,6 +4,10 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-17
+
+Sphinx's `keep_warnings`, semantic tokens for code in the language server, rubricator 0.7, and fixes of the Qt profile for dark palettes, images and code. The Rust API only gained items and the C API one constant (`RSTX_ABI_VERSION` is still 1, the SONAME still `librstx.so.0.4`), so programs written for 0.4.0 need neither changes nor linking again; the packages of 0.4.2 load an older librstx, which refuses `keep_warnings` as an unknown option.
+
 ### Added
 
 - The language server gives semantic tokens for code in code blocks and doctest blocks, from rubricator's default lexers.
@@ -367,7 +371,8 @@ The first release. rstx is licensed under MIT OR Apache-2.0; code ported from do
 - The Python package `rstx` for Python 3.11 and later, pure Python over `librstx` with `ctypes`.
 - The language server `rstx-lsp`: diagnostics, the outline, folding, go to definition, find references, hover and document links (see `docs/editors.md`).
 
-[Unreleased]: https://github.com/eseifert/rstx/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/eseifert/rstx/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/eseifert/rstx/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/eseifert/rstx/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/eseifert/rstx/compare/v0.3.8...v0.4.0
 [0.3.8]: https://github.com/eseifert/rstx/compare/v0.3.5...v0.3.8

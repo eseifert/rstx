@@ -8,7 +8,7 @@ members = ["crates/*"]
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "0.4.1"
+version = "0.4.2"
 edition = "2024"
 rust-version = "1.94"
 license = "MIT OR Apache-2.0"
@@ -22,13 +22,13 @@ categories = ["parser-implementations", "text-processing"]
 # The workspace's crates, required at exactly their version: those under the
 # facade are implementation details, released with it in lockstep
 # (scripts/release_check.py checks it).
-rstx-core = { path = "crates/rstx-core", version = "=0.4.1" }
-rstx-render = { path = "crates/rstx-render", version = "=0.4.1" }
-rstx-sphinx = { path = "crates/rstx-sphinx", version = "=0.4.1" }
-rstx-docstring = { path = "crates/rstx-docstring", version = "=0.4.1" }
+rstx-core = { path = "crates/rstx-core", version = "=0.4.2" }
+rstx-render = { path = "crates/rstx-render", version = "=0.4.2" }
+rstx-sphinx = { path = "crates/rstx-sphinx", version = "=0.4.2" }
+rstx-docstring = { path = "crates/rstx-docstring", version = "=0.4.2" }
 # Without its default features, which each member asks for, as Cargo 1.94
 # cannot turn off what the workspace turns on.
-rstx = { path = "crates/rstx", version = "=0.4.1", default-features = false }
+rstx = { path = "crates/rstx", version = "=0.4.2", default-features = false }
 rubricator = "0.7.0"
 serde = "1.0"
 serde_json = "1.0"
