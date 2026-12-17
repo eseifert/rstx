@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 """Compare the throughput of rstx's writers with pandoc's on the same documents.
 
-Usage: python3 -I scripts/bench_pandoc.py CORPUS [--largest K] [--name TEXT] [--write]
+Usage: python3 -I scripts/bench_pandoc.py CORPUS [--largest K] [--name TEXT] [--purpose TEXT] [--save RESULT]
+       python3 -I scripts/bench_pandoc.py --write RESULT...
        python3 -I scripts/bench_pandoc.py --check
 
 Both convert the K largest ``.rst`` files below CORPUS (default 20), one
@@ -15,12 +16,17 @@ empty input, so that it is the conversion's (reading and writing; pandoc
 cannot write without reading). rstx's runs are the best of three, pandoc's
 of one, as it takes minutes.
 
-With ``--write``, the table replaces the one between the markers in
-README.md, with the versions of rstx and pandoc. ``--check`` fails if the
-table names another rstx version than the workspace's (the release workflow
-runs it). Build the CLI first: ``cargo build --release -p rstx-cli``.
+A run prints its table and, with ``--save``, keeps the results with the
+machine's processor and the purpose given with ``--purpose`` (such as
+"laptop"; nothing that names the machine) in the file RESULT (JSON).
+``--write`` replaces the table between the markers in README.md with one
+made of the given results, a group of columns per machine, in the given
+order; they must be of the same versions and corpus. ``--check`` fails if
+the table names another rstx version than the workspace's (the release
+workflow runs it). Build the CLI first: ``cargo build --release -p rstx-cli``.
 """
 
+import json
 import os
 import pathlib
 import re
@@ -79,7 +85,17 @@ def start_time(command: list[str]) -> float:
     return best
 
 
-def table(files: list[pathlib.Path], corpus: str) -> str:
+def processor() -> str:
+    """The processor's model, without trademarks and clock rate."""
+    for line in pathlib.Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines():
+        if line.startswith("model name"):
+            name = line.split(":", 1)[1]
+            name = re.sub(r"\((R|TM)\)|\bCPU\b|@.*| with Radeon Graphics|\d+-Core Processor", "", name)
+            return " ".join(name.split())
+    return "unknown processor"
+
+
+def measure(files: list[pathlib.Path], corpus: str, purpose: str) -> dict:
     out = tempfile.mkdtemp()
     size = sum(f.stat().st_size for f in files) / 1048576
     rows = []
@@ -90,20 +106,70 @@ def table(files: list[pathlib.Path], corpus: str) -> str:
         rstx = run([[RSTX, "convert", "--to", fmt, str(f)] for f in files], 3) - len(files) * rstx_start
         pandoc = run([["pandoc", "-f", "rst", *args, "-o", target, str(f)] for f in files], 1)
         pandoc -= len(files) * pandoc_start
-        print(f"{name:26} rstx {size / rstx:7.2f} MiB/s  pandoc {size / pandoc:6.3f} MiB/s  {pandoc / rstx:6.1f}x", file=sys.stderr)
-        rows.append((name, size / rstx, size / pandoc, pandoc / rstx))
+        print(
+            f"{name:26} rstx {size / rstx:7.2f} MiB/s  pandoc {size / pandoc:6.3f} MiB/s  {pandoc / rstx:6.1f}x",
+            file=sys.stderr,
+        )
+        rows.append({"format": name, "rstx": size / rstx, "pandoc": size / pandoc})
     pandoc_version = subprocess.run(["pandoc", "--version"], capture_output=True, text=True, check=True).stdout
+    return {
+        "rstx": workspace_version(),
+        "pandoc": pandoc_version.split("\n")[0],
+        "corpus": corpus,
+        "files": len(files),
+        "size": size,
+        "processor": processor(),
+        "purpose": purpose,
+        "rows": rows,
+    }
+
+
+def article(name: str) -> str:
+    return ("an " if name[:1] in "AEIOU" else "a ") + name
+
+
+def machine(result: dict) -> str:
+    """A machine by its purpose and processor ("a laptop with an AMD ...")."""
+    if result.get("purpose"):
+        return f"{article(result['purpose'])} with {article(result['processor'])}"
+    return article(result["processor"])
+
+
+def label(result: dict) -> str:
+    return result.get("purpose") or result["processor"]
+
+
+def table(results: list[dict]) -> str:
+    first = results[0]
+    for other in results[1:]:
+        for key in ("rstx", "pandoc", "corpus", "files"):
+            if other[key] != first[key]:
+                raise SystemExit(f"the results differ in {key}: {first[key]} and {other[key]}")
+    machines = " and ".join(machine(r) for r in results)
     lines = [
         START,
-        f"rstx {workspace_version()} and {pandoc_version.split(chr(10))[0]}, converting the {len(files)} largest"
-        f" `.rst` files of {corpus}, {size:.2f} MiB, from the command line, one process per document: the"
-        " documents' size divided by the CPU time of the conversions, without that of starting the processes.",
+        f"rstx {first['rstx']} and {first['pandoc']}, converting the {first['files']} largest"
+        f" `.rst` files of {first['corpus']}, {first['size']:.2f} MiB, from the command line, one process per"
+        " document: the documents' size divided by the CPU time of the conversions, without that of starting"
+        f" the processes; measured on {machines} (Linux).",
         "",
-        "| Output format | rstx | pandoc | rstx / pandoc |",
-        "|---|---|---|---|",
     ]
-    for name, rstx, pandoc, factor in rows:
-        lines.append(f"| {name} | {rstx:.1f} MiB/s | {pandoc:.3f} MiB/s | {factor:.0f}× |")
+    if len(results) == 1:
+        lines += ["| Output format | rstx | pandoc | rstx / pandoc |", "|---|---|---|---|"]
+    else:
+        groups = (f"rstx ({p}) | pandoc ({p}) | rstx / pandoc ({p})" for p in map(label, results))
+        lines.append("| Output format | " + " | ".join(groups) + " |")
+        lines.append("|---|" + "---|---|---|" * len(results))
+    for i, row in enumerate(first["rows"]):
+        cells = [row["format"]]
+        for r in results:
+            other = r["rows"][i]
+            cells += [
+                f"{other['rstx']:.1f} MiB/s",
+                f"{other['pandoc']:.3f} MiB/s",
+                f"{other['rstx'] / other['pandoc']:.0f}×",
+            ]
+        lines.append("| " + " | ".join(cells) + " |")
     lines.append(END)
     return "\n".join(lines)
 
@@ -119,10 +185,24 @@ def main(argv: list[str]) -> int:
         if match.group(1) != version:
             print(
                 f"README.md's pandoc benchmark is of rstx {match.group(1)}, the workspace is {version}:"
-                " rerun scripts/bench_pandoc.py CORPUS --write",
+                " rerun scripts/bench_pandoc.py on each machine and --write the results",
                 file=sys.stderr,
             )
             return 1
+        return 0
+    if argv[:1] == ["--write"] and len(argv) > 1:
+        results = [json.loads(pathlib.Path(f).read_text(encoding="utf-8")) for f in argv[1:]]
+        for r in results:
+            if r["rstx"] != workspace_version():
+                print(f"the results are of rstx {r['rstx']}, the workspace is {workspace_version()}", file=sys.stderr)
+                return 1
+        text = table(results)
+        pattern = re.compile(re.escape(START) + ".*?" + re.escape(END), re.S)
+        if not pattern.search(readme):
+            print("README.md has no markers for the pandoc benchmark", file=sys.stderr)
+            return 1
+        README.write_text(pattern.sub(lambda _: text, readme), encoding="utf-8")
+        print(text)
         return 0
     if not argv or argv[0].startswith("--"):
         print(__doc__, file=sys.stderr)
@@ -130,15 +210,12 @@ def main(argv: list[str]) -> int:
     corpus = pathlib.Path(argv[0])
     largest = int(argv[argv.index("--largest") + 1]) if "--largest" in argv else 20
     name = argv[argv.index("--name") + 1] if "--name" in argv else f"`{corpus}`"
+    purpose = argv[argv.index("--purpose") + 1] if "--purpose" in argv else ""
     files = sorted(corpus.rglob("*.rst"), key=lambda f: f.stat().st_size)[-largest:]
-    text = table(files, name)
-    print(text)
-    if "--write" in argv:
-        pattern = re.compile(re.escape(START) + ".*?" + re.escape(END), re.S)
-        if not pattern.search(readme):
-            print("README.md has no markers for the pandoc benchmark", file=sys.stderr)
-            return 1
-        README.write_text(pattern.sub(lambda _: text, readme), encoding="utf-8")
+    result = measure(files, name, purpose)
+    print(table([result]))
+    if "--save" in argv:
+        pathlib.Path(argv[argv.index("--save") + 1]).write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     return 0
 
 
