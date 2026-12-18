@@ -11,6 +11,8 @@ path = [
     "bindings/js/package.json",
     "LICENSE-MIT",
     "LICENSE-APACHE",
+    "bindings/go/LICENSE-MIT",
+    "bindings/go/LICENSE-APACHE",
     "**.md",
     "tests/corpus/**",
 ]
