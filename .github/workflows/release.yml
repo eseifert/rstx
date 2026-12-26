@@ -152,6 +152,9 @@ jobs:
     runs-on: ${{ matrix.runner }}
     env:
       BUILD_TARGET: ${{ matrix.target }}
+      # With the C runtime inside: a fresh Windows has no vcruntime140.dll, and
+      # neither has Ruby for Windows.
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
     strategy:
       fail-fast: false
       matrix:
@@ -220,6 +223,10 @@ jobs:
             cp "target/$BUILD_TARGET/release/$bin"* "$stage/bin/" 2>/dev/null || true
           done
           rm -f "$stage"/bin/*.d "$stage"/bin/*.pdb
+          # The runner has the Visual C++ runtime, so tests would not miss it.
+          if [ "$RUNNER_OS" = Windows ] && grep -ail vcruntime "$stage"/bin/*; then
+            exit 1
+          fi
           cp -r README.md CHANGELOG.md COPYRIGHT.md LICENSE-MIT LICENSE-APACHE LICENSES "$stage/"
           mkdir -p dist
           if [ "$RUNNER_OS" = Windows ]; then
@@ -241,6 +248,10 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel, windows-latest]
+    env:
+      # With the C runtime inside: a fresh Windows has no vcruntime140.dll, and
+      # neither has Ruby for Windows.
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -277,6 +288,12 @@ jobs:
             CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS="-C target-feature=-crt-static"
             CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_RUSTFLAGS="-C target-feature=-crt-static"
           CIBW_TEST_COMMAND: python -m unittest discover -s {project}/bindings/python/tests
+      - name: The library needs no Visual C++ runtime (Windows; the runner has one)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          7z e -o"$RUNNER_TEMP/library" dist/*.whl rstx/_lib/rstx.dll > /dev/null
+          if grep -aqi vcruntime "$RUNNER_TEMP/library/rstx.dll"; then exit 1; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wheels-${{ matrix.runner }}

@@ -4,6 +4,10 @@ All notable changes to rstx are listed here. The format follows [Keep a Changelo
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows: the programs, the C library and the Ruby gem no longer need the Visual C++ runtime, which a fresh Windows does not have.
+
 ## [0.4.2] - 2026-12-17
 
 Sphinx's `keep_warnings`, semantic tokens for code in the language server, rubricator 0.7, and fixes of the Qt profile for dark palettes, images and code. The Rust API only gained items and the C API one constant (`RSTX_ABI_VERSION` is still 1, the SONAME still `librstx.so.0.4`), so programs written for 0.4.0 need neither changes nor linking again; the packages of 0.4.2 load an older librstx, which refuses `keep_warnings` as an unknown option.
