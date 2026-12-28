@@ -34,6 +34,8 @@ rstx parses [reStructuredText](https://docutils.sourceforge.io/rst.html) into th
 | JavaScript | `npm install @rstx/rstx` ([bindings/js](bindings/js/README.md)); browsers, Node.js 22+, Deno and bundlers |
 | Editors | `cargo install rstx-lsp`, then configure the editor ([docs/editors.md](docs/editors.md)) |
 
+The release archives for `linux-gnu` need glibc 2.34 or later, as in RHEL 9, Ubuntu 22.04 and Debian 12. The programs in those for `linux-musl` run on older systems, too.
+
 Command line:
 
 ```sh
