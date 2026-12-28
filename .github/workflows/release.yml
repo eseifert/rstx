@@ -502,6 +502,25 @@ jobs:
           path: bindings/ruby/pkg/*.gem
           if-no-files-found: error
 
+  crossbin:
+    name: Check the binaries with Crossbin
+    needs: [c-library, wheels, ruby]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts
+      # Reads the archives, wheels and gems as users get them, and fails if a
+      # binary needs a file or a version of the system that only the runners
+      # have.
+      - uses: eseifert/crossbin@88dce2b63f032ee192fcce7e294be8df92cd3da9 # v0.4.0
+        with:
+          path: artifacts
+          min-macos: "11.0"
+          # What the archives for linux-gnu need when built on the runners.
+          # The names of the wheels promise an older one, which counts there.
+          min-glibc: "2.34"
+
   benchmark:
     name: Benchmark against docutils
     needs: verify
@@ -542,7 +561,7 @@ jobs:
 
   publish:
     name: Publish
-    needs: [verify, compatibility, c-library, wheels, sources, npm, java, ruby, benchmark]
+    needs: [verify, compatibility, c-library, wheels, sources, npm, java, ruby, crossbin, benchmark]
     runs-on: ubuntu-latest
     environment: release
     permissions:
